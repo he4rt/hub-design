@@ -10,7 +10,7 @@ import { newId, useDb, type SocialProvider } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
 import { githubOAuthUrl } from '@/modules/panel-app/lib/github-oauth'
 import { providerLabel, socialLogin, type SocialIdentity } from '../actions'
-import { ProviderIcon } from './provider-icon'
+import { ProviderIcon } from '@/modules/panel-app/components/provider-icon'
 import './social-login.css'
 
 /**

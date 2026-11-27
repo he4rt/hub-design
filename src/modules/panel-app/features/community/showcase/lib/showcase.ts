@@ -1,4 +1,6 @@
-import type { ShowcaseArea, ShowcaseProject } from '@/mocks/db'
+import type { ShowcaseArea, ShowcaseProject, User } from '@/mocks/db'
+import { parseRepository } from '@/mocks/repositories'
+import { githubHandle } from '@/mocks/squads'
 
 export const AREA_LABELS: Record<ShowcaseArea, string> = {
   development: 'Desenvolvimento',
@@ -178,4 +180,11 @@ export const askedQuestions = (p: Pick<ShowcaseProject, 'helpRequests'>) => p.he
 /** Lowercase words joined by hyphens, without accents: "Fila Zero" is fila-zero. */
 export function slugify(title: string): string {
   return fold(title).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'projeto'
+}
+
+/** The repository on the draft when it is one of the member's own on GitHub: `owner/name`, or null. */
+export function importedRepository(link: string, account: User): string | null {
+  const handle = githubHandle(account)?.toLowerCase()
+  const fullName = /github\.com\//i.test(link) ? parseRepository(link)?.toLowerCase() : null
+  return fullName && handle && fullName.split('/')[0] === handle ? fullName : null
 }

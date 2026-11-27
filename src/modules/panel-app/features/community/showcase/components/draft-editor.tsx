@@ -4,8 +4,8 @@ import { FormMessage } from '@/components/form-message'
 import { Button } from '@/components/ui/button'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { errorMessage } from '@/mocks/mock-action'
-import type { ShowcaseProject, User } from '@/mocks/db'
-import { publishShowcaseProject, updateShowcaseDraft } from '../actions'
+import { db, type ShowcaseProject, type User } from '@/mocks/db'
+import { importShowcaseRepository, publishShowcaseProject, updateShowcaseDraft } from '../actions'
 import { AREA_LABELS, missingRequirements, type ShowcaseDraftChanges } from '../lib/showcase'
 import { AboutStep } from './about-step'
 import { DraftAside } from './draft-aside'
@@ -95,6 +95,16 @@ export function DraftEditor({
     }
   }, [userId, draftId])
 
+  // The import changes the draft on the server; the form then takes the draft as it came back.
+  const [imports, setImports] = useState(0)
+  async function importRepository(fullName: string) {
+    await flush()
+    await importShowcaseRepository(account.id, draft.id, fullName)
+    const saved = db.get().showcaseProjects.find((p) => p.id === draft.id)
+    if (saved) setForm(formOf(saved))
+    setImports((n) => n + 1)
+  }
+
   function go(next: Step) {
     void flush()
     onStep(next)
@@ -103,8 +113,8 @@ export function DraftEditor({
   const project: ShowcaseProject = { ...draft, ...form }
   const copy = STEP_COPY[step]
   const steps: Record<2 | 3 | 4, ReactNode> = {
-    2: <ProjectStep project={project} change={change} />,
-    3: <AboutStep project={project} change={change} />,
+    2: <ProjectStep key={imports} project={project} account={account} change={change} onImport={importRepository} />,
+    3: <AboutStep project={project} account={account} change={change} />,
     4: <ReviewStep project={project} account={account} onEdit={go} />,
   }
 

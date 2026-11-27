@@ -5,10 +5,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import type { ShowcaseArea, ShowcaseProject } from '@/mocks/db'
-import { LIMITS, needsArticle, ORIGIN_TITLES, platformOf, SHOWCASE_KINDS, type ShowcaseDraftChanges } from '../lib/showcase'
+import type { ShowcaseArea, ShowcaseProject, User } from '@/mocks/db'
+import { importedRepository, LIMITS, needsArticle, ORIGIN_TITLES, platformOf, SHOWCASE_KINDS, type ShowcaseDraftChanges } from '../lib/showcase'
 import { readImage } from '../lib/read-image'
 import { Count, DraftField, DraftSection } from './draft-field'
+import { GithubSource } from './github-source'
 import './project-step.css'
 
 type Change = (changes: ShowcaseDraftChanges) => void
@@ -20,8 +21,8 @@ const AREA_COPY: Record<
 > = {
   development: {
     link: 'Link do código',
-    linkHint: 'GitHub, GitLab ou outro lugar público. Sem GitHub, a página do projeto não mostra o bloco de atividade.',
-    linkPlaceholder: 'https://github.com/voce/projeto',
+    linkHint: 'GitLab, Bitbucket ou outro lugar público. Sem GitHub, a página do projeto não mostra o bloco de atividade.',
+    linkPlaceholder: 'https://gitlab.com/voce/projeto',
     title: 'Ex.: Fila Zero',
     tools: 'Feito com',
     toolsPlaceholder: 'Laravel, PHP, Livewire',
@@ -66,8 +67,21 @@ const AREA_COPY: Record<
 }
 
 /** Step 2: where the project lives (by area), how it shows in the Showcase, and its demonstrations. */
-export function ProjectStep({ project, change }: { project: ShowcaseProject; change: Change }) {
+export function ProjectStep({
+  project,
+  account,
+  change,
+  onImport,
+}: {
+  project: ShowcaseProject
+  account: User
+  change: Change
+  onImport: (fullName: string) => Promise<void>
+}) {
   const [tools, setTools] = useState(project.tools.join(', '))
+  // Desenvolvimento starts on the GitHub card; a link from elsewhere opens the plain field.
+  const [manual, setManual] = useState(!!project.link.trim() && !importedRepository(project.link, account))
+  const github = project.area === 'development' && !manual
   const kinds = SHOWCASE_KINDS[project.area]
   const copy = AREA_COPY[project.area]
   const platform = platformOf(project.link)
@@ -112,6 +126,9 @@ export function ProjectStep({ project, change }: { project: ShowcaseProject; cha
             />
           </DraftField>
         )}
+        {github ? (
+          <GithubSource link={project.link} account={account} onImport={onImport} onManual={() => setManual(true)} />
+        ) : (
         <DraftField
           id="showcase-link"
           label={copy.link}
@@ -122,7 +139,20 @@ export function ProjectStep({ project, change }: { project: ShowcaseProject; cha
               {platform && `${platform} identificado`}
             </span>
           }
-          hint={article ? 'O artigo é lido dentro da página do projeto; o link leva a quem quiser ler na origem.' : copy.linkHint}
+          hint={
+            article ? (
+              'O artigo é lido dentro da página do projeto; o link leva a quem quiser ler na origem.'
+            ) : project.area === 'development' ? (
+              <>
+                {copy.linkHint}{' '}
+                <button type="button" className="project-step__back" onClick={() => setManual(false)}>
+                  Puxar do GitHub
+                </button>
+              </>
+            ) : (
+              copy.linkHint
+            )
+          }
         >
           <Input
             id="showcase-link"
@@ -133,6 +163,7 @@ export function ProjectStep({ project, change }: { project: ShowcaseProject; cha
             onChange={(e) => change({ link: e.target.value })}
           />
         </DraftField>
+        )}
         {project.area === 'design' && kindField}
         {project.area === 'data' && (
           <DraftField id="showcase-data-source" label="Fonte dos dados" note="opcional">

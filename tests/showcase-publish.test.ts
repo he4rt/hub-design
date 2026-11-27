@@ -188,3 +188,40 @@ test('nobody publishes someone else’s draft', async () => {
   await expect(actions.publishShowcaseProject('u3', id)).rejects.toBeInstanceOf(MockError)
   await expect(actions.publishShowcaseProject('u2', id)).rejects.toBeInstanceOf(MockError)
 })
+
+test('a Desenvolvimento draft pulls one of the member’s own repositories, without overwriting what they wrote', async () => {
+  // Ana (u2) is ana-souza on GitHub; Daniel's repositories are not hers to present.
+  expect(await actions.listShowcaseRepositories('u2')).toEqual([
+    expect.objectContaining({ fullName: 'ana-souza/caderno-de-estudos', name: 'Caderno de estudos' }),
+  ])
+  const { id } = await actions.startShowcaseDraft('u2', 'development')
+  const get = () => db.get().showcaseProjects.find((p) => p.id === id)!
+  await expect(actions.importShowcaseRepository('u2', id, 'danielhe4rt/agenda-de-lives')).rejects.toThrow(MockError)
+  await actions.updateShowcaseDraft('u2', id, { title: 'Meu caderno' })
+  await actions.importShowcaseRepository('u2', id, 'Ana-Souza/Caderno-de-Estudos')
+  const { REPOSITORIES } = await import('../src/mocks/repositories')
+  const read = REPOSITORIES['ana-souza/caderno-de-estudos']
+  expect(get()).toMatchObject({
+    link: 'https://github.com/ana-souza/caderno-de-estudos',
+    title: 'Meu caderno',
+    summary: read.description,
+    tools: [read.language],
+    about: read.files.readme,
+  })
+  // A text of the member's own stays on another import.
+  await actions.updateShowcaseDraft('u2', id, { about: '## Por que existe\nPara mim.' })
+  await actions.importShowcaseRepository('u2', id, 'ana-souza/caderno-de-estudos')
+  expect(get().about).toBe('## Por que existe\nPara mim.')
+})
+
+test('pulling a repository needs a linked GitHub account and a Desenvolvimento draft', async () => {
+  const { id } = await actions.startShowcaseDraft('u2', 'design')
+  await expect(actions.importShowcaseRepository('u2', id, 'ana-souza/caderno-de-estudos')).rejects.toThrow('Desenvolvimento')
+  await actions.startShowcaseDraft('u2', 'development')
+  db.set((state) => ({
+    ...state,
+    users: state.users.map((u) => (u.id === 'u2' ? { ...u, linkedAccounts: u.linkedAccounts.filter((a) => a.provider !== 'github') } : u)),
+  }))
+  await expect(actions.listShowcaseRepositories('u2')).rejects.toThrow('Conecte sua conta do GitHub')
+  await expect(actions.importShowcaseRepository('u2', id, 'ana-souza/caderno-de-estudos')).rejects.toThrow('Conecte sua conta do GitHub')
+})

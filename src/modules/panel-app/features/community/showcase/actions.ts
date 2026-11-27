@@ -1,6 +1,8 @@
 import { track } from '@/mocks/analytics'
 import { db, newId, type ShowcaseArea, type ShowcaseProject } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
+import { REPOSITORIES } from '@/mocks/repositories'
+import { githubHandle } from '@/mocks/squads'
 import {
   ABOUT_TEMPLATES,
   AREAS,
@@ -160,5 +162,48 @@ export function publishShowcaseProject(userId: string, draftId: string) {
     saveProject({ ...draft, slug, publishedAt: now, updatedAt: now })
     track('showcase_project_published', { area: draft.area, helpRequests: draft.helpRequests.length })
     return { slug }
+  })
+}
+
+/** The GitHub account linked to the member, or a MockError sending them to link one. */
+function linkedHandle(userId: string): string {
+  const handle = githubHandle(db.get().users.find((u) => u.id === userId))
+  if (!handle) throw new MockError('Conecte sua conta do GitHub para puxar um repositório.')
+  return handle.toLowerCase()
+}
+
+/** The public repositories of the member's linked GitHub account, to pick the one to present. */
+export function listShowcaseRepositories(userId: string) {
+  return mockAction('panel-app.showcase.repositories.index', { userId }, () => {
+    signedIn(userId)
+    const handle = linkedHandle(userId)
+    return Object.entries(REPOSITORIES)
+      .filter(([fullName]) => fullName.split('/')[0] === handle)
+      .map(([fullName, read]) => ({ fullName, name: read.name, description: read.description, language: read.language }))
+  })
+}
+
+/**
+ * Puts one of the member's repositories on a Desenvolvimento draft: its link, and the name, the
+ * description, the language and the README where the member has not written their own yet. The
+ * repository is read on the API, never trusted from the form.
+ */
+export function importShowcaseRepository(userId: string, draftId: string, fullName: string) {
+  return mockAction('panel-app.showcase.repository.store', { userId, draftId, fullName }, () => {
+    const draft = ownDraft(userId, draftId)
+    if (draft.area !== 'development') throw new MockError('Só projetos de Desenvolvimento puxam um repositório.')
+    const key = fullName.toLowerCase()
+    if (key.split('/')[0] !== linkedHandle(userId)) throw new MockError('Use um repositório da sua conta do GitHub vinculada.')
+    const read = REPOSITORIES[key]
+    if (!read) throw new MockError('Repositório não encontrado.')
+    saveProject({
+      ...draft,
+      link: `https://github.com/${key}`,
+      title: draft.title || read.name.slice(0, LIMITS.title),
+      summary: draft.summary || (read.description ?? '').slice(0, LIMITS.summary),
+      tools: draft.tools.length || !read.language ? draft.tools : [read.language],
+      about: !isAboutWritten(draft) && read.files.readme ? read.files.readme : draft.about,
+      updatedAt: new Date().toISOString(),
+    })
   })
 }

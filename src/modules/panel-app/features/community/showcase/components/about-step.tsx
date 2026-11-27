@@ -4,9 +4,9 @@ import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import type { ShowcaseArea, ShowcaseHelpRequest, ShowcaseProject } from '@/mocks/db'
+import type { ShowcaseArea, ShowcaseHelpRequest, ShowcaseProject, User } from '@/mocks/db'
 import { MarkdownText } from '@/modules/panel-app/components/markdown-text'
-import { askedQuestions, HELP_TOPICS, isGenericQuestion, LIMITS, type ShowcaseDraftChanges } from '../lib/showcase'
+import { askedQuestions, HELP_TOPICS, importedRepository, isGenericQuestion, LIMITS, type ShowcaseDraftChanges } from '../lib/showcase'
 import { DraftSection } from './draft-field'
 import './about-step.css'
 
@@ -23,7 +23,8 @@ const QUESTION_EXAMPLES: Record<ShowcaseArea, string> = {
 const EMPTY: ShowcaseHelpRequest = { question: '', context: null, topic: null }
 
 /** Step 3: "Sobre o projeto" in Markdown, then up to two help questions. */
-export function AboutStep({ project, change }: { project: ShowcaseProject; change: Change }) {
+export function AboutStep({ project, account, change }: { project: ShowcaseProject; account: User; change: Change }) {
+  const repository = importedRepository(project.link, account)
   // The first question is always on screen; the second only once added.
   const requests = project.helpRequests.length ? project.helpRequests : [EMPTY]
   const asked = askedQuestions(project).length
@@ -39,7 +40,11 @@ export function AboutStep({ project, change }: { project: ShowcaseProject; chang
         title="Sobre o projeto"
         note="Markdown"
         aside="Aparece na página do projeto, abaixo das demonstrações"
-        hint="Deixamos um roteiro em Markdown para começar. Troque as perguntas pelo seu texto e mude as seções como quiser."
+        hint={
+          repository
+            ? `O README de ${repository} entrou aqui. Suas edições não são sobrescritas pela sincronização.`
+            : 'Deixamos um roteiro em Markdown para começar. Troque as perguntas pelo seu texto e mude as seções como quiser.'
+        }
       >
         <Tabs defaultValue="write" className="about-step__editor">
           <div className="about-step__editor-bar">

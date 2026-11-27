@@ -6,15 +6,23 @@
   min-width: 0;
 }
 
+/* A long label wraps above the counter or the platform, which never squeeze it. */
 .draft-field__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
+
+  > :last-child:not(label, span:first-child) {
+    margin-left: auto;
+    white-space: nowrap;
+  }
 }
 
 .draft-field__label {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   font: var(--text-body);
