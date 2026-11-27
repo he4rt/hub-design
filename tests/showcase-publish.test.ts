@@ -52,3 +52,64 @@ test('drafts never reach the listing', async () => {
   await actions.startShowcaseDraft('u2', 'data')
   expect(showcaseCards(db.get()).map((card) => card.id)).toEqual(seedState.showcaseProjects.map((p) => p.id))
 })
+
+const lib = await import('../src/modules/panel-app/features/community/showcase/lib/showcase')
+
+async function draftIn(area: Parameters<typeof actions.startShowcaseDraft>[1]) {
+  const { id } = await actions.startShowcaseDraft('u2', area)
+  const get = () => db.get().showcaseProjects.find((p) => p.id === id)!
+  return { id, get }
+}
+
+test('the draft saves what is typed, trims tools and drops fields of other areas', async () => {
+  const { id, get } = await draftIn('data')
+  await actions.updateShowcaseDraft('u2', id, {
+    title: 'Chuvas', summary: 'Análise', link: '  https://kaggle.com/x  ', dataSource: '  INMET ', areaName: 'Eventos',
+    tools: [' Python', '', ' pandas '],
+  })
+  expect(get()).toMatchObject({ title: 'Chuvas', link: 'https://kaggle.com/x', dataSource: 'INMET', areaName: null, tools: ['Python', 'pandas'] })
+})
+
+test('the draft refuses what does not fit, and nobody else edits it', async () => {
+  const { id } = await draftIn('design')
+  const before = structuredClone(db.get())
+  for (const changes of [
+    { title: 'x'.repeat(lib.LIMITS.title + 1) },
+    { summary: 'x'.repeat(lib.LIMITS.summary + 1) },
+    { kind: 'article' }, // a Conteúdo format, not a Design kind
+    { images: ['a', 'b', 'c', 'd', 'e'].map((n) => `/${n}.png`) },
+    { images: ['javascript:alert(1)'] },
+  ]) {
+    await expect(actions.updateShowcaseDraft('u2', id, changes)).rejects.toBeInstanceOf(MockError)
+    expect(db.get()).toEqual(before)
+  }
+  db.set((state) => ({ ...state, session: { userId: 'u3' } }))
+  await expect(actions.updateShowcaseDraft('u3', id, { title: 'Meu agora' })).rejects.toBeInstanceOf(MockError)
+  // A published project is not a draft.
+  db.set((state) => ({ ...state, session: { userId: 'u9' } }))
+  await expect(actions.updateShowcaseDraft('u9', 'sp1', { title: 'Outro nome' })).rejects.toBeInstanceOf(MockError)
+})
+
+test('each area asks for its own origin; images are required only in Design, the article only for written content', async () => {
+  const base = { ...seedState.showcaseProjects[0], title: 'Nome', summary: 'Frase', link: '', kind: null, areaName: null, images: [], article: null }
+  const keys = (p: typeof base) => lib.missingRequirements(p).map((m) => m.key)
+  expect(keys({ ...base, area: 'development' })).toEqual(['origin'])
+  expect(keys({ ...base, area: 'development', link: 'github.com/x' })).toEqual(['origin'])
+  expect(keys({ ...base, area: 'development', link: 'https://github.com/x' })).toEqual([])
+  expect(keys({ ...base, area: 'design', link: 'https://figma.com/x' })).toEqual(['origin', 'demos'])
+  expect(keys({ ...base, area: 'design', link: 'https://figma.com/x', kind: 'ui', images: ['/a.png'] })).toEqual([])
+  // An article lives in the page: no link needed, but the Markdown is.
+  expect(keys({ ...base, area: 'content', kind: 'article' })).toEqual(['demos'])
+  expect(keys({ ...base, area: 'content', kind: 'article', article: { fileName: 'a.md', markdown: '# Oi' } })).toEqual([])
+  expect(keys({ ...base, area: 'content', kind: 'video' })).toEqual(['origin'])
+  expect(keys({ ...base, area: 'other' })).toEqual(['origin'])
+  expect(keys({ ...base, area: 'other', areaName: 'Eventos' })).toEqual([])
+  expect(keys({ ...base, area: 'data', link: 'https://colab.research.google.com/x', title: '' })).toEqual(['identity'])
+})
+
+test('a pasted link names its platform by the domain', () => {
+  expect(lib.platformOf('https://www.figma.com/design/abc')).toBe('Figma')
+  expect(lib.platformOf('https://youtu.be/abc')).toBe('YouTube')
+  expect(lib.platformOf('https://notfigma.com/x')).toBe('Site')
+  expect(lib.platformOf('figma.com/x')).toBeNull()
+})

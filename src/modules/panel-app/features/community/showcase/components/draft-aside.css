@@ -1,0 +1,75 @@
+/* Stays in view while the form scrolls; below the form on a narrow screen. */
+.draft-aside {
+  position: sticky;
+  top: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.draft-aside__label {
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--text-body-strong);
+}
+
+.draft-aside__checklist {
+  margin-top: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+
+  h2 {
+    margin: 0 0 var(--space-3);
+    font: var(--text-subheading);
+  }
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    gap: var(--space-3);
+    font: var(--text-body-strong);
+
+    svg {
+      flex-shrink: 0;
+      margin-top: 2px;
+      color: var(--text-muted);
+    }
+
+    span {
+      display: flex;
+      flex-direction: column;
+    }
+
+    small {
+      color: var(--text-muted);
+      font: var(--text-caption);
+    }
+  }
+
+  [data-state='done'] svg {
+    color: var(--success-text);
+  }
+
+  [data-state='missing'] {
+    svg,
+    small {
+      color: var(--warning-text);
+    }
+  }
+}
+
+@media (max-width: 1099px) {
+  .draft-aside {
+    position: static;
+  }
+}

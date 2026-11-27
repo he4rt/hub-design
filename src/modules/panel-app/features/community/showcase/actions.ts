@@ -1,7 +1,7 @@
 import { track } from '@/mocks/analytics'
 import { db, newId, type ShowcaseArea, type ShowcaseProject } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
-import { AREAS, HELP_TOPICS } from './lib/showcase'
+import { AREAS, HELP_TOPICS, LIMITS, SHOWCASE_KINDS, type ShowcaseDraftChanges } from './lib/showcase'
 
 function signedIn(userId: string) {
   if (db.get().session?.userId !== userId) throw new MockError('Entre na sua conta para apresentar um projeto.')
@@ -72,5 +72,49 @@ export function startShowcaseDraft(userId: string, area: ShowcaseArea) {
     saveProject(draft)
     track('showcase_draft_started', { area })
     return { id: draft.id }
+  })
+}
+
+const optional = (text: string | null | undefined) => text?.trim() || null
+
+/** The member's draft by id; nobody edits someone else's, and a published project is not a draft. */
+function ownDraft(userId: string, draftId: string): ShowcaseProject {
+  signedIn(userId)
+  const draft = db.get().showcaseProjects.find((p) => p.id === draftId)
+  if (!draft || draft.authorId !== userId || draft.publishedAt !== null) throw new MockError('Este rascunho não está disponível.')
+  return draft
+}
+
+/** The draft with the changes applied, or a MockError naming the field that does not fit. */
+function applyChanges(draft: ShowcaseProject, changes: ShowcaseDraftChanges): ShowcaseProject {
+  const next = { ...draft, ...changes }
+  if (next.title.length > LIMITS.title) throw new MockError(`O nome cabe em ${LIMITS.title} caracteres.`, 'title')
+  if (next.summary.length > LIMITS.summary) throw new MockError(`A frase cabe em ${LIMITS.summary} caracteres.`, 'summary')
+  const kinds = SHOWCASE_KINDS[next.area]
+  if (next.kind !== null && !(kinds && next.kind in kinds)) throw new MockError('Escolha uma das opções da área.', 'kind')
+  if (next.images.length > LIMITS.images) throw new MockError(`Envie até ${LIMITS.images} imagens.`, 'images')
+  if (next.images.some((url) => !/^(data:image\/|https:\/\/|\/)/.test(url))) throw new MockError('Envie as imagens como arquivo.', 'images')
+  if (next.images.some((url) => url.length > 3_000_000)) throw new MockError('Cada imagem cabe em 2 MB.', 'images')
+  const tools = next.tools.map((tool) => tool.trim()).filter(Boolean)
+  if (tools.length > LIMITS.tools) throw new MockError(`Liste até ${LIMITS.tools} itens.`, 'tools')
+  if (next.article && next.article.fileName !== null && !next.article.fileName.toLowerCase().endsWith('.md')) {
+    throw new MockError('Envie um arquivo .md.', 'article')
+  }
+  return {
+    ...next,
+    link: next.link.trim(),
+    // Fields of another area never stay on the draft.
+    dataSource: next.area === 'data' ? optional(next.dataSource) : null,
+    areaName: next.area === 'other' ? optional(next.areaName) : null,
+    article: next.area === 'content' ? next.article : null,
+    tools,
+  }
+}
+
+/** Saves what the member typed on the draft, without asking for what is required: publishing does that. */
+export function updateShowcaseDraft(userId: string, draftId: string, changes: ShowcaseDraftChanges) {
+  return mockAction('panel-app.showcase.update', { userId, draftId, changes }, () => {
+    const draft = ownDraft(userId, draftId)
+    saveProject({ ...applyChanges(draft, changes), updatedAt: new Date().toISOString() })
   })
 }

@@ -6,6 +6,7 @@ import { db, useDb } from '@/mocks/db'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
 import { startShowcaseDraft } from '../actions'
 import { AreaStep } from '../components/area-step'
+import { DraftEditor, type SaveStatus } from '../components/draft-editor'
 import { ShowcaseStepper, type Step } from '../components/showcase-stepper'
 import './create.css'
 
@@ -22,6 +23,7 @@ export default function ShowcaseCreate() {
   // Nothing past the area before there is a draft; a draft reopens on the project.
   const step: Step = !draft ? 1 : requested >= 1 && requested <= 4 ? (requested as Step) : 2
   const [visited, setVisited] = useState<Step>(1)
+  const [save, setSave] = useState<SaveStatus>({ state: 'saved' })
   const furthest = (draft ? Math.max(visited, step) : 1) as Step
 
   function goTo(next: Step) {
@@ -48,7 +50,13 @@ export default function ShowcaseCreate() {
           <span aria-hidden>/</span>
           <span aria-current="page">Apresentar um projeto</span>
           <span className="showcase-create__divider" aria-hidden />
-          <span className="showcase-create__saved">rascunho salvo automaticamente</span>
+          <span className="showcase-create__saved" role="status" data-state={save.state}>
+            {save.state === 'saving'
+              ? 'salvando o rascunho…'
+              : save.state === 'error'
+                ? `rascunho não salvo: ${save.message}`
+                : 'rascunho salvo automaticamente'}
+          </span>
         </nav>
         <Button variant="secondary" size="sm" asChild>
           <Link to="/app/showcase">Cancelar</Link>
@@ -57,10 +65,10 @@ export default function ShowcaseCreate() {
 
       <div className="showcase-create__body">
         <ShowcaseStepper step={step} furthest={furthest} onSelect={goTo} />
-        {step === 1 ? (
+        {step === 1 || !draft || !account ? (
           <AreaStep key={draft?.area ?? 'none'} userId={userId} area={draft?.area ?? null} onDone={() => goTo(2)} />
         ) : (
-          <p className="showcase-create__soon">Esta etapa vem no próximo passo.</p>
+          <DraftEditor key={draft.id} draft={draft} account={account} step={step} onStep={goTo} onSaveStatus={setSave} />
         )}
       </div>
     </div>

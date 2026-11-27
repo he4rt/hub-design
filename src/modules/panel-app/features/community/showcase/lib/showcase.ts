@@ -32,6 +32,45 @@ export const HELP_TOPICS: Record<ShowcaseArea, string[]> = {
   other: ['Clareza da proposta', 'Formato', 'Público', 'Organização', 'Próximos passos'],
 }
 
+/** The script "Sobre o projeto" starts with: one heading per part, with a question in place of the text. */
+const script = (parts: [string, string][]) => parts.map(([title, question]) => `## ${title}\n\n_${question}_\n`).join('\n')
+export const ABOUT_TEMPLATES: Record<ShowcaseArea, string> = {
+  development: script([
+    ['Por que existe', 'Que problema ele resolve, e para quem?'],
+    ['Funcionalidades', 'O que já dá para fazer com ele?'],
+    ['Como rodar', 'Quais comandos alguém precisa para rodar na própria máquina?'],
+  ]),
+  design: script([
+    ['Contexto', 'Para quem é e em que situação a pessoa usa?'],
+    ['O problema', 'O que não funcionava antes?'],
+    ['O que mudei', 'Quais decisões você tomou, e por quê?'],
+    ['Onde quero chegar', 'O que ainda falta?'],
+  ]),
+  content: script([
+    ['Por que escrevi', 'O que te levou a criar este conteúdo?'],
+    ['Para quem é', 'Quem aproveita mais, e o que precisa saber antes?'],
+    ['O que cobre', 'Quais assuntos ficam de fora?'],
+    ['Onde quero chegar', 'Vem uma continuação?'],
+  ]),
+  data: script([
+    ['Contexto', 'Que pergunta a análise responde?'],
+    ['Os dados', 'De onde vieram e como você os tratou?'],
+    ['Como analisei', 'Quais métodos e ferramentas usou?'],
+    ['Onde quero chegar', 'O que ainda quer descobrir?'],
+  ]),
+  other: script([
+    ['Contexto', 'Como o projeto começou, e para quem é?'],
+    ['Como funciona', 'O que acontece na prática?'],
+    ['Onde quero chegar', 'Qual é o próximo passo?'],
+  ]),
+}
+
+/** "Sobre o projeto" counts once the author wrote something beyond the area's script. */
+export function isAboutWritten(p: Pick<ShowcaseProject, 'area' | 'about'>): boolean {
+  const about = p.about.trim()
+  return !!about && !Object.values(ABOUT_TEMPLATES).some((template) => template.trim() === about)
+}
+
 export const LIMITS = { title: 50, summary: 140, question: 120, context: 280, images: 4, helpRequests: 2, tools: 10 }
 
 /** What the publication form edits; the rest of the project is set by the actions. */
@@ -118,6 +157,9 @@ export function missingRequirements(p: ShowcaseProject): { key: Requirement; mes
   else if (p.area === 'design' && p.images.length === 0) missing.push({ key: 'demos', message: 'Falta pelo menos uma imagem' })
   return missing
 }
+
+/** The questions the card shows: the ones with text. */
+export const askedQuestions = (p: Pick<ShowcaseProject, 'helpRequests'>) => p.helpRequests.filter((r) => r.question.trim())
 
 /** Lowercase words joined by hyphens, without accents: "Fila Zero" is fila-zero. */
 export function slugify(title: string): string {
