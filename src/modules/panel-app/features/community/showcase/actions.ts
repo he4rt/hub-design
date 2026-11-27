@@ -1,7 +1,17 @@
 import { track } from '@/mocks/analytics'
 import { db, newId, type ShowcaseArea, type ShowcaseProject } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
-import { ABOUT_TEMPLATES, AREAS, HELP_TOPICS, isAboutWritten, LIMITS, SHOWCASE_KINDS, type ShowcaseDraftChanges } from './lib/showcase'
+import {
+  ABOUT_TEMPLATES,
+  AREAS,
+  HELP_TOPICS,
+  isAboutWritten,
+  LIMITS,
+  missingRequirements,
+  SHOWCASE_KINDS,
+  slugify,
+  type ShowcaseDraftChanges,
+} from './lib/showcase'
 
 function signedIn(userId: string) {
   if (db.get().session?.userId !== userId) throw new MockError('Entre na sua conta para apresentar um projeto.')
@@ -133,5 +143,22 @@ export function updateShowcaseDraft(userId: string, draftId: string, changes: Sh
   return mockAction('panel-app.showcase.update', { userId, draftId, changes }, () => {
     const draft = ownDraft(userId, draftId)
     saveProject({ ...applyChanges(draft, changes), updatedAt: new Date().toISOString() })
+  })
+}
+
+/** Publishes the member's draft once every required item is there; it gets its slug and enters the gallery. */
+export function publishShowcaseProject(userId: string, draftId: string) {
+  return mockAction('panel-app.showcase.publication.store', { userId, draftId }, () => {
+    const draft = ownDraft(userId, draftId)
+    const [missing] = missingRequirements(draft)
+    if (missing) throw new MockError(missing.message, missing.key)
+    const taken = new Set(db.get().showcaseProjects.map((p) => p.slug))
+    const base = slugify(draft.title)
+    let slug = base
+    for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`
+    const now = new Date().toISOString()
+    saveProject({ ...draft, slug, publishedAt: now, updatedAt: now })
+    track('showcase_project_published', { area: draft.area, helpRequests: draft.helpRequests.length })
+    return { slug }
   })
 }

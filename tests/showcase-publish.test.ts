@@ -156,3 +156,31 @@ test('a generic question warns: vague words or fewer than four words, never a sp
     expect(lib.isGenericQuestion(specific)).toBe(false)
   }
 })
+
+test('publishing asks for every required item, then gives the project a unique slug and puts it in the gallery', async () => {
+  const { id, get } = await draftIn('design')
+  const before = structuredClone(db.get())
+  await expect(actions.publishShowcaseProject('u2', id)).rejects.toBeInstanceOf(MockError)
+  expect(db.get()).toEqual(before)
+  // Same title as a seed project: the slug must not collide.
+  await actions.updateShowcaseDraft('u2', id, { title: 'Biblioteca de Bolso', summary: 'Outro redesign.', link: 'https://figma.com/x', kind: 'ui' })
+  await expect(actions.publishShowcaseProject('u2', id)).rejects.toThrow('Falta pelo menos uma imagem')
+  await actions.updateShowcaseDraft('u2', id, { images: ['/a.png'] })
+  const { slug } = await actions.publishShowcaseProject('u2', id)
+  expect(slug).toBe('biblioteca-de-bolso-2')
+  expect(get()).toMatchObject({ slug, publishedAt: expect.any(String) })
+  expect(showcaseCards(db.get()).map((c) => c.id)).toContain(id)
+  expect(db.get().events[0]).toMatchObject({ event: 'showcase_project_published', props: { area: 'design', helpRequests: 0 } })
+  // Published, it is no longer a draft: a new area starts a new one.
+  await expect(actions.publishShowcaseProject('u2', id)).rejects.toBeInstanceOf(MockError)
+  const next = await actions.startShowcaseDraft('u2', 'data')
+  expect(next.id).not.toBe(id)
+})
+
+test('nobody publishes someone else’s draft', async () => {
+  const { id } = await draftIn('other')
+  await actions.updateShowcaseDraft('u2', id, { title: 'Meetup', summary: 'Encontro mensal.', areaName: 'Eventos' })
+  db.set((state) => ({ ...state, session: { userId: 'u3' } }))
+  await expect(actions.publishShowcaseProject('u3', id)).rejects.toBeInstanceOf(MockError)
+  await expect(actions.publishShowcaseProject('u2', id)).rejects.toBeInstanceOf(MockError)
+})

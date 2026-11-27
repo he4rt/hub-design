@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router'
+import { FormMessage } from '@/components/form-message'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { useActionRunner } from '@/hooks/use-action-runner'
 import { errorMessage } from '@/mocks/mock-action'
 import type { ShowcaseProject, User } from '@/mocks/db'
-import { updateShowcaseDraft } from '../actions'
-import { AREA_LABELS, type ShowcaseDraftChanges } from '../lib/showcase'
+import { publishShowcaseProject, updateShowcaseDraft } from '../actions'
+import { AREA_LABELS, missingRequirements, type ShowcaseDraftChanges } from '../lib/showcase'
 import { AboutStep } from './about-step'
 import { DraftAside } from './draft-aside'
 import { ProjectStep } from './project-step'
+import { ReviewStep } from './review-step'
 import type { Step } from './showcase-stepper'
 import './draft-editor.css'
 
@@ -47,6 +51,8 @@ export function DraftEditor({
   onSaveStatus: (status: SaveStatus) => void
 }) {
   const [form, setForm] = useState(() => formOf(draft))
+  const navigate = useNavigate()
+  const publication = useActionRunner()
   const queued = useRef<ShowcaseDraftChanges>({})
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
@@ -97,7 +103,7 @@ export function DraftEditor({
   const steps: Record<2 | 3 | 4, ReactNode> = {
     2: <ProjectStep project={project} change={change} />,
     3: <AboutStep project={project} change={change} />,
-    4: null,
+    4: <ReviewStep project={project} onEdit={go} />,
   }
 
   return (
@@ -118,8 +124,25 @@ export function DraftEditor({
           <Button variant="secondary" onClick={() => go((step - 1) as Step)}>
             Voltar
           </Button>
-          {step < 4 && <Button onClick={() => go((step + 1) as Step)}>Continuar</Button>}
+          {step < 4 ? (
+            <Button onClick={() => go((step + 1) as Step)}>Continuar</Button>
+          ) : (
+            <Button
+              disabled={missingRequirements(project).length > 0}
+              loading={publication.pending}
+              onClick={() =>
+                publication.run(async () => {
+                  await flush()
+                  const { slug } = await publishShowcaseProject(account.id, draft.id)
+                  navigate(`/app/showcase/${slug}`, { replace: true })
+                })
+              }
+            >
+              Publicar no Showcase
+            </Button>
+          )}
         </footer>
+        {step === 4 && <FormMessage tone="error">{publication.error}</FormMessage>}
       </section>
       <DraftAside project={project} account={account} />
     </div>

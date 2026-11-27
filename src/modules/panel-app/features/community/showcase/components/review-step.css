@@ -1,0 +1,100 @@
+.review-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+/* The top of the project page: its first image, the area, the name and the sentence. */
+.review-step__hero {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+
+  img,
+  .review-step__no-image {
+    display: block;
+    width: 100%;
+    height: 220px;
+    object-fit: cover;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+  }
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-5);
+  }
+
+  h2 {
+    margin: 0;
+    font: var(--text-title);
+
+    &[data-empty] {
+      color: var(--text-muted);
+    }
+  }
+
+  p {
+    margin: 0;
+    color: var(--text-muted);
+  }
+}
+
+.review-step__rows {
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.review-step__row {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
+
+  & + & {
+    border-top: 1px solid var(--border);
+  }
+
+  dt {
+    font: var(--text-body-strong);
+  }
+
+  dd {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &[data-missing] dd {
+    color: var(--warning-text);
+  }
+
+  .ui-button {
+    color: var(--brand-text);
+  }
+}
+
+.review-step__empty {
+  color: var(--text-muted);
+}
+
+@media (max-width: 767px) {
+  .review-step__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    dd {
+      grid-row: 2;
+      white-space: normal;
+    }
+  }
+}
