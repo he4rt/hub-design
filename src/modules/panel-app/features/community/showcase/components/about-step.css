@@ -35,8 +35,12 @@
   }
 }
 
+/* Grows with the text, so the editor never scrolls inside the page. */
 .about-step__source.ui-textarea {
   display: block;
+  min-height: 240px;
+  field-sizing: content;
+  resize: none;
   border: none;
   border-radius: 0;
   font: var(--text-mono);

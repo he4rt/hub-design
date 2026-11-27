@@ -118,6 +118,10 @@ test('the draft starts with the area script, which follows the area until the au
   const { id, get } = await draftIn('design')
   expect(get().about).toBe(lib.ABOUT_TEMPLATES.design)
   expect(lib.isAboutWritten(get())).toBe(false)
+  // A draft saved with the script's earlier spacing (a blank line under each heading) is still the script.
+  const spaced = lib.ABOUT_TEMPLATES.design.replace(/^(## .*)\n/gm, '$1\n\n')
+  expect(spaced).not.toBe(lib.ABOUT_TEMPLATES.design)
+  expect(lib.isAboutWritten({ area: 'design', about: spaced })).toBe(false)
   await actions.startShowcaseDraft('u2', 'data')
   expect(get().about).toBe(lib.ABOUT_TEMPLATES.data)
   await actions.updateShowcaseDraft('u2', id, { about: '## Contexto\n\nMinha análise.' })

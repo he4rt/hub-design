@@ -41,8 +41,11 @@ export const HELP_TOPICS: Record<ShowcaseArea, string[]> = {
   other: ['Clareza da proposta', 'Formato', 'Público', 'Organização', 'Próximos passos'],
 }
 
-/** The script "Sobre o projeto" starts with: one heading per part, with a question in place of the text. */
-const script = (parts: [string, string][]) => parts.map(([title, question]) => `## ${title}\n\n_${question}_\n`).join('\n')
+/**
+ * The script "Sobre o projeto" starts with: one heading per part with its question right under it, so
+ * the whole script fits the editor without scrolling.
+ */
+const script = (parts: [string, string][]) => parts.map(([title, question]) => `## ${title}\n_${question}_\n`).join('\n')
 export const ABOUT_TEMPLATES: Record<ShowcaseArea, string> = {
   development: script([
     ['Por que existe', 'Que problema ele resolve, e para quem?'],
@@ -76,8 +79,10 @@ export const ABOUT_TEMPLATES: Record<ShowcaseArea, string> = {
 
 /** "Sobre o projeto" counts once the author wrote something beyond the area's script. */
 export function isAboutWritten(p: Pick<ShowcaseProject, 'area' | 'about'>): boolean {
-  const about = p.about.trim()
-  return !!about && !Object.values(ABOUT_TEMPLATES).some((template) => template.trim() === about)
+  // Blank lines do not count, so a draft started with an earlier spacing of the script is still unwritten.
+  const squeeze = (text: string) => text.replace(/\n\s*\n/g, '\n').trim()
+  const about = squeeze(p.about)
+  return !!about && !Object.values(ABOUT_TEMPLATES).some((template) => squeeze(template) === about)
 }
 
 export const LIMITS = { title: 50, summary: 140, question: 120, context: 280, images: 4, helpRequests: 2, tools: 10 }
