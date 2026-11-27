@@ -1,62 +1,86 @@
 import { useRef, useState } from 'react'
-import { FileText, ImagePlus, X } from 'lucide-react'
-import { Field } from '@/components/field'
+import { ClipboardPaste, FileText, Plus, Upload, X } from 'lucide-react'
 import { FormMessage } from '@/components/form-message'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { ShowcaseArea, ShowcaseProject } from '@/mocks/db'
-import { LIMITS, needsArticle, platformOf, SHOWCASE_KINDS, type ShowcaseDraftChanges } from '../lib/showcase'
+import { LIMITS, needsArticle, ORIGIN_TITLES, platformOf, SHOWCASE_KINDS, type ShowcaseDraftChanges } from '../lib/showcase'
 import { readImage } from '../lib/read-image'
+import { Count, DraftField, DraftSection } from './draft-field'
 import './project-step.css'
 
 type Change = (changes: ShowcaseDraftChanges) => void
 
-const LINK_COPY: Record<ShowcaseArea, { label: string; hint: string; placeholder: string }> = {
+/** What each area calls the place the project lives, and the examples in its fields. */
+const AREA_COPY: Record<
+  ShowcaseArea,
+  { link: string; linkHint: string; linkPlaceholder: string; title: string; tools: string; toolsPlaceholder: string; demos: string }
+> = {
   development: {
-    label: 'Link do código',
-    hint: 'Sem GitHub, a página do projeto não mostra o bloco de atividade.',
-    placeholder: 'https://github.com/voce/projeto',
+    link: 'Link do código',
+    linkHint: 'GitHub, GitLab ou outro lugar público. Sem GitHub, a página do projeto não mostra o bloco de atividade.',
+    linkPlaceholder: 'https://github.com/voce/projeto',
+    title: 'Ex.: Fila Zero',
+    tools: 'Feito com',
+    toolsPlaceholder: 'Laravel, PHP, Livewire',
+    demos: 'Capturas do projeto rodando.',
   },
-  design: { label: 'Link do projeto', hint: 'Figma, Behance, Dribbble ou site, com acesso aberto.', placeholder: 'https://www.figma.com/…' },
-  content: { label: 'Link do conteúdo', hint: 'Onde o conteúdo está publicado.', placeholder: 'https://…' },
-  data: { label: 'Link do notebook ou dashboard', hint: 'Com acesso aberto para quem for ler.', placeholder: 'https://…' },
-  other: { label: 'Link principal', hint: 'Site, página do evento ou documento.', placeholder: 'https://…' },
-}
-
-/** Typed characters over the limit, in tabular numbers. */
-function Count({ value, max }: { value: string; max: number }) {
-  return (
-    <span className="project-step__count" data-near={value.length >= max - 10 || undefined}>
-      {value.length}/{max}
-    </span>
-  )
+  design: {
+    link: 'Link do projeto',
+    linkHint: 'Figma, Behance, Dribbble ou site, com acesso aberto para visualização.',
+    linkPlaceholder: 'https://www.figma.com/…',
+    title: 'Ex.: Biblioteca de Bolso',
+    tools: 'Ferramentas',
+    toolsPlaceholder: 'Figma, Illustrator',
+    demos: 'Telas, peças ou protótipos.',
+  },
+  content: {
+    link: 'Link do conteúdo',
+    linkHint: 'Blog, YouTube, Spotify ou outra plataforma. Em séries, use o link da página principal.',
+    linkPlaceholder: 'https://…',
+    title: 'Ex.: Filas no Laravel sem mistério',
+    tools: 'Assuntos',
+    toolsPlaceholder: 'Laravel, filas, carreira',
+    demos: 'Capas, trechos ou miniaturas.',
+  },
+  data: {
+    link: 'Link do notebook ou dashboard',
+    linkHint: 'Colab, Kaggle, Looker Studio ou Power BI público.',
+    linkPlaceholder: 'https://colab.research.google.com/…',
+    title: 'Ex.: Chuvas em SP com dados abertos',
+    tools: 'Ferramentas',
+    toolsPlaceholder: 'Python, Pandas, SQL',
+    demos: 'Gráficos, painéis ou trechos da análise.',
+  },
+  other: {
+    link: 'Link principal',
+    linkHint: 'Site, documento público ou página do evento.',
+    linkPlaceholder: 'https://…',
+    title: 'Ex.: Roteiro de mentoria para iniciantes',
+    tools: 'Ferramentas ou temas',
+    toolsPlaceholder: 'Notion, mentoria, eventos',
+    demos: 'Fotos, peças ou registros do projeto.',
+  },
 }
 
 /** Step 2: where the project lives (by area), how it shows in the Showcase, and its demonstrations. */
 export function ProjectStep({ project, change }: { project: ShowcaseProject; change: Change }) {
   const [tools, setTools] = useState(project.tools.join(', '))
   const kinds = SHOWCASE_KINDS[project.area]
-  const kindLabel = project.area === 'design' ? 'Tipo de trabalho' : 'Formato'
-  const link = LINK_COPY[project.area]
+  const copy = AREA_COPY[project.area]
   const platform = platformOf(project.link)
   const article = needsArticle(project)
   const linkRequired = project.area !== 'other' && !article
 
   const kindField = kinds && (
-    <div className="project-step__field" role="group" aria-labelledby="showcase-kind">
-      <span id="showcase-kind" className="project-step__label">
-        {kindLabel}
-        <Badge variant="warning" className="field__required">
-          obrigatório
-        </Badge>
-      </span>
+    <DraftField id="showcase-kind" label={project.area === 'design' ? 'Tipo de trabalho' : 'Formato'} note="obrigatório" group>
       <ToggleGroup
         type="single"
         variant="chips"
-        aria-labelledby="showcase-kind"
+        aria-labelledby="showcase-kind-label"
+        className="project-step__chips"
         value={project.kind ?? ''}
         onValueChange={(value) => change({ kind: value || null })}
       >
@@ -66,127 +90,120 @@ export function ProjectStep({ project, change }: { project: ShowcaseProject; cha
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-    </div>
+    </DraftField>
   )
 
   return (
     <div className="project-step">
-      <section className="project-step__section" aria-labelledby="showcase-origin">
-        <h2 id="showcase-origin">Origem do projeto</h2>
+      <DraftSection id="showcase-origin" title={ORIGIN_TITLES[project.area]}>
         {project.area === 'content' && kindField}
         {project.area === 'other' && (
-          <Field id="showcase-area-name" label="Qual é a área?" required>
+          <DraftField
+            id="showcase-area-name"
+            label="Qual é a área?"
+            note="obrigatório"
+            hint="Ajuda a comunidade a entender o que anda sendo feito."
+          >
             <Input
               id="showcase-area-name"
               value={project.areaName ?? ''}
-              placeholder="Eventos, produto, educação…"
+              placeholder="Ex.: educação, eventos, produto"
               onChange={(e) => change({ areaName: e.target.value })}
             />
-          </Field>
+          </DraftField>
         )}
-        <Field
+        <DraftField
           id="showcase-link"
-          label={link.label}
-          required={linkRequired}
-          hint={article ? 'Opcional: o artigo é lido dentro da página do projeto.' : link.hint}
-        >
-          <div className="project-step__link">
-            <Input
-              id="showcase-link"
-              type="url"
-              inputMode="url"
-              value={project.link}
-              placeholder={link.placeholder}
-              onChange={(e) => change({ link: e.target.value })}
-            />
-            {/* Always in the layout, so the field does not move when a link is recognized. */}
+          label={copy.link}
+          note={linkRequired ? 'obrigatório' : 'opcional'}
+          count={
+            // Beside the label, so recognizing a link moves nothing.
             <span className="project-step__platform" aria-live="polite">
               {platform && `${platform} identificado`}
             </span>
-          </div>
-        </Field>
+          }
+          hint={article ? 'O artigo é lido dentro da página do projeto; o link leva a quem quiser ler na origem.' : copy.linkHint}
+        >
+          <Input
+            id="showcase-link"
+            type="url"
+            inputMode="url"
+            value={project.link}
+            placeholder={copy.linkPlaceholder}
+            onChange={(e) => change({ link: e.target.value })}
+          />
+        </DraftField>
         {project.area === 'design' && kindField}
         {project.area === 'data' && (
-          <Field id="showcase-data-source" label="Fonte dos dados" hint="Opcional. De onde os dados vieram.">
+          <DraftField id="showcase-data-source" label="Fonte dos dados" note="opcional">
             <Input
               id="showcase-data-source"
               value={project.dataSource ?? ''}
-              placeholder="IBGE, INMET, API própria…"
+              placeholder="Ex.: dados abertos da prefeitura"
               onChange={(e) => change({ dataSource: e.target.value })}
             />
-          </Field>
+          </DraftField>
         )}
-      </section>
+      </DraftSection>
 
-      <section className="project-step__section" aria-labelledby="showcase-identity">
-        <h2 id="showcase-identity">Como o projeto aparece</h2>
-        <Field id="showcase-title" label={<>Nome <Count value={project.title} max={LIMITS.title} /></>} required>
+      <DraftSection id="showcase-identity" title="Como o projeto aparece">
+        <DraftField id="showcase-title" label="Nome" note="obrigatório" count={<Count value={project.title} max={LIMITS.title} />}>
           <Input
             id="showcase-title"
             value={project.title}
             maxLength={LIMITS.title}
+            placeholder={copy.title}
             onChange={(e) => change({ title: e.target.value })}
           />
-        </Field>
-        <Field
+        </DraftField>
+        <DraftField
           id="showcase-summary"
-          label={<>Em uma frase, o que é <Count value={project.summary} max={LIMITS.summary} /></>}
-          hint="É a descrição do card."
-          required
+          label="Em uma frase, o que é"
+          note="obrigatório"
+          count={<Count value={project.summary} max={LIMITS.summary} />}
         >
           <Textarea
             id="showcase-summary"
             rows={2}
             value={project.summary}
             maxLength={LIMITS.summary}
+            placeholder="Ex.: Agenda para clínicas pequenas, feita para acabar com a fila na porta."
             onChange={(e) => change({ summary: e.target.value })}
           />
-        </Field>
-        <Field
-          id="showcase-tools"
-          label={project.area === 'content' ? 'Assuntos' : 'Ferramentas'}
-          hint="Separe por vírgula."
-        >
+        </DraftField>
+        <DraftField id="showcase-tools" label={copy.tools} note="separe por vírgula">
           <Input
             id="showcase-tools"
             value={tools}
-            placeholder={project.area === 'content' ? 'Laravel, filas, carreira' : 'Figma, React, Python'}
+            placeholder={copy.toolsPlaceholder}
             onChange={(e) => {
               setTools(e.target.value)
               change({ tools: e.target.value.split(',') })
             }}
           />
-        </Field>
-      </section>
+        </DraftField>
+      </DraftSection>
 
       {article ? <ArticleField project={project} change={change} /> : <Demonstrations project={project} change={change} />}
     </div>
   )
 }
 
-/** Up to 4 images; the first opens the page's carousel and is the card's cover. */
+/** Up to 4 images in four slots; the first opens the page's carousel and is the card's cover. */
 function Demonstrations({ project, change }: { project: ShowcaseProject; change: Change }) {
   const input = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
   const required = project.area === 'design'
+  const free = LIMITS.images - project.images.length
 
   return (
-    <section className="project-step__section" aria-labelledby="showcase-demos">
-      <h2 id="showcase-demos">
-        Demonstrações
-        {required ? (
-          <Badge variant="warning" className="field__required">
-            obrigatório
-          </Badge>
-        ) : (
-          <Badge variant="neutral" className="field__required">
-            recomendado
-          </Badge>
-        )}
-      </h2>
-      <p className="project-step__hint">
-        Até {LIMITS.images} imagens. A primeira é a capa do card e abre o carrossel da página.
-      </p>
+    <DraftSection
+      id="showcase-demos"
+      title="Demonstrações"
+      note={required ? 'obrigatório' : 'recomendado'}
+      aside={`${project.images.length} de ${LIMITS.images}`}
+      hint={`${AREA_COPY[project.area].demos} A primeira é a capa do card e abre o carrossel.`}
+    >
       <ul className="project-step__images">
         {project.images.map((url, index) => (
           // An image appears once in the list, so its address is its key.
@@ -204,14 +221,21 @@ function Demonstrations({ project, change }: { project: ShowcaseProject; change:
             </button>
           </li>
         ))}
-        {project.images.length < LIMITS.images && (
-          <li>
-            <button type="button" className="project-step__add" onClick={() => input.current?.click()}>
-              <ImagePlus size={20} aria-hidden />
-              Adicionar imagem
+        {Array.from({ length: free }, (_, slot) => (
+          // Empty slots have no identity of their own; they only fill the row up to four.
+          <li key={`slot-${slot}`}>
+            <button
+              type="button"
+              className="project-step__add"
+              aria-label={slot === 0 ? 'Adicionar imagem' : undefined}
+              tabIndex={slot === 0 ? undefined : -1}
+              onClick={() => input.current?.click()}
+            >
+              <Plus size={18} aria-hidden />
+              Adicionar
             </button>
           </li>
-        )}
+        ))}
       </ul>
       <input
         ref={input}
@@ -221,7 +245,7 @@ function Demonstrations({ project, change }: { project: ShowcaseProject; change:
         hidden
         aria-label="Imagens do projeto"
         onChange={async (e) => {
-          const files = [...(e.target.files ?? [])].slice(0, LIMITS.images - project.images.length)
+          const files = [...(e.target.files ?? [])].slice(0, free)
           e.target.value = ''
           try {
             const read = await Promise.all(files.map(readImage))
@@ -233,47 +257,64 @@ function Demonstrations({ project, change }: { project: ShowcaseProject; change:
         }}
       />
       <FormMessage tone="error">{error}</FormMessage>
-    </section>
+    </DraftSection>
   )
 }
 
 /** Conteúdo as an article or newsletter: the text in Markdown, from a .md file or pasted. */
 function ArticleField({ project, change }: { project: ShowcaseProject; change: Change }) {
   const input = useRef<HTMLInputElement>(null)
-  const [mode, setMode] = useState(project.article && project.article.fileName === null ? 'paste' : 'file')
   const article = project.article
+  const [mode, setMode] = useState<'file' | 'paste' | null>(article ? (article.fileName === null ? 'paste' : 'file') : null)
+
+  async function load(file: File | undefined) {
+    if (!file) return
+    setMode('file')
+    change({ article: { fileName: file.name, markdown: await file.text() } })
+  }
 
   return (
-    <section className="project-step__section" aria-labelledby="showcase-article">
-      <h2 id="showcase-article">
-        O artigo em Markdown
-        <Badge variant="warning" className="field__required">
-          obrigatório
-        </Badge>
-      </h2>
-      <p className="project-step__hint">O artigo é lido dentro da página do projeto, não em um link externo.</p>
-      <ToggleGroup type="single" aria-label="Como enviar o artigo" value={mode} onValueChange={(value) => value && setMode(value)}>
-        <ToggleGroupItem value="file">Enviar arquivo .md</ToggleGroupItem>
-        <ToggleGroupItem value="paste">Colar o texto</ToggleGroupItem>
-      </ToggleGroup>
-      {mode === 'file' ? (
-        article?.fileName ? (
-          <div className="project-step__file">
-            <FileText size={18} aria-hidden />
-            <span title={article.fileName}>{article.fileName}</span>
-            <Button variant="secondary" size="sm" onClick={() => input.current?.click()}>
-              Trocar
-            </Button>
-          </div>
-        ) : (
-          <Button variant="secondary" onClick={() => input.current?.click()}>
-            <FileText size={16} aria-hidden />
-            Escolher arquivo .md
+    <DraftSection
+      id="showcase-article"
+      title="O artigo em Markdown"
+      note="obrigatório"
+      hint="Em vez de imagens, quem chegar lê o texto inteiro na página do projeto. Envie o arquivo .md ou cole o texto."
+    >
+      <div className="project-step__choices" role="group" aria-label="Como enviar o artigo">
+        <button
+          type="button"
+          className="project-step__choice"
+          aria-pressed={mode === 'file'}
+          onClick={() => input.current?.click()}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault()
+            void load(e.dataTransfer.files[0])
+          }}
+        >
+          <Upload size={18} aria-hidden />
+          <strong>Enviar arquivo .md</strong>
+          <span>Arraste o arquivo ou clique para escolher</span>
+        </button>
+        <button type="button" className="project-step__choice" aria-pressed={mode === 'paste'} onClick={() => setMode('paste')}>
+          <ClipboardPaste size={18} aria-hidden />
+          <strong>Colar o texto</strong>
+          <span>Direto em Markdown</span>
+        </button>
+      </div>
+      {mode === 'file' && article?.fileName && (
+        <div className="project-step__file">
+          <FileText size={18} aria-hidden />
+          <span title={article.fileName}>{article.fileName}</span>
+          <Button variant="secondary" size="sm" onClick={() => input.current?.click()}>
+            Trocar
           </Button>
-        )
-      ) : (
+        </div>
+      )}
+      {mode === 'paste' && (
         <Textarea
           aria-label="Texto do artigo em Markdown"
+          className="project-step__markdown"
           rows={10}
           value={article?.markdown ?? ''}
           placeholder={'# Título do artigo\n\nComece pelo que a pessoa vai aprender.'}
@@ -286,12 +327,12 @@ function ArticleField({ project, change }: { project: ShowcaseProject; change: C
         accept=".md,text/markdown"
         hidden
         aria-label="Arquivo .md do artigo"
-        onChange={async (e) => {
+        onChange={(e) => {
           const file = e.target.files?.[0]
           e.target.value = ''
-          if (file) change({ article: { fileName: file.name, markdown: await file.text() } })
+          void load(file)
         }}
       />
-    </section>
+    </DraftSection>
   )
 }

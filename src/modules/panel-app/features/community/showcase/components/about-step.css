@@ -1,49 +1,103 @@
 .about-step {
   display: flex;
   flex-direction: column;
-  gap: var(--space-8);
+  gap: var(--space-6);
 }
 
-.about-step__section {
+/* The editor is one framed box: the tabs and the syntax hint on top, the text below. */
+.about-step__editor {
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.about-step__editor-bar {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-
-  h2 {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    margin: 0;
-    font: var(--text-subheading);
-  }
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--border);
 }
 
-.about-step__hint {
+.about-step__syntax {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
   margin: 0;
+  padding-right: var(--space-2);
   color: var(--text-muted);
-  font: var(--text-caption);
 
   code {
-    font: var(--text-mono);
+    font: var(--text-kbd);
   }
 }
 
-.about-step__editor {
-  margin-top: var(--space-3);
+.about-step__source.ui-textarea {
+  display: block;
+  border: none;
+  border-radius: 0;
   font: var(--text-mono);
-  line-height: 1.6;
+  line-height: 1.7;
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--focus);
+  }
 }
 
 .about-step__preview {
-  min-height: 200px;
-  margin-top: var(--space-3);
+  min-height: 300px;
   padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
 
   > p {
     color: var(--text-muted);
+  }
+}
+
+/* The help request: the purple block of the step, because it is what the card will show. */
+.about-step__help {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid color-mix(in srgb, var(--brand), transparent 55%);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--surface), var(--brand-tint) 55%);
+
+  > header {
+    padding-bottom: var(--space-4);
+    border-bottom: 1px solid var(--border);
+
+    h2 {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+      margin: 0;
+      font: var(--text-subheading);
+
+      svg {
+        color: var(--brand-text);
+      }
+
+      .draft-field__note {
+        font-size: var(--size-caption);
+      }
+    }
+
+    .about-step__help-note {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    p {
+      margin: var(--space-1) 0 0;
+      color: var(--text-muted);
+      font: var(--text-caption);
+    }
   }
 }
 
@@ -51,21 +105,24 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+
+  & + & {
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+  }
 }
 
 .about-step__question-head {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: var(--control-h-sm);
+  min-height: 24px;
   font: var(--text-body-strong);
+  font-size: var(--size-label);
 
   .ui-button {
-    margin-left: auto;
+    margin: calc(var(--space-2) * -1) calc(var(--space-3) * -1) calc(var(--space-2) * -1) auto;
+    color: var(--brand-text);
   }
 }
 
@@ -73,6 +130,7 @@
   margin-left: auto;
   color: var(--text-muted);
   font: var(--text-caption);
+  font-size: var(--size-label);
   font-variant-numeric: tabular-nums;
 
   &[data-near] {
@@ -91,21 +149,32 @@
 }
 
 .about-step__sub {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   margin-top: var(--space-2);
   font: var(--text-body-strong);
+  font-size: var(--size-label);
 
   small {
-    margin-left: var(--space-1);
     color: var(--text-muted);
     font: var(--text-caption);
+    font-size: var(--size-label);
   }
 }
 
-.about-step .ui-toggle-group[data-variant='chips'] .ui-toggle-group__item {
-  height: var(--control-h);
+.about-step__chips.ui-toggle-group[data-variant='chips'] .ui-toggle-group__item {
+  height: var(--control-h-sm);
+  padding: 0 var(--space-4);
+
+  &:hover {
+    border-color: var(--brand-text);
+  }
 
   &[data-state='on'] {
-    border-color: var(--text);
+    border-color: var(--brand);
+    background: var(--brand-tint);
+    color: var(--brand-tint-text);
   }
 }
 
@@ -119,8 +188,22 @@
   align-items: center;
   gap: var(--space-2);
   margin: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
   color: var(--text-muted);
-  font: var(--text-body);
+  font: var(--text-caption);
+}
+
+.about-step__dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--text-faint);
+
+  [data-asked] > & {
+    background: var(--brand);
+  }
 }
 
 @media (max-width: 767px) {

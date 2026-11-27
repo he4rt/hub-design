@@ -1,59 +1,59 @@
-import { Circle, CircleCheck, CircleDashed, Info, type LucideIcon } from 'lucide-react'
+import { Check } from 'lucide-react'
 import type { ShowcaseProject, User } from '@/mocks/db'
-import { askedQuestions, isAboutWritten, missingRequirements, needsArticle } from '../lib/showcase'
+import { askedQuestions, isAboutWritten, missingRequirements, needsArticle, ORIGIN_TITLES } from '../lib/showcase'
 import type { ShowcaseCard as Card } from '../lib/showcase-filters'
 import { ShowcaseCard } from './showcase-card'
 import './draft-aside.css'
 
-type Item = { label: string; state: 'done' | 'missing' | 'recommended' | 'info'; note: string }
-const ICONS: Record<Item['state'], LucideIcon> = { done: CircleCheck, missing: Circle, recommended: CircleDashed, info: Info }
+type Item = { label: string; done: boolean; missing?: boolean; note: string }
 
 /** Beside steps 2 to 4: the card as the gallery will show it, and what is still missing to publish. */
 export function DraftAside({ project, account }: { project: ShowcaseProject; account: User }) {
   const missing = missingRequirements(project)
-  const missingKey = (key: string) => missing.find((m) => m.key === key)
+  const missingOf = (key: string) => missing.find((m) => m.key === key)?.message
   const questions = askedQuestions(project)
   const card: Card = { ...project, helpRequests: questions, author: { name: 'Você', photoUrl: account.photoUrl }, feedbackCount: 0 }
-  const article = needsArticle(project)
+  const required = (label: string, key: string): Item => {
+    const message = missingOf(key)
+    return { label, done: !message, missing: !!message, note: message ?? 'obrigatório' }
+  }
 
   const items: Item[] = [
-    { label: 'Origem do projeto', state: missingKey('origin') ? 'missing' : 'done', note: missingKey('origin')?.message ?? 'obrigatório' },
-    { label: 'Nome e frase', state: missingKey('identity') ? 'missing' : 'done', note: missingKey('identity')?.message ?? 'obrigatório' },
-    article
-      ? { label: 'Artigo em Markdown', state: missingKey('demos') ? 'missing' : 'done', note: missingKey('demos')?.message ?? 'obrigatório' }
+    required(ORIGIN_TITLES[project.area], 'origin'),
+    required('Nome e frase', 'identity'),
+    needsArticle(project)
+      ? required('Artigo em Markdown', 'demos')
       : project.area === 'design'
-        ? { label: 'Demonstrações', state: missingKey('demos') ? 'missing' : 'done', note: missingKey('demos')?.message ?? 'obrigatório' }
-        : { label: 'Demonstrações', state: project.images.length ? 'done' : 'recommended', note: 'recomendado' },
-    { label: 'Sobre o projeto', state: isAboutWritten(project) ? 'done' : 'recommended', note: 'recomendado' },
+        ? required('Demonstrações', 'demos')
+        : { label: 'Demonstrações', done: project.images.length > 0, note: 'recomendado' },
+    { label: 'Sobre o projeto', done: isAboutWritten(project), note: 'recomendado' },
+    // Informs, never blocks: both answers are a complete request.
     {
-      label: 'Pedido de ajuda',
-      state: 'info',
-      note: questions.length === 0 ? 'Aberto a feedback geral' : questions.length === 1 ? '1 pergunta específica' : '2 perguntas específicas',
+      label: questions.length === 0 ? 'Aberto a feedback geral' : questions.length === 1 ? '1 pergunta específica' : '2 perguntas específicas',
+      done: true,
+      note: 'pedido de ajuda',
     },
   ]
   const title = missing.length === 0 ? 'Pronto para publicar' : missing.length === 1 ? 'Falta 1 item obrigatório' : `Faltam ${missing.length} itens obrigatórios`
 
   return (
     <aside className="draft-aside" aria-label="Prévia e checklist">
-      <p className="draft-aside__label">Prévia do card</p>
+      <p className="draft-aside__label">Como vai aparecer na galeria</p>
       <ShowcaseCard project={card} preview />
-      <section className="draft-aside__checklist" aria-labelledby="draft-aside-title">
+      <section className="draft-aside__checklist" aria-labelledby="draft-aside-title" data-ready={missing.length === 0 || undefined}>
         <h2 id="draft-aside-title" aria-live="polite">
           {title}
         </h2>
         <ul>
-          {items.map((item) => {
-            const Icon = ICONS[item.state]
-            return (
-              <li key={item.label} data-state={item.state}>
-                <Icon size={18} aria-hidden />
-                <span>
-                  {item.label}
-                  <small>{item.note}</small>
-                </span>
-              </li>
-            )
-          })}
+          {items.map((item) => (
+            <li key={item.note + item.label} data-done={item.done || undefined} data-missing={item.missing || undefined}>
+              <span className="draft-aside__mark" aria-hidden>
+                {item.done && <Check size={12} strokeWidth={3} />}
+              </span>
+              <span className="draft-aside__item">{item.label}</span>
+              <small>{item.note}</small>
+            </li>
+          ))}
         </ul>
       </section>
     </aside>

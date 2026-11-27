@@ -17,6 +17,15 @@ export const AREA_DESCRIPTIONS: Record<ShowcaseArea, string> = {
   other: 'Eventos, produto, educação e comunidade',
 }
 
+/** The part of step 2 where the project lives, named by area; the checklist and the review use the same name. */
+export const ORIGIN_TITLES: Record<ShowcaseArea, string> = {
+  development: 'Onde está o código',
+  design: 'Onde está o projeto',
+  content: 'Onde está o conteúdo',
+  data: 'Onde está a análise',
+  other: 'Sobre a área',
+}
+
 /** Design: the kind of work. Conteúdo: the format. Other areas have none. */
 export const SHOWCASE_KINDS: Partial<Record<ShowcaseArea, Record<string, string>>> = {
   design: { ui: 'Interface (UI)', ux: 'Pesquisa (UX)', branding: 'Identidade visual', illustration: 'Ilustração', motion: 'Motion' },

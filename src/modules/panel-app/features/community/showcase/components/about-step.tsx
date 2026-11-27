@@ -1,5 +1,4 @@
-import { MessageSquare, Plus, Target } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { Plus, Target } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -8,6 +7,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { ShowcaseArea, ShowcaseHelpRequest, ShowcaseProject } from '@/mocks/db'
 import { MarkdownText } from '@/modules/panel-app/components/markdown-text'
 import { askedQuestions, HELP_TOPICS, isGenericQuestion, LIMITS, type ShowcaseDraftChanges } from '../lib/showcase'
+import { DraftSection } from './draft-field'
 import './about-step.css'
 
 type Change = (changes: ShowcaseDraftChanges) => void
@@ -34,25 +34,27 @@ export function AboutStep({ project, change }: { project: ShowcaseProject; chang
 
   return (
     <div className="about-step">
-      <section className="about-step__section" aria-labelledby="showcase-about">
-        <h2 id="showcase-about">
-          Sobre o projeto
-          <Badge variant="neutral" className="field__required">
-            recomendado
-          </Badge>
-        </h2>
-        <p className="about-step__hint">
-          Markdown: <code>## título</code>, <code>**negrito**</code>, <code>`código`</code>, <code>- lista</code>.
-        </p>
-        <Tabs defaultValue="write">
-          <TabsList variant="segmented" aria-label="Editor do texto">
-            <TabsTrigger value="write">Escrever</TabsTrigger>
-            <TabsTrigger value="preview">Visualizar</TabsTrigger>
-          </TabsList>
+      <DraftSection
+        id="showcase-about"
+        title="Sobre o projeto"
+        note="Markdown"
+        aside="Aparece na página do projeto, abaixo das demonstrações"
+        hint="Deixamos um roteiro em Markdown para começar. Troque as perguntas pelo seu texto e mude as seções como quiser."
+      >
+        <Tabs defaultValue="write" className="about-step__editor">
+          <div className="about-step__editor-bar">
+            <TabsList variant="segmented" aria-label="Editor do texto">
+              <TabsTrigger value="write">Escrever</TabsTrigger>
+              <TabsTrigger value="preview">Visualizar</TabsTrigger>
+            </TabsList>
+            <p className="about-step__syntax">
+              <code>## título</code> <code>**negrito**</code> <code>`código`</code> <code>- lista</code>
+            </p>
+          </div>
           <TabsContent value="write">
             <Textarea
               aria-label="Sobre o projeto, em Markdown"
-              className="about-step__editor"
+              className="about-step__source"
               rows={14}
               value={project.about}
               onChange={(e) => change({ about: e.target.value })}
@@ -62,21 +64,27 @@ export function AboutStep({ project, change }: { project: ShowcaseProject; chang
             {project.about.trim() ? <MarkdownText>{project.about}</MarkdownText> : <p>Nada escrito ainda.</p>}
           </TabsContent>
         </Tabs>
-      </section>
+      </DraftSection>
 
-      <section className="about-step__section" aria-labelledby="showcase-help">
-        <h2 id="showcase-help">
-          Precisa de ajuda em algo específico?
-          <Badge variant="neutral" className="field__required">
-            opcional
-          </Badge>
-        </h2>
-        <p className="about-step__hint">Faça até 2 perguntas. Sem perguntas, seu projeto aparece como aberto a feedback geral.</p>
+      <section className="about-step__help" aria-labelledby="showcase-help">
+        <header>
+          <h2 id="showcase-help">
+            <Target size={18} aria-hidden />
+            Precisa de ajuda em algo específico?
+            {/* The rule and its note wrap together on a narrow screen. */}
+            <span className="about-step__help-note">
+              <span className="draft-field__rule" aria-hidden />
+              <span className="draft-field__note">opcional</span>
+            </span>
+          </h2>
+          <p>Faça até 2 perguntas. Sem perguntas, seu projeto aparece como aberto a feedback geral.</p>
+        </header>
         {requests.map((request, index) => (
           // At most two, in a fixed order: the position is the identity.
           <HelpQuestion
             key={index}
             index={index}
+            numbered={requests.length > 1}
             area={project.area}
             request={request}
             onChange={(patch) => setRequest(index, patch)}
@@ -89,18 +97,11 @@ export function AboutStep({ project, change }: { project: ShowcaseProject; chang
             Adicionar outra pergunta
           </Button>
         )}
-        <p className="about-step__status" role="status">
-          {asked === 0 ? (
-            <>
-              <MessageSquare size={16} aria-hidden />
-              Sem perguntas: o projeto aparece como aberto a feedback geral.
-            </>
-          ) : (
-            <>
-              <Target size={16} aria-hidden />
-              O card vai mostrar: {asked === 1 ? '1 pergunta específica' : '2 perguntas específicas'}.
-            </>
-          )}
+        <p className="about-step__status" role="status" data-asked={asked > 0 || undefined}>
+          <span className="about-step__dot" aria-hidden />
+          {asked === 0
+            ? 'Sem perguntas: o projeto aparece como aberto a feedback geral.'
+            : `O card vai mostrar: ${asked === 1 ? '1 pergunta específica' : '2 perguntas específicas'}.`}
         </p>
       </section>
     </div>
@@ -109,12 +110,14 @@ export function AboutStep({ project, change }: { project: ShowcaseProject; chang
 
 function HelpQuestion({
   index,
+  numbered,
   area,
   request,
   onChange,
   onRemove,
 }: {
   index: number
+  numbered: boolean
   area: ShowcaseArea
   request: ShowcaseHelpRequest
   onChange: (patch: Partial<ShowcaseHelpRequest>) => void
@@ -127,7 +130,7 @@ function HelpQuestion({
   return (
     <div className="about-step__question">
       <div className="about-step__question-head">
-        <label htmlFor={id}>Pergunta {index + 1}</label>
+        <label htmlFor={id}>{numbered ? `Pergunta ${index + 1}` : 'Pergunta'}</label>
         {length >= 100 && (
           <span className="about-step__count" data-near={length >= LIMITS.question - 10 || undefined}>
             {length}/{LIMITS.question}
@@ -153,7 +156,9 @@ function HelpQuestion({
       {hasText && (
         <>
           <label className="about-step__sub" htmlFor={`${id}-context`}>
-            Contexto <small>opcional, só na página do projeto</small>
+            Contexto
+            <span className="draft-field__rule" aria-hidden />
+            <small>opcional, só na página do projeto</small>
           </label>
           <Textarea
             id={`${id}-context`}
@@ -163,11 +168,14 @@ function HelpQuestion({
             onChange={(e) => onChange({ context: e.target.value || null })}
           />
           <span className="about-step__sub" id={`${id}-topic`}>
-            Assunto <small>opcional</small>
+            Assunto
+            <span className="draft-field__rule" aria-hidden />
+            <small>opcional</small>
           </span>
           <ToggleGroup
             type="single"
             variant="chips"
+            className="about-step__chips"
             aria-labelledby={`${id}-topic`}
             value={request.topic ?? ''}
             onValueChange={(value) => onChange({ topic: value || null })}

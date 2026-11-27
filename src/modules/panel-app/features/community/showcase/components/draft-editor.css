@@ -14,6 +14,12 @@
 }
 
 .draft-editor__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+
   h1 {
     margin: 0;
     font: var(--text-display);
@@ -26,14 +32,37 @@
   }
 }
 
+/* The chosen area as a pill, with Trocar as its purple half. */
 .draft-editor__area {
-  display: flex;
+  display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font: var(--text-label);
 
-  .ui-button {
-    color: var(--brand-text);
+  button {
+    min-height: 32px;
+    padding: 0 var(--space-3);
+    border: none;
+    border-radius: var(--radius-pill);
+    background: var(--brand-tint);
+    color: var(--brand-tint-text);
+    font: var(--text-label);
+    cursor: pointer;
+    transition: background var(--dur-fast) var(--ease-out);
+
+    &:hover {
+      background: color-mix(in srgb, var(--brand-tint), var(--brand) 20%);
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
   }
 }
 

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { FormMessage } from '@/components/form-message'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { errorMessage } from '@/mocks/mock-action'
@@ -18,13 +17,16 @@ import './draft-editor.css'
 export type ShowcaseForm = Required<ShowcaseDraftChanges>
 export type SaveStatus = { state: 'saved' | 'saving' | 'error'; message?: string }
 
+/** The buttons name the step they lead to, so the way back and forward reads without arrows. */
+const STEP_NAMES: Record<Step, string> = { 1: 'Área', 2: 'Projeto', 3: 'Sobre e retorno', 4: 'Revisar' }
+
 /** How long typing pauses before the draft is saved. */
 const SAVE_DELAY_MS = 700
 
 const STEP_COPY: Record<2 | 3 | 4, { title: string; hint: string }> = {
-  2: { title: 'Apresente o projeto', hint: 'Onde ele está e como aparece no Showcase.' },
-  3: { title: 'Conte sobre ele e peça retorno', hint: 'O texto aparece na página do projeto; as perguntas, também no card.' },
-  4: { title: 'Revise e publique', hint: 'Confira cada parte. Editar leva de volta à etapa dela.' },
+  2: { title: 'Apresente o projeto', hint: 'Comece pela origem: dela vêm os dados e as demonstrações.' },
+  3: { title: 'Conte sobre ele e peça retorno', hint: 'Contexto ajuda quem chega; as perguntas guiam quem comenta.' },
+  4: { title: 'Revise e publique', hint: 'É assim que a comunidade vai ver o seu projeto.' },
 }
 
 function formOf(draft: ShowcaseProject): ShowcaseForm {
@@ -103,29 +105,31 @@ export function DraftEditor({
   const steps: Record<2 | 3 | 4, ReactNode> = {
     2: <ProjectStep project={project} change={change} />,
     3: <AboutStep project={project} change={change} />,
-    4: <ReviewStep project={project} onEdit={go} />,
+    4: <ReviewStep project={project} account={account} onEdit={go} />,
   }
 
   return (
     <div className="draft-editor">
       <section className="draft-editor__main" aria-labelledby="draft-editor-title">
         <header className="draft-editor__header">
-          <h1 id="draft-editor-title">{copy.title}</h1>
-          <p>{copy.hint}</p>
+          <div>
+            <h1 id="draft-editor-title">{copy.title}</h1>
+            <p>{copy.hint}</p>
+          </div>
           <div className="draft-editor__area">
-            <Badge>{AREA_LABELS[draft.area]}</Badge>
-            <Button variant="ghost" size="sm" onClick={() => go(1)}>
+            <span>{AREA_LABELS[draft.area]}</span>
+            <button type="button" onClick={() => go(1)} aria-label={`Trocar a área (${AREA_LABELS[draft.area]})`}>
               Trocar
-            </Button>
+            </button>
           </div>
         </header>
         {steps[step]}
         <footer className="draft-editor__nav">
           <Button variant="secondary" onClick={() => go((step - 1) as Step)}>
-            Voltar
+            {STEP_NAMES[(step - 1) as Step]}
           </Button>
           {step < 4 ? (
-            <Button onClick={() => go((step + 1) as Step)}>Continuar</Button>
+            <Button onClick={() => go((step + 1) as Step)}>Próximo: {STEP_NAMES[(step + 1) as Step].toLowerCase()}</Button>
           ) : (
             <Button
               disabled={missingRequirements(project).length > 0}

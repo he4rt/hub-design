@@ -1,0 +1,104 @@
+/* The fields and sections of the publication form: quiet notes beside the names, rules between parts. */
+.draft-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.draft-field__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.draft-field__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--text-body);
+  font-size: var(--size-label);
+
+  strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+}
+
+.draft-field__rule {
+  flex-shrink: 0;
+  width: 1px;
+  height: 0.85em;
+  background: var(--border-strong);
+}
+
+.draft-field__note {
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-size: var(--size-label);
+  font-weight: 400;
+}
+
+.draft-field__count {
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-size: var(--size-label);
+  font-variant-numeric: tabular-nums;
+
+  &[data-near] {
+    color: var(--warning-text);
+  }
+}
+
+.draft-field__hint {
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-size: var(--size-label);
+}
+
+/* Each part after the first sits under a rule. */
+.draft-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+
+  & + & {
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--border);
+  }
+}
+
+.draft-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+
+  h2 {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font: var(--text-subheading);
+
+    .draft-field__note {
+      font-size: var(--size-caption);
+    }
+  }
+}
+
+.draft-section__aside {
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-size: var(--size-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.draft-section__hint {
+  margin: calc(var(--space-2) * -1) 0 0;
+  color: var(--text-muted);
+  font: var(--text-caption);
+}

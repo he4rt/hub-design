@@ -10,25 +10,30 @@
 .draft-aside__label {
   margin: 0;
   color: var(--text-muted);
-  font: var(--text-body-strong);
+  font: var(--text-caption);
 }
 
 .draft-aside__checklist {
-  margin-top: var(--space-3);
   padding: var(--space-4) var(--space-5);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
+  transition: border-color var(--dur-medium) var(--ease-out);
+
+  &[data-ready] {
+    border-color: color-mix(in srgb, var(--brand), transparent 50%);
+  }
 
   h2 {
     margin: 0 0 var(--space-3);
-    font: var(--text-subheading);
+    font: var(--text-body-strong);
+    font-size: var(--size-subheading);
   }
 
   ul {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--space-2);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -36,35 +41,46 @@
 
   li {
     display: flex;
+    align-items: center;
     gap: var(--space-3);
-    font: var(--text-body-strong);
-
-    svg {
-      flex-shrink: 0;
-      margin-top: 2px;
-      color: var(--text-muted);
-    }
-
-    span {
-      display: flex;
-      flex-direction: column;
-    }
-
-    small {
-      color: var(--text-muted);
-      font: var(--text-caption);
-    }
+    min-height: 28px;
+    font: var(--text-body);
   }
 
-  [data-state='done'] svg {
-    color: var(--success-text);
+  small {
+    flex-shrink: 0;
+    margin-left: auto;
+    color: var(--text-muted);
+    font: var(--text-caption);
+    font-size: var(--size-label);
   }
 
-  [data-state='missing'] {
-    svg,
-    small {
-      color: var(--warning-text);
-    }
+  [data-missing] small {
+    color: var(--warning-text);
+  }
+}
+
+.draft-aside__item {
+  min-width: 0;
+}
+
+/* An empty ring to do, a filled purple check when done. */
+.draft-aside__mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--on-brand);
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+
+  [data-done] > & {
+    border-color: var(--brand);
+    background: var(--brand);
   }
 }
 
