@@ -493,17 +493,37 @@ export type ShowcaseArea = 'development' | 'design' | 'content' | 'data' | 'othe
 /**
  * A project a member presents in the Showcase to get feedback ("retorno") on what they ask about.
  * Apart from the squad's `Project` and from the Feed's `MemberProject`; squad projects do not enter yet.
+ * While `publishedAt` is null it is the author's draft, saved as they type; the slug comes with the
+ * publication. Each member has one draft at a time.
  */
 export type ShowcaseProject = {
   id: string
-  slug: string
+  slug: string | null
+  /** Up to 50 characters. */
   title: string
-  /** Up to 140 characters. */
+  /** Up to 140 characters: the card's sentence. */
   summary: string
   area: ShowcaseArea
   authorId: string
-  coverUrl: string | null
-  publishedAt: string
+  /** Where the work lives: the code, the Figma file, the video, the notebook. */
+  link: string
+  /** Design: the kind of work; Conteúdo: the format (SHOWCASE_KINDS). */
+  kind: string | null
+  /** Dados: where the data came from. */
+  dataSource: string | null
+  /** Outras áreas: the area in the author's words. */
+  areaName: string | null
+  /** Tools, or subjects in Conteúdo. */
+  tools: string[]
+  /** Up to 4; the first is the card's cover. */
+  images: string[]
+  /** Conteúdo as an article or newsletter: the text itself, read inside the project page. */
+  article: { fileName: string | null; markdown: string } | null
+  /** Markdown. */
+  about: string
+  createdAt: string
+  updatedAt: string
+  publishedAt: string | null
   /** 0 to 2, in the author's order; none means the project is open to general feedback. */
   helpRequests: ShowcaseHelpRequest[]
 }

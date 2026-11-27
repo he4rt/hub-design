@@ -1,0 +1,13 @@
+/* Ink lines follow the text, paper the surface; the purples are the brand's three steps. */
+.area-illustration {
+  flex-shrink: 0;
+
+  .f-ink { fill: var(--text); }
+  .s-ink { stroke: var(--text); }
+  .f-paper { fill: var(--surface); }
+  .f-brand { fill: var(--brand); }
+  .s-brand { stroke: var(--brand); }
+  .f-mid { fill: var(--brand-text); }
+  .s-mid { stroke: var(--brand-text); }
+  .f-soft { fill: var(--brand-tint-text); }
+}

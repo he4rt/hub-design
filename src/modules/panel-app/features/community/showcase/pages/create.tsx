@@ -1,22 +1,68 @@
-import { Link } from 'react-router'
-import { PageHeader } from '@/components/page-header'
+import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { useDebugActions } from '@/debug/use-debug-actions'
+import { db, useDb } from '@/mocks/db'
+import { useAccount } from '@/modules/panel-app/hooks/use-account'
+import { startShowcaseDraft } from '../actions'
+import { AreaStep } from '../components/area-step'
+import { ShowcaseStepper, type Step } from '../components/showcase-stepper'
+import './create.css'
 
-/** Provisional: publishing a project comes in a later step. */
+/**
+ * Apresentar um projeto: area, project, about and help, review. The draft lives on the server from the
+ * moment an area is chosen, so the member can leave and come back to it; the step is in the URL.
+ */
 export default function ShowcaseCreate() {
-  useDebugActions('Apresentar um projeto', [])
+  const account = useAccount()
+  const userId = account?.id ?? ''
+  const [params, setParams] = useSearchParams()
+  const draft = useDb((state) => state.showcaseProjects.find((p) => p.authorId === state.session?.userId && p.publishedAt === null))
+  const requested = Number(params.get('step'))
+  // Nothing past the area before there is a draft; a draft reopens on the project.
+  const step: Step = !draft ? 1 : requested >= 1 && requested <= 4 ? (requested as Step) : 2
+  const [visited, setVisited] = useState<Step>(1)
+  const furthest = (draft ? Math.max(visited, step) : 1) as Step
+
+  function goTo(next: Step) {
+    setVisited((current) => Math.max(current, next) as Step)
+    setParams(next === 1 ? { step: '1' } : { step: String(next) }, { preventScrollReset: false })
+  }
+
+  useDebugActions('Apresentar um projeto', [
+    { label: 'Começar em Design', run: () => startShowcaseDraft(userId, 'design').then(() => goTo(2)) },
+    {
+      label: 'Descartar o rascunho',
+      description: 'Volta para a escolha da área.',
+      run: () => db.set((state) => ({ ...state, showcaseProjects: state.showcaseProjects.filter((p) => p.id !== draft?.id) })),
+    },
+  ])
 
   return (
-    <>
-      <PageHeader
-        parent={{ to: '/app/showcase', label: 'Showcase' }}
-        title="Apresentar um projeto"
-        description="O formulário de publicação ainda está em construção."
-      />
-      <Button variant="secondary" asChild>
-        <Link to="/app/showcase">Voltar ao Showcase</Link>
-      </Button>
-    </>
+    <div className="showcase-create">
+      <header className="showcase-create__bar">
+        <nav className="showcase-create__path" aria-label="Caminho">
+          <Link viewTransition to="/app/showcase">
+            Showcase
+          </Link>
+          <span aria-hidden>/</span>
+          <span aria-current="page">Apresentar um projeto</span>
+          <span className="showcase-create__divider" aria-hidden />
+          <span className="showcase-create__saved">rascunho salvo automaticamente</span>
+        </nav>
+        <Button variant="secondary" size="sm" asChild>
+          <Link to="/app/showcase">Cancelar</Link>
+        </Button>
+      </header>
+
+      <div className="showcase-create__body">
+        <ShowcaseStepper step={step} furthest={furthest} onSelect={goTo} />
+        {step === 1 ? (
+          <AreaStep key={draft?.area ?? 'none'} userId={userId} area={draft?.area ?? null} onDone={() => goTo(2)} />
+        ) : (
+          <p className="showcase-create__soon">Esta etapa vem no próximo passo.</p>
+        )}
+      </div>
+    </div>
   )
 }

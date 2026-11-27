@@ -1,0 +1,144 @@
+.area-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+
+  h1 {
+    margin: 0;
+    font: var(--text-display);
+    letter-spacing: -0.02em;
+  }
+
+  > p {
+    max-width: 560px;
+    margin: var(--space-2) 0 0;
+    color: var(--text-muted);
+  }
+
+  .form-message {
+    margin-top: var(--space-2);
+  }
+}
+
+.area-step__options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(176px, 100%), 1fr));
+  gap: var(--space-4);
+  width: 100%;
+  margin-top: var(--space-8);
+}
+
+/* The selected card: a 2px brand border, a brand tint and a check in the corner. */
+.area-step__option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+
+  &:hover {
+    border-color: var(--border-strong);
+  }
+
+  &[data-state='checked'] {
+    border-color: var(--brand);
+    background: var(--brand-tint);
+    box-shadow: inset 0 0 0 1px var(--brand);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+
+  .area-illustration {
+    margin-bottom: var(--space-2);
+  }
+}
+
+.area-step__check {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.area-step__name {
+  font: var(--text-heading);
+}
+
+.area-step__description {
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+.area-step__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-8);
+}
+
+/* The label names the area once one is picked; the width stays. */
+.area-step__actions .ui-button[data-variant='primary'] {
+  min-width: 260px;
+}
+
+/* On a phone each area is a row: the illustration beside its name, so the five fit on one screen. */
+@media (max-width: 767px) {
+  .area-step__options {
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
+    margin-top: var(--space-6);
+  }
+
+  .area-step__option {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    column-gap: var(--space-3);
+    row-gap: 2px;
+    align-items: center;
+    padding: var(--space-3) var(--space-10) var(--space-3) var(--space-3);
+    text-align: left;
+
+    .area-illustration {
+      grid-row: span 2;
+      width: 48px;
+      height: 48px;
+      margin: 0;
+    }
+  }
+
+  .area-step__check {
+    top: 50%;
+    transform: translateY(-50%);
+  }
+
+  .area-step__actions {
+    width: 100%;
+
+    .ui-button {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+}

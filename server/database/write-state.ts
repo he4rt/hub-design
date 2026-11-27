@@ -233,9 +233,19 @@ export function writeState(state: MockDb) {
       summary: p.summary,
       area: p.area,
       author_id: p.authorId,
-      cover_url: p.coverUrl,
+      link: p.link,
+      kind: p.kind,
+      data_source: p.dataSource,
+      area_name: p.areaName,
+      about: p.about,
+      article_file_name: p.article?.fileName,
+      article_markdown: p.article?.markdown,
+      created_at: p.createdAt,
+      updated_at: p.updatedAt,
       published_at: p.publishedAt,
     })
+    p.tools.forEach((name, position) => insert('showcase_project_tools', { project_id: p.id, position, name }))
+    p.images.forEach((url, position) => insert('showcase_project_images', { project_id: p.id, position, url }))
     p.helpRequests.forEach((r, position) =>
       insert('showcase_help_requests', { project_id: p.id, position, question: r.question, context: r.context, topic: r.topic }),
     )

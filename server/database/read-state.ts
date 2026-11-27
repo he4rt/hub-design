@@ -189,6 +189,8 @@ function readDiscussions(): Discussion[] {
 
 function readShowcaseProjects(): ShowcaseProject[] {
   const requests = groupBy(all('SELECT * FROM showcase_help_requests ORDER BY position'), 'project_id')
+  const tools = groupBy(all('SELECT * FROM showcase_project_tools ORDER BY position'), 'project_id')
+  const images = groupBy(all('SELECT * FROM showcase_project_images ORDER BY position'), 'project_id')
   return all<R>('SELECT * FROM showcase_projects ORDER BY rowid').map((p) => ({
     id: p.id,
     slug: p.slug,
@@ -196,7 +198,16 @@ function readShowcaseProjects(): ShowcaseProject[] {
     summary: p.summary,
     area: p.area,
     authorId: p.author_id,
-    coverUrl: p.cover_url,
+    link: p.link,
+    kind: p.kind,
+    dataSource: p.data_source,
+    areaName: p.area_name,
+    tools: (tools.get(p.id) ?? []).map((t) => t.name),
+    images: (images.get(p.id) ?? []).map((i) => i.url),
+    article: p.article_markdown === null ? null : { fileName: p.article_file_name, markdown: p.article_markdown },
+    about: p.about,
+    createdAt: p.created_at,
+    updatedAt: p.updated_at,
     publishedAt: p.published_at,
     helpRequests: (requests.get(p.id) ?? []).map((r) => ({ question: r.question, context: r.context, topic: r.topic })),
   }))

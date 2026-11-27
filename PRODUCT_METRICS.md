@@ -101,6 +101,8 @@ XP é reconhecimento no perfil. Não libera acesso, não aparece em ranking e n�
 | feed_project_read_failed        | Leitura do repositório falha ao preparar a publicação  |
 | discussion_created             | Discussão aberta no Fórum, com categoria e tipo de contexto |
 | discussion_replied             | Resposta publicada em uma discussão do Fórum          |
+| showcase_draft_started         | Membro escolhe a área e começa a apresentar um projeto no Showcase |
+| showcase_project_published     | Projeto publicado no Showcase, com área e número de perguntas de ajuda |
 | job_viewed                      | Vaga aberta por membro elegível                       |
 | job_applied                     | Candidatura enviada com consentimento                 |
 

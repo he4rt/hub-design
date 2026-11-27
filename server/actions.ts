@@ -297,7 +297,8 @@ export function viewState(context: Context): MockDb {
       : [],
     discussions: state.discussions.filter((discussion) => canReadDiscussion(state, discussion, me)),
     // The Showcase is between members: a visitor reads none of it.
-    showcaseProjects: me ? state.showcaseProjects : [],
+    // A draft is its author's until it is published.
+    showcaseProjects: me ? state.showcaseProjects.filter((p) => p.publishedAt || p.authorId === me) : [],
     showcaseFeedbacks: me ? state.showcaseFeedbacks : [],
     feedCollections: state.feedCollections.filter((c) => c.userId === me || visibleCollections.has(c.id)),
     feedBookmarks: state.feedBookmarks.filter((b) => b.userId === me),

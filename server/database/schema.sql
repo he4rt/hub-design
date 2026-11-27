@@ -383,17 +383,43 @@ CREATE INDEX discussion_replies_discussion_id_index ON discussion_replies (discu
 -- Showcase: projects members present to get feedback
 ----------------------------------------------------------------------------------------------------
 
+-- A null published_at is the author's draft, saved as they type; the slug comes with the publication.
 CREATE TABLE showcase_projects (
   id TEXT PRIMARY KEY,
-  slug TEXT NOT NULL UNIQUE,
-  title TEXT NOT NULL,
+  slug TEXT UNIQUE,
+  title TEXT NOT NULL CHECK (length(title) <= 50),
   summary TEXT NOT NULL CHECK (length(summary) <= 140),
   area TEXT NOT NULL CHECK (area IN ('development', 'design', 'content', 'data', 'other')),
   author_id TEXT NOT NULL REFERENCES users (id),
-  cover_url TEXT,
-  published_at TEXT NOT NULL
+  link TEXT NOT NULL,
+  kind TEXT,
+  data_source TEXT,
+  area_name TEXT,
+  about TEXT NOT NULL,
+  article_file_name TEXT,
+  article_markdown TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  published_at TEXT,
+  CHECK (slug IS NOT NULL OR published_at IS NULL)
 );
 CREATE INDEX showcase_projects_published_at_index ON showcase_projects (published_at);
+CREATE INDEX showcase_projects_author_id_index ON showcase_projects (author_id);
+
+CREATE TABLE showcase_project_tools (
+  project_id TEXT NOT NULL REFERENCES showcase_projects (id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  PRIMARY KEY (project_id, position)
+);
+
+-- Up to 4; the first is the card's cover. The prototype keeps the image itself (a data URL).
+CREATE TABLE showcase_project_images (
+  project_id TEXT NOT NULL REFERENCES showcase_projects (id) ON DELETE CASCADE,
+  position INTEGER NOT NULL CHECK (position BETWEEN 0 AND 3),
+  url TEXT NOT NULL,
+  PRIMARY KEY (project_id, position)
+);
 
 -- 0 to 2 per project; none means open to general feedback. The topic comes from the area's list.
 CREATE TABLE showcase_help_requests (

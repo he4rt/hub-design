@@ -1,22 +1,5 @@
 import type { MockDb, ShowcaseArea, ShowcaseProject } from '@/mocks/db'
-
-export const AREA_LABELS: Record<ShowcaseArea, string> = {
-  development: 'Desenvolvimento',
-  design: 'Design',
-  content: 'Conteúdo',
-  data: 'Dados',
-  other: 'Outras áreas',
-}
-export const AREAS = Object.keys(AREA_LABELS) as ShowcaseArea[]
-
-/** The topics a help request can name, up to 5 per area. */
-export const HELP_TOPICS: Record<ShowcaseArea, string[]> = {
-  development: ['Algo que não funciona', 'Arquitetura', 'Testes', 'Desempenho', 'Revisão de código'],
-  design: ['Usabilidade', 'Hierarquia visual', 'Acessibilidade', 'Identidade visual', 'Fluxo'],
-  content: ['Clareza', 'Estrutura', 'Revisão de texto', 'Público', 'Exemplos'],
-  data: ['Metodologia', 'Visualização', 'Limpeza de dados', 'Conclusões', 'Ferramentas'],
-  other: ['Organização', 'Clareza', 'Formato', 'Próximos passos', 'Divulgação'],
-}
+import { AREAS } from './showcase'
 
 /** Never by engagement: the Showcase does not rank projects. */
 export type ShowcaseSort = 'recent' | 'az'
@@ -36,8 +19,11 @@ export function readFilters(params: URLSearchParams): ShowcaseFilters {
 /** A project as its card reads it: the author's identity and the count of feedbacks (a `withCount`). */
 export type ShowcaseCard = ShowcaseProject & { author: { name: string; photoUrl: string | null }; feedbackCount: number }
 
+/** The published projects as their cards read them; drafts never reach the listing. */
+
 export function showcaseCards(state: Pick<MockDb, 'showcaseProjects' | 'showcaseFeedbacks' | 'users'>): ShowcaseCard[] {
   return state.showcaseProjects.flatMap((project) => {
+    if (!project.publishedAt) return []
     const author = state.users.find((user) => user.id === project.authorId)
     if (!author) return []
     const feedbackCount = state.showcaseFeedbacks.filter((feedback) => feedback.projectId === project.id).length
@@ -66,7 +52,7 @@ export function filterShowcase(cards: ShowcaseCard[], filters: ShowcaseFilters) 
     .toSorted((a, b) =>
       filters.sort === 'az'
         ? a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' })
-        : b.publishedAt.localeCompare(a.publishedAt),
+        : (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''),
     )
   return { projects, counts: { all: matching.length, ...counts } }
 }

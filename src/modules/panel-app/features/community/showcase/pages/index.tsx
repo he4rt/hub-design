@@ -8,7 +8,8 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { db, useDb, type ShowcaseArea, type ShowcaseProject } from '@/mocks/db'
 import { ShowcaseCard } from '../components/showcase-card'
-import { AREA_LABELS, AREAS, filterShowcase, readFilters, showcaseCards } from '../lib/showcase-filters'
+import { AREA_LABELS, AREAS } from '../lib/showcase'
+import { filterShowcase, readFilters, showcaseCards } from '../lib/showcase-filters'
 import './index.css'
 
 /** Debug only: projects spread over the last weeks, in every area, to see a full grid. */
@@ -21,7 +22,16 @@ function generateProjects(count: number): ShowcaseProject[] {
     summary: 'Projeto de exemplo para ver a grade com muitos cards e testar o corte da descrição em duas linhas.',
     area: AREAS[index % AREAS.length],
     authorId: users[index % users.length].id,
-    coverUrl: null,
+    link: 'https://github.com/he4rt/projeto-gerado',
+    kind: null,
+    dataSource: null,
+    areaName: null,
+    tools: [],
+    images: [],
+    article: null,
+    about: '',
+    createdAt: new Date(Date.now() - index * 36 * 3_600_000).toISOString(),
+    updatedAt: new Date(Date.now() - index * 36 * 3_600_000).toISOString(),
     publishedAt: new Date(Date.now() - index * 36 * 3_600_000).toISOString(),
     // Every third one is open to general feedback.
     helpRequests: index % 3 === 2 ? [] : [{ question: 'O que falta para a primeira versão?', context: null, topic: null }],

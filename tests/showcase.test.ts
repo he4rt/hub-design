@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test'
 
 Object.assign(globalThis, { __HUB_SERVER__: true, window: { matchMedia: () => ({ matches: false }) } })
 const { seedState } = await import('../src/mocks/db')
-const { HELP_TOPICS, filterShowcase, readFilters, showcaseCards } = await import('../src/modules/panel-app/features/community/showcase/lib/showcase-filters')
+const { filterShowcase, readFilters, showcaseCards } = await import('../src/modules/panel-app/features/community/showcase/lib/showcase-filters')
+const { HELP_TOPICS } = await import('../src/modules/panel-app/features/community/showcase/lib/showcase')
 
 // The listing as the page reads it: the seed's projects and the filters of a query string.
 const list = (query: string) => filterShowcase(showcaseCards(seedState), readFilters(new URLSearchParams(query)))

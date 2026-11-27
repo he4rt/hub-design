@@ -3,7 +3,8 @@ import { ChartColumn, Code, FileText, MessageSquare, PenTool, Shapes, Target, ty
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import type { ShowcaseArea, ShowcaseHelpRequest } from '@/mocks/db'
-import { AREA_LABELS, type ShowcaseCard as Card } from '../lib/showcase-filters'
+import type { ShowcaseCard as Card } from '../lib/showcase-filters'
+import { AREA_LABELS } from '../lib/showcase'
 import './showcase-card.css'
 
 const AREA_ICONS: Record<ShowcaseArea, LucideIcon> = {
@@ -60,13 +61,17 @@ function HelpRequest({ requests }: { requests: ShowcaseHelpRequest[] }) {
   )
 }
 
-/** One project in the Showcase grid; the whole card opens the project. */
-export function ShowcaseCard({ project }: { project: Card }) {
+/**
+ * One project in the Showcase grid; the whole card opens the project. `preview` draws the same card
+ * for a draft, not as a link: its empty name and sentence show example text in gray.
+ */
+export function ShowcaseCard({ project, preview = false }: { project: Card; preview?: boolean }) {
   const Icon = AREA_ICONS[project.area]
-  return (
-    <Link to={`/app/showcase/${project.slug}`} className="showcase-card">
-      <div className="showcase-card__cover" data-empty={!project.coverUrl || undefined}>
-        {project.coverUrl ? <img src={project.coverUrl} alt="" loading="lazy" /> : <Icon size={40} strokeWidth={1.75} aria-hidden />}
+  const cover = project.images[0]
+  const content = (
+    <>
+      <div className="showcase-card__cover" data-empty={!cover || undefined}>
+        {cover ? <img src={cover} alt="" loading="lazy" /> : <Icon size={40} strokeWidth={1.75} aria-hidden />}
         <span className="showcase-card__area">{AREA_LABELS[project.area]}</span>
         {project.feedbackCount === 0 && (
           <Badge variant="warning" className="showcase-card__waiting">
@@ -75,14 +80,16 @@ export function ShowcaseCard({ project }: { project: Card }) {
         )}
       </div>
       <div className="showcase-card__body">
-        <h2 className="showcase-card__title" title={project.title}>
-          {project.title}
+        <h2 className="showcase-card__title" title={project.title} data-placeholder={!project.title || undefined}>
+          {project.title || 'Nome do projeto'}
         </h2>
         <p className="showcase-card__author">
           <Avatar src={project.author.photoUrl} name={project.author.name} size="xs" />
           <span title={project.author.name}>{project.author.name}</span>
         </p>
-        <p className="showcase-card__summary">{project.summary}</p>
+        <p className="showcase-card__summary" data-placeholder={!project.summary || undefined}>
+          {project.summary || 'Em uma frase, o que o projeto é e para quem.'}
+        </p>
         <HelpRequest requests={project.helpRequests} />
       </div>
       <footer className="showcase-card__footer">
@@ -90,8 +97,20 @@ export function ShowcaseCard({ project }: { project: Card }) {
           <MessageSquare size={16} aria-hidden />
           {feedbackLabel(project.feedbackCount)}
         </span>
-        <time dateTime={project.publishedAt}>{formatDayMonth(project.publishedAt)}</time>
+        {project.publishedAt ? <time dateTime={project.publishedAt}>{formatDayMonth(project.publishedAt)}</time> : <span>hoje</span>}
       </footer>
+    </>
+  )
+  if (preview) {
+    return (
+      <article className="showcase-card" data-preview aria-label="Prévia do card">
+        {content}
+      </article>
+    )
+  }
+  return (
+    <Link to={`/app/showcase/${project.slug}`} className="showcase-card">
+      {content}
     </Link>
   )
 }
