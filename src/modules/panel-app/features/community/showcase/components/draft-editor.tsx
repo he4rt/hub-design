@@ -5,6 +5,7 @@ import { errorMessage } from '@/mocks/mock-action'
 import type { ShowcaseProject, User } from '@/mocks/db'
 import { updateShowcaseDraft } from '../actions'
 import { AREA_LABELS, type ShowcaseDraftChanges } from '../lib/showcase'
+import { AboutStep } from './about-step'
 import { DraftAside } from './draft-aside'
 import { ProjectStep } from './project-step'
 import type { Step } from './showcase-stepper'
@@ -95,7 +96,7 @@ export function DraftEditor({
   const copy = STEP_COPY[step]
   const steps: Record<2 | 3 | 4, ReactNode> = {
     2: <ProjectStep project={project} change={change} />,
-    3: null,
+    3: <AboutStep project={project} change={change} />,
     4: null,
   }
 

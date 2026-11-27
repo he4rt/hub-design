@@ -113,3 +113,46 @@ test('a pasted link names its platform by the domain', () => {
   expect(lib.platformOf('https://notfigma.com/x')).toBe('Site')
   expect(lib.platformOf('figma.com/x')).toBeNull()
 })
+
+test('the draft starts with the area script, which follows the area until the author writes their own', async () => {
+  const { id, get } = await draftIn('design')
+  expect(get().about).toBe(lib.ABOUT_TEMPLATES.design)
+  expect(lib.isAboutWritten(get())).toBe(false)
+  await actions.startShowcaseDraft('u2', 'data')
+  expect(get().about).toBe(lib.ABOUT_TEMPLATES.data)
+  await actions.updateShowcaseDraft('u2', id, { about: '## Contexto\n\nMinha análise.' })
+  await actions.startShowcaseDraft('u2', 'other')
+  expect(get().about).toBe('## Contexto\n\nMinha análise.')
+  expect(lib.isAboutWritten(get())).toBe(true)
+})
+
+test('help requests: empty questions are dropped, at most two, limits and topics of the area', async () => {
+  const { id, get } = await draftIn('development')
+  await actions.updateShowcaseDraft('u2', id, {
+    helpRequests: [
+      { question: '  A consulta de faltas conta certo?  ', context: '  ', topic: 'Arquitetura' },
+      { question: '   ', context: 'some', topic: 'Performance' },
+    ],
+  })
+  expect(get().helpRequests).toEqual([{ question: 'A consulta de faltas conta certo?', context: null, topic: 'Arquitetura' }])
+  const before = structuredClone(db.get())
+  const q = (question: string, extra = {}) => ({ question, context: null, topic: null, ...extra })
+  for (const helpRequests of [
+    [q('Uma pergunta boa aqui?'), q('Outra pergunta boa aqui?'), q('Mais uma pergunta aqui?')],
+    [q('x'.repeat(lib.LIMITS.question + 1))],
+    [q('Pergunta com contexto longo?', { context: 'x'.repeat(lib.LIMITS.context + 1) })],
+    [q('Pergunta com assunto de outra área?', { topic: 'Tipografia' })],
+  ]) {
+    await expect(actions.updateShowcaseDraft('u2', id, { helpRequests })).rejects.toBeInstanceOf(MockError)
+    expect(db.get()).toEqual(before)
+  }
+})
+
+test('a generic question warns: vague words or fewer than four words, never a specific one', () => {
+  for (const generic of ['O que acharam?', 'Feedback, por favor', 'quero críticas sinceras sobre tudo', 'Está bom?']) {
+    expect(lib.isGenericQuestion(generic)).toBe(true)
+  }
+  for (const specific of ['A busca fica fácil de achar no celular?', 'Como separo o agendamento das notificações?', '']) {
+    expect(lib.isGenericQuestion(specific)).toBe(false)
+  }
+})

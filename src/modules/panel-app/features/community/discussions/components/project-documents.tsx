@@ -4,7 +4,7 @@ import { FormMessage } from '@/components/form-message'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { MemberProject } from '@/mocks/db'
-import { MarkdownText } from './markdown-text'
+import { MarkdownText } from '@/modules/panel-app/components/markdown-text'
 import './project-documents.css'
 
 const FILES = [

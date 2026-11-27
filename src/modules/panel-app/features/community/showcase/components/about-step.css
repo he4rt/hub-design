@@ -1,0 +1,130 @@
+.about-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.about-step__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font: var(--text-subheading);
+  }
+}
+
+.about-step__hint {
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--text-caption);
+
+  code {
+    font: var(--text-mono);
+  }
+}
+
+.about-step__editor {
+  margin-top: var(--space-3);
+  font: var(--text-mono);
+  line-height: 1.6;
+}
+
+.about-step__preview {
+  min-height: 200px;
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+
+  > p {
+    color: var(--text-muted);
+  }
+}
+
+.about-step__question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.about-step__question-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-h-sm);
+  font: var(--text-body-strong);
+
+  .ui-button {
+    margin-left: auto;
+  }
+}
+
+.about-step__count {
+  margin-left: auto;
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+
+  &[data-near] {
+    color: var(--warning-text);
+  }
+
+  & + .ui-button {
+    margin-left: 0;
+  }
+}
+
+.about-step__generic {
+  margin: 0;
+  color: var(--warning-text);
+  font: var(--text-caption);
+}
+
+.about-step__sub {
+  margin-top: var(--space-2);
+  font: var(--text-body-strong);
+
+  small {
+    margin-left: var(--space-1);
+    color: var(--text-muted);
+    font: var(--text-caption);
+  }
+}
+
+.about-step .ui-toggle-group[data-variant='chips'] .ui-toggle-group__item {
+  height: var(--control-h);
+
+  &[data-state='on'] {
+    border-color: var(--text);
+  }
+}
+
+.about-step__add {
+  align-self: flex-start;
+  color: var(--brand-text);
+}
+
+.about-step__status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--text-body);
+}
+
+@media (max-width: 767px) {
+  .about-step .ui-input {
+    font-size: var(--size-input-touch);
+  }
+}

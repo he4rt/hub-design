@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog'
 import { RadioCard, RadioCards } from '@/components/ui/radio-cards'
 import { FEEDBACK_TEMPLATES, feedbackTemplate, type FeedbackTemplateId } from '../lib/feedback-templates'
-import { MarkdownText } from './markdown-text'
+import { MarkdownText } from '@/modules/panel-app/components/markdown-text'
 import './feedback-dialog.css'
 
 /**

@@ -1,7 +1,7 @@
 import { track } from '@/mocks/analytics'
 import { db, newId, type ShowcaseArea, type ShowcaseProject } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
-import { AREAS, HELP_TOPICS, LIMITS, SHOWCASE_KINDS, type ShowcaseDraftChanges } from './lib/showcase'
+import { ABOUT_TEMPLATES, AREAS, HELP_TOPICS, isAboutWritten, LIMITS, SHOWCASE_KINDS, type ShowcaseDraftChanges } from './lib/showcase'
 
 function signedIn(userId: string) {
   if (db.get().session?.userId !== userId) throw new MockError('Entre na sua conta para apresentar um projeto.')
@@ -31,6 +31,8 @@ function forArea(project: ShowcaseProject, area: ShowcaseArea): ShowcaseProject 
     dataSource: area === 'data' ? project.dataSource : null,
     areaName: area === 'other' ? project.areaName : null,
     article: null,
+    // The script follows the area until the author writes their own text.
+    about: isAboutWritten(project) ? project.about : ABOUT_TEMPLATES[area],
     helpRequests: project.helpRequests.map((r) => (r.topic && !HELP_TOPICS[area].includes(r.topic) ? { ...r, topic: null } : r)),
   }
 }
@@ -63,7 +65,7 @@ export function startShowcaseDraft(userId: string, area: ShowcaseArea) {
       tools: [],
       images: [],
       article: null,
-      about: '',
+      about: ABOUT_TEMPLATES[area],
       helpRequests: [],
       createdAt: now,
       updatedAt: now,
@@ -100,8 +102,23 @@ function applyChanges(draft: ShowcaseProject, changes: ShowcaseDraftChanges): Sh
   if (next.article && next.article.fileName !== null && !next.article.fileName.toLowerCase().endsWith('.md')) {
     throw new MockError('Envie um arquivo .md.', 'article')
   }
+  // A question without text is not asked: its context and topic go with it.
+  const helpRequests = next.helpRequests
+    .filter((r) => r.question.trim())
+    .map((r) => ({ question: r.question.trim(), context: optional(r.context), topic: r.topic }))
+  if (helpRequests.length > LIMITS.helpRequests) throw new MockError(`Faça até ${LIMITS.helpRequests} perguntas.`, 'helpRequests')
+  if (helpRequests.some((r) => r.question.length > LIMITS.question)) {
+    throw new MockError(`Cada pergunta cabe em ${LIMITS.question} caracteres.`, 'helpRequests')
+  }
+  if (helpRequests.some((r) => (r.context?.length ?? 0) > LIMITS.context)) {
+    throw new MockError(`O contexto cabe em ${LIMITS.context} caracteres.`, 'helpRequests')
+  }
+  if (helpRequests.some((r) => r.topic !== null && !HELP_TOPICS[next.area].includes(r.topic))) {
+    throw new MockError('Escolha um assunto da lista da área.', 'helpRequests')
+  }
   return {
     ...next,
+    helpRequests,
     link: next.link.trim(),
     // Fields of another area never stay on the draft.
     dataSource: next.area === 'data' ? optional(next.dataSource) : null,
