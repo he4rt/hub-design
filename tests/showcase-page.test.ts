@@ -123,3 +123,32 @@ test('the question filters count what each question received; a project without 
   expect(lib.filterFeedbacks(project, [both], 'other')).toHaveLength(0)
   expect(lib.feedbackFilters(bySlug('identidade-do-meetup-front-end-bh'), feedbacks)).toEqual([])
 })
+
+test('quoting a question links the feedback to it; without a quote it goes as a free topic', async () => {
+  const fila = bySlug('fila-zero')
+  const [q1, q2] = fila.helpRequests
+  // "Responder" writes the quote line; spacing and case in the quote do not matter.
+  const quoted = lib.appendBlock('Achei ótimo.', lib.quoteLine(q2.question))
+  expect(lib.citedQuestions(fila, quoted)).toEqual([q2.id])
+  expect(lib.citedQuestions(fila, `>  ${q1.question.toUpperCase()}  \n\n> ${q2.question}`)).toEqual([q1.id, q2.id])
+  // Mentioning the question outside a quote line is not citing it.
+  expect(lib.citedQuestions(fila, `Sobre "${q1.question}": sim.`)).toEqual([])
+
+  const { id } = await actions.createShowcaseFeedback('u2', 'sp1', `${lib.quoteLine(q2.question)}\n\nEstão, mas faltam testes do check-in.`)
+  expect(db.get().showcaseFeedbacks.find((f) => f.id === id)?.questionIds).toEqual([q2.id])
+  const free = await actions.createShowcaseFeedback('u2', 'sp1', 'O check-in pelo celular ficou ótimo.')
+  expect(db.get().showcaseFeedbacks.find((f) => f.id === free.id)?.questionIds).toEqual([])
+  // A reply never answers a question, even when it quotes one.
+  const reply = await actions.createShowcaseFeedback('u2', 'sp1', lib.quoteLine(q1.question), 'sp1-f3')
+  expect(db.get().showcaseFeedbacks.find((f) => f.id === reply.id)?.questionIds).toEqual([])
+})
+
+test('a section is added at the end and never replaces the text; used sections are recognized', () => {
+  const text = lib.appendBlock('Meu texto.\n\n\n', '### Pontos positivos')
+  expect(text).toBe('Meu texto.\n\n### Pontos positivos\n\n')
+  expect(lib.appendBlock('', '### Outras sugestões')).toBe('### Outras sugestões\n\n')
+  expect(lib.hasSection(text, 'Pontos positivos')).toBe(true)
+  expect(lib.hasSection('Falo de pontos positivos aqui.', 'Pontos positivos')).toBe(false)
+  expect(lib.feedbackSections('development')).toContain('Achei um bug')
+  expect(lib.feedbackSections('design')).toContain('Achei um erro')
+})

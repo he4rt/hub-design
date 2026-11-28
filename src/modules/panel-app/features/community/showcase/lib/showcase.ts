@@ -271,3 +271,45 @@ export function filterFeedbacks(p: Pick<ShowcaseProject, 'helpRequests'>, feedba
   if (filter === 'all' || !p.helpRequests.some((r) => r.id === filter)) return feedbacks
   return feedbacks.filter((f) => f.questionIds.includes(filter))
 }
+
+const squeezeLine = (line: string) => line.replace(/\s+/g, ' ').trim().toLowerCase()
+
+/** The quote line "Responder" adds for a question: `> pergunta`. */
+export const quoteLine = (question: string) => `> ${question.trim()}`
+
+/**
+ * The questions a feedback answers: those quoted as their own line (`> pergunta`), as "Responder"
+ * writes them. A feedback that quotes none goes as a free topic.
+ */
+export function citedQuestions(p: Pick<ShowcaseProject, 'helpRequests'>, body: string): string[] {
+  const quotes = body
+    .split('\n')
+    .filter((line) => line.trimStart().startsWith('>'))
+    .map((line) => squeezeLine(line.trimStart().replace(/^>+/, '')))
+  return p.helpRequests.filter((r) => r.question.trim() && quotes.includes(squeezeLine(r.question))).map((r) => r.id)
+}
+
+/**
+ * Adds a block at the end of the text, after a blank line, and leaves a blank line under it to write
+ * in; it never replaces what was written.
+ */
+export function appendBlock(body: string, block: string): string {
+  const text = body.replace(/\s+$/, '')
+  return `${text ? `${text}\n\n` : ''}${block.trim()}\n\n`
+}
+
+/** The sections "+ Adicionar seção" offers; a bug in code, an error anywhere else. */
+export function feedbackSections(area: ShowcaseArea): string[] {
+  return ['Pontos positivos', 'Oportunidades de melhoria', area === 'development' ? 'Achei um bug' : 'Achei um erro', 'Outras sugestões']
+}
+
+/** Whether the text already has a section, by its heading line. */
+export const hasSection = (body: string, section: string) =>
+  body.split('\n').some((line) => /^#{1,6}\s/.test(line.trim()) && squeezeLine(line.replace(/^\s*#+/, '')) === squeezeLine(section))
+
+/** The three topics of a good feedback, which "Começar com esses 3 tópicos" writes as sections. */
+export const GUIDE_TOPICS = [
+  { title: 'Algo concreto que funcionou', text: 'Diz para a pessoa o que manter.', section: 'O que funcionou' },
+  { title: 'Um próximo passo possível', text: 'Pequeno o bastante para fazer nesta semana.', section: 'Próximo passo' },
+  { title: 'O porquê', text: 'Quem publicou está aprendendo com o seu raciocínio.', section: 'Por quê' },
+]

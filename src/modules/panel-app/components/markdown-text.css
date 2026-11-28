@@ -26,6 +26,10 @@
     border-left: 2px solid var(--border-strong);
     color: var(--text-muted);
   }
+  /* A quote under a heading, as in a feedback that answers a question inside a section. */
+  :is(h1, h2, h3) + blockquote {
+    margin-top: var(--space-5);
+  }
   ul,
   ol {
     padding-left: var(--space-5);

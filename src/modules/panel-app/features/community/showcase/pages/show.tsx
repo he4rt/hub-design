@@ -6,6 +6,7 @@ import { db, useDb } from '@/mocks/db'
 import { FlowStepper } from '@/modules/panel-app/components/flow-stepper'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
 import { voteShowcaseFeedback } from '../actions'
+import { ContributeStep } from '../components/contribute-step'
 import { ContributionsStep } from '../components/contributions-step'
 import { KnowStep } from '../components/know-step'
 import { ProjectHeader } from '../components/project-header'
@@ -29,10 +30,14 @@ export default function ShowcaseShow() {
   const author = useDb((state) => state.users.find((u) => u.id === project?.authorId))
   const allFeedbacks = useDb((state) => state.showcaseFeedbacks)
   const [error, setError] = useState<string | null>(null)
+  // The feedback being written, kept while the member reads the other steps.
+  const [draft, setDraft] = useState('')
+  const [published, setPublished] = useState(false)
   const requested = params.get('etapa') as StepName | null
   const step: StepName = requested && STEPS.includes(requested) ? requested : 'conhecer'
 
   function goTo(next: StepName) {
+    setPublished(false)
     setParams(next === 'conhecer' ? {} : { etapa: next }, { preventScrollReset: false })
   }
 
@@ -48,6 +53,21 @@ export default function ShowcaseShow() {
     {
       label: 'Marcar “Útil” no próprio retorno (erro esperado)',
       run: () => voteShowcaseFeedback(db.get().session?.userId ?? '', db.get().showcaseFeedbacks.find((f) => f.authorId === db.get().session?.userId && !f.parentId)?.id ?? 'nenhum'),
+    },
+    {
+      label: 'Preencher retorno citando a 1ª pergunta',
+      run: () => {
+        const question = project?.helpRequests[0]?.question
+        setDraft(`${question ? `> ${question}\n\n` : ''}### Pontos positivos\n\nO fluxo principal ficou claro e rápido.\n`)
+        goTo('contribuir')
+      },
+    },
+    {
+      label: 'Retorno barrado pela moderação (erro esperado)',
+      run: () => {
+        setDraft('Que ideia de imbecil.')
+        goTo('contribuir')
+      },
     },
     { label: 'Abrir projeto inexistente', run: () => navigate('/app/showcase/nao-existe') },
   ])
@@ -99,8 +119,24 @@ export default function ShowcaseShow() {
           project={project}
           authorFirstName={authorFirstName}
           viewerId={account.id}
+          published={published}
           onKnow={() => goTo('conhecer')}
           onContribute={() => goTo('contribuir')}
+        />
+      )}
+      {step === 'contribuir' && (
+        <ContributeStep
+          project={project}
+          authorFirstName={authorFirstName}
+          viewerId={account.id}
+          body={draft}
+          onBodyChange={setDraft}
+          onContributions={() => goTo('contribuicoes')}
+          onPublished={() => {
+            setDraft('')
+            goTo('contribuicoes')
+            setPublished(true)
+          }}
         />
       )}
     </div>

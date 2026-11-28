@@ -1,0 +1,242 @@
+/* The form in the main column, the guide beside it; the guide drops under the form on a narrow screen. */
+.contribute-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+  gap: var(--space-10);
+}
+
+.contribute-step__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.contribute-step__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  h2 {
+    margin: 0;
+    font: var(--text-title);
+    letter-spacing: -0.02em;
+  }
+
+  p {
+    margin: 0;
+    color: var(--text-muted);
+  }
+}
+
+.contribute-step__rule {
+  display: inline-block;
+  width: 1px;
+  height: 14px;
+  background: var(--border-strong);
+}
+
+/* The questions to quote: one row each, split by a hairline, the button at the end. */
+.contribute-step__questions {
+  h3 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--border);
+    font: var(--text-body-strong);
+
+    > span:last-child {
+      color: var(--text-muted);
+      font: var(--text-caption);
+    }
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--border);
+
+    > div {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-2);
+      min-width: 0;
+    }
+
+    p {
+      margin: 0;
+    }
+  }
+}
+
+.contribute-step__quote.ui-button {
+  flex-shrink: 0;
+  min-height: 44px;
+  border-color: var(--brand);
+  border-radius: var(--radius-pill);
+  color: var(--brand-text);
+
+  &[data-quoted] {
+    border-color: transparent;
+    background: transparent;
+    color: var(--text-muted);
+    opacity: 1;
+  }
+}
+
+.contribute-step__form {
+  display: flex;
+  flex-direction: column;
+
+  .markdown-field__source.ui-textarea {
+    min-height: 280px;
+  }
+}
+
+.contribute-step__note {
+  display: flex;
+  flex: 1 1 220px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+.contribute-step__section.ui-dropdown-menu__item {
+  min-height: 44px;
+}
+
+.contribute-step__check {
+  display: inline-flex;
+  width: 14px;
+  color: var(--brand-text);
+}
+
+.contribute-step__used {
+  margin-left: auto;
+  padding-left: var(--space-3);
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+.contribute-step__nav {
+  display: flex;
+}
+
+.contribute-step__aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+
+  &[data-sticky] {
+    position: sticky;
+    top: var(--space-6);
+  }
+}
+
+/* The side cards: 20px of padding, 14px between the items, as beside "Conhecer". */
+.contribute-step__card.ui-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: var(--space-5);
+
+  h2 {
+    margin: 0;
+    font: var(--text-body-strong);
+    font-size: 15px;
+  }
+
+  ol,
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  ol li {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: var(--space-3);
+
+    strong {
+      font: var(--text-body-strong);
+    }
+
+    p {
+      margin: 0;
+      color: var(--text-muted);
+    }
+  }
+}
+
+.contribute-step__number {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  background: var(--brand-tint);
+  color: var(--brand-tint-text);
+  font: var(--text-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.contribute-step__guide.ui-button {
+  border-color: var(--brand);
+  background: var(--brand-tint);
+  color: var(--brand-tint-text);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--brand-tint), var(--brand) 15%);
+  }
+}
+
+.contribute-step__card.ui-card .contribute-step__rules-title {
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+.contribute-step__rules li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+
+  svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: var(--brand-text);
+  }
+}
+
+@media (max-width: 1099px) {
+  .contribute-step {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .contribute-step__questions li {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

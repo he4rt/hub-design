@@ -1,13 +1,12 @@
 import { Plus, Target } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { ShowcaseArea, ShowcaseHelpRequest, ShowcaseProject, User } from '@/mocks/db'
-import { MarkdownText } from '@/modules/panel-app/components/markdown-text'
 import { askedQuestions, HELP_TOPICS, importedRepository, isGenericQuestion, LIMITS, type ShowcaseDraftChanges } from '../lib/showcase'
 import { FlowSection } from '@/modules/panel-app/components/flow-field'
+import { MarkdownField } from './markdown-field'
 import './about-step.css'
 
 type Change = (changes: ShowcaseDraftChanges) => void
@@ -47,29 +46,17 @@ export function AboutStep({ project, account, change }: { project: ShowcaseProje
             : 'Deixamos um roteiro em Markdown para começar. Troque as perguntas pelo seu texto e mude as seções como quiser.'
         }
       >
-        <Tabs defaultValue="write" className="about-step__editor">
-          <div className="about-step__editor-bar">
-            <TabsList variant="segmented" aria-label="Editor do texto">
-              <TabsTrigger value="write">Escrever</TabsTrigger>
-              <TabsTrigger value="preview">Visualizar</TabsTrigger>
-            </TabsList>
+        <MarkdownField
+          label="Sobre o projeto, em Markdown"
+          className="about-step__editor"
+          value={project.about}
+          onChange={(about) => change({ about })}
+          tools={
             <p className="about-step__syntax">
               <code>## título</code> <code>**negrito**</code> <code>`código`</code> <code>- lista</code>
             </p>
-          </div>
-          <TabsContent value="write">
-            <Textarea
-              aria-label="Sobre o projeto, em Markdown"
-              className="about-step__source"
-              rows={14}
-              value={project.about}
-              onChange={(e) => change({ about: e.target.value })}
-            />
-          </TabsContent>
-          <TabsContent value="preview" className="about-step__preview">
-            {project.about.trim() ? <MarkdownText>{project.about}</MarkdownText> : <p>Nada escrito ainda.</p>}
-          </TabsContent>
-        </Tabs>
+          }
+        />
       </FlowSection>
 
       <section className="about-step__help" aria-labelledby="showcase-help">

@@ -5,6 +5,7 @@ import { MockError, mockAction } from '@/mocks/mock-action'
 import { REPOSITORIES, REPOSITORY_STATS } from '@/mocks/repositories'
 import { githubHandle } from '@/mocks/squads'
 import {
+  citedQuestions,
   ABOUT_TEMPLATES,
   AREAS,
   HELP_TOPICS,
@@ -265,7 +266,7 @@ export function unsaveShowcaseProject(userId: string, projectId: string) {
 export function createShowcaseFeedback(userId: string, projectId: string, body: string, parentId: string | null = null) {
   return mockAction('panel-app.showcase.feedbacks.store', { userId, projectId, body, parentId }, () => {
     signedIn(userId)
-    publishedProject(projectId)
+    const project = publishedProject(projectId)
     const text = body.trim()
     if (!text) throw new MockError('Escreva o seu retorno antes de publicar.', 'body')
     const limit = parentId ? LIMITS.reply : LIMITS.feedback
@@ -283,7 +284,8 @@ export function createShowcaseFeedback(userId: string, projectId: string, body: 
       authorId: userId,
       parentId,
       body: text,
-      questionIds: [],
+      // What it answers comes from the questions it quotes; a reply answers the feedback instead.
+      questionIds: parentId ? [] : citedQuestions(project, text),
       createdAt: new Date().toISOString(),
     }
     db.set((state) => ({ ...state, showcaseFeedbacks: [...state.showcaseFeedbacks, feedback] }))

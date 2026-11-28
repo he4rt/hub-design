@@ -24,12 +24,15 @@ export function ContributionsStep({
   project,
   authorFirstName,
   viewerId,
+  published,
   onKnow,
   onContribute,
 }: {
   project: ShowcaseProject
   authorFirstName: string
   viewerId: string
+  /** Right after publishing: the confirmation, with the new feedback on top. */
+  published: boolean
   onKnow: () => void
   onContribute: () => void
 }) {
@@ -89,6 +92,8 @@ export function ContributionsStep({
           ))}
         </div>
       )}
+
+      {published && <FormMessage tone="success">Retorno publicado. Ele está no topo da conversa.</FormMessage>}
 
       <p className="contributions-step__live" aria-live="polite">
         {filters.length > 0 && `${shown.length === 1 ? '1 retorno' : `${shown.length} retornos`} em ${active?.label}`}

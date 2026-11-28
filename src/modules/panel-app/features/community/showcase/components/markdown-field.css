@@ -1,0 +1,64 @@
+/* One framed box: the tabs and the tools on top, the text below, an optional footer. */
+.markdown-field {
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  transition: border-color var(--dur-fast) var(--ease-out);
+
+  /* Writing shows only as a stronger frame, never a ring inside the text. */
+  &:has(.markdown-field__source:focus-visible) {
+    border-color: var(--text-faint);
+  }
+}
+
+.markdown-field__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+
+/* Grows with the text, so the editor never scrolls inside the page. */
+.markdown-field__source.ui-textarea {
+  display: block;
+  min-height: 240px;
+  field-sizing: content;
+  resize: none;
+  border: none;
+  border-radius: 0;
+  font: var(--text-mono);
+  line-height: 1.7;
+
+  &:focus-visible {
+    box-shadow: none;
+  }
+}
+
+.markdown-field__preview {
+  min-height: 240px;
+  padding: var(--space-4);
+
+  > p {
+    color: var(--text-muted);
+  }
+}
+
+.markdown-field__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 767px) {
+  .markdown-field__source.ui-textarea {
+    font-size: 16px;
+  }
+}
