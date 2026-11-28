@@ -1,4 +1,4 @@
-import type { ShowcaseArea, ShowcaseHelpRequest, ShowcaseProject, User } from '@/mocks/db'
+import type { ShowcaseArea, ShowcaseFeedback, ShowcaseHelpRequest, ShowcaseProject, User } from '@/mocks/db'
 import { parseRepository } from '@/mocks/repositories'
 import { githubHandle } from '@/mocks/squads'
 
@@ -87,7 +87,7 @@ export function isAboutWritten(p: Pick<ShowcaseProject, 'area' | 'about'>): bool
   return !!about && !Object.values(ABOUT_TEMPLATES).some((template) => squeeze(template) === about)
 }
 
-export const LIMITS = { title: 50, summary: 140, question: 120, context: 280, images: 4, helpRequests: 2, tools: 10 }
+export const LIMITS = { title: 50, summary: 140, question: 120, context: 280, images: 4, helpRequests: 2, tools: 10, feedback: 5000, reply: 1000 }
 
 /** What the publication form edits; the rest of the project is set by the actions. */
 export type ShowcaseDraftChanges = Partial<
@@ -242,4 +242,32 @@ export function pageBlocks(p: Pick<ShowcaseProject, 'area' | 'kind' | 'article' 
   const demos: 'article' | 'images' | null = needsArticle(p) && p.article ? 'article' : p.images.length ? 'images' : null
   const side: SideBlock[] = [p.helpRequests.length ? 'help' : 'general', ...(p.github ? (['github', 'built-with'] as const) : (['where', 'details'] as const))]
   return { demos, side }
+}
+
+/** "Contribuições" filtered by one question (its id), by the feedbacks that cite none, or not at all. */
+export type FeedbackFilter = 'all' | 'other' | (string & {})
+
+/**
+ * The filters of "Contribuições", with how many feedbacks each one holds: all of them, one per question
+ * asked and "Outros assuntos". A project without questions has no filters.
+ */
+export function feedbackFilters(p: Pick<ShowcaseProject, 'helpRequests'>, feedbacks: ShowcaseFeedback[]) {
+  if (!p.helpRequests.length) return []
+  return [
+    { value: 'all', label: 'Todos', count: feedbacks.length, question: false },
+    ...p.helpRequests.map((request, index) => ({
+      value: request.id,
+      label: helpLabel(request, index),
+      count: filterFeedbacks(p, feedbacks, request.id).length,
+      question: true,
+    })),
+    { value: 'other', label: 'Outros assuntos', count: filterFeedbacks(p, feedbacks, 'other').length, question: false },
+  ]
+}
+
+/** The feedbacks a filter shows: those that cite the question, those that cite none of them, or all. */
+export function filterFeedbacks(p: Pick<ShowcaseProject, 'helpRequests'>, feedbacks: ShowcaseFeedback[], filter: FeedbackFilter) {
+  if (filter === 'other') return feedbacks.filter((f) => !p.helpRequests.some((r) => f.questionIds.includes(r.id)))
+  if (filter === 'all' || !p.helpRequests.some((r) => r.id === filter)) return feedbacks
+  return feedbacks.filter((f) => f.questionIds.includes(filter))
 }

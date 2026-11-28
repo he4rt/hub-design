@@ -85,3 +85,41 @@ test('saving a project is the member’s own, once, and only for published proje
   await expect(actions.saveShowcaseProject('u2', id)).rejects.toBeInstanceOf(MockError)
   await expect(actions.saveShowcaseProject('u3', 'sp1')).rejects.toBeInstanceOf(MockError)
 })
+
+test('"Útil" toggles and counts once per member, never on your own feedback or on a reply', async () => {
+  const count = () => db.get().showcaseFeedbackVotes.filter((v) => v.feedbackId === 'sp1-f5').length
+  const before = count()
+  // u2 has not marked sp1-f5 (written by u7).
+  await actions.voteShowcaseFeedback('u2', 'sp1-f5')
+  await actions.voteShowcaseFeedback('u2', 'sp1-f5')
+  expect(count()).toBe(before + 1)
+  await actions.unvoteShowcaseFeedback('u2', 'sp1-f5')
+  expect(count()).toBe(before)
+  // sp1-f1 is Ana's (u2) own feedback; sp1-f1-r1 is a reply.
+  await expect(actions.voteShowcaseFeedback('u2', 'sp1-f1')).rejects.toBeInstanceOf(MockError)
+  await expect(actions.voteShowcaseFeedback('u2', 'sp1-f1-r1')).rejects.toBeInstanceOf(MockError)
+})
+
+test('a reply answers a feedback of the same project, not another reply', async () => {
+  const { id } = await actions.createShowcaseFeedback('u2', 'sp1', 'Também vi isso.', 'sp1-f3')
+  expect(db.get().showcaseFeedbacks.find((f) => f.id === id)).toMatchObject({ parentId: 'sp1-f3', questionIds: [] })
+  await expect(actions.createShowcaseFeedback('u2', 'sp1', 'Oi', 'sp1-f1-r1')).rejects.toThrow('Responda ao retorno')
+  await expect(actions.createShowcaseFeedback('u2', 'sp3', 'Oi', 'sp1-f3')).rejects.toBeInstanceOf(MockError)
+  await expect(actions.createShowcaseFeedback('u2', 'sp1', '   ', null)).rejects.toThrow('Escreva o seu retorno')
+})
+
+test('the question filters count what each question received; a project without questions has none', () => {
+  const project = bySlug('fila-zero')
+  const feedbacks = seedState.showcaseFeedbacks.filter((f) => f.projectId === project.id && !f.parentId)
+  const filters = lib.feedbackFilters(project, feedbacks)
+  expect(filters.map((f) => [f.value, f.count])).toEqual([['all', 5], ['sp1-q1', 2], ['sp1-q2', 0], ['other', 3]])
+  // The question nobody answered shows no feedback: the page shows the warning empty state.
+  expect(lib.filterFeedbacks(project, feedbacks, 'sp1-q2')).toEqual([])
+  // An unknown filter falls back to all of them.
+  expect(lib.filterFeedbacks(project, feedbacks, 'sp9-q1')).toHaveLength(5)
+  // A feedback citing both questions counts in each one, never in "Outros assuntos".
+  const both = { ...feedbacks[0], id: 'x', questionIds: ['sp1-q1', 'sp1-q2'] }
+  expect(lib.filterFeedbacks(project, [both], 'sp1-q2')).toHaveLength(1)
+  expect(lib.filterFeedbacks(project, [both], 'other')).toHaveLength(0)
+  expect(lib.feedbackFilters(bySlug('identidade-do-meetup-front-end-bh'), feedbacks)).toEqual([])
+})

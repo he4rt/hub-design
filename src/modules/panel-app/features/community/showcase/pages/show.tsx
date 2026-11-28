@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { FormMessage } from '@/components/form-message'
 import { useDebugActions } from '@/debug/use-debug-actions'
-import { useDb } from '@/mocks/db'
+import { db, useDb } from '@/mocks/db'
 import { FlowStepper } from '@/modules/panel-app/components/flow-stepper'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
+import { voteShowcaseFeedback } from '../actions'
+import { ContributionsStep } from '../components/contributions-step'
 import { KnowStep } from '../components/know-step'
 import { ProjectHeader } from '../components/project-header'
 import './show.css'
@@ -40,6 +42,13 @@ export default function ShowcaseShow() {
     { label: 'Abrir projeto sem retornos', description: 'Design, uma pergunta.', run: () => navigate('/app/showcase/biblioteca-de-bolso') },
     { label: 'Abrir feedback geral', description: 'Sem perguntas.', run: () => navigate('/app/showcase/identidade-do-meetup-front-end-bh') },
     { label: 'Abrir link manual', description: 'Desenvolvimento fora do GitHub.', run: () => navigate('/app/showcase/acessa-form') },
+    { label: 'Ver contribuições da Fila Zero', run: () => navigate('/app/showcase/fila-zero?etapa=contribuicoes') },
+    { label: 'Pergunta sem retornos', description: 'Filtro em amarelo.', run: () => navigate('/app/showcase/fila-zero?etapa=contribuicoes&pergunta=sp1-q2') },
+    { label: 'Contribuições vazias', run: () => navigate('/app/showcase/biblioteca-de-bolso?etapa=contribuicoes') },
+    {
+      label: 'Marcar “Útil” no próprio retorno (erro esperado)',
+      run: () => voteShowcaseFeedback(db.get().session?.userId ?? '', db.get().showcaseFeedbacks.find((f) => f.authorId === db.get().session?.userId && !f.parentId)?.id ?? 'nenhum'),
+    },
     { label: 'Abrir projeto inexistente', run: () => navigate('/app/showcase/nao-existe') },
   ])
 
@@ -82,6 +91,15 @@ export default function ShowcaseShow() {
           authorFirstName={authorFirstName}
           feedbacks={feedbacks}
           onContributions={() => goTo('contribuicoes')}
+          onContribute={() => goTo('contribuir')}
+        />
+      )}
+      {step === 'contribuicoes' && (
+        <ContributionsStep
+          project={project}
+          authorFirstName={authorFirstName}
+          viewerId={account.id}
+          onKnow={() => goTo('conhecer')}
           onContribute={() => goTo('contribuir')}
         />
       )}

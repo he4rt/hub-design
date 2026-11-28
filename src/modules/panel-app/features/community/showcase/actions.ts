@@ -1,5 +1,6 @@
+import { findBlockedTerm } from '@/lib/moderation'
 import { track } from '@/mocks/analytics'
-import { db, newId, type ShowcaseArea, type ShowcaseProject } from '@/mocks/db'
+import { db, newId, type ShowcaseArea, type ShowcaseFeedback, type ShowcaseProject } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
 import { REPOSITORIES, REPOSITORY_STATS } from '@/mocks/repositories'
 import { githubHandle } from '@/mocks/squads'
@@ -253,5 +254,70 @@ export function unsaveShowcaseProject(userId: string, projectId: string) {
   return mockAction('panel-app.showcase.saves.destroy', { userId, projectId }, () => {
     signedIn(userId)
     db.set((state) => ({ ...state, showcaseSaves: state.showcaseSaves.filter((s) => !(s.userId === userId && s.projectId === projectId)) }))
+  })
+}
+
+/**
+ * A feedback on a published project, or a reply to one (`parentId`). A reply answers a feedback, not
+ * another reply, and anyone signed in can write it; the page marks the one from who published. The
+ * body passes the automatic moderation.
+ */
+export function createShowcaseFeedback(userId: string, projectId: string, body: string, parentId: string | null = null) {
+  return mockAction('panel-app.showcase.feedbacks.store', { userId, projectId, body, parentId }, () => {
+    signedIn(userId)
+    publishedProject(projectId)
+    const text = body.trim()
+    if (!text) throw new MockError('Escreva o seu retorno antes de publicar.', 'body')
+    const limit = parentId ? LIMITS.reply : LIMITS.feedback
+    if (text.length > limit) throw new MockError(`O texto cabe em ${limit} caracteres.`, 'body')
+    const term = findBlockedTerm(text)
+    if (term) throw new MockError(`Barrado pela moderação automática: linguagem ofensiva ("${term}").`, 'body')
+    if (parentId) {
+      const parent = db.get().showcaseFeedbacks.find((f) => f.id === parentId)
+      if (!parent || parent.projectId !== projectId) throw new MockError('Este retorno não está disponível.')
+      if (parent.parentId) throw new MockError('Responda ao retorno, não a uma resposta.')
+    }
+    const feedback: ShowcaseFeedback = {
+      id: newId(),
+      projectId,
+      authorId: userId,
+      parentId,
+      body: text,
+      questionIds: [],
+      createdAt: new Date().toISOString(),
+    }
+    db.set((state) => ({ ...state, showcaseFeedbacks: [...state.showcaseFeedbacks, feedback] }))
+    track(parentId ? 'showcase_feedback_replied' : 'showcase_feedback_published', { questions: feedback.questionIds.length })
+    return { id: feedback.id }
+  })
+}
+
+/** The feedback a member can mark "Útil": someone else's, on a published project, not a reply. */
+function votable(userId: string, feedbackId: string) {
+  signedIn(userId)
+  const feedback = db.get().showcaseFeedbacks.find((f) => f.id === feedbackId)
+  if (!feedback || feedback.parentId) throw new MockError('Este retorno não está disponível.')
+  publishedProject(feedback.projectId)
+  if (feedback.authorId === userId) throw new MockError('Seu próprio retorno não recebe o seu "Útil".')
+}
+
+/** "Útil" on a feedback: once per member; it never reorders the conversation. */
+export function voteShowcaseFeedback(userId: string, feedbackId: string) {
+  return mockAction('panel-app.showcase.feedbacks.votes.store', { userId, feedbackId }, () => {
+    votable(userId, feedbackId)
+    if (db.get().showcaseFeedbackVotes.some((v) => v.userId === userId && v.feedbackId === feedbackId)) return
+    const vote = { feedbackId, userId, createdAt: new Date().toISOString() }
+    db.set((state) => ({ ...state, showcaseFeedbackVotes: [...state.showcaseFeedbackVotes, vote] }))
+  })
+}
+
+/** Takes the member's "Útil" back. */
+export function unvoteShowcaseFeedback(userId: string, feedbackId: string) {
+  return mockAction('panel-app.showcase.feedbacks.votes.destroy', { userId, feedbackId }, () => {
+    signedIn(userId)
+    db.set((state) => ({
+      ...state,
+      showcaseFeedbackVotes: state.showcaseFeedbackVotes.filter((v) => !(v.userId === userId && v.feedbackId === feedbackId)),
+    }))
   })
 }

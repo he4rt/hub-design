@@ -1,0 +1,367 @@
+/* The conversation of a project in one readable column, as wide as the stepper above it. */
+.contributions-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 960px;
+}
+
+.contributions-step__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  h2 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0;
+    font: var(--text-title);
+    letter-spacing: -0.02em;
+  }
+
+  p {
+    margin: 0;
+    color: var(--text-muted);
+  }
+}
+
+/* Question chips: the active one in the purple of the Showcase, its count in the count pill. */
+.contributions-step__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.contributions-step__filter.ui-toggle {
+  height: 44px;
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  color: var(--text);
+  font: var(--text-body);
+
+  svg {
+    color: var(--text-muted);
+  }
+
+  &[data-state='on'] {
+    border-color: var(--brand);
+    background: var(--brand-tint);
+    color: var(--brand-tint-text);
+    font-weight: 600;
+
+    svg {
+      color: currentColor;
+    }
+
+    .contributions-step__count:not([data-zero]) {
+      background: var(--brand-bright);
+      color: var(--on-brand);
+    }
+  }
+}
+
+.contributions-step__count {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font: var(--text-label);
+  font-variant-numeric: tabular-nums;
+
+  /* A question nobody answered: the warning, which the number already says in words to a reader. */
+  &[data-zero] {
+    background: var(--warning-bg);
+    color: var(--warning-text);
+  }
+}
+
+/* Read only by screen readers when the filter changes; the line keeps no visible space. */
+.contributions-step__live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.contributions-step__thread {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One feedback: the avatar on a vertical line that holds the thread, the content beside it. */
+.feedback-item {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.feedback-item__rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  &::after {
+    flex: 1;
+    width: 1px;
+    margin-top: var(--space-2);
+    background: var(--border);
+    content: '';
+  }
+}
+
+.feedback-item__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+
+  > .markdown-text {
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  > .form-message:empty {
+    display: none;
+  }
+}
+
+.feedback-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-height: 36px;
+  margin: 0;
+
+  strong {
+    font: var(--text-body-strong);
+  }
+
+  time {
+    color: var(--text-muted);
+    font: var(--text-caption);
+  }
+}
+
+.feedback-item__topic {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--brand-text);
+  font: var(--text-label);
+}
+
+.feedback-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: calc(var(--space-2) * -1);
+}
+
+.feedback-item__action.ui-toggle,
+.feedback-item__action.ui-button {
+  height: 44px;
+  padding: 0 var(--space-3);
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font: var(--text-body-strong);
+  font-size: 13px;
+
+  &:hover:not(:disabled) {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  &[data-state='on'] {
+    border-color: transparent;
+    background: var(--brand-tint);
+    color: var(--brand-tint-text);
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.feedback-item__votes {
+  font: var(--text-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The replies: a branch hooked to the line with an L connector. */
+.feedback-item__replies {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    position: relative;
+
+    &::before {
+      position: absolute;
+      top: -8px;
+      left: -31px;
+      width: 24px;
+      height: 26px;
+      border-bottom: 1px solid var(--border);
+      border-left: 1px solid var(--border);
+      border-bottom-left-radius: 8px;
+      content: '';
+    }
+  }
+}
+
+.feedback-item__reply {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: var(--space-3);
+
+  > .ui-avatar {
+    margin-top: 6px;
+  }
+
+  .feedback-item__meta {
+    min-height: 36px;
+  }
+}
+
+.feedback-item__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  > div {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+
+    .form-message {
+      flex: 1;
+      margin: 0;
+    }
+  }
+}
+
+.contributions-step__write button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-muted);
+  font: var(--text-body);
+  cursor: pointer;
+
+  strong {
+    margin-left: var(--space-1);
+    color: var(--text);
+    font: var(--text-body-strong);
+  }
+
+  &:hover .contributions-step__plus {
+    background: var(--brand);
+    color: var(--on-brand);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+.contributions-step__plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--brand);
+  border-radius: var(--radius-pill);
+  background: var(--brand-tint);
+  color: var(--brand-tint-text);
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.contributions-step__rule {
+  width: 1px;
+  height: 14px;
+  background: var(--border-strong);
+}
+
+/* No feedback yet, or none on a question: the same neutral card, in the theme's surface. */
+.contributions-step__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-8) var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  text-align: center;
+
+  h3 {
+    margin: var(--space-1) 0 0;
+    font: var(--text-heading);
+  }
+
+  p {
+    margin: 0 0 var(--space-2);
+    color: var(--text-muted);
+  }
+}
+
+.contributions-step__empty-icon {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+
+.contributions-step__nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--border);
+}
+
+/* On a phone the question chips keep one line and scroll sideways, like the gallery's area tabs. */
+@media (max-width: 767px) {
+  .contributions-step__filters {
+    flex-wrap: nowrap;
+    margin-inline: calc(var(--space-4) * -1);
+    padding: 2px var(--space-4);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .contributions-step__filter.ui-toggle {
+    flex-shrink: 0;
+  }
+}

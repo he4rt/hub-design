@@ -17,6 +17,8 @@ export type AnalyticsEventName =
   | 'discussion_solution_changed'
   | 'showcase_draft_started'
   | 'showcase_project_published'
+  | 'showcase_feedback_published'
+  | 'showcase_feedback_replied'
   | 'trajectory_record_added'
   | 'trajectory_record_updated'
   | 'trajectory_record_deleted'
