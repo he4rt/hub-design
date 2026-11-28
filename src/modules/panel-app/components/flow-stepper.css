@@ -1,13 +1,13 @@
-/* Four columns; the line runs from each circle to the next and fills once the next one is reached. */
-.showcase-stepper ol {
+/* One column per step; the line runs from each circle to the next and fills once the next one is reached. */
+.flow-stepper ol {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--flow-steps), minmax(0, 1fr));
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.showcase-stepper li {
+.flow-stepper li {
   position: relative;
 
   /* The line toward the next step, from the center of this circle. */
@@ -28,7 +28,7 @@
   }
 }
 
-.showcase-stepper button {
+.flow-stepper button {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -49,17 +49,17 @@
   &:focus-visible {
     outline: none;
 
-    .showcase-stepper__dot {
+    .flow-stepper__dot {
       box-shadow: var(--focus-ring);
     }
   }
 
-  &:not(:disabled):hover .showcase-stepper__dot {
+  &:not(:disabled):hover .flow-stepper__dot {
     border-color: var(--brand);
   }
 }
 
-.showcase-stepper__dot {
+.flow-stepper__dot {
   display: grid;
   place-items: center;
   width: 44px;
@@ -76,7 +76,7 @@
     color var(--dur-fast) var(--ease-out);
 }
 
-.showcase-stepper__label {
+.flow-stepper__label {
   max-width: 100%;
   overflow: hidden;
   text-align: center;
@@ -84,31 +84,31 @@
 }
 
 [data-state='current'] {
-  .showcase-stepper__dot {
+  .flow-stepper__dot {
     border-color: var(--brand);
     color: var(--text);
   }
 
-  .showcase-stepper__label {
+  .flow-stepper__label {
     color: var(--text);
     font-weight: 600;
   }
 }
 
 [data-state='done'] {
-  .showcase-stepper__dot {
+  .flow-stepper__dot {
     border-color: var(--brand);
     background: var(--brand);
     color: var(--on-brand);
   }
 
-  .showcase-stepper__label {
+  .flow-stepper__label {
     color: var(--text);
   }
 }
 
 @media (max-width: 767px) {
-  .showcase-stepper__label {
+  .flow-stepper__label {
     font: var(--text-caption);
   }
 }

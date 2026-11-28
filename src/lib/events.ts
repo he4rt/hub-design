@@ -47,11 +47,14 @@ function at(today: number, days: number, hour: number, minute: number, minutes: 
   return { startsAt: start.toISOString(), endsAt: new Date(start.getTime() + minutes * 60_000).toISOString() }
 }
 
-export function labEvents(now: number, { liveNow = false, crowded = false, spread = false } = {}): HubEvent[] {
+export function labEvents(now: number, { liveNow = false, crowded = false, spread = false, startsIn = 0 } = {}): HubEvent[] {
   const today = startOfDay(now)
+  // Debug only: `startsIn` minutes moves today's live close to now, to see the Feed's highlight.
   const live = liveNow
     ? { startsAt: new Date(now - 30 * 60_000).toISOString(), endsAt: new Date(now + 60 * 60_000).toISOString() }
-    : at(today, 0, 20, 0, 90)
+    : startsIn > 0
+      ? { startsAt: new Date(now + startsIn * 60_000).toISOString(), endsAt: new Date(now + (startsIn + 90) * 60_000).toISOString() }
+      : at(today, 0, 20, 0, 90)
   // Debug only: three more events on the same day, to see "+N eventos" in the calendar.
   const extra: HubEvent[] = crowded
     ? [

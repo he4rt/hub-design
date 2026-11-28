@@ -1,4 +1,5 @@
 import { useActionState, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { Field } from '@/components/field'
 import { FormMessage } from '@/components/form-message'
 import { PageHeader } from '@/components/page-header'
@@ -29,8 +30,12 @@ const OTHERS: SquadRow[] = [
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+/** Opens a screen directly from the POC index: `?tela=staff|capitao|squads`. */
+const TABS: Record<string, string> = { staff: 'create', capitao: 'edit', squads: 'list' }
+
 export default function Show() {
-  const [tab, setTab] = useState('create')
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState(() => TABS[params.get('tela') ?? ''] ?? 'create')
   const [saved, setSaved] = useState<Crest>(LOJA)
 
   useDebugActions('POC: brasão do squad', [

@@ -7,7 +7,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { ShowcaseArea, ShowcaseHelpRequest, ShowcaseProject, User } from '@/mocks/db'
 import { MarkdownText } from '@/modules/panel-app/components/markdown-text'
 import { askedQuestions, HELP_TOPICS, importedRepository, isGenericQuestion, LIMITS, type ShowcaseDraftChanges } from '../lib/showcase'
-import { DraftSection } from './draft-field'
+import { FlowSection } from '@/modules/panel-app/components/flow-field'
 import './about-step.css'
 
 type Change = (changes: ShowcaseDraftChanges) => void
@@ -35,7 +35,7 @@ export function AboutStep({ project, account, change }: { project: ShowcaseProje
 
   return (
     <div className="about-step">
-      <DraftSection
+      <FlowSection
         id="showcase-about"
         title="Sobre o projeto"
         note="Markdown"
@@ -69,7 +69,7 @@ export function AboutStep({ project, account, change }: { project: ShowcaseProje
             {project.about.trim() ? <MarkdownText>{project.about}</MarkdownText> : <p>Nada escrito ainda.</p>}
           </TabsContent>
         </Tabs>
-      </DraftSection>
+      </FlowSection>
 
       <section className="about-step__help" aria-labelledby="showcase-help">
         <header>
@@ -78,8 +78,8 @@ export function AboutStep({ project, account, change }: { project: ShowcaseProje
             Precisa de ajuda em algo específico?
             {/* The rule and its note wrap together on a narrow screen. */}
             <span className="about-step__help-note">
-              <span className="draft-field__rule" aria-hidden />
-              <span className="draft-field__note">opcional</span>
+              <span className="flow-field__rule" aria-hidden />
+              <span className="flow-field__note">opcional</span>
             </span>
           </h2>
           <p>Faça até 2 perguntas. Sem perguntas, seu projeto aparece como aberto a feedback geral.</p>
@@ -162,7 +162,7 @@ function HelpQuestion({
         <>
           <label className="about-step__sub" htmlFor={`${id}-context`}>
             Contexto
-            <span className="draft-field__rule" aria-hidden />
+            <span className="flow-field__rule" aria-hidden />
             <small>opcional, só na página do projeto</small>
           </label>
           <Textarea
@@ -174,7 +174,7 @@ function HelpQuestion({
           />
           <span className="about-step__sub" id={`${id}-topic`}>
             Assunto
-            <span className="draft-field__rule" aria-hidden />
+            <span className="flow-field__rule" aria-hidden />
             <small>opcional</small>
           </span>
           <ToggleGroup

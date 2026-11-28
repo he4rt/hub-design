@@ -289,6 +289,8 @@ export default function FeedIndex() {
     { label: 'Nova publicação', run: () => setParams({ compose: '1' }) },
     { label: 'Ver a POC A (Editorial)', run: () => setParam('poc', null) },
     { label: 'Ver a POC B (Contextual)', run: () => setParam('poc', 'b') },
+    { label: 'POC B: evento em 25 minutos', run: () => setParams({ poc: 'b', evento: 'breve' }) },
+    { label: 'POC B: evento acontecendo agora', run: () => setParams({ poc: 'b', evento: 'agora' }) },
     { label: 'Buscar "fila"', run: () => setParam('q', 'fila') },
     { label: 'Buscar sem resultado', run: () => setParam('q', 'kubernetes-quantico') },
     {

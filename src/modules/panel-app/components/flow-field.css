@@ -1,5 +1,5 @@
-/* The fields and sections of the publication form: quiet notes beside the names, rules between parts. */
-.draft-field {
+/* The fields and sections of a step-by-step form: quiet notes beside the names, rules between parts. */
+.flow-field {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -7,7 +7,7 @@
 }
 
 /* A long label wraps above the counter or the platform, which never squeeze it. */
-.draft-field__head {
+.flow-field__head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -20,7 +20,7 @@
   }
 }
 
-.draft-field__label {
+.flow-field__label {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -34,21 +34,21 @@
   }
 }
 
-.draft-field__rule {
+.flow-field__rule {
   flex-shrink: 0;
   width: 1px;
   height: 0.85em;
   background: var(--border-strong);
 }
 
-.draft-field__note {
+.flow-field__note {
   color: var(--text-muted);
   font: var(--text-caption);
   font-size: var(--size-label);
   font-weight: 400;
 }
 
-.draft-field__count {
+.flow-field__count {
   color: var(--text-muted);
   font: var(--text-caption);
   font-size: var(--size-label);
@@ -59,7 +59,7 @@
   }
 }
 
-.draft-field__hint {
+.flow-field__hint {
   margin: 0;
   color: var(--text-muted);
   font: var(--text-caption);
@@ -67,7 +67,7 @@
 }
 
 /* Each part after the first sits under a rule. */
-.draft-section {
+.flow-section {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -78,7 +78,7 @@
   }
 }
 
-.draft-section__head {
+.flow-section__head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -92,20 +92,20 @@
     margin: 0;
     font: var(--text-subheading);
 
-    .draft-field__note {
+    .flow-field__note {
       font-size: var(--size-caption);
     }
   }
 }
 
-.draft-section__aside {
+.flow-section__aside {
   color: var(--text-muted);
   font: var(--text-caption);
   font-size: var(--size-label);
   font-variant-numeric: tabular-nums;
 }
 
-.draft-section__hint {
+.flow-section__hint {
   margin: calc(var(--space-2) * -1) 0 0;
   color: var(--text-muted);
   font: var(--text-caption);

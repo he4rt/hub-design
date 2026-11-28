@@ -1,0 +1,106 @@
+.my-squad-poc__screen:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+}
+
+/* Context and actions (8) beside the squad log (4). Stacks below 1100px. */
+.my-squad-poc__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+  gap: var(--space-5);
+  align-items: start;
+
+  @media (width < 1100px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.my-squad-poc__col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.my-squad-poc__person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.my-squad-poc__stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.my-squad-poc__places {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.my-squad-poc__place {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+
+  > .my-squad-poc__stack {
+    flex: 1;
+  }
+
+  &[data-free] {
+    border-style: dashed;
+    border-color: var(--border-strong);
+  }
+}
+
+.my-squad-poc__empty {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-pill);
+}
+
+.my-squad-poc__activity {
+  align-items: flex-start;
+
+  .my-squad-poc__person {
+    align-items: flex-start;
+  }
+}
+
+.my-squad-poc__num {
+  font-variant-numeric: tabular-nums;
+}
+
+.my-squad-poc__mono {
+  color: var(--brand-text);
+  font-family: var(--font-mono);
+}
+
+.my-squad-poc__note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.my-squad-poc p {
+  max-width: 72ch;
+}

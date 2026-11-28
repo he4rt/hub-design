@@ -54,7 +54,7 @@
     font: var(--text-body-strong);
   }
 
-  .draft-field__note {
+  .flow-field__note {
     font-weight: 400;
   }
 }

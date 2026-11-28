@@ -1,7 +1,7 @@
-import { Link } from 'react-router'
-import { ArrowUpRight, CalendarDays } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router'
+import { ArrowUpRight, CalendarClock, CalendarDays } from 'lucide-react'
 import { useNow } from '@/hooks/use-now'
-import { eventWhen, formatEventDay, formatHour, labEvents, placeLabel } from '@/lib/events'
+import { eventWhen, formatEventDay, formatHour, labEvents, placeLabel, type HubEvent } from '@/lib/events'
 import { memberJourney } from '@/mocks/achievements'
 import { useDb } from '@/mocks/db'
 import { freeSeats } from '@/mocks/squads'
@@ -9,6 +9,9 @@ import { useAccount } from '@/modules/panel-app/hooks/use-account'
 import './feed-aside.css'
 
 const SHOWN = 3
+
+/** The highlight shows in the last hour before an event, and while it happens. */
+const SOON_MINUTES = 60
 
 /**
  * POC B's column beside the Feed: what the member can do next in the Hub, not what is popular.
@@ -18,6 +21,9 @@ export function FeedAside() {
   const account = useAccount()
   const now = useNow()
   const state = useDb((s) => s)
+  // Debug only (`?evento=breve|agora`): an event close to now, since the seed agenda is fixed at 20h.
+  const [params] = useSearchParams()
+  const debugEvent = params.get('evento')
   if (!account) return null
 
   const squadOf = (id: string) => state.squads.find((s) => s.id === id)
@@ -25,10 +31,12 @@ export function FeedAside() {
     .filter((p) => p.status === 'active' && freeSeats(state, p) > 0)
     .slice(0, SHOWN)
   const vacancies = state.squads.filter((s) => s.status === 'active' && !s.captainId).slice(0, SHOWN)
-  const events = labEvents(now)
+  const upcoming = labEvents(now, { liveNow: debugEvent === 'agora', startsIn: debugEvent === 'breve' ? 25 : 0 })
     .filter((e) => eventWhen(e, now) !== 'past')
     .toSorted((a, b) => a.startsAt.localeCompare(b.startsAt))
-    .slice(0, SHOWN)
+  // The event about to start (or happening) leaves the list and gets its own block on top.
+  const soon = upcoming.find((e) => new Date(e.startsAt).getTime() - now <= SOON_MINUTES * 60_000)
+  const events = upcoming.filter((e) => e !== soon).slice(0, SHOWN)
 
   // One action, the one that moves the member to the next kind of evidence.
   const stage = memberJourney(state, account.id).stage
@@ -46,6 +54,7 @@ export function FeedAside() {
 
   return (
     <aside className="feed-aside" aria-label="Para fazer no Hub">
+      {soon && <SoonEvent event={soon} now={now} />}
       <section className="feed-aside__group" aria-labelledby="feed-aside-step">
         <h2 id="feed-aside-step">Seu próximo passo</h2>
         <Link to={step.to} className="feed-aside__step">
@@ -108,5 +117,39 @@ export function FeedAside() {
         </Link>
       </section>
     </aside>
+  )
+}
+
+/**
+ * The He4rt event about to start, in whole minutes: it sends the member to the event, out of the Hub.
+ * No seconds ticking and no alert color; it says when and where, once.
+ */
+function SoonEvent({ event, now }: { event: HubEvent; now: number }) {
+  const minutes = Math.max(1, Math.ceil((new Date(event.startsAt).getTime() - now) / 60_000))
+  const live = eventWhen(event, now) === 'now'
+  const url = event.place.mode === 'online' ? event.place.url : null
+  return (
+    <section className="feed-aside__soon" aria-labelledby="feed-aside-soon">
+      <p id="feed-aside-soon" className="feed-aside__soon-when">
+        <CalendarClock size={16} aria-hidden />
+        <span>
+          {live ? 'Acontecendo agora' : <>Começa em <span className="feed-aside__num">{minutes}</span> {minutes === 1 ? 'minuto' : 'minutos'}</>}
+        </span>
+      </p>
+      <span className="feed-aside__title" title={event.title}>
+        {event.title}
+      </span>
+      <span className="feed-aside__meta">Evento da He4rt Developers, {placeLabel(event.place)}</span>
+      {url ? (
+        <a href={url} target="_blank" rel="noreferrer" className="feed-aside__soon-link">
+          {live ? 'Entrar agora' : 'Abrir o evento'} <ArrowUpRight size={14} aria-hidden />
+          <span className="feed-aside__sr"> (nova aba)</span>
+        </a>
+      ) : (
+        <Link to="/design-lab/eventos" className="feed-aside__soon-link">
+          Ver o endereço
+        </Link>
+      )}
+    </section>
   )
 }

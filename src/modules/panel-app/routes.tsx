@@ -21,6 +21,10 @@ import ShowcaseShow from './features/community/showcase/pages/show'
 import AdmissionPoc from './features/squads/admission-poc/pages/show'
 import CrestPoc from './features/squads/crest-poc/pages/show'
 import ProjectPoc from './features/squads/project-poc/pages/show'
+import MySquadPoc from './features/squads/my-squad-poc/pages/show'
+import MemberPoc from './features/squads/member-poc/pages/show'
+import SquadPocs from './features/squads/pocs/pages/index'
+import SeatsPoc from './features/squads/seats-poc/pages/show'
 import MyApplications from './features/squads/applications/pages/index'
 import EntryTest from './features/squads/entry-test/pages/show'
 import ApplicationCreate from './features/squads/squads/applications/pages/create'
@@ -97,6 +101,8 @@ export const panelAppRoutes: RouteObject = {
         { path: 'showcase', Component: ShowcaseIndex },
         // Its own bar, stepper and two columns.
         { path: 'showcase/new', Component: ShowcaseCreate },
+        // The squad project POC follows the same frame.
+        { path: 'squads/project-poc', Component: ProjectPoc },
       ],
     },
     {
@@ -115,7 +121,10 @@ export const panelAppRoutes: RouteObject = {
         { path: 'squads/applications', Component: MyApplications },
         { path: 'squads/admission-poc', Component: AdmissionPoc },
         { path: 'squads/crest-poc', Component: CrestPoc },
-        { path: 'squads/project-poc', Component: ProjectPoc },
+        { path: 'squads/my-squad-poc', Component: MySquadPoc },
+        { path: 'squads/member-poc', Component: MemberPoc },
+        { path: 'squads/pocs', Component: SquadPocs },
+        { path: 'squads/seats-poc', Component: SeatsPoc },
         { path: 'validation', Component: Validations },
         { path: 'validation/requests/create', Component: ValidationRequestCreate },
         { path: 'validation/validator-application', Component: ValidatorApplication },

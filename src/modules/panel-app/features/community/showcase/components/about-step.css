@@ -86,7 +86,7 @@
         color: var(--brand-text);
       }
 
-      .draft-field__note {
+      .flow-field__note {
         font-size: var(--size-caption);
       }
     }

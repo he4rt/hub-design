@@ -76,13 +76,14 @@
   padding: 0;
   border-radius: var(--radius-md);
   place-items: center;
-  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  transition: border-color var(--dur-fast) var(--ease-out), outline-color var(--dur-fast) var(--ease-out);
 }
 
 /* The chosen option reads at a glance: a 2px ring in the text color, not only a gray fill. */
 .ui-toggle-group[data-variant='chips'] :is(.crest-editor__tile, .crest-editor__color)[data-state='on'] {
   border-color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--text);
+  outline: 1px solid var(--text);
+  outline-offset: -2px;
 }
 
 .ui-toggle-group[data-variant='chips'] .crest-editor__color {

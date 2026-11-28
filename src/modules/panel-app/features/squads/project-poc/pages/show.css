@@ -1,8 +1,295 @@
-.project-poc__form {
+/* The Showcase frame: a thin bar with the path and Cancelar, then the stepper and two columns. */
+.project-poc__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 60px;
+  padding: var(--space-2) var(--space-8);
+  border-bottom: 1px solid var(--border);
+}
+
+.project-poc__path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  color: var(--text-muted);
+  font: var(--text-body);
+
+  a {
+    color: var(--brand-text);
+  }
+
+  [aria-current='page'] {
+    color: var(--text);
+    font-weight: 600;
+  }
+}
+
+.project-poc__body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-8);
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-8) var(--space-10);
+
+  > .flow-stepper {
+    width: 100%;
+    max-width: 960px;
+    margin: 0 auto;
+  }
+}
+
+/* The form on the left, the preview and the checklist on the right; one column on a narrow screen. */
+.project-poc__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: start;
+  gap: var(--space-10);
+}
+
+.project-poc__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
   min-width: 0;
+}
+
+.project-poc__header {
+  display: flex;
+  flex-direction: column;
+
+  h1 {
+    margin: 0;
+    font: var(--text-display);
+    letter-spacing: -0.02em;
+  }
+
+  p {
+    margin: var(--space-1) 0 0;
+    color: var(--text-muted);
+  }
+}
+
+.project-poc__nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--border);
+}
+
+.project-poc__floor {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font: var(--text-body);
+
+  svg {
+    flex: none;
+    margin-top: 2px;
+    color: var(--text);
+  }
+}
+
+.project-poc__review {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+.project-poc__review-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.project-poc__review-value {
+  font: var(--text-body-strong);
+}
+
+/* Stays in view while the form scrolls; below the form on a narrow screen. */
+.project-poc__aside {
+  position: sticky;
+  top: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.project-poc__aside-label {
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+.project-poc__preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+
+  h2 {
+    overflow: hidden;
+    margin: 0;
+    font: var(--text-subheading);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.project-poc__preview-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.project-poc__preview-goal {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.project-poc__preview-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.project-poc__checklist {
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  transition: border-color var(--dur-medium) var(--ease-out);
+
+  &[data-ready] {
+    border-color: color-mix(in srgb, var(--brand), transparent 50%);
+  }
+
+  h2 {
+    margin: 0 0 var(--space-3);
+    font: var(--text-body-strong);
+    font-size: var(--size-subheading);
+  }
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 28px;
+  }
+
+  small {
+    flex-shrink: 0;
+    margin-left: auto;
+    color: var(--text-muted);
+    font: var(--text-caption);
+    font-size: var(--size-label);
+  }
+
+  [data-missing] small {
+    color: var(--warning-text);
+  }
+}
+
+/* Each item opens its step. */
+.project-poc__check {
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: var(--text-body);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--brand-text);
+  }
+
+  &:focus-visible {
+    border-radius: var(--radius-sm);
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+/* An empty ring to do, a filled purple check when done. */
+.project-poc__mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--on-brand);
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+
+  [data-done] > & {
+    border-color: var(--brand);
+    background: var(--brand);
+  }
+}
+
+@media (max-width: 1099px) {
+  .project-poc__layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+
+  .project-poc__aside {
+    position: static;
+  }
+}
+
+@media (max-width: 767px) {
+  .project-poc__bar,
+  .project-poc__body {
+    padding-inline: var(--space-4);
+  }
 }
 
 .project-poc__num {
@@ -13,9 +300,19 @@
   font-family: var(--font-mono);
 }
 
-.project-poc__models.ui-radio-cards {
+
+/* Four sizes in one row; on a phone, two by two instead of a ragged wrap. */
+.project-poc__sizes.ui-toggle-group {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(4, auto);
+  justify-content: start;
+  width: fit-content;
+
+  @media (width < 768px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-content: stretch;
+    width: auto;
+  }
 }
 
 .project-poc__seats {
@@ -103,22 +400,6 @@
   gap: var(--space-1);
 }
 
-.project-poc__criteria {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--border);
-
-  h3 {
-    margin: 0;
-    font: var(--text-subheading);
-  }
-
-  p {
-    margin: 0;
-  }
-}
 
 .project-poc__list {
   display: flex;
@@ -128,12 +409,6 @@
   margin: 0;
   padding: 0;
   border: 0;
-
-  legend {
-    margin-bottom: var(--space-2);
-    padding: 0;
-    font: var(--text-body-strong);
-  }
 }
 
 .project-poc__list-row {
@@ -148,8 +423,3 @@
   }
 }
 
-.project-poc__submit {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}

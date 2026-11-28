@@ -63,7 +63,7 @@ export function ReviewStep({ project, account, onEdit }: { project: ShowcaseProj
         <div>
           <p className="review-step__byline">
             <strong>Você</strong>
-            <span className="draft-field__rule" aria-hidden />
+            <span className="flow-field__rule" aria-hidden />
             {AREA_LABELS[project.area]}
           </p>
           <h2 data-empty={!project.title || undefined}>{project.title || 'Nome do projeto'}</h2>

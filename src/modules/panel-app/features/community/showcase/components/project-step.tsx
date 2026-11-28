@@ -8,7 +8,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { ShowcaseArea, ShowcaseProject, User } from '@/mocks/db'
 import { importedRepository, LIMITS, needsArticle, ORIGIN_TITLES, platformOf, SHOWCASE_KINDS, type ShowcaseDraftChanges } from '../lib/showcase'
 import { readImage } from '../lib/read-image'
-import { Count, DraftField, DraftSection } from './draft-field'
+import { Count, FlowField, FlowSection } from '@/modules/panel-app/components/flow-field'
 import { GithubSource } from './github-source'
 import './project-step.css'
 
@@ -89,7 +89,7 @@ export function ProjectStep({
   const linkRequired = project.area !== 'other' && !article
 
   const kindField = kinds && (
-    <DraftField id="showcase-kind" label={project.area === 'design' ? 'Tipo de trabalho' : 'Formato'} note="obrigatório" group>
+    <FlowField id="showcase-kind" label={project.area === 'design' ? 'Tipo de trabalho' : 'Formato'} note="obrigatório" group>
       <ToggleGroup
         type="single"
         variant="chips"
@@ -104,15 +104,15 @@ export function ProjectStep({
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-    </DraftField>
+    </FlowField>
   )
 
   return (
     <div className="project-step">
-      <DraftSection id="showcase-origin" title={ORIGIN_TITLES[project.area]}>
+      <FlowSection id="showcase-origin" title={ORIGIN_TITLES[project.area]}>
         {project.area === 'content' && kindField}
         {project.area === 'other' && (
-          <DraftField
+          <FlowField
             id="showcase-area-name"
             label="Qual é a área?"
             note="obrigatório"
@@ -124,12 +124,12 @@ export function ProjectStep({
               placeholder="Ex.: educação, eventos, produto"
               onChange={(e) => change({ areaName: e.target.value })}
             />
-          </DraftField>
+          </FlowField>
         )}
         {github ? (
           <GithubSource link={project.link} account={account} onImport={onImport} onManual={() => setManual(true)} />
         ) : (
-        <DraftField
+        <FlowField
           id="showcase-link"
           label={copy.link}
           note={linkRequired ? 'obrigatório' : 'opcional'}
@@ -162,23 +162,23 @@ export function ProjectStep({
             placeholder={copy.linkPlaceholder}
             onChange={(e) => change({ link: e.target.value })}
           />
-        </DraftField>
+        </FlowField>
         )}
         {project.area === 'design' && kindField}
         {project.area === 'data' && (
-          <DraftField id="showcase-data-source" label="Fonte dos dados" note="opcional">
+          <FlowField id="showcase-data-source" label="Fonte dos dados" note="opcional">
             <Input
               id="showcase-data-source"
               value={project.dataSource ?? ''}
               placeholder="Ex.: dados abertos da prefeitura"
               onChange={(e) => change({ dataSource: e.target.value })}
             />
-          </DraftField>
+          </FlowField>
         )}
-      </DraftSection>
+      </FlowSection>
 
-      <DraftSection id="showcase-identity" title="Como o projeto aparece">
-        <DraftField id="showcase-title" label="Nome" note="obrigatório" count={<Count value={project.title} max={LIMITS.title} />}>
+      <FlowSection id="showcase-identity" title="Como o projeto aparece">
+        <FlowField id="showcase-title" label="Nome" note="obrigatório" count={<Count value={project.title} max={LIMITS.title} />}>
           <Input
             id="showcase-title"
             value={project.title}
@@ -186,8 +186,8 @@ export function ProjectStep({
             placeholder={copy.title}
             onChange={(e) => change({ title: e.target.value })}
           />
-        </DraftField>
-        <DraftField
+        </FlowField>
+        <FlowField
           id="showcase-summary"
           label="Em uma frase, o que é"
           note="obrigatório"
@@ -201,8 +201,8 @@ export function ProjectStep({
             placeholder="Ex.: Agenda para clínicas pequenas, feita para acabar com a fila na porta."
             onChange={(e) => change({ summary: e.target.value })}
           />
-        </DraftField>
-        <DraftField id="showcase-tools" label={copy.tools} note="separe por vírgula">
+        </FlowField>
+        <FlowField id="showcase-tools" label={copy.tools} note="separe por vírgula">
           <Input
             id="showcase-tools"
             value={tools}
@@ -212,8 +212,8 @@ export function ProjectStep({
               change({ tools: e.target.value.split(',') })
             }}
           />
-        </DraftField>
-      </DraftSection>
+        </FlowField>
+      </FlowSection>
 
       {article ? <ArticleField project={project} change={change} /> : <Demonstrations project={project} change={change} />}
     </div>
@@ -228,7 +228,7 @@ function Demonstrations({ project, change }: { project: ShowcaseProject; change:
   const free = LIMITS.images - project.images.length
 
   return (
-    <DraftSection
+    <FlowSection
       id="showcase-demos"
       title="Demonstrações"
       note={required ? 'obrigatório' : 'recomendado'}
@@ -288,7 +288,7 @@ function Demonstrations({ project, change }: { project: ShowcaseProject; change:
         }}
       />
       <FormMessage tone="error">{error}</FormMessage>
-    </DraftSection>
+    </FlowSection>
   )
 }
 
@@ -305,7 +305,7 @@ function ArticleField({ project, change }: { project: ShowcaseProject; change: C
   }
 
   return (
-    <DraftSection
+    <FlowSection
       id="showcase-article"
       title="O artigo em Markdown"
       note="obrigatório"
@@ -364,6 +364,6 @@ function ArticleField({ project, change }: { project: ShowcaseProject; change: C
           void load(file)
         }}
       />
-    </DraftSection>
+    </FlowSection>
   )
 }

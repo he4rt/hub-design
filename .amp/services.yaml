@@ -22,6 +22,15 @@ services:
       - url: /admin
         title: Admin
         description: Admin panel, its own login. daniel@he4rt.dev / password.
+      - url: /app/squads/pocs?papel=capitao
+        title: POCs do Capitão
+        description: Só as telas do capitão nos squads, cada uma já no estado. Entre com ana@he4rt.dev / password.
+      - url: /app/squads/pocs?papel=membro
+        title: POCs do Membro
+        description: Só as telas do membro nos squads, cada uma já no estado. Entre com ana@he4rt.dev / password.
+      - url: /app/squads/pocs?papel=staff
+        title: POCs da Staff
+        description: Telas da staff nos squads. As do /admin pedem o login de staff, daniel@he4rt.dev / password.
       - url: /api
         title: API
         description: Bun + SQLite backend. Every screen reads and writes here; browse each table's rows.

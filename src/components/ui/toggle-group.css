@@ -26,8 +26,13 @@
     border-color var(--dur-fast) var(--ease-out),
     box-shadow var(--dur-medium) var(--ease-out);
 
-  &:hover {
+  &:hover:not(:disabled) {
     color: var(--text);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
   }
 
   &[data-state='on'] {

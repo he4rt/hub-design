@@ -47,8 +47,8 @@ export function GithubSource({
       <div className="github-source__text">
         <p className="github-source__title">
           {imported ? 'Puxado do GitHub' : 'Puxe tudo do GitHub'}
-          <span className="draft-field__rule" aria-hidden />
-          <span className="draft-field__note">{imported ? 'sincronizado' : 'recomendado'}</span>
+          <span className="flow-field__rule" aria-hidden />
+          <span className="flow-field__note">{imported ? 'sincronizado' : 'recomendado'}</span>
         </p>
         {imported ? (
           <p className="github-source__repository" title={imported}>

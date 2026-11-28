@@ -1,5 +1,6 @@
 import { CalendarClock, Clock, ShieldCheck, Users } from 'lucide-react'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { Field } from '@/components/field'
 import { FormMessage } from '@/components/form-message'
 import { PageHeader } from '@/components/page-header'
@@ -12,6 +13,7 @@ import { RadioCard, RadioCards } from '@/components/ui/radio-cards'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { TrailLog, TrailLogItem } from '@/components/ui/trail-log'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { SquadCrest } from '@/modules/panel-app/components/squad-crest'
 import type { Crest } from '@/modules/panel-app/lib/squad-crest'
@@ -107,9 +109,64 @@ const AGENDA: Crest = { shape: 'hexagon', symbol: 'compass', color: 1 }
 
 const mark = (checks: Check[], verdicts: ('meets' | 'not-yet')[]) => checks.map((c, i) => ({ ...c, verdict: verdicts[i] }))
 
+/** Every candidate checked and answered; Ana's outcome is the one given. */
+const decided = (prev: State, anaDecision: Decision): State => ({
+    ...prev,
+    applied: true,
+    count: 3,
+    offer: anaDecision === 'chosen' ? 'reserved' : null,
+    candidates: [
+      {
+        ...prev.candidates[0],
+        checks: mark(prev.candidates[0].checks, anaDecision === 'not-yet' ? ['meets', 'not-yet', 'not-yet', 'not-yet'] : ['meets', 'meets', 'meets', 'not-yet']),
+        decision: anaDecision,
+        feedback:
+          anaDecision === 'not-yet'
+            ? 'O carrinho mostra que você monta tela a partir do design. Faltou ver teste de componente e as escolhas explicadas no PR. Um bom caminho é a issue he4rt/loja#41, que pede os dois.'
+            : anaDecision === 'waitlist'
+              ? 'Você atende aos critérios de Front-end. Escolhi o Gustavo porque o painel dele já usa o mesmo fluxo de pedidos do Checkout. Você fica na lista de espera e é considerada no próximo lugar de Front-end.'
+              : 'Seu teste do cupom inválido é exatamente o cuidado que o Checkout pede.',
+      },
+      {
+        ...prev.candidates[1],
+        checks: mark(prev.candidates[1].checks, ['meets', 'meets', 'not-yet', 'meets']),
+        decision: 'chosen',
+        feedback: 'O painel de pedidos já resolve o mesmo fluxo do Checkout.',
+      },
+      {
+        ...prev.candidates[2],
+        checks: mark(prev.candidates[2].checks, ['meets', 'meets', 'not-yet']),
+        decision: 'chosen',
+        feedback: 'A API de cupons cobre a regra de negócio do Checkout.',
+      },
+    ],
+  })
+
+
+/** Each screen of the POC opened directly from the index (`?cenario=`), without going through the flow. */
+const SCENARIOS: Record<string, { tab: string; state: () => State }> = {
+  projeto: { tab: 'project', state: () => initial },
+  candidatura: { tab: 'apply', state: () => initial },
+  'sem-piso': { tab: 'apply', state: () => ({ ...initial, floor: false }) },
+  'janela-fechada': { tab: 'project', state: () => ({ ...initial, count: LIMIT }) },
+  'capitao-conferir': { tab: 'captain', state: () => ({ ...initial, applied: true, count: 3 }) },
+  'capitao-todos-com-retorno': { tab: 'captain', state: () => decided(initial, 'waitlist') },
+  'membro-lugar-reservado': { tab: 'member', state: () => decided(initial, 'chosen') },
+  'membro-lista-de-espera': { tab: 'member', state: () => decided(initial, 'waitlist') },
+  'membro-ainda-nao-atende': { tab: 'member', state: () => decided(initial, 'not-yet') },
+  'membro-prazo-perdido': { tab: 'member', state: () => ({ ...decided(initial, 'chosen'), offer: 'expired' }) },
+  'membro-convite-github': { tab: 'member', state: () => ({ ...decided(initial, 'chosen'), offer: 'joined', other: 'closed' }) },
+}
+
 export default function Show() {
-  const [s, setS] = useState(initial)
-  const [tab, setTab] = useState('project')
+  const [params] = useSearchParams()
+  const scenario = params.get('cenario') ?? 'projeto'
+  return <Poc key={scenario} scenario={SCENARIOS[scenario] ?? SCENARIOS.projeto} />
+}
+
+function Poc({ scenario }: { scenario: (typeof SCENARIOS)[string] }) {
+  const [s, setS] = useState(scenario.state)
+  const [tab, setTab] = useState(scenario.tab)
   const set = (patch: Partial<State>) => setS((prev) => ({ ...prev, ...patch }))
   const patchCandidate = (id: string, patch: Partial<Candidate>) =>
     setS((prev) => ({
@@ -119,38 +176,7 @@ export default function Show() {
     }))
   const ana = s.candidates[0]
 
-  const decideAll = (anaDecision: Decision) =>
-    setS((prev) => ({
-      ...prev,
-      applied: true,
-      count: 3,
-      offer: anaDecision === 'chosen' ? 'reserved' : null,
-      candidates: [
-        {
-          ...prev.candidates[0],
-          checks: mark(prev.candidates[0].checks, anaDecision === 'not-yet' ? ['meets', 'not-yet', 'not-yet', 'not-yet'] : ['meets', 'meets', 'meets', 'not-yet']),
-          decision: anaDecision,
-          feedback:
-            anaDecision === 'not-yet'
-              ? 'O carrinho mostra que você monta tela a partir do design. Faltou ver teste de componente e as escolhas explicadas no PR. Um bom caminho é a issue he4rt/loja#41, que pede os dois.'
-              : anaDecision === 'waitlist'
-                ? 'Você atende aos critérios de Front-end. Escolhi o Gustavo porque o painel dele já usa o mesmo fluxo de pedidos do Checkout. Você fica na lista de espera e é considerada no próximo lugar de Front-end.'
-                : 'Seu teste do cupom inválido é exatamente o cuidado que o Checkout pede.',
-        },
-        {
-          ...prev.candidates[1],
-          checks: mark(prev.candidates[1].checks, ['meets', 'meets', 'not-yet', 'meets']),
-          decision: 'chosen',
-          feedback: 'O painel de pedidos já resolve o mesmo fluxo do Checkout.',
-        },
-        {
-          ...prev.candidates[2],
-          checks: mark(prev.candidates[2].checks, ['meets', 'meets', 'not-yet']),
-          decision: 'chosen',
-          feedback: 'A API de cupons cobre a regra de negócio do Checkout.',
-        },
-      ],
-    }))
+  const decideAll = (anaDecision: Decision) => setS((prev) => decided(prev, anaDecision))
 
   useDebugActions('POC: admissão por função', [
     { label: 'Recomeçar', run: () => (setS(initial), setTab('project')) },
@@ -221,7 +247,7 @@ function ProjectScreen({ s, onApply }: { s: State; onApply: () => void }) {
             <SquadCrest crest={LOJA} size="md" />
             <h2>Loja Comunitária</h2>
           </span>
-          {s.applied && <Badge variant="warning">Candidatura enviada</Badge>}
+          {s.applied && <Badge variant="warning">Pendente</Badge>}
         </CardHeader>
         <p className="squad-page__muted">Projeto Checkout. Capitão Rafael Costa. Laravel, Livewire e Pest.</p>
         <h3 className="admission-poc__subtitle">Lugares do projeto</h3>
@@ -249,12 +275,12 @@ function ProjectScreen({ s, onApply }: { s: State; onApply: () => void }) {
         <CardHeader>
           <h2>Como a admissão funciona</h2>
         </CardHeader>
-        <ol className="admission-poc__steps">
-          <li>O Hub confere o piso da staff. Sem ele, a candidatura não segue.</li>
-          <li>O capitão confere os critérios da função. Com metade deles, você está apta.</li>
-          <li>Entre quem está apto, o capitão escolhe e explica o motivo. Quem não foi escolhido fica na lista de espera.</li>
-          <li>Todo mundo recebe retorno antes de o projeto começar.</li>
-        </ol>
+        <TrailLog>
+          <TrailLogItem tone="past" title="O Hub confere o piso da staff" meta="Teste de entrada, GitHub vinculado e código de conduta. Sem eles, a candidatura não segue." />
+          <TrailLogItem tone="past" title="O capitão confere os critérios da função" meta="Com metade deles, você está apta." />
+          <TrailLogItem tone="move" title="Entre quem está apto, o capitão escolhe" meta="E explica o motivo. Quem não foi escolhido fica na lista de espera." />
+          <TrailLogItem tone="success" title="Todo mundo recebe retorno" meta="Antes de o projeto começar." />
+        </TrailLog>
       </Card>
       <Card>
         <CardHeader>
@@ -264,7 +290,7 @@ function ProjectScreen({ s, onApply }: { s: State; onApply: () => void }) {
           <Card variant="inset">
             <span className="admission-poc__person">
               <ShieldCheck size={16} aria-hidden />
-              <span className="squad-page__name">Piso da staff, em todos os squads</span>
+              <span className="squad-page__name">Piso da staff</span>
             </span>
             <ul className="admission-poc__bullets">
               {FLOOR.map((c) => (
@@ -433,16 +459,20 @@ function CaptainScreen({ s, patch, onStart }: { s: State; patch: (id: string, p:
 function CandidateCard({ c, left, onChange }: { c: Candidate; left: number; onChange: (p: Partial<Candidate>) => void }) {
   const marked = c.checks.every((x) => x.verdict)
   const apt = isApt(c.checks)
-  const needsReason = !apt || left === 0
   const template = !marked
     ? ''
-    : apt
+    : apt && left > 0
+      ? `Você atende aos critérios de ${c.seat}. Escolhi você porque … No projeto, conto com você para …`
+      : apt
       ? `Você atende aos critérios de ${c.seat}. Escolhi outra pessoa porque … Você fica na lista de espera e é considerada no próximo lugar de ${c.seat}.`
       : `Faltou ver ${c.checks
           .filter((x) => x.verdict === 'not-yet')
           .map((x) => x.criterion.toLowerCase())
           .join(' e ')}. Um bom caminho é …`
-  const hint = !marked ? 'Confira os critérios.' : !c.feedback.trim() && needsReason ? 'Escreva o retorno: quem não é escolhido sempre recebe o motivo.' : ''
+  // Everyone gets a written feedback, including who is chosen: it says why, so the choice is never a silent click.
+  // The template leaves "…" for the captain to fill in; the feedback is only ready once those are gone.
+  const ready = c.feedback.trim() !== '' && !c.feedback.includes('…')
+  const hint = !marked ? '' : !c.feedback.trim() ? 'Escreva o retorno: todo mundo recebe o motivo, inclusive quem é escolhido.' : !ready ? 'Complete os trechos com “…” da frase-modelo.' : ''
 
   return (
     <Card>
@@ -462,19 +492,24 @@ function CandidateCard({ c, left, onChange }: { c: Candidate; left: number; onCh
           A fila de {c.seat} está vazia. {c.name} é Full-stack e é conferida pelos critérios de {c.seat}. Se escolhida, passa a ter a função {c.seat}.
         </Callout>
       )}
-      <Card variant="inset">
-        <span className="squad-page__name">Resposta da candidatura</span>
-        <p>{c.answer}</p>
-      </Card>
-      <CriteriaReview checks={c.checks} onChange={(checks) => onChange({ checks })} disabled={!!c.decision} />
+      <div className="admission-poc__review">
+        <div className="admission-poc__review-main">
+          <div className="admission-poc__answer">
+            <span className="squad-page__name">Resposta da candidatura</span>
+            <p>{c.answer}</p>
+          </div>
+          <CriteriaReview checks={c.checks} onChange={(checks) => onChange({ checks })} disabled={!!c.decision} />
+        </div>
+        <div className="admission-poc__review-side">
       {c.decision ? (
         <Card variant="inset">
           <span className="squad-page__name">Retorno enviado</span>
-          <p>{c.feedback || 'Sem texto: pessoa escolhida.'}</p>
+          <p>{c.feedback}</p>
+          <span className="squad-page__muted">A pessoa recebe no Hub.</span>
         </Card>
       ) : (
         <>
-          <Field id={`feedback-${c.id}`} label="Retorno para a pessoa" hint="Um texto só, que a pessoa lê. Obrigatório para quem não é escolhido.">
+          <Field id={`feedback-${c.id}`} label="Retorno para a pessoa" hint="Um texto só, que a pessoa lê. Obrigatório para todo mundo, inclusive para quem é escolhido.">
             <Textarea
               id={`feedback-${c.id}`}
               value={c.feedback}
@@ -491,16 +526,16 @@ function CandidateCard({ c, left, onChange }: { c: Candidate; left: number; onCh
           <div className="squad-page__actions">
             {(!marked || apt) && (
               <>
-                <Button disabled={!apt || left === 0} onClick={() => onChange({ decision: 'chosen' })}>
+                <Button variant="secondary" disabled={!apt || left === 0 || !ready} onClick={() => onChange({ decision: 'chosen' })}>
                   Escolher para o lugar
                 </Button>
-                <Button variant="secondary" disabled={!apt || !c.feedback.trim()} onClick={() => onChange({ decision: 'waitlist' })}>
+                <Button variant="secondary" disabled={!apt || !ready} onClick={() => onChange({ decision: 'waitlist' })}>
                   Lista de espera
                 </Button>
               </>
             )}
             {marked && !apt && (
-              <Button variant="danger" disabled={!c.feedback.trim()} onClick={() => onChange({ decision: 'not-yet' })}>
+              <Button variant="danger" disabled={!ready} onClick={() => onChange({ decision: 'not-yet' })}>
                 Ainda não atende
               </Button>
             )}
@@ -510,6 +545,8 @@ function CandidateCard({ c, left, onChange }: { c: Candidate; left: number; onCh
           </div>
         </>
       )}
+        </div>
+      </div>
     </Card>
   )
 }
@@ -540,7 +577,10 @@ function MemberScreen({ s, ana, set }: { s: State; ana: Candidate; set: (p: Part
             {ana.decision === 'chosen' && s.offer === 'reserved' && (
               <>
                 <Callout icon={<Clock size={16} aria-hidden />}>Este lugar de {ana.seat} está reservado para você até {DEADLINE}.</Callout>
-                {ana.feedback && <p className="squad-page__muted">Do capitão: {ana.feedback}</p>}
+                <Card variant="inset">
+                  <span className="squad-page__name">Retorno do capitão</span>
+                  <p>{ana.feedback}</p>
+                </Card>
                 <div className="squad-page__actions">
                   <Button onClick={() => set({ offer: 'joined', other: s.other === 'pending' ? 'closed' : s.other })}>Confirmar entrada</Button>
                 </div>
@@ -631,7 +671,7 @@ function MemberScreen({ s, ana, set }: { s: State; ana: Candidate; set: (p: Part
                       />
                     </Field>
                     <div className="squad-page__actions">
-                      <Button size="sm" disabled={!contest.criterion || !contest.reason.trim()} onClick={() => set({ contest: { ...contest, sent: true } })}>
+                      <Button variant="secondary" size="sm" disabled={!contest.criterion || !contest.reason.trim()} onClick={() => set({ contest: { ...contest, sent: true } })}>
                         Enviar contestação
                       </Button>
                       <Button variant="ghost" size="sm" onClick={() => set({ contest: null })}>
