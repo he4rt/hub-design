@@ -1,4 +1,4 @@
-import type { ShowcaseArea, ShowcaseProject, User } from '@/mocks/db'
+import type { ShowcaseArea, ShowcaseHelpRequest, ShowcaseProject, User } from '@/mocks/db'
 import { parseRepository } from '@/mocks/repositories'
 import { githubHandle } from '@/mocks/squads'
 
@@ -187,4 +187,59 @@ export function importedRepository(link: string, account: User): string | null {
   const handle = githubHandle(account)?.toLowerCase()
   const fullName = /github\.com\//i.test(link) ? parseRepository(link)?.toLowerCase() : null
   return fullName && handle && fullName.split('/')[0] === handle ? fullName : null
+}
+
+/** The name a help request goes by on the page (labels, filters): its topic, or its place. */
+export const helpLabel = (request: Pick<ShowcaseHelpRequest, 'topic'>, index: number) => request.topic ?? `Pergunta ${index + 1}`
+
+/** Minutes to read a Markdown text, at 200 words a minute; at least one. */
+export function readingMinutes(markdown: string): number {
+  const words = markdown.replace(/[#>*`_\-[\]()]/g, ' ').split(/\s+/).filter(Boolean).length
+  return Math.max(1, Math.round(words / 200))
+}
+
+/** The kind of work in Design and Conteúdo, the area in Outras áreas, notebook or dashboard in Dados. */
+export function areaDetail(p: Pick<ShowcaseProject, 'area' | 'kind' | 'areaName' | 'link'>): string | null {
+  if (p.area === 'other') return p.areaName
+  if (p.area === 'data') {
+    const platform = platformOf(p.link)
+    if (platform === 'Google Colab' || platform === 'Kaggle') return 'Notebook'
+    if (platform === 'Looker Studio' || platform === 'Power BI' || platform === 'Tableau') return 'Dashboard'
+    return null
+  }
+  return p.kind ? (SHOWCASE_KINDS[p.area]?.[p.kind] ?? null) : null
+}
+
+/**
+ * The main link of a published project, as the top of its page offers it: what the button says and
+ * how "Onde ver" names it. Null when the project has no link (an article read in the page, or an area
+ * without one).
+ */
+export function projectLink(p: Pick<ShowcaseProject, 'area' | 'kind' | 'areaName' | 'link' | 'github'>) {
+  const url = parseLink(p.link)
+  if (!url) return null
+  const platform = platformOf(p.link) ?? 'Site'
+  const host = url.hostname.replace(/^www\./, '')
+  const where = platform === 'Site' ? `Ver em ${host}` : `Ver no ${platform}`
+  const action: Record<ShowcaseArea, string> = {
+    development: p.github ? 'Abrir repositório' : 'Abrir código',
+    design: platform === 'Site' ? 'Abrir projeto' : `Abrir no ${platform}`,
+    content: needsArticle(p) ? 'Ler o artigo' : 'Abrir conteúdo',
+    data: areaDetail(p) === 'Dashboard' ? 'Abrir dashboard' : 'Abrir notebook',
+    other: 'Abrir link',
+  }
+  return { url: url.href, host, label: action[p.area], where, platform }
+}
+
+export type SideBlock = 'help' | 'general' | 'github' | 'built-with' | 'where' | 'details'
+
+/**
+ * What a project page shows, by what the author presented: the article or the images in the main
+ * column, then the side blocks in order. A repository pulled from GitHub shows what GitHub says about
+ * it; anything else shows where to see it and its details.
+ */
+export function pageBlocks(p: Pick<ShowcaseProject, 'area' | 'kind' | 'article' | 'images' | 'github' | 'helpRequests'>) {
+  const demos: 'article' | 'images' | null = needsArticle(p) && p.article ? 'article' : p.images.length ? 'images' : null
+  const side: SideBlock[] = [p.helpRequests.length ? 'help' : 'general', ...(p.github ? (['github', 'built-with'] as const) : (['where', 'details'] as const))]
+  return { demos, side }
 }

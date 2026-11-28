@@ -1,25 +1,90 @@
-import { Link, useParams } from 'react-router'
-import { PageHeader } from '@/components/page-header'
-import { Button } from '@/components/ui/button'
+import { useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { FormMessage } from '@/components/form-message'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useDb } from '@/mocks/db'
+import { FlowStepper } from '@/modules/panel-app/components/flow-stepper'
+import { useAccount } from '@/modules/panel-app/hooks/use-account'
+import { KnowStep } from '../components/know-step'
+import { ProjectHeader } from '../components/project-header'
+import './show.css'
 
-/** Provisional: the project page comes in a later step; the route already answers the card's link. */
+/** The steps of a project page, by the name they take in the URL (`?etapa=`). */
+const STEPS = ['conhecer', 'contribuicoes', 'contribuir'] as const
+type StepName = (typeof STEPS)[number]
+
+/**
+ * The page of a published project: who made it and what it is on top, then three steps. Conhecer
+ * shows the project, Contribuições what the community said, Contribuir the form to say something.
+ * The structure is the same in every area; what fills it comes from what the author presented.
+ */
 export default function ShowcaseShow() {
   const { slug } = useParams()
-  const project = useDb((state) => state.showcaseProjects.find((p) => p.slug === slug))
-  useDebugActions('Projeto do Showcase', [])
+  const navigate = useNavigate()
+  const account = useAccount()
+  const [params, setParams] = useSearchParams()
+  const project = useDb((state) => state.showcaseProjects.find((p) => p.slug === slug && p.publishedAt))
+  const author = useDb((state) => state.users.find((u) => u.id === project?.authorId))
+  const allFeedbacks = useDb((state) => state.showcaseFeedbacks)
+  const [error, setError] = useState<string | null>(null)
+  const requested = params.get('etapa') as StepName | null
+  const step: StepName = requested && STEPS.includes(requested) ? requested : 'conhecer'
+
+  function goTo(next: StepName) {
+    setParams(next === 'conhecer' ? {} : { etapa: next }, { preventScrollReset: false })
+  }
+
+  useDebugActions('Projeto do Showcase', [
+    { label: 'Abrir Fila Zero', description: 'GitHub, duas perguntas e retornos.', run: () => navigate('/app/showcase/fila-zero') },
+    { label: 'Abrir o artigo', description: 'Conteúdo com o leitor de .md.', run: () => navigate('/app/showcase/filas-no-laravel-sem-misterio') },
+    { label: 'Abrir projeto sem retornos', description: 'Design, uma pergunta.', run: () => navigate('/app/showcase/biblioteca-de-bolso') },
+    { label: 'Abrir feedback geral', description: 'Sem perguntas.', run: () => navigate('/app/showcase/identidade-do-meetup-front-end-bh') },
+    { label: 'Abrir link manual', description: 'Desenvolvimento fora do GitHub.', run: () => navigate('/app/showcase/acessa-form') },
+    { label: 'Abrir projeto inexistente', run: () => navigate('/app/showcase/nao-existe') },
+  ])
+
+  if (!project || !author || !account) {
+    return (
+      <div className="showcase-show">
+        <div className="showcase-show__missing">
+          <h1>Projeto não encontrado</h1>
+          <p>Ele pode ter saído do Showcase, ou o endereço está diferente.</p>
+          <Link viewTransition to="/app/showcase">
+            Voltar ao Showcase
+          </Link>
+        </div>
+      </div>
+    )
+  }
+
+  const feedbacks = allFeedbacks.filter((f) => f.projectId === project.id && f.parentId === null)
+  const authorFirstName = author.name.split(' ')[0]
+  const count = feedbacks.length
 
   return (
-    <>
-      <PageHeader
-        parent={{ to: '/app/showcase', label: 'Showcase' }}
-        title={project?.title ?? 'Projeto não encontrado'}
-        description="A página do projeto ainda está em construção."
+    <div className="showcase-show">
+      <ProjectHeader project={project} author={author} viewerId={account.id} onError={setError} />
+      <FormMessage tone="error">{error}</FormMessage>
+      <FlowStepper
+        label="Etapas do projeto"
+        open
+        step={STEPS.indexOf(step) + 1}
+        steps={[
+          { label: 'Conhecer o projeto', hint: 'Contexto e demonstrações' },
+          { label: 'Contribuições', hint: count === 0 ? 'Nenhum retorno ainda' : `${count} ${count === 1 ? 'retorno' : 'retornos'} e conversas` },
+          { label: 'Contribuir', hint: 'Escreva o seu retorno' },
+        ]}
+        onSelect={(number) => goTo(STEPS[number - 1])}
       />
-      <Button variant="secondary" asChild>
-        <Link to="/app/showcase">Voltar ao Showcase</Link>
-      </Button>
-    </>
+      {step === 'conhecer' && (
+        <KnowStep
+          project={project}
+          authorFirstName={authorFirstName}
+          feedbacks={feedbacks}
+          onContributions={() => goTo('contribuicoes')}
+          onContribute={() => goTo('contribuir')}
+        />
+      )}
+    </div>
   )
 }

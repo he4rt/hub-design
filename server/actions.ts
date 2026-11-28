@@ -303,6 +303,9 @@ export function viewState(context: Context): MockDb {
     // A draft is its author's until it is published.
     showcaseProjects: me ? state.showcaseProjects.filter((p) => p.publishedAt || p.authorId === me) : [],
     showcaseFeedbacks: me ? state.showcaseFeedbacks : [],
+    showcaseFeedbackVotes: me ? state.showcaseFeedbackVotes : [],
+    // What a member saved is theirs alone.
+    showcaseSaves: state.showcaseSaves.filter((s) => s.userId === me),
     feedCollections: state.feedCollections.filter((c) => c.userId === me || visibleCollections.has(c.id)),
     feedBookmarks: state.feedBookmarks.filter((b) => b.userId === me),
     skillMatrices: state.skillMatrices.filter((m) => m.userId === me),

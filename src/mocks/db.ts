@@ -522,6 +522,10 @@ export type ShowcaseProject = {
   article: { fileName: string | null; markdown: string } | null
   /** Markdown. */
   about: string
+  /** Where "Sobre o projeto" came from: the imported README, or written in the form. */
+  aboutSource: 'readme' | 'written'
+  /** Desenvolvimento pulled from GitHub: what the He4rt GitHub App read from the repository. */
+  github: ShowcaseRepository | null
   createdAt: string
   updatedAt: string
   publishedAt: string | null
@@ -529,11 +533,27 @@ export type ShowcaseProject = {
   helpRequests: ShowcaseHelpRequest[]
 }
 
+/** The repository behind a Desenvolvimento project, as read when the member picked it. */
+export type ShowcaseRepository = {
+  /** `owner/name`, in lower case. */
+  fullName: string
+  archived: boolean
+  /** Last push to the default branch. */
+  pushedAt: string
+  openIssues: number
+  license: string | null
+  /** By the share GitHub reports, largest first. */
+  languages: string[]
+  readAt: string
+}
+
 /**
  * What the author wants help with. The card shows the question and the topic, never the context.
  * `topic` is one of the area's topics (HELP_TOPICS in the Showcase feature).
  */
 export type ShowcaseHelpRequest = {
+  /** Given by the action; a feedback names the questions it answers by these ids. */
+  id: string
   /** Up to 120 characters. */
   question: string
   /** Up to 280 characters. */
@@ -541,8 +561,27 @@ export type ShowcaseHelpRequest = {
   topic: string | null
 }
 
-/** One feedback on a Showcase project. The card counts them; nothing ranks by them. */
-export type ShowcaseFeedback = { id: string; projectId: string; authorId: string; body: string; createdAt: string }
+/**
+ * One feedback on a Showcase project, or a reply to one (`parentId`, one level deep). The card counts
+ * the feedbacks, never the replies; nothing ranks by them. `questionIds` are the help requests the body
+ * quotes (`> question`), worked out by the action; none means a free subject ("Outros assuntos").
+ */
+export type ShowcaseFeedback = {
+  id: string
+  projectId: string
+  authorId: string
+  parentId: string | null
+  /** Markdown. */
+  body: string
+  questionIds: string[]
+  createdAt: string
+}
+
+/** "Útil" on a feedback: one per member and feedback; it never orders the conversation. */
+export type ShowcaseFeedbackVote = { feedbackId: string; userId: string; createdAt: string }
+
+/** A project the member saved to come back to. */
+export type ShowcaseSave = { projectId: string; userId: string; createdAt: string }
 
 /** Learning reactions to a publication. Never XP, never an order for the Feed. */
 export type ReactionType = 'inspiring' | 'learned' | 'support' | 'liked'
@@ -798,6 +837,8 @@ export type MockDb = {
   discussions: Discussion[]
   showcaseProjects: ShowcaseProject[]
   showcaseFeedbacks: ShowcaseFeedback[]
+  showcaseFeedbackVotes: ShowcaseFeedbackVote[]
+  showcaseSaves: ShowcaseSave[]
   squads: Squad[]
   projects: Project[]
   memberships: SquadMembership[]

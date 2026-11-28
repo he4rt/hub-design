@@ -134,13 +134,18 @@ test('help requests: empty questions are dropped, at most two, limits and topics
   const { id, get } = await draftIn('development')
   await actions.updateShowcaseDraft('u2', id, {
     helpRequests: [
-      { question: '  A consulta de faltas conta certo?  ', context: '  ', topic: 'Arquitetura' },
-      { question: '   ', context: 'some', topic: 'Performance' },
+      { id: '', question: '  A consulta de faltas conta certo?  ', context: '  ', topic: 'Arquitetura' },
+      { id: '', question: '   ', context: 'some', topic: 'Performance' },
     ],
   })
-  expect(get().helpRequests).toEqual([{ question: 'A consulta de faltas conta certo?', context: null, topic: 'Arquitetura' }])
+  const [saved] = get().helpRequests
+  expect(get().helpRequests).toEqual([{ id: expect.any(String), question: 'A consulta de faltas conta certo?', context: null, topic: 'Arquitetura' }])
+  expect(saved.id).not.toBe('')
+  // An edited question keeps its id, so the feedbacks that quote it stay on it.
+  await actions.updateShowcaseDraft('u2', id, { helpRequests: [{ ...saved, question: 'A consulta de faltas conta direito?' }] })
+  expect(get().helpRequests).toEqual([{ ...saved, question: 'A consulta de faltas conta direito?' }])
   const before = structuredClone(db.get())
-  const q = (question: string, extra = {}) => ({ question, context: null, topic: null, ...extra })
+  const q = (question: string, extra = {}) => ({ id: '', question, context: null, topic: null, ...extra })
   for (const helpRequests of [
     [q('Uma pergunta boa aqui?'), q('Outra pergunta boa aqui?'), q('Mais uma pergunta aqui?')],
     [q('x'.repeat(lib.LIMITS.question + 1))],

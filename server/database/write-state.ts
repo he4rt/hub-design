@@ -249,6 +249,7 @@ export function writeState(state: MockDb) {
       data_source: p.dataSource,
       area_name: p.areaName,
       about: p.about,
+      about_source: p.aboutSource,
       article_file_name: p.article?.fileName,
       article_markdown: p.article?.markdown,
       created_at: p.createdAt,
@@ -258,12 +259,38 @@ export function writeState(state: MockDb) {
     p.tools.forEach((name, position) => insert('showcase_project_tools', { project_id: p.id, position, name }))
     p.images.forEach((url, position) => insert('showcase_project_images', { project_id: p.id, position, url }))
     p.helpRequests.forEach((r, position) =>
-      insert('showcase_help_requests', { project_id: p.id, position, question: r.question, context: r.context, topic: r.topic }),
+      insert('showcase_help_requests', { id: r.id, project_id: p.id, position, question: r.question, context: r.context, topic: r.topic }),
     )
+    if (p.github) {
+      const g = p.github
+      insert('showcase_project_repositories', {
+        project_id: p.id,
+        full_name: g.fullName,
+        archived: g.archived ? 1 : 0,
+        pushed_at: g.pushedAt,
+        open_issues: g.openIssues,
+        license: g.license,
+        read_at: g.readAt,
+      })
+      g.languages.forEach((name, position) => insert('showcase_project_repository_languages', { project_id: p.id, position, name }))
+    }
   }
+  // A reply is always stored after the feedback it answers, so the state's order keeps parents first.
   for (const f of state.showcaseFeedbacks) {
-    insert('showcase_feedbacks', { id: f.id, project_id: f.projectId, author_id: f.authorId, body: f.body, created_at: f.createdAt })
+    insert('showcase_feedbacks', {
+      id: f.id,
+      project_id: f.projectId,
+      author_id: f.authorId,
+      parent_id: f.parentId,
+      body: f.body,
+      created_at: f.createdAt,
+    })
+    for (const questionId of f.questionIds) insert('showcase_feedback_questions', { feedback_id: f.id, help_request_id: questionId })
   }
+  for (const v of state.showcaseFeedbackVotes) {
+    insert('showcase_feedback_votes', { feedback_id: v.feedbackId, user_id: v.userId, created_at: v.createdAt })
+  }
+  for (const s of state.showcaseSaves) insert('showcase_saves', { project_id: s.projectId, user_id: s.userId, created_at: s.createdAt })
 
   writeValidation(state)
   writeMural(state)

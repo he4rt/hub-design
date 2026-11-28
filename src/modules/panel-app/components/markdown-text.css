@@ -7,9 +7,24 @@
   h1 {
     font: var(--text-title);
   }
+  h2 {
+    font: var(--text-heading);
+  }
+  h3 {
+    font: var(--text-body-strong);
+    font-size: 15px;
+  }
+  h1,
   h2,
   h3 {
-    font: var(--text-subheading);
+    margin-bottom: calc(var(--space-2) * -1);
+  }
+  /* A quote reads as someone else's words: a gray rule and quieter text, never a color of its own. */
+  blockquote {
+    margin: 0;
+    padding-left: var(--space-3);
+    border-left: 2px solid var(--border-strong);
+    color: var(--text-muted);
   }
   ul,
   ol {
@@ -19,7 +34,14 @@
     margin-top: var(--space-2);
   }
   code {
+    padding: 1px 5px;
+    border-radius: 6px;
+    background: var(--surface-2);
     font: var(--text-mono);
+  }
+  pre code {
+    padding: 0;
+    background: none;
   }
   pre {
     overflow-x: auto;

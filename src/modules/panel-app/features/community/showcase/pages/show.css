@@ -1,0 +1,48 @@
+/* The header, the stepper, then the step, in one 1240px frame. */
+.showcase-show {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-8) var(--space-10);
+
+  /* The save error's line sits right under the header, reserved even when empty. */
+  > .form-message {
+    margin-top: calc(var(--space-5) * -1);
+  }
+
+  > .flow-stepper {
+    width: 100%;
+    max-width: 960px;
+    margin: 0 auto var(--space-4);
+  }
+}
+
+.showcase-show__missing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-8) 0;
+
+  h1 {
+    margin: 0;
+    font: var(--text-display);
+  }
+
+  p {
+    margin: 0;
+    color: var(--text-muted);
+  }
+
+  a {
+    color: var(--brand-text);
+    font: var(--text-body-strong);
+  }
+}
+
+@media (max-width: 767px) {
+  .showcase-show {
+    padding: var(--space-6) var(--space-4) var(--space-8);
+  }
+}

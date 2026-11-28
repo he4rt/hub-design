@@ -1,7 +1,7 @@
 import { track } from '@/mocks/analytics'
 import { db, newId, type ShowcaseArea, type ShowcaseProject } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
-import { REPOSITORIES } from '@/mocks/repositories'
+import { REPOSITORIES, REPOSITORY_STATS } from '@/mocks/repositories'
 import { githubHandle } from '@/mocks/squads'
 import {
   ABOUT_TEMPLATES,
@@ -43,6 +43,7 @@ function forArea(project: ShowcaseProject, area: ShowcaseArea): ShowcaseProject 
     dataSource: area === 'data' ? project.dataSource : null,
     areaName: area === 'other' ? project.areaName : null,
     article: null,
+    github: area === 'development' ? project.github : null,
     // The script follows the area until the author writes their own text.
     about: isAboutWritten(project) ? project.about : ABOUT_TEMPLATES[area],
     helpRequests: project.helpRequests.map((r) => (r.topic && !HELP_TOPICS[area].includes(r.topic) ? { ...r, topic: null } : r)),
@@ -78,6 +79,8 @@ export function startShowcaseDraft(userId: string, area: ShowcaseArea) {
       images: [],
       article: null,
       about: ABOUT_TEMPLATES[area],
+      aboutSource: 'written',
+      github: null,
       helpRequests: [],
       createdAt: now,
       updatedAt: now,
@@ -117,7 +120,8 @@ function applyChanges(draft: ShowcaseProject, changes: ShowcaseDraftChanges): Sh
   // A question without text is not asked: its context and topic go with it.
   const helpRequests = next.helpRequests
     .filter((r) => r.question.trim())
-    .map((r) => ({ question: r.question.trim(), context: optional(r.context), topic: r.topic }))
+    // A new question gets its id here; an edited one keeps it, so feedbacks stay on it.
+    .map((r) => ({ id: r.id || newId(), question: r.question.trim(), context: optional(r.context), topic: r.topic }))
   if (helpRequests.length > LIMITS.helpRequests) throw new MockError(`Faça até ${LIMITS.helpRequests} perguntas.`, 'helpRequests')
   if (helpRequests.some((r) => r.question.length > LIMITS.question)) {
     throw new MockError(`Cada pergunta cabe em ${LIMITS.question} caracteres.`, 'helpRequests')
@@ -128,10 +132,15 @@ function applyChanges(draft: ShowcaseProject, changes: ShowcaseDraftChanges): Sh
   if (helpRequests.some((r) => r.topic !== null && !HELP_TOPICS[next.area].includes(r.topic))) {
     throw new MockError('Escolha um assunto da lista da área.', 'helpRequests')
   }
+  const link = next.link.trim()
+  // The repository, and the README it brought, go with the link they came from.
+  const github = next.github && link === `https://github.com/${next.github.fullName}` ? next.github : null
   return {
     ...next,
     helpRequests,
-    link: next.link.trim(),
+    link,
+    github,
+    aboutSource: github ? next.aboutSource : 'written',
     // Fields of another area never stay on the draft.
     dataSource: next.area === 'data' ? optional(next.dataSource) : null,
     areaName: next.area === 'other' ? optional(next.areaName) : null,
@@ -196,14 +205,53 @@ export function importShowcaseRepository(userId: string, draftId: string, fullNa
     if (key.split('/')[0] !== linkedHandle(userId)) throw new MockError('Use um repositório da sua conta do GitHub vinculada.')
     const read = REPOSITORIES[key]
     if (!read) throw new MockError('Repositório não encontrado.')
+    const stats = REPOSITORY_STATS[key]
+    const now = new Date().toISOString()
+    const readme = !isAboutWritten(draft) && read.files.readme
     saveProject({
       ...draft,
       link: `https://github.com/${key}`,
       title: draft.title || read.name.slice(0, LIMITS.title),
       summary: draft.summary || (read.description ?? '').slice(0, LIMITS.summary),
       tools: draft.tools.length || !read.language ? draft.tools : [read.language],
-      about: !isAboutWritten(draft) && read.files.readme ? read.files.readme : draft.about,
-      updatedAt: new Date().toISOString(),
+      about: readme || draft.about,
+      aboutSource: readme ? 'readme' : draft.aboutSource,
+      github: {
+        fullName: key,
+        archived: stats?.archived ?? false,
+        pushedAt: read.pushedAt,
+        openIssues: stats?.openIssues ?? 0,
+        license: read.license,
+        languages: stats?.languages ?? (read.language ? [read.language] : []),
+        readAt: now,
+      },
+      updatedAt: now,
     })
+  })
+}
+
+/** A published project by id, for anything a member does on its page. */
+function publishedProject(projectId: string): ShowcaseProject {
+  const project = db.get().showcaseProjects.find((p) => p.id === projectId)
+  if (!project?.publishedAt) throw new MockError('Este projeto não está disponível.')
+  return project
+}
+
+/** Keeps a project in the member's saved list. Saving twice changes nothing. */
+export function saveShowcaseProject(userId: string, projectId: string) {
+  return mockAction('panel-app.showcase.saves.store', { userId, projectId }, () => {
+    signedIn(userId)
+    publishedProject(projectId)
+    if (db.get().showcaseSaves.some((s) => s.userId === userId && s.projectId === projectId)) return
+    const save = { projectId, userId, createdAt: new Date().toISOString() }
+    db.set((state) => ({ ...state, showcaseSaves: [...state.showcaseSaves, save] }))
+  })
+}
+
+/** Takes a project out of the member's saved list. */
+export function unsaveShowcaseProject(userId: string, projectId: string) {
+  return mockAction('panel-app.showcase.saves.destroy', { userId, projectId }, () => {
+    signedIn(userId)
+    db.set((state) => ({ ...state, showcaseSaves: state.showcaseSaves.filter((s) => !(s.userId === userId && s.projectId === projectId)) }))
   })
 }

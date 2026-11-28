@@ -153,3 +153,16 @@ export function parseRepository(link: string): string | null {
     .match(/^([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)\/?$/)
   return match ? `${match[1]}/${match[2]}` : null
 }
+
+/**
+ * What GitHub's repository and languages endpoints also return, which only the Showcase reads: the
+ * open issues, whether the repository is archived and its languages, largest first. Keyed like
+ * REPOSITORIES; a repository missing here has no issues and only its main language.
+ */
+export const REPOSITORY_STATS: Record<string, { archived: boolean; openIssues: number; languages: string[] }> = {
+  'diego-ramos/fila-zero': { archived: false, openIssues: 3, languages: ['PHP', 'Blade', 'JavaScript'] },
+  'ana-souza/caderno-de-estudos': { archived: false, openIssues: 1, languages: ['TypeScript', 'CSS'] },
+  'marina-duarte/acessa-form': { archived: false, openIssues: 5, languages: ['TypeScript', 'CSS', 'MDX'] },
+  'danielhe4rt/agenda-de-lives': { archived: false, openIssues: 0, languages: ['TypeScript'] },
+  'danielhe4rt/dotfiles': { archived: true, openIssues: 0, languages: ['Shell', 'Lua'] },
+}

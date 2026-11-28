@@ -467,6 +467,7 @@ CREATE TABLE showcase_projects (
   data_source TEXT,
   area_name TEXT,
   about TEXT NOT NULL,
+  about_source TEXT NOT NULL DEFAULT 'written' CHECK (about_source IN ('readme', 'written')),
   article_file_name TEXT,
   article_markdown TEXT,
   created_at TEXT NOT NULL,
@@ -494,6 +495,7 @@ CREATE TABLE showcase_project_images (
 
 -- 0 to 2 per project; none means open to general feedback. The topic comes from the area's list.
 CREATE TABLE showcase_help_requests (
+  id TEXT NOT NULL UNIQUE,
   project_id TEXT NOT NULL REFERENCES showcase_projects (id) ON DELETE CASCADE,
   position INTEGER NOT NULL CHECK (position BETWEEN 0 AND 1),
   question TEXT NOT NULL CHECK (length(question) <= 120),
@@ -502,15 +504,56 @@ CREATE TABLE showcase_help_requests (
   PRIMARY KEY (project_id, position)
 );
 
--- The card's count is a withCount over this table, never a stored column.
+-- A Desenvolvimento project pulled from GitHub: what the GitHub App read from the repository.
+CREATE TABLE showcase_project_repositories (
+  project_id TEXT PRIMARY KEY REFERENCES showcase_projects (id) ON DELETE CASCADE,
+  full_name TEXT NOT NULL,
+  archived INTEGER NOT NULL DEFAULT 0,
+  pushed_at TEXT NOT NULL,
+  open_issues INTEGER NOT NULL CHECK (open_issues >= 0),
+  license TEXT,
+  read_at TEXT NOT NULL
+);
+
+CREATE TABLE showcase_project_repository_languages (
+  project_id TEXT NOT NULL REFERENCES showcase_project_repositories (project_id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  PRIMARY KEY (project_id, position)
+);
+
+-- The card's count is a withCount over the feedbacks without a parent, never a stored column.
+-- A reply has a parent, one level deep.
 CREATE TABLE showcase_feedbacks (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL REFERENCES showcase_projects (id) ON DELETE CASCADE,
   author_id TEXT NOT NULL REFERENCES users (id),
+  parent_id TEXT REFERENCES showcase_feedbacks (id) ON DELETE CASCADE,
   body TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
 CREATE INDEX showcase_feedbacks_project_id_index ON showcase_feedbacks (project_id, created_at);
+
+-- The help requests a feedback quotes; worked out from the body when it is stored.
+CREATE TABLE showcase_feedback_questions (
+  feedback_id TEXT NOT NULL REFERENCES showcase_feedbacks (id) ON DELETE CASCADE,
+  help_request_id TEXT NOT NULL REFERENCES showcase_help_requests (id) ON DELETE CASCADE,
+  PRIMARY KEY (feedback_id, help_request_id)
+);
+
+CREATE TABLE showcase_feedback_votes (
+  feedback_id TEXT NOT NULL REFERENCES showcase_feedbacks (id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (feedback_id, user_id)
+);
+
+CREATE TABLE showcase_saves (
+  project_id TEXT NOT NULL REFERENCES showcase_projects (id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (project_id, user_id)
+);
 
 ----------------------------------------------------------------------------------------------------
 -- Squads and projects (docs/squads.md)

@@ -20,7 +20,8 @@ const QUESTION_EXAMPLES: Record<ShowcaseArea, string> = {
   other: 'Ex.: a sequência dos encontros faz sentido?',
 }
 
-const EMPTY: ShowcaseHelpRequest = { question: '', context: null, topic: null }
+// No id yet: the action gives one when the question is saved with text.
+const EMPTY: ShowcaseHelpRequest = { id: '', question: '', context: null, topic: null }
 
 /** Step 3: "Sobre o projeto" in Markdown, then up to two help questions. */
 export function AboutStep({ project, account, change }: { project: ShowcaseProject; account: User; change: Change }) {

@@ -30,11 +30,13 @@ function generateProjects(count: number): ShowcaseProject[] {
     images: [],
     article: null,
     about: '',
+    aboutSource: 'written',
+    github: null,
     createdAt: new Date(Date.now() - index * 36 * 3_600_000).toISOString(),
     updatedAt: new Date(Date.now() - index * 36 * 3_600_000).toISOString(),
     publishedAt: new Date(Date.now() - index * 36 * 3_600_000).toISOString(),
     // Every third one is open to general feedback.
-    helpRequests: index % 3 === 2 ? [] : [{ question: 'O que falta para a primeira versão?', context: null, topic: null }],
+    helpRequests: index % 3 === 2 ? [] : [{ id: crypto.randomUUID(), question: 'O que falta para a primeira versão?', context: null, topic: null }],
   }))
 }
 

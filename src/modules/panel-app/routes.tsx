@@ -105,6 +105,8 @@ export const panelAppRoutes: RouteObject = {
         { path: 'showcase', Component: ShowcaseIndex },
         // Its own bar, stepper and two columns.
         { path: 'showcase/new', Component: ShowcaseCreate },
+        // The project page: its header, stepper and two columns in the same 1240px frame.
+        { path: 'showcase/:slug', Component: ShowcaseShow },
         // The squad project POC follows the same frame.
         { path: 'squads/project-poc', Component: ProjectPoc },
       ],
@@ -117,8 +119,6 @@ export const panelAppRoutes: RouteObject = {
         { path: 'feed/new', loader: () => redirect('/app?compose=1') },
         { path: 'feed/:postId/edit', Component: FeedEdit },
         { path: 'saved', Component: FeedSaved },
-        // Provisional: the project page comes in a later step.
-        { path: 'showcase/:slug', Component: ShowcaseShow },
         { path: 'projects/:projectId', Component: FeedProject },
         { path: 'settings/profile', Component: Profile },
         { path: 'squads/entry-test', Component: EntryTest },

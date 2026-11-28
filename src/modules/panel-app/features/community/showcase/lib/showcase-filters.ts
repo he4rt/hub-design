@@ -26,7 +26,7 @@ export function showcaseCards(state: Pick<MockDb, 'showcaseProjects' | 'showcase
     if (!project.publishedAt) return []
     const author = state.users.find((user) => user.id === project.authorId)
     if (!author) return []
-    const feedbackCount = state.showcaseFeedbacks.filter((feedback) => feedback.projectId === project.id).length
+    const feedbackCount = state.showcaseFeedbacks.filter((feedback) => feedback.projectId === project.id && feedback.parentId === null).length
     return [{ ...project, author: { name: author.name, photoUrl: author.photoUrl }, feedbackCount }]
   })
 }

@@ -7,6 +7,7 @@ import type {
   MockDb,
   MuralPost,
   Project,
+  ShowcaseFeedback,
   ShowcaseProject,
   SquadApplication,
   SquadDelivery,
@@ -206,7 +207,11 @@ function readShowcaseProjects(): ShowcaseProject[] {
   const requests = groupBy(all('SELECT * FROM showcase_help_requests ORDER BY position'), 'project_id')
   const tools = groupBy(all('SELECT * FROM showcase_project_tools ORDER BY position'), 'project_id')
   const images = groupBy(all('SELECT * FROM showcase_project_images ORDER BY position'), 'project_id')
-  return all<R>('SELECT * FROM showcase_projects ORDER BY rowid').map((p) => ({
+  const repositories = groupBy(all('SELECT * FROM showcase_project_repositories'), 'project_id')
+  const languages = groupBy(all('SELECT * FROM showcase_project_repository_languages ORDER BY position'), 'project_id')
+  return all<R>('SELECT * FROM showcase_projects ORDER BY rowid').map((p) => {
+    const repository = repositories.get(p.id)?.[0]
+    return {
     id: p.id,
     slug: p.slug,
     title: p.title,
@@ -221,10 +226,36 @@ function readShowcaseProjects(): ShowcaseProject[] {
     images: (images.get(p.id) ?? []).map((i) => i.url),
     article: p.article_markdown === null ? null : { fileName: p.article_file_name, markdown: p.article_markdown },
     about: p.about,
+    aboutSource: p.about_source,
+    github: repository
+      ? {
+          fullName: repository.full_name,
+          archived: repository.archived === 1,
+          pushedAt: repository.pushed_at,
+          openIssues: repository.open_issues,
+          license: repository.license,
+          languages: (languages.get(p.id) ?? []).map((l) => l.name),
+          readAt: repository.read_at,
+        }
+      : null,
     createdAt: p.created_at,
     updatedAt: p.updated_at,
     publishedAt: p.published_at,
-    helpRequests: (requests.get(p.id) ?? []).map((r) => ({ question: r.question, context: r.context, topic: r.topic })),
+    helpRequests: (requests.get(p.id) ?? []).map((r) => ({ id: r.id, question: r.question, context: r.context, topic: r.topic })),
+    }
+  })
+}
+
+function readShowcaseFeedbacks(): ShowcaseFeedback[] {
+  const questions = groupBy(all('SELECT * FROM showcase_feedback_questions ORDER BY rowid'), 'feedback_id')
+  return all<R>('SELECT * FROM showcase_feedbacks ORDER BY rowid').map((f) => ({
+    id: f.id,
+    projectId: f.project_id,
+    authorId: f.author_id,
+    parentId: f.parent_id,
+    body: f.body,
+    questionIds: (questions.get(f.id) ?? []).map((q) => q.help_request_id),
+    createdAt: f.created_at,
   }))
 }
 
@@ -451,12 +482,16 @@ export function readState(): MockDb {
     skillMatrices: readSkillMatrices(),
     discussions: readDiscussions(),
     showcaseProjects: readShowcaseProjects(),
-    showcaseFeedbacks: all<R>('SELECT * FROM showcase_feedbacks ORDER BY rowid').map((f) => ({
-      id: f.id,
-      projectId: f.project_id,
-      authorId: f.author_id,
-      body: f.body,
-      createdAt: f.created_at,
+    showcaseFeedbacks: readShowcaseFeedbacks(),
+    showcaseFeedbackVotes: all<R>('SELECT * FROM showcase_feedback_votes ORDER BY rowid').map((v) => ({
+      feedbackId: v.feedback_id,
+      userId: v.user_id,
+      createdAt: v.created_at,
+    })),
+    showcaseSaves: all<R>('SELECT * FROM showcase_saves ORDER BY rowid').map((v) => ({
+      projectId: v.project_id,
+      userId: v.user_id,
+      createdAt: v.created_at,
     })),
     squads: all<R>('SELECT * FROM squads ORDER BY rowid').map((s) => ({
       id: s.id,

@@ -76,11 +76,19 @@
     color var(--dur-fast) var(--ease-out);
 }
 
-.flow-stepper__label {
+.flow-stepper__label,
+.flow-stepper__hint {
   max-width: 100%;
   overflow: hidden;
   text-align: center;
   text-overflow: ellipsis;
+}
+
+.flow-stepper__hint {
+  margin-top: calc(var(--space-2) * -1);
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
 }
 
 [data-state='current'] {
@@ -110,5 +118,9 @@
 @media (max-width: 767px) {
   .flow-stepper__label {
     font: var(--text-caption);
+  }
+
+  .flow-stepper__hint {
+    display: none;
   }
 }
