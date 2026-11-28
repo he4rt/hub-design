@@ -31,8 +31,11 @@ const ROLES: { key: string; role: string; text: string; screens: Screen[]; next?
       { to: '/admin/squads/staff-poc?cenario=encerramento', title: 'Aprovar o encerramento', text: 'O capitão pede, a staff aprova.' },
       { to: '/admin/squads/staff-poc?cenario=extensao', title: 'Terceira extensão', text: 'Conversa antes de estender.' },
       { to: '/admin/squads/staff-poc?cenario=retornos', title: 'Retornos de um projeto', text: 'O motivo que cada pessoa leu.' },
+      { to: '/admin/squads/requests-poc', title: 'Pedidos', text: 'A fila das decisões que esperam a staff.' },
+      { to: '/admin/squads/rules-poc', title: 'Regras dos squads', text: 'Prazos e limites; só o super admin muda.' },
+      { to: '/admin/squads/rules-poc?como=admin', title: 'Regras dos squads: staff', text: 'Só leitura para quem não é super admin.' },
     ],
-    next: ['Recusar o pedido de encerramento (regra em aberto)', 'Tela "Regras dos squads" para ajustar prazos e limites (proposta)'],
+    next: ['Recusar o pedido de encerramento (regra em aberto)'],
   },
   {
     key: 'capitao',

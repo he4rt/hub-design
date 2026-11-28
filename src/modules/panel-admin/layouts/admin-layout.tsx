@@ -2,6 +2,7 @@ import { useTransition } from 'react'
 import {
   BadgeCheck,
   GitPullRequest,
+  Inbox,
   House,
   ListChecks,
   LogOut,
@@ -9,6 +10,7 @@ import {
   ScanSearch,
   ShieldAlert,
   Settings2,
+  SlidersHorizontal,
   UserRound,
   UsersRound,
 } from 'lucide-react'
@@ -16,8 +18,10 @@ import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-route
 import { BrandMark } from '@/components/brand-mark'
 import { SidebarFooter, SidebarGroup, SidebarGroups, SidebarNav, SidebarTop } from '@/components/sidebar-nav'
 import { Avatar } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { logout } from '@/modules/panel-admin/features/auth/actions'
+import { SQUAD_REQUESTS } from '@/modules/panel-admin/features/squads/requests-poc/lib/requests'
 import { useAdmin } from '@/modules/panel-admin/hooks/use-admin'
 import './admin-layout.css'
 
@@ -52,9 +56,20 @@ export function AdminLayout() {
               <UsersRound size={18} aria-hidden />
               <span>Squads</span>
             </NavLink>
+            {/* POC: the queue of squad decisions waiting for the staff, with its counter. */}
+            <NavLink to="/admin/squads/requests-poc" className="sidebar-nav__item">
+              <Inbox size={18} aria-hidden />
+              <span>Pedidos</span>
+              <Badge variant="count">{SQUAD_REQUESTS.length}</Badge>
+            </NavLink>
             <NavLink to="/admin/squads/entry-tests" className="sidebar-nav__item">
               <GitPullRequest size={18} aria-hidden />
               <span>Testes de entrada</span>
+            </NavLink>
+            {/* POC: floor, deadlines and limits; only the super admin changes them. */}
+            <NavLink to="/admin/squads/rules-poc" className="sidebar-nav__item">
+              <SlidersHorizontal size={18} aria-hidden />
+              <span>Regras dos squads</span>
             </NavLink>
           </SidebarGroup>
           <SidebarGroup label="Validação">
