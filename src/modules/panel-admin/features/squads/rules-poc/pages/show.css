@@ -67,8 +67,17 @@
 }
 
 .rules-poc__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
   color: var(--text);
   font: var(--text-body-strong);
+}
+
+.rules-poc__hint {
+  color: var(--text-muted);
+  font: var(--text-caption);
 }
 
 .rules-poc__muted {
@@ -81,6 +90,12 @@
   align-items: baseline;
   gap: var(--space-1);
   min-width: 96px;
+  justify-content: flex-end;
+
+  @media (width < 640px) {
+    min-width: 0;
+    margin-right: auto;
+  }
 }
 
 .rules-poc__big {
@@ -95,13 +110,43 @@
 .rules-poc__edit {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
   padding: var(--space-4);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface-2);
+}
+
+.rules-poc__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Minus, value, plus, unit. The number input stays narrow; the reason below takes the full width. */
+.rules-poc__stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+
+  .ui-button {
+    width: var(--control-h);
+    height: var(--control-h);
+    padding: 0;
+  }
 
   .ui-input {
-    max-width: 160px;
+    width: 72px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    -moz-appearance: textfield;
+
+    &::-webkit-inner-spin-button,
+    &::-webkit-outer-spin-button {
+      appearance: none;
+      margin: 0;
+    }
   }
 }
 

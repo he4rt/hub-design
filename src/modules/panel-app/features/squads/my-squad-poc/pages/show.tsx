@@ -1,4 +1,4 @@
-import { CalendarClock, Clock, MessageCircle, ShieldCheck, UserRoundCheck } from 'lucide-react'
+import { CalendarClock, Clock, ShieldCheck, UserRoundCheck } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Field } from '@/components/field'
@@ -35,8 +35,8 @@ type State = {
   succeeded: boolean
   extensions: number
   inactivity: Inactivity
-  /** The third extension: the captain asks the staff, the staff books a talk, then extends. */
-  talk: 'none' | 'requested' | 'extended'
+  /** The third extension: the captain asks, the staff approves or refuses (Dandan). No talk in between. */
+  talk: 'none' | 'requested' | 'extended' | 'refused'
   /** The captain closes the project only with the staff's approval (Dandan). */
   closing: 'none' | 'requested' | 'approved'
 }
@@ -56,6 +56,7 @@ const SCENARIOS: Record<string, State> = {
   prazo: { ...base, extensions: 2 },
   'prazo-pedido': { ...base, extensions: 2, talk: 'requested' },
   'prazo-estendido': { ...base, extensions: 3, talk: 'extended' },
+  'prazo-recusado': { ...base, extensions: 2, talk: 'refused' },
   'encerramento-pedido': { ...base, closing: 'requested' },
   encerrado: { ...base, closing: 'approved' },
 }
@@ -100,8 +101,9 @@ function Poc({ start, view, setView }: { start: State; view: string; setView: (v
     { label: 'Capitão avisa a saída', run: () => set({ leaving: true }) },
     { label: 'Bruno assumiu como capitão', run: () => set({ subcaptain: false, succeeded: true, leaving: false, nomination: 'none' }) },
     { label: 'Duas extensões usadas', run: () => set({ extensions: 2, talk: 'none' }) },
-    { label: 'Pediu conversa com a staff', run: () => set({ extensions: 2, talk: 'requested' }) },
-    { label: 'Staff estendeu depois da conversa', run: () => set({ extensions: 3, talk: 'extended' }) },
+    { label: 'Pediu a terceira extensão', run: () => set({ extensions: 2, talk: 'requested' }) },
+    { label: 'Staff aprovou a extensão', run: () => set({ extensions: 3, talk: 'extended' }) },
+    { label: 'Staff recusou a extensão', run: () => set({ extensions: 2, talk: 'refused' }) },
     { label: 'Pediu o encerramento', run: () => set({ closing: 'requested' }) },
     { label: 'Staff aprovou o encerramento', run: () => set({ closing: 'approved' }) },
   ])
@@ -227,22 +229,24 @@ function ProjectCard({ s, set, captain }: { s: State; set: (p: Partial<State>) =
             </Button>
           </div>
           {s.talk === 'extended' ? (
-            <p className="squad-page__muted">A staff estendeu depois da conversa. Uma nova extensão passa de novo pela staff.</p>
+            <p className="squad-page__muted">A staff aprovou a terceira extensão. Uma nova extensão passa de novo pela staff.</p>
+          ) : s.talk === 'refused' ? (
+            <Callout icon={<CalendarClock size={16} aria-hidden />}>A staff recusou a terceira extensão. A previsão continua até {deadline}.</Callout>
           ) : !needsStaff ? (
             <p className="squad-page__muted">
               Você pode estender sozinho mais {2 - s.extensions === 1 ? '1 vez' : '2 vezes'}. O encerramento precisa da aprovação da staff.
             </p>
           ) : s.talk === 'none' ? (
             <>
-              <p className="squad-page__muted">Você já estendeu duas vezes. Para a terceira, a staff conversa com você antes.</p>
+              <p className="squad-page__muted">Você já estendeu duas vezes. A terceira precisa da aprovação da staff.</p>
               <div className="squad-page__actions">
                 <Button variant="secondary" onClick={() => set({ talk: 'requested' })}>
-                  <MessageCircle size={16} aria-hidden /> Pedir conversa com a staff
+                  Pedir a terceira extensão
                 </Button>
               </div>
             </>
           ) : (
-            <StaffTalk />
+            <Callout icon={<Clock size={16} aria-hidden />}>Você pediu a terceira extensão em 27/11. A staff aprova ou recusa.</Callout>
           )}
         </>
       )}
@@ -250,10 +254,6 @@ function ProjectCard({ s, set, captain }: { s: State; set: (p: Partial<State>) =
   )
 }
 
-/** Only what was decided: the third extension goes through a talk with the staff. How the talk happens is still open. */
-function StaffTalk() {
-  return <Callout icon={<MessageCircle size={16} aria-hidden />}>Você pediu a conversa com a staff em 27/11.</Callout>
-}
 
 function Places({ s }: { s: State }) {
   const released = s.inactivity === 'released' || s.inactivity === 'left'
@@ -547,8 +547,9 @@ function SquadLog({ s, captain }: { s: State; captain: boolean }) {
         {s.succeeded && <TrailLogItem tone="success" title="Bruno Lima assumiu como capitão" meta="Era o subcapitão. O lugar de Back-end dele ficou livre. 12/12." />}
         {s.succeeded && <TrailLogItem tone="past" title="Rafael Costa saiu do squad" meta="Com aviso de 15 dias. 12/12." />}
         {s.inactivity === 'released' && <TrailLogItem tone="past" title="Lugar de Front-end do Gustavo ficou livre" meta="20 dias sem atividade. Hoje." />}
-        {captain && s.talk === 'extended' && <TrailLogItem tone="move" title="Previsão estendida de 29/12 para 12/01" meta="Pela staff, depois da conversa com o capitão. Hoje." />}
+        {captain && s.talk === 'extended' && <TrailLogItem tone="move" title="Previsão estendida de 29/12 para 12/01" meta="Terceira extensão, aprovada pela staff. Hoje." />}
         {/* The log never erases: one line per extension, newest first. */}
+        {captain && s.talk === 'refused' && <TrailLogItem tone="warning" title="Terceira extensão recusada" meta="Pela staff. A previsão continua até 29/12. Hoje." />}
         {[2, 1]
           .filter((n) => captain && n <= s.extensions)
           .map((n) => (

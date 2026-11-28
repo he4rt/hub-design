@@ -1,4 +1,4 @@
-import { CalendarClock, FolderCheck, MessageCircle, ShieldCheck, UserRoundX } from 'lucide-react'
+import { CalendarClock, FolderCheck, ShieldCheck, UserRoundX } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { FormMessage } from '@/components/form-message'
@@ -18,7 +18,7 @@ import './show.css'
 /*
  * Design POC of the staff's squad flows still without a screen (docs: "Squads: proposta ao time"): the
  * criteria floor, the succession without a majority of yes, the captain's history, approving a project's
- * closing and the talk before a third extension. Local state only: no action, no store.
+ * closing and the third extension (approve or refuse). Local state only: no action, no store.
  */
 
 type Event = { id: string; tone: 'success' | 'move' | 'warning' | 'past'; title: string; meta: string }
@@ -28,7 +28,7 @@ type State = {
   emptySquad: boolean
   allocated: string | null
   closing: 'requested' | 'approved'
-  talk: 'requested' | 'booked' | 'extended'
+  talk: 'requested' | 'extended' | 'refused'
   log: Event[]
 }
 
@@ -86,7 +86,7 @@ function Poc({ tab: startTab, state }: { tab: string; state: State }) {
     { label: 'Sucessão sem maioria', run: () => (set({ emptySquad: false, allocated: null }), setTab('succession')) },
     { label: 'Squad vazio', run: () => (set({ emptySquad: true, allocated: null }), setTab('succession')) },
     { label: 'Pedido de encerramento', run: () => (set({ closing: 'requested' }), setTab('closing')) },
-    { label: 'Pedido de conversa (terceira extensão)', run: () => (set({ talk: 'requested' }), setTab('extension')) },
+    { label: 'Pedido de terceira extensão', run: () => (set({ talk: 'requested' }), setTab('extension')) },
     { label: 'Retornos do Catálogo', run: () => setTab('feedback') },
   ])
 
@@ -293,43 +293,41 @@ function Closing({ s, set, log }: Props) {
   )
 }
 
-/** The captain extends twice alone; the third goes through a talk with the staff. How the talk happens is open. */
+/** The captain extends twice alone; the third needs the staff, who approves or refuses (Dandan). No talk. */
 function Extension({ s, set, log }: Props) {
   return (
     <Card>
       <CardHeader>
         <h2>Terceira extensão do Checkout</h2>
-        <Badge variant={s.talk === 'extended' ? 'success' : 'warning'}>
-          {s.talk === 'extended' ? 'Estendido até 12/01' : s.talk === 'booked' ? 'Conversa marcada' : 'Pedido em 27/11'}
+        <Badge variant={s.talk === 'extended' ? 'success' : s.talk === 'refused' ? 'neutral' : 'warning'}>
+          {s.talk === 'extended' ? 'Aprovada, até 12/01' : s.talk === 'refused' ? 'Recusada' : 'Pedido em 27/11'}
         </Badge>
       </CardHeader>
-      <p className="staff-poc__muted">Rafael já estendeu duas vezes, até 29/12. Para a terceira, a staff conversa com ele antes.</p>
+      <p className="staff-poc__muted">Rafael já estendeu duas vezes, até 29/12, e pede mais 2 semanas, até 12/01.</p>
       {s.talk === 'requested' ? (
-        <div className="staff-poc__actions">
-          <Button
-            variant="secondary"
-            onClick={() => {
-              set({ talk: 'booked' })
-              log({ tone: 'move', title: 'Conversa com Rafael marcada', meta: 'Terceira extensão do Checkout. Hoje.' })
-            }}
-          >
-            <MessageCircle size={16} aria-hidden /> Marcar a conversa
-          </Button>
-          <span className="staff-poc__muted">Como a conversa acontece ainda está em aberto.</span>
-        </div>
-      ) : s.talk === 'booked' ? (
         <div className="staff-poc__actions">
           <Button
             onClick={() => {
               set({ talk: 'extended' })
-              log({ tone: 'move', title: 'Previsão estendida de 29/12 para 12/01', meta: 'Pela staff, depois da conversa com o capitão. Hoje.' })
+              log({ tone: 'move', title: 'Previsão estendida de 29/12 para 12/01', meta: 'Terceira extensão, aprovada pela staff. Hoje.' })
             }}
           >
-            <CalendarClock size={16} aria-hidden /> Estender 2 semanas
+            <CalendarClock size={16} aria-hidden /> Aprovar a extensão
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              set({ talk: 'refused' })
+              log({ tone: 'warning', title: 'Terceira extensão recusada', meta: 'Pela staff. A previsão continua até 29/12. Hoje.' })
+            }}
+          >
+            Recusar
           </Button>
         </div>
       ) : (
-        <p className="staff-poc__muted">A extensão entrou no log. Uma nova extensão passa de novo pela staff.</p>
+        <p className="staff-poc__muted">
+          {s.talk === 'extended' ? 'A extensão entrou no log. Uma nova extensão passa de novo pela staff.' : 'A previsão continua até 29/12. O capitão foi avisado no Hub.'}
+        </p>
       )}
     </Card>
   )

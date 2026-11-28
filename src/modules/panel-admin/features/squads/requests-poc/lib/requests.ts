@@ -40,7 +40,7 @@ export const SQUAD_REQUESTS: { id: string; kind: Kind; squad: string; text: stri
     id: 'r4',
     kind: 'extension',
     squad: 'Loja Comunitária',
-    text: 'Rafael Costa pediu a conversa para a terceira extensão do Checkout.',
+    text: 'Rafael Costa pediu a terceira extensão do Checkout, até 12/01.',
     due: 'Pedido em 27/11',
     to: '/admin/squads/staff-poc?cenario=extensao',
   },
