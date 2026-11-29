@@ -27,8 +27,8 @@
 
   &:focus-visible {
     outline: none;
-    border-color: var(--focus);
-    box-shadow: var(--focus-ring);
+    border-color: var(--text-faint);
+    box-shadow: none;
   }
 
   /* iOS zooms into inputs under 16px. */
