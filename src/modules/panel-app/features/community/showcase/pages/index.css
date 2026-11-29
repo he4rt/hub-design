@@ -150,6 +150,21 @@
   }
 }
 
+/* While the row scrolls sideways, the edge that hides more fades out, so the cut item reads as
+   "there is more". Where scroll timelines are missing the row just scrolls. */
+@supports (animation-timeline: scroll()) {
+  .showcase-index__areas {
+    animation: showcase-index__areas-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+
+@keyframes showcase-index__areas-fade {
+  0% { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+  1%, 99% { mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+  100% { mask-image: linear-gradient(to right, transparent, #000 40px); }
+}
+
 @media (max-width: 767px) {
   .showcase-index {
     padding: var(--space-6) var(--space-4) var(--space-8);

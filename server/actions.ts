@@ -296,6 +296,9 @@ export function viewState(context: Context): MockDb {
           .map((c) => ({ ...c, removal: hideRemover(c.removal) }))
       : [],
     discussions: state.discussions.filter((discussion) => canReadDiscussion(state, discussion, me)),
+    muralPosts: muralFor(state, userOf(state, context.web)),
+    muralReads: state.muralReads.filter((r) => r.userId === me),
+    muralNotificationOptOuts: state.muralNotificationOptOuts.filter((o) => o.userId === me),
     // The Showcase is between members: a visitor reads none of it.
     // A draft is its author's until it is published.
     showcaseProjects: me ? state.showcaseProjects.filter((p) => p.publishedAt || p.authorId === me) : [],
@@ -323,6 +326,27 @@ export function viewState(context: Context): MockDb {
         ? c : { ...c, openedBy: '', reason: '', decision: null },
     ),
   }
+}
+
+/**
+ * The mural as a reader sees it. The staff of /app publishes from the mural, so it gets drafts,
+ * schedules and the internal record. Everyone else gets what is published, signed only by He4rt
+ * Developers, and the reactions without who gave them (their own excepted). The address of an
+ * in-person event is for members; a visitor reads the city.
+ */
+function muralFor(state: MockDb, user: User | undefined): MockDb['muralPosts'] {
+  if (isStaff(user)) return state.muralPosts
+  const at = now()
+  return state.muralPosts
+    .filter((p) => p.publishAt !== null && p.publishAt <= at && !p.unpublishedAt)
+    .map((p) => ({
+      ...p,
+      createdBy: '',
+      publishedBy: '',
+      revisions: [],
+      reactions: p.reactions.map((r) => (r.userId === user?.id ? r : { ...r, userId: '' })),
+      place: p.place?.mode === 'in-person' && !user ? { ...p.place, venue: '', address: '' } : p.place,
+    }))
 }
 
 function contextOf(request: Request): Context {
@@ -467,6 +491,22 @@ function restore(collection: string, item: unknown, stored: unknown): unknown {
   if (collection === 'feedPosts') {
     const [next, old] = [item as MockDb['feedPosts'][number], stored as MockDb['feedPosts'][number]]
     return next.revisions.length === 0 ? { ...next, revisions: old.revisions } : next
+  }
+  if (collection === 'muralPosts') {
+    // A debug change from a member's screen keeps the internal record and who reacted.
+    const [next, old] = [item as MockDb['muralPosts'][number], stored as MockDb['muralPosts'][number]]
+    if (next.createdBy !== '') return next
+    return {
+      ...next,
+      createdBy: old.createdBy,
+      publishedBy: old.publishedBy,
+      revisions: old.revisions,
+      reactions: [
+        ...next.reactions.filter((r) => r.userId !== ''),
+        ...old.reactions.filter((r) => !next.reactions.some((n) => n.userId === r.userId)),
+      ],
+      place: next.place?.mode === 'in-person' && next.place.address === '' ? old.place : next.place,
+    }
   }
   if (collection === 'memberProjects') {
     const [next, old] = [item as MockDb['memberProjects'][number], stored as MockDb['memberProjects'][number]]

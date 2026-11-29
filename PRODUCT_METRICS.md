@@ -99,6 +99,13 @@ XP é reconhecimento no perfil. Não libera acesso, não aparece em ranking e n�
 | feed_project_published          | Projeto pessoal divulgado no Feed                    |
 | feed_project_updated            | Autor atualiza o texto do projeto pessoal             |
 | feed_project_read_failed        | Leitura do repositório falha ao preparar a publicação  |
+| mural_viewed                    | Membro abre o mural; limpa o ponto de posts não vistos |
+| mural_post_published            | Staff publica ou agenda, com tipo e indicador de agendamento; não comprova entrega de notificação |
+| mural_post_updated              | Staff edita, preservando a versão anterior            |
+| mural_post_unpublished          | Staff retira o post da leitura pública                |
+| mural_post_pinned               | Staff fixa ou desafixa um comunicado                  |
+| mural_reaction_toggled          | Membro marca ou desmarca uma reação, sem ranking      |
+| mural_event_added_to_calendar   | Membro escolhe um app de agenda; não comprova que salvou nele |
 | discussion_created             | Discussão aberta no Fórum, com categoria e tipo de contexto |
 | discussion_replied             | Resposta publicada em uma discussão do Fórum          |
 | showcase_draft_started         | Membro escolhe a área e começa a apresentar um projeto no Showcase |

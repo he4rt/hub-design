@@ -142,6 +142,10 @@
   color: var(--brand-tint-text);
   font: var(--text-caption);
   font-size: 12px;
+  /* "Precisa de ajuda" never breaks in two on a narrow card; only the topic is shortened. */
+  white-space: nowrap;
+
+  svg { flex: none; }
 
   [data-kind='general'] & {
     color: var(--text-muted);

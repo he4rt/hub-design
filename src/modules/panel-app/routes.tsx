@@ -5,6 +5,7 @@ import FeedEdit from './features/community/feed/pages/edit'
 import FeedSaved from './features/community/feed/pages/saved'
 import FeedIndex from './features/community/feed/pages/index'
 import FeedProject from './features/community/feed/pages/project'
+import Mural from './features/community/mural/pages/index'
 import ForgotPassword from './features/auth/pages/forgot-password'
 import Login from './features/auth/pages/login'
 import Onboarding from './features/auth/pages/onboarding'
@@ -85,6 +86,8 @@ export const panelAppRoutes: RouteObject = {
       // Readable without login too: a member reads it with the Hub's sidebar, a visitor with the public bar.
       Component: ForumLayout,
       children: [
+        { path: 'mural', Component: Mural },
+        { path: 'mural/:postId', Component: Mural },
         { path: 'discussions', Component: DiscussionsIndex },
         // Visitors see the form and a sign-in prompt; publishing needs a session.
         { path: 'discussions/new', Component: DiscussionCreate },

@@ -1,0 +1,61 @@
+.mural {
+  max-width: 1040px;
+  margin-inline: auto;
+  padding: var(--space-8) var(--space-8) var(--space-10);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  a { text-decoration: none; }
+  > a, nav a { color: var(--brand-text); font: var(--text-body); }
+}
+.mural__header.ui-card { padding: 0; gap: 0; }
+.mural__cover { display: block; width: 100%; height: 112px; border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: var(--bg); color: var(--border); }
+.mural__profile { position: relative; padding: calc(var(--space-10) + var(--space-6)) var(--space-6) var(--space-6); }
+.mural__mark {
+  position: absolute; top: calc(-1 * var(--space-10)); left: var(--space-6);
+  .brand-mark { display: grid; place-items: center; width: 88px; height: 88px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: var(--surface); }
+  svg { width: 38px; height: 34px; }
+}
+.mural__heading { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+.mural__heading h1 { font: var(--text-display); }
+.mural__description { color: var(--text-muted); font: var(--text-body); margin-top: var(--space-2); }
+.mural__bottom { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-4); }
+.mural__header nav { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.mural__header nav span { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-muted); font: var(--text-caption); }
+.mural__controls { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-left: auto; }
+.mural__admin-note { padding: var(--space-3) var(--space-6); border-top: 1px solid var(--border); color: var(--text-muted); font: var(--text-caption); }
+.mural__notifications { width: min(360px, calc(100vw - 2 * var(--space-4))); }
+.mural__section { display: flex; flex-direction: column; gap: var(--space-3); margin-bottom: var(--space-6); }
+.mural__section > h2 { font: var(--text-subheading); }
+.mural__tabs { max-width: 100%; overflow-x: auto; }
+
+/* While the row scrolls sideways, the edge that hides more fades out, so the cut item reads as
+   "there is more". Where scroll timelines are missing the row just scrolls. */
+@supports (animation-timeline: scroll()) {
+  .mural__tabs {
+    animation: mural__tabs-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+
+@keyframes mural__tabs-fade {
+  0% { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+  1%, 99% { mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+  100% { mask-image: linear-gradient(to right, transparent, #000 40px); }
+}
+.mural .ui-tabs__content { padding-top: var(--space-6); }
+.mural__empty { font: var(--text-body); color: var(--text-muted); }
+@media (max-width: 767px) {
+  .mural { padding: var(--space-5) var(--space-4) var(--space-8); }
+  .mural__profile { padding-inline: var(--space-4); }
+  .mural__mark { left: var(--space-4); }
+  .mural__controls { margin-left: 0; }
+  .mural__admin-note { padding-inline: var(--space-4); }
+}
+
+/* On touch screens the tabs and the community links reach the 44px of --control-h. */
+@media (pointer: coarse) {
+  .mural__tabs.ui-tabs__list > .ui-tabs__trigger { height: var(--control-h); }
+  .mural__header nav a { display: inline-flex; align-items: center; min-height: var(--control-h); }
+}

@@ -17,10 +17,11 @@ import { LinkedAccounts } from '../components/linked-accounts'
 import { MemberProfileForm } from '../components/member-profile-form'
 import { ProfilePublication } from '../components/profile-publication'
 import { TrajectorySettings } from '../components/trajectory-settings'
+import { MuralNotifications } from '@/modules/panel-app/components/mural-notifications'
 import './profile.css'
 
 /** One page, three tabs: who the member is, the records of their trajectory, and who sees the profile. */
-const TABS = { perfil: 'Perfil', trajetoria: 'Trajetória', publicacao: 'Publicação' } as const
+const TABS = { perfil: 'Perfil', trajetoria: 'Trajetória', publicacao: 'Publicação', notificacoes: 'Notificações' } as const
 type Tab = keyof typeof TABS
 
 export default function Profile() {
@@ -78,6 +79,9 @@ export default function Profile() {
         </TabsContent>
         <TabsContent value="publicacao" className="profile-page">
           <ProfilePublication account={account} />
+        </TabsContent>
+        <TabsContent value="notificacoes" className="profile-page">
+          <Card><MuralNotifications userId={account.id} /></Card>
         </TabsContent>
       </Tabs>
     </>

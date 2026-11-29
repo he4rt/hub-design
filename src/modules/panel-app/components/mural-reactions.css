@@ -1,0 +1,52 @@
+.mural-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.mural-reactions__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+
+.mural-reactions__option.ui-button {
+  gap: var(--space-1);
+  padding-inline: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  .reaction-icon { flex: none; transition: transform var(--dur-medium) var(--ease-spring); }
+  &:hover:not(:disabled) .reaction-icon { transform: translateY(-2px) scale(1.18) rotate(-8deg); }
+  &[aria-pressed='true'] { border-color: var(--border-strong); background: var(--surface-2); }
+  &[aria-pressed='true'] .reaction-icon { animation: mural-reaction-pop var(--dur-slow) var(--ease-spring); }
+  &[aria-pressed='true'] .mural-reactions__count { color: var(--text); font-weight: 600; }
+}
+
+.mural-reactions__count, .mural-reactions__total {
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+.mural-reactions__total { margin-left: auto; }
+.mural-reactions__hint {
+  width: 100%;
+  color: var(--text-muted);
+  font: var(--text-caption);
+  a { color: var(--brand-text); }
+}
+
+@media (pointer: coarse) {
+  .mural-reactions__option.ui-button { height: var(--control-h); min-width: var(--control-h); }
+}
+
+/* Marking a reaction: the drawing jumps and settles. */
+@keyframes mural-reaction-pop {
+  30% { transform: translateY(-6px) scale(1.4) rotate(-12deg); }
+  60% { transform: scale(0.92) rotate(6deg); }
+}

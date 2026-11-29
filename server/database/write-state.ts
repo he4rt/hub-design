@@ -192,9 +192,6 @@ export function writeState(state: MockDb) {
       removal_reason: c.removal?.reason ?? null, removed_by: c.removal?.removedBy ?? null, removed_at: c.removal?.removedAt ?? null,
     })
   }
-  for (const a of state.feedAnnouncements) {
-    insert('feed_announcements', { id: a.id, author_id: a.authorId, title: a.title, body: a.body, created_at: a.createdAt, pinned_at: a.pinnedAt })
-  }
   for (const b of state.homeBanners) {
     insert('home_banners', {
       id: b.id,
@@ -255,6 +252,7 @@ export function writeState(state: MockDb) {
   }
 
   writeValidation(state)
+  writeMural(state)
 }
 
 function writeSquads(state: MockDb) {
@@ -511,6 +509,25 @@ function writeValidation(state: MockDb) {
       created_at: c.createdAt,
     })
   }
+}
+
+/** After projects: an application post points to one. */
+function writeMural(state: MockDb) {
+  for (const p of state.muralPosts) {
+    insert('mural_posts', {
+      id: p.id, kind: p.kind, title: p.title, body: p.body, link_url: p.linkUrl, project_id: p.projectId,
+      opens_at: p.opensAt, closes_at: p.closesAt, starts_at: p.startsAt, duration_minutes: p.durationMinutes,
+      place: p.place, recording_url: p.recordingUrl, pinned_at: p.pinnedAt, created_by: p.createdBy,
+      created_at: p.createdAt, published_by: p.publishedBy, publish_at: p.publishAt, edited_at: p.editedAt,
+      unpublished_at: p.unpublishedAt, unpublished_by: p.unpublishedBy,
+    })
+    p.revisions.forEach((r, position) =>
+      insert('mural_post_revisions', { post_id: p.id, position, content: r.content, edited_by: r.editedBy, replaced_at: r.replacedAt, notified_members: r.notifiedMembers }),
+    )
+    for (const r of p.reactions) insert('mural_post_reactions', { post_id: p.id, user_id: r.userId, type: r.type, created_at: r.createdAt })
+  }
+  for (const r of state.muralReads) insert('mural_reads', { user_id: r.userId, seen_at: r.seenAt })
+  for (const o of state.muralNotificationOptOuts) insert('mural_notification_opt_outs', { user_id: o.userId, kind: o.kind })
 }
 
 function lastId(): number {

@@ -1,0 +1,156 @@
+.mural-post.ui-card {
+  gap: var(--space-2);
+  transition: border-color var(--dur-fast) var(--ease-out);
+  a { text-decoration: none; }
+
+  &[data-pinned] {
+    border-color: var(--brand-soft-border);
+  }
+
+  /* What already happened stays as memory, quieter than what is worth now. */
+  &[data-past] {
+    background: var(--surface-2);
+  }
+}
+
+.mural-post__layout {
+  display: flex;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* The date block of an event, on the left. */
+.mural-post__date {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 64px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.mural-post__date-day {
+  font: var(--text-title);
+  line-height: 1;
+}
+
+.mural-post__date-month {
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+.mural-post__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.mural-post__identity { flex: 1; min-width: 0; }
+.mural-post__author { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); font: var(--text-body-strong); }
+.mural-post__content { display: flex; align-items: start; gap: var(--space-4); }
+.mural-post__text { display: flex; flex: 1; flex-direction: column; gap: var(--space-2); min-width: 0; }
+
+.mural-post__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-h-sm);
+
+  > .brand-mark { display: grid; place-items: center; width: var(--control-h-sm); height: var(--control-h-sm); flex: none; border: 1px solid var(--border); border-radius: var(--radius-pill); }
+  .brand-mark svg { width: 18px; height: 18px; }
+
+  .ui-button[aria-label='Ações do post'] {
+    margin-left: auto;
+  }
+}
+
+.mural-post__meta {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.mural-post__kind {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.mural-post__pinned {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+
+  svg {
+    color: var(--brand-text);
+  }
+}
+
+.mural-post__title {
+  font: var(--text-heading);
+  overflow-wrap: anywhere;
+}
+
+.mural-post__when {
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.mural-post__body {
+  color: var(--text);
+  font: var(--text-body);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  max-width: 720px;
+}
+
+.mural-post__address {
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+.mural-post__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-1);
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-3);
+}
+
+.mural-post__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  &:empty { display: none; }
+  > a:not(.ui-button) { color: var(--brand-text); font: var(--text-body-strong); }
+}
+
+@media (max-width: 767px) {
+  .mural-post__layout {
+    gap: var(--space-3);
+  }
+
+  .mural-post__date {
+    width: 48px;
+    height: 56px;
+  }
+}

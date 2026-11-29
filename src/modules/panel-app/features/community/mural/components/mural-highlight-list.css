@@ -1,0 +1,120 @@
+.mural-highlight-list.ui-card {
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+.mural-highlight-list__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border);
+
+  svg { flex: none; color: var(--brand-text); }
+  h2 { font: var(--text-heading); }
+}
+
+.mural-highlight-list ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each highlight is a block that opens the full post; hover changes the border, nothing moves. */
+.mural-highlight-list__item {
+  display: flex;
+  align-items: start;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+
+  &:hover { border-color: var(--border-strong); }
+  &:hover .mural-highlight-list__title { color: var(--brand-text); }
+  &:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+}
+
+/* The date is information, not decoration: when each highlight matters. */
+.mural-highlight-list__date {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 64px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.mural-highlight-list__day {
+  color: var(--text);
+  font: var(--text-title);
+  line-height: 1;
+}
+
+.mural-highlight-list__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mural-highlight-list__kind {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text-muted);
+  font: var(--text-caption);
+
+  span { display: inline-flex; align-items: center; gap: var(--space-1); }
+  svg { color: var(--brand-text); }
+}
+
+.mural-highlight-list__title {
+  overflow: hidden;
+  color: var(--text);
+  font: var(--text-subheading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.mural-highlight-list__body {
+  display: -webkit-box;
+  overflow: hidden;
+  max-width: 720px;
+  color: var(--text-muted);
+  font: var(--text-body);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.mural-highlight-list__detail {
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 767px) {
+  .mural-highlight-list.ui-card { padding: var(--space-4); }
+  .mural-highlight-list__item { flex-wrap: wrap; gap: var(--space-3); padding: var(--space-3); }
+  .mural-highlight-list__date { width: 48px; height: 56px; }
+  .mural-highlight-list__text { flex-basis: calc(100% - 48px - var(--space-3)); }
+  .mural-highlight-list__item > .ui-badge { margin-left: calc(48px + var(--space-3)); }
+  .mural-highlight-list__title { white-space: normal; }
+}

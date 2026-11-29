@@ -20,10 +20,10 @@ export function formatPostDate(iso: string): string {
 
 /** Learning reactions, in the order the buttons show. */
 export const REACTIONS: { value: ReactionType; label: string }[] = [
-  { value: 'helped', label: 'Isso me ajudou' },
-  { value: 'learning-too', label: 'Aprendendo também' },
-  { value: 'want-to-learn', label: 'Quero aprender isso' },
   { value: 'inspiring', label: 'Inspirador' },
+  { value: 'learned', label: 'Aprendi' },
+  { value: 'support', label: 'Apoio' },
+  { value: 'liked', label: 'Gostei' },
 ]
 
 const RELATIVE = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' })

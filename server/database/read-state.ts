@@ -5,6 +5,7 @@ import type {
   FeedPost,
   MemberProfile,
   MockDb,
+  MuralPost,
   Project,
   ShowcaseProject,
   SquadApplication,
@@ -417,14 +418,9 @@ export function readState(): MockDb {
       deletedAt: c.deleted_at,
       removal: removalOf(c),
     })),
-    feedAnnouncements: all<R>('SELECT * FROM feed_announcements ORDER BY rowid').map((a) => ({
-      id: a.id,
-      authorId: a.author_id,
-      title: a.title,
-      body: a.body,
-      createdAt: a.created_at,
-      pinnedAt: a.pinned_at,
-    })),
+    muralPosts: readMuralPosts(),
+    muralReads: all<R>('SELECT * FROM mural_reads ORDER BY rowid').map((r) => ({ userId: r.user_id, seenAt: r.seen_at })),
+    muralNotificationOptOuts: all<R>('SELECT * FROM mural_notification_opt_outs ORDER BY rowid').map((o) => ({ userId: o.user_id, kind: o.kind })),
     homeBanners: all<R>('SELECT * FROM home_banners ORDER BY rowid').map((b) => ({
       id: b.id,
       kind: b.kind,
@@ -541,4 +537,38 @@ export function readState(): MockDb {
       createdAt: c.created_at,
     })),
   }
+}
+
+function readMuralPosts(): MuralPost[] {
+  const revisions = groupBy(all('SELECT * FROM mural_post_revisions ORDER BY position'), 'post_id')
+  const reactions = groupBy(all('SELECT * FROM mural_post_reactions ORDER BY rowid'), 'post_id')
+  return all<R>('SELECT * FROM mural_posts ORDER BY rowid').map((p) => ({
+    id: p.id,
+    kind: p.kind,
+    title: p.title,
+    body: p.body,
+    linkUrl: p.link_url,
+    projectId: p.project_id,
+    opensAt: p.opens_at,
+    closesAt: p.closes_at,
+    startsAt: p.starts_at,
+    durationMinutes: p.duration_minutes,
+    place: p.place ? JSON.parse(p.place) : null,
+    recordingUrl: p.recording_url,
+    pinnedAt: p.pinned_at,
+    createdBy: p.created_by,
+    createdAt: p.created_at,
+    publishedBy: p.published_by,
+    publishAt: p.publish_at,
+    editedAt: p.edited_at,
+    unpublishedAt: p.unpublished_at,
+    unpublishedBy: p.unpublished_by,
+    revisions: (revisions.get(p.id) ?? []).map((r) => ({
+      content: JSON.parse(r.content),
+      editedBy: r.edited_by,
+      replacedAt: r.replaced_at,
+      notifiedMembers: r.notified_members === null ? null : bool(r.notified_members),
+    })),
+    reactions: (reactions.get(p.id) ?? []).map((r) => ({ userId: r.user_id, type: r.type, createdAt: r.created_at })),
+  }))
 }

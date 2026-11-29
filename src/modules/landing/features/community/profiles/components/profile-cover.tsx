@@ -30,8 +30,13 @@ async function readImage(file: File, outWidth: number, outHeight: number): Promi
   const canvas = document.createElement('canvas')
   canvas.width = outWidth
   canvas.height = outHeight
-  canvas
-    .getContext('2d')
+  const context = canvas.getContext('2d')
+  // JPEG has no transparency: without a background, the transparent parts of a PNG turn black.
+  if (context) {
+    context.fillStyle = '#fff'
+    context.fillRect(0, 0, outWidth, outHeight)
+  }
+  context
     ?.drawImage(bitmap, (bitmap.width - width) / 2, (bitmap.height - height) / 2, width, height, 0, 0, outWidth, outHeight)
   return canvas.toDataURL('image/jpeg', 0.82)
 }

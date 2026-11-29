@@ -14,7 +14,8 @@ export function migrateFeed(database: Database) {
     })()
   }
 
-  database.query('UPDATE feed_announcements SET body = ? WHERE body = ?').run(
+  // Before the mural replaced it (migrate-mural.ts).
+  if (database.query('PRAGMA table_info(feed_announcements)').all().length > 0) database.query('UPDATE feed_announcements SET body = ? WHERE body = ?').run(
     'Compartilhe aprendizados e divulgue seus projetos. Para tirar dúvidas ou pedir uma opinião sobre o código, abra uma discussão no Fórum e vincule seu projeto.',
     'Compartilhe aprendizados e projetos. Quer uma revisão ou uma ideia para o seu projeto? Publique um pedido de ajuda. Dúvidas gerais continuam no Fórum.',
   )

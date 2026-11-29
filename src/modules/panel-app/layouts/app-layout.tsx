@@ -10,6 +10,7 @@ import {
   LayoutGrid,
   ListChecks,
   LogOut,
+  Megaphone,
   PackageCheck,
   PanelLeftClose,
   PanelLeftOpen,
@@ -26,6 +27,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { createStore, useStore } from '@/lib/store'
 import { useDb } from '@/mocks/db'
+import { useNow } from '@/hooks/use-now'
+import { hasUnseenPost } from '@/modules/panel-app/lib/mural'
 import { activeSquadIds, githubHandle } from '@/mocks/squads'
 import { isActiveValidator } from '@/mocks/validation'
 import { ThemeToggle } from '@/modules/panel-app/components/theme-toggle'
@@ -43,6 +46,7 @@ const sidebar = createStore({ collapsed: false }, { persist: 'he4rt:app-sidebar'
 /** `fullWidth` leaves width and padding to a page with its own frame, such as the public profile. */
 export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
   const account = useAccount()
+  const now = useNow()
   const validator = useDb((s) => isActiveValidator(s, s.session?.userId))
   const state = useDb((s) => s)
   const navigate = useNavigate()
@@ -67,6 +71,7 @@ export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
       label: 'Trajetória',
       items: [
         { key: 'home', to: '/app', end: true, label: 'Início', icon: House },
+        { key: 'mural', to: '/app/mural', label: 'Mural da He4rt', icon: Megaphone, unread: hasUnseenPost(state, userId, now) },
         { key: 'profile', to: `/members/${account?.username}`, end: true, label: 'Meu perfil', icon: UserRound },
         // The member's private library of saved publications, beside their profile.
         { key: 'saved', to: '/app/saved', end: true, label: 'Salvos', icon: Bookmark },
@@ -100,7 +105,6 @@ export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
       : []),
   ]
 
-  const feedNextStep = pathname === '/app' && new URLSearchParams(search).get('poc') === 'b'
   const current = currentItem(groups.flatMap((group) => group.items), pathname, search)
   if (!account) return <Navigate to={`/app/login?redirect=${encodeURIComponent(pathname + search)}`} replace />
   if (needsOnboarding(account)) return <Navigate to="/app/onboarding" replace />
@@ -134,15 +138,15 @@ export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
                 >
                   <item.icon size={18} aria-hidden />
                   <span>{item.label}</span>
+                  {item.unread && <span aria-label="Posts não vistos">•</span>}
                   {!!item.count && <Badge variant="count">{item.count}</Badge>}
                 </NavLink>
               ))}
             </SidebarGroup>
           ))}
         </SidebarGroups>
-        {/* One card above the account: finishing the profile comes before inviting to validate.
-            The Feed's POC B already shows it as the member's next step, so the card steps aside there. */}
-        {feedNextStep ? null : account.completeness.percent < 100 ? (
+        {/* One card above the account: finishing the profile comes before inviting to validate. */}
+        {account.completeness.percent < 100 ? (
           <Link
             to="/app/settings/profile"
             className="app-layout__invite sidebar-nav__hide-collapsed sidebar-nav__hide-mobile"
@@ -204,4 +208,3 @@ export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
     </div>
   )
 }
-

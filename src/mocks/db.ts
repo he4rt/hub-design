@@ -1,3 +1,4 @@
+import type { EventPlace } from '@/lib/events'
 import { createStore, useStore } from '@/lib/store'
 import { withCompleteness } from './profile-completeness'
 import { REPOSITORIES } from './repositories'
@@ -544,7 +545,7 @@ export type ShowcaseHelpRequest = {
 export type ShowcaseFeedback = { id: string; projectId: string; authorId: string; body: string; createdAt: string }
 
 /** Learning reactions to a publication. Never XP, never an order for the Feed. */
-export type ReactionType = 'helped' | 'learning-too' | 'want-to-learn' | 'inspiring'
+export type ReactionType = 'inspiring' | 'learned' | 'support' | 'liked'
 
 export type PostReaction = { userId: string; type: ReactionType; createdAt: string }
 
@@ -578,19 +579,67 @@ export type Removal = { reason: string; removedBy: string; removedAt: string }
 /** A publication a member saved to read again, like a bookmark. Only that member sees it. */
 export type FeedBookmark = { userId: string; postId: string; createdAt: string }
 
-/**
- * Official publication of the community: written by the staff, signed by He4rt Developers.
- * Pinned ones open the Feed, newest pin first; the staff pins and unpins them.
- */
-export type FeedAnnouncement = {
-  id: string
-  /** Staff member who wrote it; readers only see He4rt Developers. */
-  authorId: string
+/** The four kinds of post of the Mural da He4rt. */
+export type MuralPostKind = 'news' | 'notice' | 'application' | 'event'
+
+/** Fixed reactions of the mural; a member may mark more than one on the same post. */
+export type MuralReactionType = 'hype' | 'wow' | 'achievement'
+
+export type MuralReaction = { userId: string; type: MuralReactionType; createdAt: string }
+
+/** What a mural post says. Each kind fills its own fields; the others stay null. */
+export type MuralPostContent = {
+  kind: MuralPostKind
   title: string
+  /** Text of news and notices; the criteria of an application; the description of an event. */
   body: string
-  createdAt: string
-  pinnedAt: string | null
+  /** News: where to read what changed. */
+  linkUrl: string | null
+  /** Application: the squad project it opens seats in; the seats come from the project. */
+  projectId: string | null
+  opensAt: string | null
+  closesAt: string | null
+  /** Event: start in UTC, shown in the reader's time zone. */
+  startsAt: string | null
+  durationMinutes: number | null
+  place: EventPlace | null
+  recordingUrl: string | null
 }
+
+/** An edit of a published post: the text it replaced, kept for the staff. */
+export type MuralRevision = {
+  content: MuralPostContent
+  editedBy: string
+  replacedAt: string
+  /** Event edits that changed the date, time or link: whether the staff chose to warn the members. */
+  notifiedMembers: boolean | null
+}
+
+/**
+ * Post of the Mural da He4rt, the community's official page. Every post is signed by He4rt
+ * Developers; who wrote, published and edited it stays with the staff. States that follow dates
+ * (an event happening, an application closing) are computed, never stored.
+ */
+export type MuralPost = MuralPostContent & {
+  id: string
+  /** Pinned notices open the mural and the Feed, newest pin first. */
+  pinnedAt: string | null
+  createdBy: string
+  createdAt: string
+  publishedBy: string | null
+  /** When members start seeing it: null for a draft, a future date when scheduled. */
+  publishAt: string | null
+  /** Last edit after publication; members see "editado". */
+  editedAt: string | null
+  /** Taken off the mural; kept for the staff. */
+  unpublishedAt: string | null
+  unpublishedBy: string | null
+  revisions: MuralRevision[]
+  reactions: MuralReaction[]
+}
+
+/** Kinds of post that notify members; each member can turn one off in the settings. */
+export type MuralNotifiedKind = 'event' | 'application'
 
 /**
  * Strip at the top of the home: a notice of the community or a partner's announcement,
@@ -702,7 +751,11 @@ export type MockDb = {
   feedBookmarks: FeedBookmark[]
   /** Oldest first, as they read under the publication. */
   feedComments: FeedComment[]
-  feedAnnouncements: FeedAnnouncement[]
+  muralPosts: MuralPost[]
+  /** Last time each member opened the mural, for the dot on its sidebar item. */
+  muralReads: { userId: string; seenAt: string }[]
+  /** Notifications of the mural each member turned off. */
+  muralNotificationOptOuts: { userId: string; kind: MuralNotifiedKind }[]
   memberProjects: MemberProject[]
   homeBanners: HomeBanner[]
   /** What PostHog would receive, newest first. */
@@ -821,6 +874,16 @@ function member({
     published: true,
     ...fields,
   })
+}
+
+/** A seeded mural post: written and published by Daniel unless told otherwise. */
+function muralPost(post: Partial<MuralPost> & Pick<MuralPost, 'id' | 'kind' | 'title' | 'body' | 'createdAt'>): MuralPost {
+  return {
+    linkUrl: null, projectId: null, opensAt: null, closesAt: null, startsAt: null, durationMinutes: null,
+    place: null, recordingUrl: null, pinnedAt: null, createdBy: 'u1', publishedBy: 'u1', publishAt: post.createdAt,
+    editedAt: null, unpublishedAt: null, unpublishedBy: null, revisions: [], reactions: [],
+    ...post,
+  }
 }
 
 const seed: MockDb = {
@@ -1017,7 +1080,7 @@ const seed: MockDb = {
       objectiveProgress: 'very-much',
       shownOnProfile: true,
       collectionIds: ['c2'],
-      reactions: [reacted('u1', 'helped', '2026-10-21T10:00:00Z'), reacted('u3', 'want-to-learn', '2026-10-22T10:00:00Z')],
+      reactions: [reacted('u1', 'learned', '2026-10-21T10:00:00Z'), reacted('u3', 'liked', '2026-10-22T10:00:00Z')],
       editedAt: '2026-10-21T09:10:00Z',
       revisions: [
         {
@@ -1053,9 +1116,9 @@ const seed: MockDb = {
       collectionIds: ['c1'],
       showReactionCounts: true,
       reactions: [
-        reacted('u1', 'helped', '2026-11-17T09:00:00Z'),
-        reacted('u3', 'learning-too', '2026-11-17T12:00:00Z'),
-        reacted('u4', 'helped', '2026-11-18T08:00:00Z'),
+        reacted('u1', 'learned', '2026-11-17T09:00:00Z'),
+        reacted('u3', 'support', '2026-11-17T12:00:00Z'),
+        reacted('u4', 'learned', '2026-11-18T08:00:00Z'),
       ],
     }),
     // Publications that share members' projects; their text lives in memberProjects.
@@ -1066,14 +1129,14 @@ const seed: MockDb = {
       objectiveProgress: 'none',
       projectId: 'mp2',
       shownOnProfile: true,
-      reactions: [reacted('u9', 'inspiring', '2026-11-20T09:00:00Z'), reacted('u3', 'want-to-learn', '2026-11-20T11:00:00Z')],
+      reactions: [reacted('u9', 'inspiring', '2026-11-20T09:00:00Z'), reacted('u3', 'liked', '2026-11-20T11:00:00Z')],
     }),
     post('pp1', 'u9', '2026-11-21T08:00:00Z', {
       learned: '',
       applied: '',
       objectiveProgress: 'none',
       projectId: 'mp1',
-      reactions: [reacted('u8', 'learning-too', '2026-11-21T09:00:00Z')],
+      reactions: [reacted('u8', 'support', '2026-11-21T09:00:00Z')],
     }),
   ],
   feedCollections: [
@@ -1136,16 +1199,106 @@ const seed: MockDb = {
       revisions: [],
     },
   ],
-  feedAnnouncements: [
-    {
+  muralPosts: [
+    muralPost({
       id: 'an1',
-      authorId: 'u1',
+      kind: 'notice',
       title: 'O Feed agora é a página inicial do Hub',
       body: 'Compartilhe aprendizados e divulgue seus projetos. Para tirar dúvidas ou pedir uma opinião sobre o código, abra uma discussão no Fórum e vincule seu projeto.',
       createdAt: '2026-11-18T12:00:00Z',
       pinnedAt: '2026-11-18T12:00:00Z',
-    },
+    }),
+    muralPost({
+      id: 'mp1',
+      kind: 'news',
+      title: 'Projetos pessoais agora aparecem no Feed',
+      body: 'Divulgue um repositório seu do GitHub com uma prévia curta. Dúvidas sobre ele viram discussões no Fórum, vinculadas à publicação.',
+      linkUrl: '/app?kind=project',
+      createdAt: '2026-11-16T15:00:00Z',
+    }),
+    muralPost({
+      id: 'mp2',
+      kind: 'application',
+      title: 'Candidaturas abertas para o Checkout',
+      body: 'Quem já passou no teste de entrada pode se candidatar. O capitão responde toda candidatura com retorno.',
+      projectId: 'p1',
+      opensAt: '2026-11-24T12:00:00Z',
+      closesAt: '2026-12-05T02:59:00Z',
+      createdAt: '2026-11-24T12:00:00Z',
+    }),
+    muralPost({
+      id: 'mp3',
+      kind: 'event',
+      title: 'Live: revisando PRs do squad Loja Comunitária',
+      body: 'Revisão ao vivo dos pull requests da semana, com perguntas do chat.',
+      startsAt: '2026-12-04T23:00:00Z',
+      durationMinutes: 90,
+      place: { mode: 'online', platform: 'Twitch', url: 'https://twitch.tv/danielhe4rt' },
+      createdAt: '2026-11-25T12:00:00Z',
+    }),
+    muralPost({
+      id: 'mp8',
+      kind: 'event',
+      title: 'Aulão: do primeiro commit ao pull request',
+      body: 'Branch, commit e pull request num repositório da He4rt, do jeito que o teste de entrada pede.',
+      startsAt: '2026-12-02T22:30:00Z',
+      durationMinutes: 90,
+      place: { mode: 'online', platform: 'YouTube', url: 'https://youtube.com/@he4rtdevs' },
+      createdAt: '2026-11-27T12:00:00Z',
+    }),
+    muralPost({
+      id: 'mp9',
+      kind: 'event',
+      title: 'Reunião aberta da comunidade',
+      body: 'O que mudou no Hub, o que vem nos squads e espaço para perguntas.',
+      startsAt: '2026-12-07T22:00:00Z',
+      durationMinutes: 60,
+      place: { mode: 'online', platform: 'Discord', url: 'https://discord.gg/he4rt' },
+      createdAt: '2026-11-27T13:00:00Z',
+    }),
+    muralPost({
+      id: 'mp4',
+      kind: 'event',
+      title: 'Workshop: testes com Pest no Laravel',
+      body: 'Do primeiro teste ao CI, num projeto pequeno.',
+      startsAt: '2026-12-10T22:00:00Z',
+      durationMinutes: 120,
+      place: { mode: 'online', platform: 'Discord', url: 'https://discord.gg/he4rt' },
+      createdAt: '2026-11-26T12:00:00Z',
+    }),
+    muralPost({
+      id: 'mp5',
+      kind: 'event',
+      title: 'Call de boas-vindas aos novos membros',
+      body: 'Como o Hub funciona, do perfil à validação.',
+      startsAt: '2026-11-20T23:00:00Z',
+      durationMinutes: 60,
+      place: { mode: 'online', platform: 'Discord', url: 'https://discord.gg/he4rt' },
+      recordingUrl: 'https://youtube.com/@he4rtdevs',
+      createdAt: '2026-11-14T12:00:00Z',
+    }),
+    muralPost({
+      id: 'mp6',
+      kind: 'application',
+      title: 'Candidaturas para o Calendário',
+      body: 'Projeto do squad Agenda He4rt.',
+      projectId: 'p2',
+      opensAt: '2026-08-01T12:00:00Z',
+      closesAt: '2026-08-15T02:59:00Z',
+      createdAt: '2026-08-01T12:00:00Z',
+    }),
+    muralPost({
+      id: 'mp7',
+      kind: 'notice',
+      title: 'Regras da comunidade no Hub',
+      body: 'As regras do Discord valem aqui também. Publicações ofensivas são removidas com motivo.',
+      createdAt: '2026-11-10T12:00:00Z',
+      publishAt: null,
+      publishedBy: null,
+    }),
   ],
+  muralReads: [],
+  muralNotificationOptOuts: [],
   homeBanners: [
     {
       id: 'b1',

@@ -4,14 +4,17 @@ let now = Date.now()
 const listeners = new Set<() => void>()
 let timer: ReturnType<typeof setInterval> | undefined
 
+/** A freshly received publication must not look scheduled until the next clock tick. */
+export function refreshNow() {
+  now = Date.now()
+  listeners.forEach((notify) => notify())
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener)
   if (!timer) {
     now = Date.now()
-    timer = setInterval(() => {
-      now = Date.now()
-      listeners.forEach((notify) => notify())
-    }, 60_000)
+    timer = setInterval(refreshNow, 60_000)
   }
   return () => {
     listeners.delete(listener)

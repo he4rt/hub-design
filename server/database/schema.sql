@@ -285,7 +285,7 @@ CREATE INDEX feed_post_revisions_post_id_index ON feed_post_revisions (post_id, 
 CREATE TABLE feed_post_reactions (
   post_id TEXT NOT NULL REFERENCES feed_posts (id) ON DELETE CASCADE,
   user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-  type TEXT NOT NULL CHECK (type IN ('helped', 'learning-too', 'want-to-learn', 'inspiring')),
+  type TEXT NOT NULL CHECK (type IN ('inspiring', 'learned', 'support', 'liked')),
   created_at TEXT NOT NULL,
   PRIMARY KEY (post_id, user_id, type)
 );
@@ -328,14 +328,66 @@ CREATE TABLE feed_comments (
 );
 CREATE INDEX feed_comments_post_id_index ON feed_comments (post_id, created_at);
 
--- Official publication signed by He4rt Developers; the staff writes and pins it.
-CREATE TABLE feed_announcements (
+-- Mural da He4rt: the community's official posts, always signed by He4rt Developers. Who created,
+-- published, edited and unpublished each one stays here, for the staff. States that follow dates
+-- (event happening, application closing) are computed, never stored.
+CREATE TABLE mural_posts (
   id TEXT PRIMARY KEY,
-  author_id TEXT NOT NULL REFERENCES users (id),
+  kind TEXT NOT NULL CHECK (kind IN ('news', 'notice', 'application', 'event')),
   title TEXT NOT NULL,
   body TEXT NOT NULL,
+  link_url TEXT,
+  project_id TEXT REFERENCES projects (id),
+  opens_at TEXT,
+  closes_at TEXT,
+  starts_at TEXT,
+  duration_minutes INTEGER,
+  -- EventPlace as JSON: online (platform, url) or in person (venue, address, city, uf).
+  place TEXT,
+  recording_url TEXT,
+  pinned_at TEXT,
+  created_by TEXT NOT NULL REFERENCES users (id),
   created_at TEXT NOT NULL,
-  pinned_at TEXT
+  published_by TEXT REFERENCES users (id),
+  -- Null for a draft; a future date when scheduled.
+  publish_at TEXT,
+  edited_at TEXT,
+  unpublished_at TEXT,
+  unpublished_by TEXT REFERENCES users (id),
+  CHECK (kind <> 'application' OR (project_id IS NOT NULL AND opens_at IS NOT NULL AND closes_at IS NOT NULL)),
+  CHECK (kind <> 'event' OR (starts_at IS NOT NULL AND duration_minutes IS NOT NULL AND place IS NOT NULL)),
+  CHECK (pinned_at IS NULL OR kind = 'notice')
+);
+
+-- Earlier versions of a published post, oldest first, seen only by the staff.
+CREATE TABLE mural_post_revisions (
+  post_id TEXT NOT NULL REFERENCES mural_posts (id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  content TEXT NOT NULL,
+  edited_by TEXT NOT NULL REFERENCES users (id),
+  replaced_at TEXT NOT NULL,
+  notified_members INTEGER CHECK (notified_members IN (0, 1)),
+  PRIMARY KEY (post_id, position)
+);
+
+CREATE TABLE mural_post_reactions (
+  post_id TEXT NOT NULL REFERENCES mural_posts (id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  type TEXT NOT NULL CHECK (type IN ('hype', 'wow', 'achievement')),
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (post_id, user_id, type)
+);
+
+-- Last time a member opened the mural, for the dot on its sidebar item.
+CREATE TABLE mural_reads (
+  user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+  seen_at TEXT NOT NULL
+);
+
+CREATE TABLE mural_notification_opt_outs (
+  user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('event', 'application')),
+  PRIMARY KEY (user_id, kind)
 );
 
 CREATE TABLE home_banners (

@@ -8,6 +8,7 @@ import { canUnlink, linkAccount } from '@/modules/panel-app/lib/linked-accounts'
 import { assertProfileOwner, moderateProfileText } from '@/mocks/member-profile'
 
 export const BIO_MAX_LENGTH = 5000
+
 /** A photo arrives resized to a small JPEG data URL; this caps it. */
 const PHOTO_MAX_LENGTH = 200_000
 const PORTFOLIO_PATTERN = /^https?:\/\/[^\s.]+\.[^\s]+$/

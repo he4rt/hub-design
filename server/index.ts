@@ -2,6 +2,8 @@ import './runtime'
 import { all, hasSchema, sql } from './database/connection'
 import { migrateFeed } from './database/migrate-feed'
 import { migrateFeedRemoval } from './database/migrate-feed-removal'
+import { migrateMural } from './database/migrate-mural'
+import { migrateReactions } from './database/migrate-reactions'
 import { migrateProfileAbout } from './database/migrate-profile-about'
 import { migrateProfileCover } from './database/migrate-profile-cover'
 import { migrateSpokenLanguages } from './database/migrate-spoken-languages'
@@ -23,6 +25,8 @@ migrateProfileCover(sql)
 migrateFeedRemoval(sql)
 migrateProfileAbout(sql)
 migrateSpokenLanguages(sql)
+migrateMural(sql)
+migrateReactions(sql)
 startGithubWorker()
 process.env.APP_URL ??= process.env.HUB_PUBLIC_URL ?? process.env.HUB_PORTAL_URL
 if (process.env.MAIL_TRANSPORT === 'resend' && process.env.MAIL_RESEND_API_KEY && process.env.MAIL_FROM) {

@@ -12,8 +12,10 @@ import { useDebugActions } from '@/debug/use-debug-actions'
 import { db, newId, useDb, type FeedPost, type ObjectiveProgress, type ReactionType } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
+import { MuralPostCard } from '@/modules/panel-app/components/mural-post-card'
+import { canPublishMural, muralNow } from '@/modules/panel-app/lib/mural'
+import { useNow } from '@/hooks/use-now'
 import { createComment, createPost, FEED_PAGE_SIZE, loadMorePosts } from '../actions'
-import { AnnouncementCard } from '../components/announcement-card'
 import { FeedAside } from '../components/feed-aside'
 import { PostForm } from '../components/post-form'
 import { RemovedNotice } from '../components/removed-notice'
@@ -69,8 +71,9 @@ export default function FeedIndex() {
   const [params, setParams] = useSearchParams()
   const posts = useDb((state) => state.feedPosts)
   const users = useDb((state) => state.users)
-  const announcements = useDb((state) => state.feedAnnouncements)
   const projects = useDb((state) => state.memberProjects)
+  const muralPosts = useDb((state) => state.muralPosts)
+  const now = useNow()
   // A notice set here belongs to the navigation it happened in; a new navigation shows its own.
   const [localNotice, setLocalNotice] = useState<{ key: string; notice: Notice | null } | null>(null)
   const routeNotice = (location.state as { notice?: Notice } | null)?.notice ?? null
@@ -140,7 +143,7 @@ export default function FeedIndex() {
         const others = state.users.filter((u) => u.id !== account?.id && u.onboardedAt).slice(0, 3)
         const at = new Date().toISOString()
         const added = others.flatMap((u, i) => {
-          const types: ReactionType[] = i === 0 ? ['helped', 'learning-too'] : ['helped']
+          const types: ReactionType[] = i === 0 ? ['learned', 'support'] : ['learned']
           return types
             .filter((type) => !mine.reactions.some((r) => r.userId === u.id && r.type === type))
             .map((type) => ({ userId: u.id, type, createdAt: at }))
@@ -256,31 +259,8 @@ export default function FeedIndex() {
       run: () => db.set((state) => ({ ...state, feedPosts: [] })),
     },
     {
-      label: 'Publicar comunicado da administração',
-      description: 'Assinado por He4rt Developers, sem fixar.',
-      run: () =>
-        db.set((s) => ({
-          ...s,
-          feedAnnouncements: [
-            ...s.feedAnnouncements,
-            {
-              id: newId(),
-              authorId: 'u1',
-              title: 'Manutenção programada no sábado',
-              body: 'O Hub fica fora do ar por até uma hora no sábado de manhã. Nenhum registro é perdido.',
-              createdAt: new Date().toISOString(),
-              pinnedAt: null,
-            },
-          ],
-        })),
-    },
-    {
-      label: 'Desafixar todos os comunicados',
-      run: () =>
-        db.set((s) => ({
-          ...s,
-          feedAnnouncements: s.feedAnnouncements.map((a) => ({ ...a, pinnedAt: null })),
-        })),
+      label: 'Abrir o Mural da He4rt',
+      run: () => navigate('/app/mural'),
     },
     {
       label: 'Ver salvos',
@@ -289,8 +269,6 @@ export default function FeedIndex() {
     { label: 'Nova publicação', run: () => setParams({ compose: '1' }) },
     { label: 'Ver a POC A (Editorial)', run: () => setParam('poc', null) },
     { label: 'Ver a POC B (Contextual)', run: () => setParam('poc', 'b') },
-    { label: 'POC B: evento em 25 minutos', run: () => setParams({ poc: 'b', evento: 'breve' }) },
-    { label: 'POC B: evento acontecendo agora', run: () => setParams({ poc: 'b', evento: 'agora' }) },
     { label: 'Buscar "fila"', run: () => setParam('q', 'fila') },
     { label: 'Buscar sem resultado', run: () => setParam('q', 'kubernetes-quantico') },
     {
@@ -312,16 +290,9 @@ export default function FeedIndex() {
     )
   }
 
-  // Pinned announcements open the Feed, newest pin first; the rest mixes with publications by date.
-  // A search or filter looks for publications, so announcements step aside while one is on.
-  const pinned = announcements
-    .filter((a) => a.pinnedAt !== null && !filtering)
-    .toSorted((a, b) => b.pinnedAt!.localeCompare(a.pinnedAt!))
-    .map((a) => ({ kind: 'announcement' as const, id: a.id, announcement: a }))
+  // Official posts live in the mural; only its pinned notice opens the Feed.
+  const pinned = muralNow(muralPosts, now).pinned
   const timeline = [
-    ...announcements
-      .filter((a) => a.pinnedAt === null && !filtering)
-      .map((a) => ({ kind: 'announcement' as const, id: a.id, at: a.createdAt, announcement: a })),
     ...feedPosts
       .filter(matches)
       .map((p) => ({ kind: 'post' as const, id: p.id, at: p.createdAt, post: p })),
@@ -330,7 +301,7 @@ export default function FeedIndex() {
       .filter((p) => p.removal && p.userId === account?.id && !filtering)
       .map((p) => ({ kind: 'removed' as const, id: p.id, at: p.createdAt, post: p })),
   ].toSorted((a, b) => b.at.localeCompare(a.at))
-  const visible = [...pinned, ...timeline]
+  const visible = timeline
   const page = visible.slice(0, limit)
   const hasMore = visible.length > page.length
 
@@ -402,6 +373,10 @@ export default function FeedIndex() {
   const list = (
     <div className="feed__stream">
       <FormMessage tone={notice?.tone ?? 'success'}>{notice?.text}</FormMessage>
+      {/* The mural's pinned notice opens the Feed as the same card, with its reactions; never duplicated below. */}
+      {!filtering && pinned && (
+        <MuralPostCard post={pinned} viewerId={account.id} staff={canPublishMural(account)} onNotice={setNotice} />
+      )}
       {page.length === 0 ? (
         <Card className="feed__empty">
           {filtering ? (
@@ -424,9 +399,7 @@ export default function FeedIndex() {
         <ol className="feed__list" data-more={hasMore || undefined}>
           {page.map((item) => (
             <li key={item.id}>
-              {item.kind === 'announcement' ? (
-                <AnnouncementCard announcement={item.announcement} viewer={account} onNotice={setNotice} />
-              ) : item.kind === 'removed' ? (
+              {item.kind === 'removed' ? (
                 <RemovedNotice what="Sua publicação" createdAt={item.post.createdAt} reason={item.post.removal?.reason ?? ''} />
               ) : (
                 <PostCard

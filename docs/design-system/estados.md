@@ -24,6 +24,17 @@ Mapa dos estados do domínio para a família semântica de cor. Um estado nunca 
 | Técnica / Não técnica | item do board | brand-tint / neutral | Técnica · Não técnica |
 | competência | critério de avaliação | brand-tint | nome da competência |
 | `unavailable` | repositório de projeto pessoal | neutral | Repositório indisponível |
+| em breve | evento do mural | neutral | Em breve |
+| hoje | evento do mural | info | Hoje |
+| ao vivo | evento do mural | success | Ao vivo |
+| aconteceu | evento do mural | neutral | Aconteceu |
+| em breve | candidatura do mural | neutral | Em breve |
+| abertas | candidatura do mural | success | Abertas |
+| fecham hoje | candidatura do mural | warning | Fecham hoje |
+| encerradas | candidatura do mural | neutral | Encerradas |
+| rascunho | post do mural (só a staff vê) | neutral | Rascunho |
+| agendado | post do mural (só a staff vê) | info | Agendado |
+| despublicado | post do mural (só a staff vê) | neutral | Despublicado |
 
 Regras:
 

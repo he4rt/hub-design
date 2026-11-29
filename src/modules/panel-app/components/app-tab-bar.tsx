@@ -24,6 +24,7 @@ export function AppTabBar({ groups }: { groups: NavGroup[] }) {
     .filter((group) => group.items.length > 0)
   const moreItems = more.flatMap((group) => group.items)
   const moreCount = moreItems.reduce((sum, item) => sum + (item.count ?? 0), 0)
+  const unread = moreItems.some((item) => item.unread)
   // An item under "Mais" that is open lights "Mais", not the tab beside it.
   const moreActive = moreItems.some((item) => isCurrent(item, pathname, search))
 
@@ -45,7 +46,7 @@ export function AppTabBar({ groups }: { groups: NavGroup[] }) {
           <button type="button" className={cn('app-tab-bar__item', moreActive && 'active')}>
             <span className="app-tab-bar__icon">
               <Menu size={22} aria-hidden />
-              {moreCount > 0 && <span className="app-tab-bar__dot" aria-hidden />}
+              {(moreCount > 0 || unread) && <span className="app-tab-bar__dot" aria-hidden />}
             </span>
             <span>Mais</span>
             {moreCount > 0 && <span className="app-tab-bar__sr">, {moreCount} pendentes</span>}
@@ -65,6 +66,7 @@ export function AppTabBar({ groups }: { groups: NavGroup[] }) {
                 >
                   <item.icon size={18} aria-hidden />
                   <span>{item.label}</span>
+                  {item.unread && <span aria-label="Posts não vistos">•</span>}
                   {!!item.count && <Badge variant="count">{item.count}</Badge>}
                 </NavLink>
               ))}

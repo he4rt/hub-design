@@ -1,6 +1,7 @@
 import { logFinish, logStart } from '@/debug/debug-store'
 import { db, type AnalyticsEvent, type MockDb } from './db'
 import { MockError } from './mock-action'
+import { refreshNow } from '@/hooks/use-now'
 
 /*
  * Browser side of the API (server/). The screens still read the store synchronously with `useDb`,
@@ -78,6 +79,7 @@ let snapshot: MockDb = db.get()
 let applying = false
 
 function applyServerState(state: MockDb) {
+  refreshNow()
   applying = true
   snapshot = state
   db.set(() => state)
@@ -119,6 +121,8 @@ const KEYS: Partial<Record<keyof MockDb, string[]>> = {
   entryTests: ['userId'],
   validators: ['userId'],
   feedBookmarks: ['userId', 'postId'],
+  muralReads: ['userId'],
+  muralNotificationOptOuts: ['userId', 'kind'],
   achievementChoices: ['userId', 'key'],
   passwordResets: ['token'],
 }

@@ -69,6 +69,23 @@ const STATES = {
     approved: ['success', 'Aprovada'],
     declined: ['neutral', 'Recusada com retorno'],
   },
+  'mural-event': {
+    soon: ['neutral', 'Em breve'],
+    today: ['info', 'Hoje'],
+    live: ['success', 'Ao vivo'],
+    past: ['neutral', 'Aconteceu'],
+  },
+  'mural-application': {
+    upcoming: ['neutral', 'Em breve'],
+    open: ['success', 'Abertas'],
+    'closing-today': ['warning', 'Fecham hoje'],
+    closed: ['neutral', 'Encerradas'],
+  },
+  'mural-publication': {
+    draft: ['neutral', 'Rascunho'],
+    scheduled: ['info', 'Agendado'],
+    unpublished: ['neutral', 'Despublicado'],
+  },
 } satisfies Record<string, Record<string, readonly [Family, string]>>
 
 type States = {
@@ -82,6 +99,9 @@ type States = {
   validation: Validation['status'] | 'insufficient-evidence'
   contestation: Contestation['status']
   'validator-application': ValidatorApplication['status']
+  'mural-event': 'soon' | 'today' | 'live' | 'past'
+  'mural-application': 'upcoming' | 'open' | 'closing-today' | 'closed'
+  'mural-publication': 'draft' | 'scheduled' | 'unpublished'
 }
 
 /** The chip of a domain state, with the family and text every screen uses for it. */

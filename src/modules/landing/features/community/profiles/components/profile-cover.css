@@ -4,6 +4,9 @@
  */
 .profile-cover {
   align-self: stretch;
+  /* An explicit width: with auto, Firefox carries max-height through the 4:1 ratio and stops the
+     band at 800px wide, leaving the rest of the card without the grid. */
+  width: calc(100% + 2 * var(--space-5));
   aspect-ratio: 4;
   min-height: 80px;
   max-height: 200px;
@@ -72,5 +75,6 @@
 @media (max-width: 767px) {
   .profile-cover {
     margin: 0 calc(-1 * var(--space-4));
+    width: calc(100% + 2 * var(--space-4));
   }
 }

@@ -9,6 +9,7 @@ export type NavItem = {
   /** Active on another page too, such as Início on Salvos. */
   alsoActive?: boolean
   count?: number
+  unread?: boolean
 }
 
 export type NavGroup = { label: string; items: NavItem[] }

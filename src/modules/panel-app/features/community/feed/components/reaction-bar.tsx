@@ -1,21 +1,14 @@
 import { useRef, useState, useTransition, type CSSProperties } from 'react'
-import { SmilePlus, Flame, Lightbulb, Target, UsersRound, type LucideIcon } from 'lucide-react'
+import { SmilePlus } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipProvider } from '@/components/ui/tooltip'
 import { REACTIONS } from '@/lib/feed-post'
 import { useDb, type FeedPost, type ReactionType } from '@/mocks/db'
+import { ReactionIcon } from '@/modules/panel-app/components/reaction-icons/reaction-icon'
 import { errorMessage } from '@/mocks/mock-action'
 import { toggleReaction } from '../actions'
 import type { Notice } from './post-card'
 import './reaction-bar.css'
-
-/** One icon per learning reaction, shown in the picker and on the button once chosen. */
-const ICONS: Record<ReactionType, LucideIcon> = {
-  helped: Lightbulb,
-  'learning-too': UsersRound,
-  'want-to-learn': Target,
-  inspiring: Flame,
-}
 
 /**
  * What people marked on the author's own publication, as the same pills readers see, read-only.
@@ -28,7 +21,7 @@ export function ReactionSummary({ post }: { post: FeedPost }) {
   )
   if (counted.length === 0) return <span />
   const helpers = post.reactions
-    .filter((r) => r.type === 'helped')
+    .filter((r) => r.type === 'learned')
     .map((r) => users.find((u) => u.id === r.userId)?.name ?? 'Membro')
 
   return (
@@ -40,10 +33,9 @@ export function ReactionSummary({ post }: { post: FeedPost }) {
           aria-label={`Ver as reações: ${counted.map((r) => `${r.label} ${r.count}`).join(', ')}`}
         >
           {counted.map((r) => {
-            const Icon = ICONS[r.value]
-            return (
-              <span key={r.value} className="react-button__given">
-                <Icon data-reaction={r.value} size={18} aria-hidden />
+                        return (
+              <span key={r.value} className="react-button__given" data-reaction={r.value}>
+                <ReactionIcon reaction={r.value} size={26} />
                 <span>{r.count}</span>
               </span>
             )
@@ -53,10 +45,9 @@ export function ReactionSummary({ post }: { post: FeedPost }) {
       <PopoverContent align="start" side="top" aria-label="Reações">
         <ul className="reaction-summary__breakdown">
           {REACTIONS.map((r) => {
-            const Icon = ICONS[r.value]
-            return (
+                        return (
               <li key={r.value}>
-                <Icon data-reaction={r.value} size={16} aria-hidden />
+                <ReactionIcon reaction={r.value} size={16} />
                 <span>{r.label}</span>
                 <span className="reaction-summary__total">
                   {post.reactions.filter((x) => x.type === r.value).length}
@@ -67,7 +58,7 @@ export function ReactionSummary({ post }: { post: FeedPost }) {
         </ul>
         {helpers.length > 0 && (
           <p className="reaction-summary__hint">
-            {helpers.join(', ')} {helpers.length === 1 ? 'disse' : 'disseram'} que isso ajudou.
+            {helpers.join(', ')} {helpers.length === 1 ? 'disse' : 'disseram'} que aprendeu com isso.
           </p>
         )}
         {/* Only the author sees the counts of a post that hides them, so only then it says so. */}
@@ -115,18 +106,18 @@ export function ReactButton({
     <TooltipProvider delayDuration={150} disableHoverableContent>
       <div className="react-button" role="group" aria-label="Reações">
         {given.map((r) => {
-          const Icon = ICONS[r.value]
-          return (
+                    return (
             <Tooltip key={r.value} label={r.label}>
               <button
                 type="button"
                 className="react-button__given"
+                data-reaction={r.value}
                 aria-pressed={mine.includes(r.value)}
                 aria-label={post.showReactionCounts ? `${r.label}: ${r.count}` : r.label}
                 disabled={reacting}
                 onClick={() => react(r.value)}
               >
-                <Icon data-reaction={r.value} size={18} aria-hidden />
+                <ReactionIcon reaction={r.value} size={26} />
                 {post.showReactionCounts && <span>{r.count}</span>}
               </button>
             </Tooltip>
@@ -164,12 +155,12 @@ export function ReactButton({
             }}
           >
             {REACTIONS.map((r, i) => {
-              const Option = ICONS[r.value]
-              return (
+                            return (
                 <Tooltip key={r.value} label={r.label}>
                   <button
                     type="button"
                     className="react-button__option"
+                    data-reaction={r.value}
                     style={{ '--i': i } as CSSProperties}
                     aria-pressed={mine.includes(r.value)}
                     aria-label={r.label}
@@ -178,7 +169,7 @@ export function ReactButton({
                       react(r.value)
                     }}
                   >
-                    <Option data-reaction={r.value} size={22} aria-hidden />
+                    <ReactionIcon reaction={r.value} size={34} />
                   </button>
                 </Tooltip>
               )

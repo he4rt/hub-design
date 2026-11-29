@@ -6,7 +6,7 @@ import { useDebugActions } from '@/debug/use-debug-actions'
 import { useNow } from '@/hooks/use-now'
 import { formatFullDate, formatRelative, formatShortDate, OBJECTIVE_PROGRESS, REACTIONS } from '@/lib/feed-post'
 import { labelOf } from '@/lib/member-profile'
-import { useDb, type FeedAnnouncement, type FeedPost, type MockDb, type User } from '@/mocks/db'
+import { useDb, type MuralPost, type FeedPost, type MockDb, type User } from '@/mocks/db'
 import { AppShell, PersonMark } from './app-shell'
 import { EventsStrip } from './events'
 import { Reactions } from './hub'
@@ -36,15 +36,12 @@ export default function MalhaFeed() {
     { label: 'Nova publicação', run: () => setComposing(true) },
   ])
 
-  // Same order as the Feed: pinned announcements first, newest pin first; the rest by date.
-  const pinned = state.feedAnnouncements
-    .filter((a) => a.pinnedAt !== null)
+  // Same order as the Feed: the mural's pinned notices first, newest pin first; the publications by date.
+  const pinned = state.muralPosts
+    .filter((a) => a.kind === 'notice' && a.pinnedAt !== null && !a.unpublishedAt)
     .toSorted((a, b) => b.pinnedAt!.localeCompare(a.pinnedAt!))
     .map((a) => ({ kind: 'announcement' as const, id: a.id, announcement: a }))
   const timeline = [
-    ...state.feedAnnouncements
-      .filter((a) => a.pinnedAt === null)
-      .map((a) => ({ kind: 'announcement' as const, id: a.id, at: a.createdAt, announcement: a })),
     ...state.feedPosts
       .filter((p) => p.deletedAt === null && p.sharedOnFeed)
       .map((p) => ({ kind: 'post' as const, id: p.id, at: p.createdAt, post: p })),
@@ -164,7 +161,7 @@ function When({ iso, edited, now }: { iso: string; edited?: string | null; now: 
   )
 }
 
-function Announcement({ announcement, now }: { announcement: FeedAnnouncement; now: number }) {
+function Announcement({ announcement, now }: { announcement: MuralPost; now: number }) {
   return (
     <article className="tx-pub txf-announcement">
       <header className="tx-pub__who">

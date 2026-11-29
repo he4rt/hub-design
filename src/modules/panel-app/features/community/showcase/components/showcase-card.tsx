@@ -49,7 +49,7 @@ function HelpRequest({ requests }: { requests: ShowcaseHelpRequest[] }) {
           <>
             {/* A vertical rule apart the topic, never a middle dot (docs/design-system/README.md). */}
             <span className="showcase-card__help-divider" aria-hidden />
-            <span className="showcase-card__help-topic">{first.topic}</span>
+            <span className="showcase-card__help-topic" title={first.topic}>{first.topic}</span>
           </>
         )}
       </p>

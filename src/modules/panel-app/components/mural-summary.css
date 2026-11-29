@@ -1,0 +1,20 @@
+.mural-summary.ui-card {
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.mural-summary {
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+  h2 { font: var(--text-body-strong); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; flex-direction: column; gap: 2px; padding-block: var(--space-3); min-width: 0; }
+  li:first-child { padding-top: 0; }
+  li:last-child { padding-bottom: 0; }
+  li + li { border-top: 1px solid var(--border); }
+  a { color: var(--brand-text); font: var(--text-body-strong); overflow-wrap: anywhere; text-decoration: none; transition: color var(--dur-fast) var(--ease-out); }
+  a:hover { color: var(--text); }
+  a:focus-visible { outline: none; border-radius: var(--radius-sm); box-shadow: var(--focus-ring); }
+  p { color: var(--text-muted); font: var(--text-caption); font-variant-numeric: tabular-nums; }
+  .brand-mark__heart { width: 20px; height: 20px; }
+  .mural-summary__all { font: var(--text-caption); font-weight: 500; padding-top: var(--space-3); border-top: 1px solid var(--border); }
+}

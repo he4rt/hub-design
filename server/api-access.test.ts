@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test'
 import { Database } from 'bun:sqlite'
 import { mkdtempSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { seedState, type MockDb } from '@/mocks/db'
+import { seedState, type MockDb, type MuralPostContent } from '@/mocks/db'
 
 const AUTH = 'modules/panel-app/features/auth/actions'
 const QUEUE = 'modules/panel-app/features/validation/queue/actions'
@@ -469,4 +469,48 @@ test('a staff removal reaches only its author, with the reason and without who r
   expect(commenter.feedPosts.some((p) => p.id === 'p6')).toBe(false)
   expect(commenter.feedComments.some((c) => c.id === 'fc1')).toBe(false)
   expect((await state(admin)).feedPosts.find((p) => p.id === 'p6')!.removal!.removedBy).toBe('u1')
+})
+
+test('mural publication, edits and reactions persist with a public/member/staff access boundary', async () => {
+  const MURAL = 'modules/panel-app/features/community/mural/actions'
+  const MURAL_CARD = 'modules/panel-app/actions'
+  const staff = await login('u1')
+  const member = await login('u2')
+  const seededEvent = fixture.muralPosts.find((p) => p.kind === 'event')!
+  // Canonicalizing an ISO timestamp must not turn a title edit into a schedule change.
+  expect((await call(MURAL, 'updateMuralPost', ['u1', seededEvent.id, { ...seededEvent, title: 'Título revisado' }, null], staff)).status).toBe(200)
+  const content: MuralPostContent = { ...fixture.muralPosts.find((p) => p.kind === 'event')!, title: 'Encontro de exemplo',
+    startsAt: new Date(Date.now() + 172_800_000).toISOString(),
+    place: { mode: 'in-person', venue: 'Local reservado', address: 'Endereço reservado', city: 'São Paulo', uf: 'SP' },
+  }
+  expect((await call(MURAL, 'storeMuralPost', ['u1', content, { mode: 'now' }])).status).toBe(401)
+  expect((await call(MURAL, 'storeMuralPost', ['u2', content, { mode: 'now' }], member)).status).toBe(422)
+  expect((await call(MURAL, 'storeMuralPost', ['u1', content, { mode: 'now' }], member)).status).toBe(403)
+  const draft = await call(MURAL, 'storeMuralPost', ['u1', content, { mode: 'draft' }], staff)
+  expect(draft.status).toBe(200)
+  const { output: { id } } = await draft.json() as { output: { id: string } }
+  expect((await state()).muralPosts.some((p) => p.id === id)).toBe(false)
+  expect((await state(member)).muralPosts.some((p) => p.id === id)).toBe(false)
+  const scheduled = await call(MURAL, 'publishMuralPost', ['u1', id, { mode: 'schedule', publishAt: new Date(Date.now() + 3600_000).toISOString() }], staff)
+  expect(scheduled.status).toBe(200)
+  expect((await state()).muralPosts.some((p) => p.id === id)).toBe(false)
+  expect((await call(MURAL, 'publishMuralPost', ['u1', id, { mode: 'now' }], staff)).status).toBe(200)
+  const publicPost = (await state()).muralPosts.find((p) => p.id === id)!
+  expect(publicPost).toMatchObject({ title: content.title, createdBy: '', publishedBy: '', revisions: [], place: { city: 'São Paulo', address: '', venue: '' } })
+  expect((await state(member)).muralPosts.find((p) => p.id === id)?.place).toEqual(content.place)
+  const edited = { ...content, startsAt: new Date(Date.now() + 259_200_000).toISOString(), body: 'Texto revisado.' }
+  expect((await call(MURAL, 'updateMuralPost', ['u1', id, edited, null], staff)).status).toBe(422)
+  expect((await call(MURAL, 'updateMuralPost', ['u1', id, edited, true], staff)).status).toBe(200)
+  const audit = (await state(staff)).muralPosts.find((p) => p.id === id)!
+  expect(audit.revisions).toMatchObject([{ editedBy: 'u1', content: { body: content.body }, notifiedMembers: true }])
+  expect(audit.editedAt).not.toBeNull()
+  expect((await state()).muralPosts.find((p) => p.id === id)?.revisions).toEqual([])
+  for (const reaction of ['hype', 'achievement']) expect((await call(MURAL_CARD, 'toggleMuralReaction', ['u2', id, reaction], member)).status).toBe(200)
+  expect((await state(member)).muralPosts.find((p) => p.id === id)?.reactions.map((r) => r.type)).toEqual(['hype', 'achievement'])
+  expect((await state()).muralPosts.find((p) => p.id === id)?.reactions.every((r) => r.userId === '')).toBe(true)
+  expect((await call(MURAL_CARD, 'toggleMuralReaction', ['u2', id, 'hype'], member)).status).toBe(200)
+  expect((await state(member)).muralPosts.find((p) => p.id === id)?.reactions.map((r) => r.type)).toEqual(['achievement'])
+  expect((await call(MURAL_CARD, 'unpublishMuralPost', ['u1', id], staff)).status).toBe(200)
+  expect((await state()).muralPosts.some((p) => p.id === id)).toBe(false)
+  expect((await state(staff)).muralPosts.find((p) => p.id === id)?.unpublishedBy).toBe('u1')
 })

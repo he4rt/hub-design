@@ -1,3 +1,4 @@
+import { REACTIONS } from '@/lib/feed-post'
 import { normalizeText } from '@/lib/text'
 import { findBlockedTerm } from '@/lib/moderation'
 import { track } from '@/mocks/analytics'
@@ -10,7 +11,6 @@ import {
   type MemberProject,
   type ObjectiveProgress,
   type ReactionType,
-  type User,
 } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
 import { parseRepository, REPOSITORIES } from '@/mocks/repositories'
@@ -343,6 +343,7 @@ function ownCollectionIds(userId: string, ids: string[]): string[] {
 /** A reader marks or unmarks one learning reaction. Authors do not react to their own publications. */
 export function toggleReaction(userId: string, postId: string, type: ReactionType) {
   return mockAction('panel-app.feed.posts.reactions.store', { userId, postId, type }, () => {
+    if (!REACTIONS.some((r) => r.value === type)) throw new MockError('Escolha uma reação válida.')
     const post = db.get().feedPosts.find((p) => p.id === postId)
     if (!post || post.deletedAt || !post.sharedOnFeed) throw new MockError('Esta publicação não existe mais.')
     if (post.userId === userId) throw new MockError('Você não reage às suas próprias publicações.')
@@ -481,30 +482,5 @@ export function deleteComment(userId: string, commentId: string) {
     }))
     track('feed_comment_deleted', { commentId })
     return { deletedAt }
-  })
-}
-
-/** Only the staff pins the community's official announcements. */
-export function canPinAnnouncement(user: User): boolean {
-  return user.role !== 'member'
-}
-
-/** Pins an announcement at the top of the Feed, or unpins it. */
-export function setAnnouncementPinned(userId: string, announcementId: string, pinned: boolean) {
-  return mockAction('panel-app.feed.announcements.update', { userId, announcementId, pinned }, () => {
-    const user = db.get().users.find((u) => u.id === userId)
-    if (!user || !canPinAnnouncement(user)) throw new MockError('Só a administração fixa comunicados.')
-    if (!db.get().feedAnnouncements.some((a) => a.id === announcementId)) {
-      throw new MockError('Este comunicado não existe mais.')
-    }
-    const pinnedAt = pinned ? new Date().toISOString() : null
-    db.set((state) => ({
-      ...state,
-      feedAnnouncements: state.feedAnnouncements.map((a) =>
-        a.id === announcementId ? { ...a, pinnedAt } : a,
-      ),
-    }))
-    track('feed_announcement_pinned', { announcementId, pinned })
-    return { pinnedAt }
   })
 }
