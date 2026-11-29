@@ -1,0 +1,60 @@
+.matrix-radar {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+}
+
+.matrix-radar__ring {
+  fill: none;
+  stroke: var(--border);
+}
+
+.matrix-radar__axis {
+  stroke: var(--border);
+}
+
+/* Today: the member's line in purple, the area in the competency tint. */
+.matrix-radar__current {
+  fill: var(--brand-tint);
+  fill-opacity: 0.7;
+  stroke: var(--brand-text);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  transition: d var(--dur-medium) var(--ease-out);
+}
+
+/* The 6-month goal in its own color, blue as everything still in progress, dashed under today. */
+.matrix-radar__target {
+  fill: var(--info-bg);
+  fill-opacity: 0.6;
+  stroke: var(--info-text);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  stroke-linejoin: round;
+  transition: d var(--dur-medium) var(--ease-out);
+}
+
+.matrix-radar__dot {
+  fill: var(--brand-text);
+  transition:
+    cx var(--dur-medium) var(--ease-out),
+    cy var(--dur-medium) var(--ease-out),
+    r var(--dur-fast) var(--ease-out);
+}
+
+.matrix-radar__label {
+  fill: var(--text);
+  font: var(--text-label);
+}
+
+.matrix-radar__value {
+  fill: var(--brand-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.matrix-radar__goal {
+  fill: var(--info-text);
+}

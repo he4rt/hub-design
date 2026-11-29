@@ -1,0 +1,60 @@
+.skill-rating {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.skill-rating__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.skill-rating__name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font: var(--text-body-strong);
+}
+
+.skill-rating__description {
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+/* The level in a bordered pill, as in the card header; it pops in when it changes. */
+.skill-rating__value {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--brand-text);
+  font: var(--text-body-strong);
+  font-variant-numeric: tabular-nums;
+  animation: skill-rating-pop var(--dur-medium) var(--ease-spring);
+
+  &[data-empty] {
+    border-color: var(--border);
+    color: var(--text-muted);
+    animation: none;
+  }
+}
+
+@keyframes skill-rating-pop {
+  from {
+    transform: scale(0.85);
+  }
+}
+
+.skill-rating__hint {
+  min-height: 18px;
+  color: var(--text-muted);
+  font: var(--text-caption);
+}

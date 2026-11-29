@@ -126,6 +126,20 @@ export function writeState(state: MockDb) {
     }
   }
   for (const choice of state.achievementChoices) insert('achievement_choices', { user_id: choice.userId, key: choice.key })
+  for (const m of state.skillMatrices) {
+    insert('skill_matrices', {
+      user_id: m.userId,
+      area: m.area,
+      seniority: m.seniority,
+      completed_at: m.completedAt,
+      reassess_in: m.reassessIn,
+      promotion_in: m.promotionIn,
+      updated_at: m.updatedAt,
+    })
+    for (const s of m.skills) {
+      insert('skill_matrix_skills', { user_id: m.userId, skill: s.skill, current_level: s.current, target_level: s.target })
+    }
+  }
 
   for (const c of state.feedCollections) insert('feed_collections', { id: c.id, user_id: c.userId, name: c.name, created_at: c.createdAt })
   for (const p of state.memberProjects) {

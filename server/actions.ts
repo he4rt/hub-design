@@ -305,6 +305,7 @@ export function viewState(context: Context): MockDb {
     showcaseFeedbacks: me ? state.showcaseFeedbacks : [],
     feedCollections: state.feedCollections.filter((c) => c.userId === me || visibleCollections.has(c.id)),
     feedBookmarks: state.feedBookmarks.filter((b) => b.userId === me),
+    skillMatrices: state.skillMatrices.filter((m) => m.userId === me),
     applications: state.applications.filter((a) => !!me && (a.userId === me || manages(a.projectId))),
     entryTests: state.entryTests.filter((t) => t.userId === me || published.has(t.userId) || state.applications.some((a) => a.userId === t.userId && manages(a.projectId))),
     boardItems: state.boardItems.filter((b) => manages(b.projectId) || participates(b.projectId)),

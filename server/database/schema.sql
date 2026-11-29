@@ -210,6 +210,25 @@ CREATE TABLE achievement_choices (
   PRIMARY KEY (user_id, key)
 );
 
+-- Matriz: the member's self-assessment of the skills of their areas. Only the member reads it.
+CREATE TABLE skill_matrices (
+  user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+  area TEXT NOT NULL CHECK (area IN ('front-end', 'back-end', 'cybersec', 'qa')),
+  seniority TEXT NOT NULL CHECK (seniority IN ('junior-1', 'junior-2', 'mid-1', 'mid-2', 'senior')),
+  completed_at TEXT,
+  reassess_in TEXT CHECK (reassess_in IN ('2w', '1m', '3m', '6m', '1y', '2y')),
+  promotion_in TEXT CHECK (promotion_in IN ('2w', '1m', '3m', '6m', '1y', '2y')),
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE skill_matrix_skills (
+  user_id TEXT NOT NULL REFERENCES skill_matrices (user_id) ON DELETE CASCADE,
+  skill TEXT NOT NULL,
+  current_level INTEGER NOT NULL CHECK (current_level BETWEEN 1 AND 10),
+  target_level INTEGER CHECK (target_level BETWEEN current_level AND 10),
+  PRIMARY KEY (user_id, skill)
+);
+
 ----------------------------------------------------------------------------------------------------
 -- Feed: the learning diary
 ----------------------------------------------------------------------------------------------------

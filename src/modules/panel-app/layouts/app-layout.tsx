@@ -5,6 +5,7 @@ import {
   BadgeCheck,
   Bookmark,
   Flag,
+  Grid3x3,
   House,
   Inbox,
   LayoutGrid,
@@ -84,6 +85,8 @@ export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
         { key: 'squads', to: '/app/squads', end: true, label: 'Squads', icon: UsersRound },
         ...(mySquad ? [{ key: 'my-squad', to: `/app/squads/${mySquad.slug}`, end: true, label: 'Meu squad', icon: Flag }] : []),
         { key: 'validations', to: '/app/validation', end: true, label: 'Minhas validações', icon: BadgeCheck },
+        // Matriz is a temporary name for a feature still being defined.
+        { key: 'matriz', to: '/app/matriz', label: 'Matriz', icon: Grid3x3, tag: 'teste' },
       ],
     },
     // The captain's tasks, apart from the member's: the group says what it is for, not the title.
@@ -139,6 +142,7 @@ export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
                   <item.icon size={18} aria-hidden />
                   <span>{item.label}</span>
                   {item.unread && <span aria-label="Posts não vistos">•</span>}
+                  {item.tag && <Badge variant="tag" className="sidebar-nav__hide-collapsed">{item.tag}</Badge>}
                   {!!item.count && <Badge variant="count">{item.count}</Badge>}
                 </NavLink>
               ))}

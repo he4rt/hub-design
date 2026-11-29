@@ -10,6 +10,8 @@ export type NavItem = {
   alsoActive?: boolean
   count?: number
   unread?: boolean
+  /** A short tag beside the name, such as "teste" on a feature still being tried. */
+  tag?: string
 }
 
 export type NavGroup = { label: string; items: NavItem[] }

@@ -734,6 +734,36 @@ export type MemberProject = {
   revisions: { intent: ProjectIntent; pitch: string; helpRequest: string | null; replacedAt: string }[]
 }
 
+/** Areas the Matriz covers for now. */
+export type MatrixArea = 'front-end' | 'back-end' | 'cybersec' | 'qa'
+
+/** Where the member says they are in an area of the Matriz. */
+export type Seniority = 'junior-1' | 'junior-2' | 'mid-1' | 'mid-2' | 'senior'
+
+/** A span of time the member picks on the Matriz: 2 weeks up to 2 years. */
+export type MatrixTimeframe = '2w' | '1m' | '3m' | '6m' | '1y' | '2y'
+
+/**
+ * Matriz (temporary name): the member's self-assessment of the skills of their areas, from 1 (has not
+ * learned it yet) to 10, and where they want to be in 6 months. A declaration, never a validation:
+ * only the member sees it.
+ */
+export type SkillMatrix = {
+  userId: string
+  /** One area per matrix: the member picks the one they work in. */
+  area: MatrixArea
+  seniority: Seniority
+  /** One per skill of the area, once the member rated where they are today. */
+  skills: { skill: string; current: number; target: number | null }[]
+  /** Set while every skill has a level today and a goal. */
+  completedAt: string | null
+  /** When the member wants to rate themselves again, counted from `completedAt`; null is 6 months. */
+  reassessIn: MatrixTimeframe | null
+  /** How soon the member wants to reach the next seniority; null while not set and for a senior. */
+  promotionIn: MatrixTimeframe | null
+  updatedAt: string
+}
+
 export type MockDb = {
   users: User[]
   /** Server-side only: passwords by user id. Accounts created by social login have none. */
@@ -764,6 +794,7 @@ export type MockDb = {
   profileRevisions: ProfileRevision[]
   /** Achievements each member chose to show on the profile. */
   achievementChoices: { userId: string; key: string }[]
+  skillMatrices: SkillMatrix[]
   discussions: Discussion[]
   showcaseProjects: ShowcaseProject[]
   showcaseFeedbacks: ShowcaseFeedback[]
@@ -1507,6 +1538,7 @@ const seed: MockDb = {
       evidences: [],
     },
   ],
+  skillMatrices: [],
   achievementChoices: [
     ...['git-init', 'remote-added', 'profile-complete', 'first-record', 'basement-student', 'dear-diary', 'on-display', 'merged', 'in-squad', 'first-delivery', 'technical-delivery', 'pair-programming', 'one-year-hub'].map((key) => ({ userId: 'u2', key })),
     ...['git-init', 'remote-added', 'in-squad', 'captain', 'code-review', 'one-year-hub'].map((key) => ({ userId: 'u6', key })),

@@ -37,6 +37,20 @@ const bool = (value: unknown) => value === 1
 const removalOf = (row: R) =>
   row.removed_at ? { reason: row.removal_reason, removedBy: row.removed_by, removedAt: row.removed_at } : null
 
+function readSkillMatrices(): MockDb['skillMatrices'] {
+  const skills = groupBy(all('SELECT * FROM skill_matrix_skills ORDER BY rowid'), 'user_id')
+  return all<R>('SELECT * FROM skill_matrices ORDER BY rowid').map((m) => ({
+    userId: m.user_id,
+    area: m.area,
+    seniority: m.seniority,
+    skills: (skills.get(m.user_id) ?? []).map((s) => ({ skill: s.skill, current: s.current_level, target: s.target_level })),
+    completedAt: m.completed_at,
+    reassessIn: m.reassess_in,
+    promotionIn: m.promotion_in,
+    updatedAt: m.updated_at,
+  }))
+}
+
 export function readUsers(where = '', params: Record<string, unknown> = {}): User[] {
   const users = all<R>(`SELECT * FROM users ${where} ORDER BY rowid`, params)
   const areas = groupBy(all('SELECT * FROM user_areas ORDER BY position'), 'user_id')
@@ -434,6 +448,7 @@ export function readState(): MockDb {
     profiles: readProfiles(),
     profileRevisions: all<R>('SELECT * FROM profile_revisions ORDER BY rowid').map((r) => ({ id: r.id, userId: r.user_id, actorId: r.actor_id, collection: r.collection, recordId: r.record_id, operation: r.operation, snapshot: JSON.parse(r.snapshot), at: r.at })),
     achievementChoices: all<R>('SELECT * FROM achievement_choices ORDER BY rowid').map((c) => ({ userId: c.user_id, key: c.key })),
+    skillMatrices: readSkillMatrices(),
     discussions: readDiscussions(),
     showcaseProjects: readShowcaseProjects(),
     showcaseFeedbacks: all<R>('SELECT * FROM showcase_feedbacks ORDER BY rowid').map((f) => ({

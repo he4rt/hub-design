@@ -26,6 +26,7 @@ import MySquadPoc from './features/squads/my-squad-poc/pages/show'
 import MemberPoc from './features/squads/member-poc/pages/show'
 import SquadPocs from './features/squads/pocs/pages/index'
 import SeatsPoc from './features/squads/seats-poc/pages/show'
+import Matriz from './features/matriz/matriz/pages/index'
 import MyApplications from './features/squads/applications/pages/index'
 import EntryTest from './features/squads/entry-test/pages/show'
 import ApplicationCreate from './features/squads/squads/applications/pages/create'
@@ -134,6 +135,7 @@ export const panelAppRoutes: RouteObject = {
         { path: 'validation/queue', Component: ValidationQueue },
         { path: 'validation/queue/:request', Component: ValidationRecord },
         { path: 'validation/:validation', Component: Validation },
+        { path: 'matriz', Component: Matriz },
         { path: 'squads', Component: MySquads },
         { path: 'squads/:squad', Component: MySquad },
         { path: 'squads/:squad/applications', Component: CaptainApplications },

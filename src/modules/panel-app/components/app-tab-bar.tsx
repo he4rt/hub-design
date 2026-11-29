@@ -67,6 +67,7 @@ export function AppTabBar({ groups }: { groups: NavGroup[] }) {
                   <item.icon size={18} aria-hidden />
                   <span>{item.label}</span>
                   {item.unread && <span aria-label="Posts não vistos">•</span>}
+                  {item.tag && <Badge variant="tag">{item.tag}</Badge>}
                   {!!item.count && <Badge variant="count">{item.count}</Badge>}
                 </NavLink>
               ))}

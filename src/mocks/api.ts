@@ -123,6 +123,7 @@ const KEYS: Partial<Record<keyof MockDb, string[]>> = {
   feedBookmarks: ['userId', 'postId'],
   muralReads: ['userId'],
   muralNotificationOptOuts: ['userId', 'kind'],
+  skillMatrices: ['userId'],
   achievementChoices: ['userId', 'key'],
   passwordResets: ['token'],
 }

@@ -19,10 +19,14 @@ function open(): Database {
   migrateGithub(database)
   // Read additive domain DDL from the canonical schema; never reset existing data.
   const schema = readFileSync(SCHEMA_PATH, 'utf8')
-  for (const table of ['github_repositories', 'squad_delivery_decisions', 'board_item_pull_request_reviewers', 'profile_revisions', 'showcase_projects', 'showcase_project_tools', 'showcase_project_images', 'showcase_help_requests', 'showcase_feedbacks']) {
+  for (const table of ['github_repositories', 'squad_delivery_decisions', 'board_item_pull_request_reviewers', 'profile_revisions', 'showcase_projects', 'showcase_project_tools', 'showcase_project_images', 'showcase_help_requests', 'showcase_feedbacks', 'skill_matrices', 'skill_matrix_skills']) {
     const ddl = schema.match(new RegExp(`CREATE TABLE ${table} \\([\\s\\S]*?\\n\\);`))?.[0]
     if (ddl) database.transaction(() => database.run(ddl.replace('CREATE TABLE ', 'CREATE TABLE IF NOT EXISTS ')))()
   }
+  // Columns added to a table that may already exist, as an additive migration would.
+  const matrixColumns = database.query<{ name: string }, []>('PRAGMA table_info(skill_matrices)').all().map((c) => c.name)
+  for (const column of ['reassess_in', 'promotion_in'])
+    if (!matrixColumns.includes(column)) database.run(`ALTER TABLE skill_matrices ADD COLUMN ${column} TEXT`)
   return database
 }
 

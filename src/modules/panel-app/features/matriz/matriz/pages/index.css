@@ -1,0 +1,659 @@
+.matriz {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.matriz__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.matriz__actions {
+  justify-content: space-between;
+}
+
+.matriz__step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Title of the step and what to think about. */
+.matriz__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  h1 {
+    font: var(--text-display);
+    letter-spacing: -0.02em;
+  }
+}
+
+/* The onboarding's quiet stepper, with each step named under its line. */
+.matriz__steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  /* A little lower than the page's top, with room before the title. */
+  margin: var(--space-2) 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+
+  li {
+    min-width: 0;
+    padding-top: var(--space-2);
+    border-top: 2px solid var(--border);
+    color: var(--text-muted);
+    font: var(--text-caption);
+    transition:
+      border-color var(--dur-medium) var(--ease-out),
+      color var(--dur-medium) var(--ease-out);
+
+    &[data-state='done'] {
+      border-top-color: var(--brand-soft-border);
+    }
+
+    &[data-state='current'] {
+      border-top-color: var(--brand);
+      color: var(--text);
+      font-weight: 600;
+    }
+  }
+}
+
+.matriz__hint {
+  max-width: 720px;
+  color: var(--text-muted);
+}
+
+/* The area's icon, in the competency purple once the area is chosen. */
+.matriz__area-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.matriz__area-icon {
+  flex: none;
+  color: var(--text-muted);
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    transform var(--dur-medium) var(--ease-spring);
+
+  .matriz__area[data-state='checked'] & {
+    color: var(--brand-text);
+    transform: scale(1.12);
+  }
+}
+
+/* Context and action: the ratings beside the matrix, which stays in view while the list scrolls. */
+.matriz__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.matriz__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.matriz__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  h2 {
+    font: var(--text-subheading);
+  }
+}
+
+/* The area cards side by side; on a phone, one per row. */
+.matriz__areas.ui-radio-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* The level of the chosen area: its name above the segmented control. */
+.matriz__level.ui-card {
+  gap: var(--space-3);
+  transition: opacity var(--dur-medium) var(--ease-out);
+
+  &[data-empty] {
+    opacity: 0.6;
+  }
+}
+
+.matriz__level-area {
+  min-width: 0;
+  overflow: hidden;
+  font: var(--text-body-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.matriz__choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 46px;
+  padding: var(--space-3) 0;
+  border-block: 1px solid var(--border);
+}
+
+.matriz__choice-area {
+  font: var(--text-body-strong);
+}
+
+.matriz__choice-skills {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Five rows reserved, so the card keeps its height while the member picks. */
+.matriz__skill-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: calc(5 * 21px + 4 * var(--space-1));
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+/* What a choice changed rises in. */
+.matriz__enter {
+  animation: matriz-enter var(--dur-medium) var(--ease-out) both;
+}
+
+@keyframes matriz-enter {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+}
+
+.matriz__side {
+  position: sticky;
+  top: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.matriz__area-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+
+  .matriz__area-icon {
+    color: var(--brand-text);
+  }
+}
+
+/* The summary: the strength of each group, then the strongest skill and the one to grow, side by side. */
+.matriz__summary.ui-card {
+  border-color: var(--border-strong);
+}
+
+.matriz__summary-title {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+
+  .matriz__area-icon {
+    margin-top: 1px;
+    color: var(--brand-text);
+  }
+}
+
+.matriz__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: 0 var(--space-3);
+    text-align: center;
+  }
+
+  > div + div {
+    border-left: 1px solid var(--border);
+  }
+
+  > div:first-child {
+    padding-left: 0;
+  }
+
+  > div:last-child {
+    padding-right: 0;
+  }
+
+  dt {
+    color: var(--text-muted);
+    font: var(--text-caption);
+  }
+
+  dd {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-1);
+    min-height: 24px;
+    margin: 0;
+    color: var(--text-muted);
+  }
+}
+
+/* The strength of each group: a stage of growth in words, with a quiet bar under it. */
+.matriz__strengths {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-4) 0 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+}
+
+.matriz__strength-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  color: var(--text-muted);
+  font: var(--text-caption);
+
+  strong {
+    color: var(--text);
+    font: var(--text-subheading);
+  }
+}
+
+.matriz__group.ui-card {
+  gap: 0;
+  transition: border-color var(--dur-fast) var(--ease-out);
+
+  &[data-open] {
+    border-color: var(--border-strong);
+  }
+}
+
+/* The whole header opens and closes the group. */
+.matriz__group-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+.matriz__group-icon {
+  display: inline-flex;
+  flex: none;
+  margin-top: 1px;
+  color: var(--brand-text);
+}
+
+.matriz__group-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.matriz__group-title {
+  font: var(--text-subheading);
+}
+
+.matriz__group-meta {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.matriz__group-count {
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  &[data-done] {
+    color: var(--brand-text);
+    font-weight: 600;
+  }
+}
+
+.matriz__group-chevron {
+  color: var(--text-muted);
+  transition: transform var(--dur-medium) var(--ease-out);
+
+  [data-open] & {
+    transform: rotate(180deg);
+  }
+}
+
+/* Opens and closes its height, so the next group slides into place. */
+.matriz__group-content {
+  overflow: hidden;
+
+  &[data-state='open'] {
+    animation: matriz-group-open var(--dur-slow) var(--ease-out);
+  }
+
+  &[data-state='closed'] {
+    animation: matriz-group-close var(--dur-slow) var(--ease-in);
+  }
+
+  > .matriz__list {
+    margin-top: var(--space-4);
+  }
+}
+
+@keyframes matriz-group-open {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--radix-collapsible-content-height);
+  }
+}
+
+@keyframes matriz-group-close {
+  from {
+    height: var(--radix-collapsible-content-height);
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+/* The goal summary: each priority with today's level and the goal, in the goal's color. */
+.matriz__goals {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: 10px 0;
+    border-top: 1px solid var(--border);
+    font: var(--text-body-strong);
+  }
+
+  li > span:first-child {
+    min-width: 0;
+  }
+}
+
+.matriz__goal-levels {
+  flex: none;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+
+  strong {
+    display: inline-block;
+    color: var(--info-text);
+    font: var(--text-subheading);
+    animation: matriz-pop var(--dur-medium) var(--ease-spring);
+  }
+}
+
+@keyframes matriz-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+.matriz__goals-empty {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 767px) {
+  .matriz__group-head {
+    flex-wrap: wrap;
+  }
+
+  .matriz__group-meta {
+    width: 100%;
+    padding-left: calc(20px + var(--space-3));
+  }
+}
+
+.matriz__ratings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.matriz__preview {
+  position: sticky;
+  top: var(--space-6);
+}
+
+/* Text with a border between items. */
+.matriz__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > * {
+    padding: 14px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  > :last-child {
+    padding-bottom: 0;
+  }
+}
+
+.matriz__count,
+.matriz__reading {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.matriz__legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  color: var(--text-muted);
+  font: var(--text-caption);
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+
+    &::before {
+      content: '';
+      width: 18px;
+      border-top: 2px solid var(--brand-text);
+    }
+
+    &[data-kind='target']::before {
+      border-top: 2px dashed var(--info-text);
+    }
+  }
+}
+
+.matriz__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.matriz__item-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.matriz__item-name {
+  min-width: 0;
+  font: var(--text-body-strong);
+}
+
+.matriz__item-levels {
+  flex: none;
+  color: var(--brand-text);
+  font: var(--text-body-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.matriz__item-guide {
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+/*
+ * The saved matrix: every row on the same two columns, so the cards line up edge to edge. The two
+ * cards on top share a height; the shorter one spreads its parts over it instead of ending in a gap.
+ */
+.matriz__grid--summary {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+
+  /* The radar keeps its title on top and the strength at the bottom. */
+  > .ui-card:first-child {
+    justify-content: space-between;
+  }
+}
+
+/* The saved matrix: the overview, then the groups side by side, then the next steps side by side. */
+/* The priorities of one group under its name; the rows grow evenly to fill the card's height. */
+.matriz__focus {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  .matriz__goals {
+    flex: 1;
+  }
+
+  .matriz__goals li {
+    flex: 1;
+    align-items: center;
+  }
+
+  /* The group sits between the card's title and its skills: the group's icon and a strong body line. */
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text);
+    font: var(--text-body-strong);
+
+    svg {
+      flex: none;
+      color: var(--brand-text);
+    }
+  }
+
+  /* The skills are the items under it, in regular weight. */
+  .matriz__goals li {
+    padding-block: var(--space-2);
+    font: var(--text-body);
+  }
+
+  & + & {
+    margin-top: var(--space-3);
+  }
+}
+
+.matriz__overview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.matriz__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-4);
+
+  /* The next steps side by side end on the same line. */
+  &[data-stretch] {
+    align-items: stretch;
+  }
+}
+
+@media (max-width: 1023px) {
+  .matriz__grid,
+  .matriz__pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* On one column the matrix comes first and scrolls away with the page. */
+  .matriz__preview,
+  .matriz__side {
+    position: static;
+    order: -1;
+  }
+
+  /* On the first page and on the goal, the choices come first and the summary after them. */
+  .matriz__main + .matriz__preview,
+  .matriz__side[data-after] {
+    order: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .matriz__areas.ui-radio-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

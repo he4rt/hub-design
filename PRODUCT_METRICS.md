@@ -110,6 +110,9 @@ XP é reconhecimento no perfil. Não libera acesso, não aparece em ranking e n�
 | discussion_replied             | Resposta publicada em uma discussão do Fórum          |
 | showcase_draft_started         | Membro escolhe a área e começa a apresentar um projeto no Showcase |
 | showcase_project_published     | Projeto publicado no Showcase, com área e número de perguntas de ajuda |
+| skill_matrix_updated           | Membro salva uma etapa da Matriz (áreas, hoje ou meta) |
+| skill_matrix_completed         | Membro conclui a Matriz com o nível de hoje e a meta de 6 meses |
+| skill_matrix_plan_updated      | Membro escolhe o prazo da próxima reavaliação ou do próximo nível na Matriz |
 | job_viewed                      | Vaga aberta por membro elegível                       |
 | job_applied                     | Candidatura enviada com consentimento                 |
 

@@ -1,0 +1,87 @@
+/* Laid out as a skill on the step before: name and level on top, the 1 to 10 and its meaning under it. */
+.priority-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.priority-row__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.priority-row__name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font: var(--text-body-strong);
+  cursor: pointer;
+}
+
+.priority-row__description {
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+.priority-row__levels {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--text-muted);
+  font: var(--text-body-strong);
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+}
+
+/* Today in the same pill and purple as the step before; the goal beside it in the goal's blue. */
+.priority-row__today {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--brand-text);
+}
+
+.priority-row__target {
+  animation: priority-row-pop var(--dur-medium) var(--ease-spring);
+
+  strong {
+    color: var(--info-text);
+    font-weight: 700;
+  }
+}
+
+@keyframes priority-row-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+/* The levels open under the skill once it is a priority. */
+.priority-row__goal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  animation: priority-row-open var(--dur-medium) var(--ease-out);
+}
+
+@keyframes priority-row-open {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.priority-row__hint {
+  min-height: 18px;
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
