@@ -102,11 +102,29 @@
   list-style: none;
 }
 
-/* One feedback: the avatar on a vertical line that holds the thread, the content beside it. */
+/*
+ * One feedback: the avatar on the gray trunk that links every feedback down to "Escrever o seu
+ * retorno", the content beside it. Replies branch off the same trunk.
+ */
 .feedback-item {
+  position: relative;
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr);
   gap: var(--space-3);
+
+  &::before {
+    position: absolute;
+    top: 36px;
+    bottom: calc(-1 * var(--space-6));
+    left: 17px;
+    border-left: 2px solid var(--border-strong);
+    content: '';
+  }
+
+  /* The write button centers its 36px circle in 44px: the trunk reaches the circle. */
+  &:has(+ .contributions-step__write)::before {
+    bottom: calc(-1 * var(--space-6) - 4px);
+  }
 }
 
 .feedback-item__rail {
@@ -114,22 +132,23 @@
   flex-direction: column;
   align-items: center;
 
-  &::after {
-    flex: 1;
-    width: 1px;
-    margin-top: var(--space-2);
-    background: var(--border);
-    content: '';
+  > .ui-avatar {
+    border: 1px solid var(--border-strong);
   }
 }
 
-.feedback-item__content {
+.feedback-item__content,
+.feedback-item__message {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
+}
 
+.feedback-item__message {
+  /* Readable lines: about 70 characters, as the design system asks of text people read. */
   > .markdown-text {
+    max-width: 68ch;
     font-size: 15px;
     line-height: 1.6;
   }
@@ -139,6 +158,25 @@
   }
 }
 
+/*
+ * Structured feedback (what worked, a bug and its steps): a section title sits closer to its own
+ * text than to the section before, so each part reads as one block; numbered steps line up.
+ */
+.feedback-item__message > .markdown-text {
+  > :is(h1, h2, h3):not(:first-child) {
+    margin-top: var(--space-6);
+  }
+
+  li + li {
+    margin-top: var(--space-1);
+  }
+
+  ol {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Author first, then who they are here, then when: the date is the quietest item of the line. */
 .feedback-item__meta {
   display: flex;
   flex-wrap: wrap;
@@ -157,12 +195,21 @@
   }
 }
 
+/* What the feedback answers, on its own line under the author, so it never competes with the name. */
+.feedback-item__topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: calc(var(--space-2) * -1) 0 0;
+}
+
 .feedback-item__topic {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
   color: var(--brand-text);
-  font: var(--text-label);
+  font: var(--text-caption);
+  font-weight: 600;
 }
 
 .feedback-item__actions {
@@ -170,6 +217,17 @@
   flex-wrap: wrap;
   gap: var(--space-2);
   margin-left: calc(var(--space-2) * -1);
+}
+
+.feedback-item__quote {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .feedback-item__action.ui-toggle,
@@ -187,24 +245,47 @@
     color: var(--text);
   }
 
-  &[data-state='on'] {
-    border-color: transparent;
-    background: var(--brand-tint);
-    color: var(--brand-tint-text);
-  }
-
   &:disabled {
     cursor: default;
   }
 }
 
+/* An open reply form keeps its button lit, so it is clear where the text goes. */
+.feedback-item__action.ui-button[aria-expanded='true'],
+.feedback-item__action.ui-button[aria-expanded='true']:hover {
+  color: var(--brand-text);
+}
+
+/* "Útil" is the thumb and its count; marked, both turn purple and the thumb fills, without a pill. */
+.feedback-item__action.ui-toggle {
+  min-width: 44px;
+  justify-content: center;
+
+  /* The tooltip owns data-state on this trigger, so the pressed state reads aria-pressed. */
+  &[aria-pressed='true'],
+  &[aria-pressed='true']:hover:not(:disabled) {
+    border-color: transparent;
+    background: transparent;
+    color: var(--brand-text);
+
+    svg {
+      fill: currentColor;
+      animation: feedback-vote var(--dur-medium) var(--ease-spring);
+    }
+  }
+}
+
+@keyframes feedback-vote {
+  50% {
+    transform: scale(1.25);
+  }
+}
+
 .feedback-item__votes {
-  font: var(--text-mono);
-  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
-/* The replies: a branch hooked to the line with an L connector. */
+/* The replies, each hooked to the trunk by its own branch. */
 .feedback-item__replies {
   display: flex;
   flex-direction: column;
@@ -216,15 +297,16 @@
   > li {
     position: relative;
 
-    &::before {
+    /* The branch: a curve from the trunk to the reply's avatar. */
+    &::after {
       position: absolute;
-      top: -8px;
-      left: -31px;
-      width: 24px;
-      height: 26px;
-      border-bottom: 1px solid var(--border);
-      border-left: 1px solid var(--border);
-      border-bottom-left-radius: 8px;
+      top: 0;
+      left: calc(-19px - var(--space-3));
+      width: calc(19px + var(--space-3));
+      height: 18px;
+      border-bottom: 2px solid var(--border-strong);
+      border-left: 2px solid var(--border-strong);
+      border-bottom-left-radius: var(--radius-md);
       content: '';
     }
   }
@@ -234,13 +316,36 @@
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr);
   gap: var(--space-3);
+  max-width: calc(68ch + 60px);
 
   > .ui-avatar {
     margin-top: 6px;
   }
 
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+    padding: var(--space-2) var(--space-4) var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    transition: background var(--dur-slow) var(--ease-out);
+  }
+
+  /* The reply just posted lights up in the Showcase purple, then settles into the others. */
+  &[data-new] > div {
+    animation: feedback-reply-new 1.6s var(--ease-out);
+  }
+
   .feedback-item__meta {
-    min-height: 36px;
+    min-height: 24px;
+  }
+}
+
+@keyframes feedback-reply-new {
+  from {
+    background: var(--brand-tint);
   }
 }
 
@@ -363,5 +468,109 @@
 
   .contributions-step__filter.ui-toggle {
     flex-shrink: 0;
+  }
+}
+
+/* Delete, rare and destructive, sits in a "•••" menu at the end of the author line. */
+.ui-button.feedback-item__menu {
+  width: 36px;
+  height: 36px;
+  margin-left: auto;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+
+  &:hover:not(:disabled),
+  &[data-state='open'] {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+}
+
+.feedback-item__reply .ui-button.feedback-item__menu {
+  width: 32px;
+  height: 32px;
+  margin-block: -6px;
+
+  &:hover:not(:disabled),
+  &[data-state='open'] {
+    background: var(--surface);
+  }
+}
+
+/* A long feedback shows its start; the rest fades and opens on demand. */
+.feedback-item__body[data-folded] {
+  max-height: 11.5em;
+  overflow: hidden;
+  -webkit-mask-image: var(--fade-continuation);
+  mask-image: var(--fade-continuation);
+}
+
+.feedback-item__more {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  margin: calc(var(--space-2) * -1) 0 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--brand-text);
+  font: var(--text-body-strong);
+  font-size: 13px;
+  cursor: pointer;
+
+  svg {
+    transition: transform var(--dur-medium) var(--ease-out);
+  }
+
+  &[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+/* The replies folded into who answered; one click opens the branch. */
+.feedback-item__summary {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-self: flex-start;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-muted);
+  font: var(--text-caption);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out);
+
+  strong {
+    color: var(--brand-text);
+    font: var(--text-body-strong);
+    font-size: 13px;
+  }
+
+  &:hover {
+    border-color: var(--brand);
+  }
+}
+
+.feedback-item__faces {
+  display: inline-flex;
+
+  > .ui-avatar {
+    border: 2px solid var(--surface);
+
+    & + .ui-avatar {
+      margin-left: -8px;
+    }
   }
 }

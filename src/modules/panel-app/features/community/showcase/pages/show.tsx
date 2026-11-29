@@ -5,7 +5,7 @@ import { useDebugActions } from '@/debug/use-debug-actions'
 import { db, useDb } from '@/mocks/db'
 import { FlowStepper } from '@/modules/panel-app/components/flow-stepper'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
-import { voteShowcaseFeedback } from '../actions'
+import { deleteShowcaseFeedback, voteShowcaseFeedback } from '../actions'
 import { ContributeStep } from '../components/contribute-step'
 import { ContributionsStep } from '../components/contributions-step'
 import { KnowStep } from '../components/know-step'
@@ -53,6 +53,10 @@ export default function ShowcaseShow() {
     {
       label: 'Marcar “Útil” no próprio retorno (erro esperado)',
       run: () => voteShowcaseFeedback(db.get().session?.userId ?? '', db.get().showcaseFeedbacks.find((f) => f.authorId === db.get().session?.userId && !f.parentId)?.id ?? 'nenhum'),
+    },
+    {
+      label: 'Apagar retorno de outra pessoa (erro esperado)',
+      run: () => deleteShowcaseFeedback(db.get().session?.userId ?? '', db.get().showcaseFeedbacks.find((f) => f.authorId !== db.get().session?.userId)?.id ?? 'nenhum'),
     },
     {
       label: 'Preencher retorno citando a 1ª pergunta',

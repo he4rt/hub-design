@@ -260,8 +260,8 @@ export function unsaveShowcaseProject(userId: string, projectId: string) {
 
 /**
  * A feedback on a published project, or a reply to one (`parentId`). A reply answers a feedback, not
- * another reply, and anyone signed in can write it; the page marks the one from who published. The
- * body passes the automatic moderation.
+ * another reply, and only who published the project writes it: everyone else joins the conversation
+ * with a feedback of their own. The body passes the automatic moderation.
  */
 export function createShowcaseFeedback(userId: string, projectId: string, body: string, parentId: string | null = null) {
   return mockAction('panel-app.showcase.feedbacks.store', { userId, projectId, body, parentId }, () => {
@@ -277,6 +277,8 @@ export function createShowcaseFeedback(userId: string, projectId: string, body: 
       const parent = db.get().showcaseFeedbacks.find((f) => f.id === parentId)
       if (!parent || parent.projectId !== projectId) throw new MockError('Este retorno não está disponível.')
       if (parent.parentId) throw new MockError('Responda ao retorno, não a uma resposta.')
+      if (project.authorId !== userId)
+        throw new MockError('Só quem publicou o projeto responde aos retornos. Para entrar na conversa, escreva o seu retorno.')
     }
     const feedback: ShowcaseFeedback = {
       id: newId(),
@@ -291,6 +293,31 @@ export function createShowcaseFeedback(userId: string, projectId: string, body: 
     db.set((state) => ({ ...state, showcaseFeedbacks: [...state.showcaseFeedbacks, feedback] }))
     track(parentId ? 'showcase_feedback_replied' : 'showcase_feedback_published', { questions: feedback.questionIds.length })
     return { id: feedback.id }
+  })
+}
+
+/** Only who wrote a feedback or a reply can delete it. */
+export function canDeleteShowcaseFeedback(feedback: Pick<ShowcaseFeedback, 'authorId'>, userId: string): boolean {
+  return feedback.authorId === userId
+}
+
+/**
+ * Deletes a feedback or a reply the member wrote. A feedback takes its replies and its "Útil" with
+ * it, as the foreign keys cascade in the database.
+ */
+export function deleteShowcaseFeedback(userId: string, feedbackId: string) {
+  return mockAction('panel-app.showcase.feedbacks.destroy', { userId, feedbackId }, () => {
+    signedIn(userId)
+    const feedback = db.get().showcaseFeedbacks.find((f) => f.id === feedbackId)
+    if (!feedback) throw new MockError('Este retorno não existe mais.')
+    if (!canDeleteShowcaseFeedback(feedback, userId)) throw new MockError('Só quem escreveu pode apagar este retorno.')
+    const gone = new Set([feedbackId, ...db.get().showcaseFeedbacks.filter((f) => f.parentId === feedbackId).map((f) => f.id)])
+    db.set((state) => ({
+      ...state,
+      showcaseFeedbacks: state.showcaseFeedbacks.filter((f) => !gone.has(f.id)),
+      showcaseFeedbackVotes: state.showcaseFeedbackVotes.filter((v) => !gone.has(v.feedbackId)),
+    }))
+    track('showcase_feedback_deleted', { reply: feedback.parentId !== null, replies: gone.size - 1 })
   })
 }
 

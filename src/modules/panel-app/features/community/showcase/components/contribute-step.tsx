@@ -22,7 +22,7 @@ import {
 import { MarkdownField } from './markdown-field'
 import './contribute-step.css'
 
-const COMMUNITY_RULES = ['Critique o trabalho, não a pessoa.', 'Diga onde: tela, arquivo ou trecho.', 'Se alguém já falou, marque “Útil”.']
+const COMMUNITY_RULES = ['Critique o trabalho, não a pessoa.', 'Diga onde: tela, arquivo ou trecho.', 'Se alguém já falou, marque como útil.']
 
 /**
  * "Contribuir": the feedback form. "Responder" quotes a question in the text, and the quote is what

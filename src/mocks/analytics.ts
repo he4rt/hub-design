@@ -19,6 +19,7 @@ export type AnalyticsEventName =
   | 'showcase_project_published'
   | 'showcase_feedback_published'
   | 'showcase_feedback_replied'
+  | 'showcase_feedback_deleted'
   | 'trajectory_record_added'
   | 'trajectory_record_updated'
   | 'trajectory_record_deleted'

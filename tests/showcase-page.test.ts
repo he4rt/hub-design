@@ -100,12 +100,20 @@ test('"Útil" toggles and counts once per member, never on your own feedback or 
   await expect(actions.voteShowcaseFeedback('u2', 'sp1-f1-r1')).rejects.toBeInstanceOf(MockError)
 })
 
-test('a reply answers a feedback of the same project, not another reply', async () => {
-  const { id } = await actions.createShowcaseFeedback('u2', 'sp1', 'Também vi isso.', 'sp1-f3')
+/** Signs in as someone else, as the API only acts for the member signed in. */
+const signIn = (userId: string) => db.set((state) => ({ ...state, session: { userId } }))
+
+test('only who published replies, to a feedback of the same project and not to another reply', async () => {
+  // Ana (u2) did not publish Fila Zero: she joins with a feedback, never a reply.
+  await expect(actions.createShowcaseFeedback('u2', 'sp1', 'Também vi isso.', 'sp1-f3')).rejects.toThrow('Só quem publicou')
+  expect((await actions.createShowcaseFeedback('u2', 'sp1', 'Também vi isso.')).id).toBeTruthy()
+  // Diego (u9) published it.
+  signIn('u9')
+  const { id } = await actions.createShowcaseFeedback('u9', 'sp1', 'Corrigido, obrigado.', 'sp1-f3')
   expect(db.get().showcaseFeedbacks.find((f) => f.id === id)).toMatchObject({ parentId: 'sp1-f3', questionIds: [] })
-  await expect(actions.createShowcaseFeedback('u2', 'sp1', 'Oi', 'sp1-f1-r1')).rejects.toThrow('Responda ao retorno')
-  await expect(actions.createShowcaseFeedback('u2', 'sp3', 'Oi', 'sp1-f3')).rejects.toBeInstanceOf(MockError)
-  await expect(actions.createShowcaseFeedback('u2', 'sp1', '   ', null)).rejects.toThrow('Escreva o seu retorno')
+  await expect(actions.createShowcaseFeedback('u9', 'sp1', 'Oi', 'sp1-f1-r1')).rejects.toThrow('Responda ao retorno')
+  await expect(actions.createShowcaseFeedback('u9', 'sp3', 'Oi', 'sp1-f3')).rejects.toBeInstanceOf(MockError)
+  await expect(actions.createShowcaseFeedback('u9', 'sp1', '   ', null)).rejects.toThrow('Escreva o seu retorno')
 })
 
 test('the question filters count what each question received; a project without questions has none', () => {
@@ -139,7 +147,8 @@ test('quoting a question links the feedback to it; without a quote it goes as a 
   const free = await actions.createShowcaseFeedback('u2', 'sp1', 'O check-in pelo celular ficou ótimo.')
   expect(db.get().showcaseFeedbacks.find((f) => f.id === free.id)?.questionIds).toEqual([])
   // A reply never answers a question, even when it quotes one.
-  const reply = await actions.createShowcaseFeedback('u2', 'sp1', lib.quoteLine(q1.question), 'sp1-f3')
+  signIn('u9')
+  const reply = await actions.createShowcaseFeedback('u9', 'sp1', lib.quoteLine(q1.question), 'sp1-f3')
   expect(db.get().showcaseFeedbacks.find((f) => f.id === reply.id)?.questionIds).toEqual([])
 })
 
@@ -151,4 +160,27 @@ test('a section is added at the end and never replaces the text; used sections a
   expect(lib.hasSection('Falo de pontos positivos aqui.', 'Pontos positivos')).toBe(false)
   expect(lib.feedbackSections('development')).toContain('Achei um bug')
   expect(lib.feedbackSections('design')).toContain('Achei um erro')
+})
+
+test('only who wrote deletes a feedback or a reply; a feedback takes its replies and its "Útil" along', async () => {
+  const state = () => db.get()
+  // sp1-f1 is Ana's (u2), with Diego's reply sp1-f1-r1 and votes from others.
+  expect(state().showcaseFeedbackVotes.some((v) => v.feedbackId === 'sp1-f1')).toBe(true)
+  // Someone else's feedback, and someone else's reply under her own feedback, stay.
+  await expect(actions.deleteShowcaseFeedback('u2', 'sp1-f5')).rejects.toThrow('Só quem escreveu')
+  await expect(actions.deleteShowcaseFeedback('u2', 'sp1-f1-r1')).rejects.toThrow('Só quem escreveu')
+  // Who published deletes a reply of theirs alone; the feedback it answered stays.
+  signIn('u9')
+  const { id } = await actions.createShowcaseFeedback('u9', 'sp1', 'Corrigido.', 'sp1-f3')
+  await actions.deleteShowcaseFeedback('u9', id)
+  expect(state().showcaseFeedbacks.map((f) => f.id)).not.toContain(id)
+  expect(state().showcaseFeedbacks.map((f) => f.id)).toContain('sp1-f3')
+  signIn('u2')
+  // Her feedback goes with the reply it received and every "Útil" on it; others are untouched.
+  const othersBefore = state().showcaseFeedbacks.filter((f) => f.id !== 'sp1-f1' && f.parentId !== 'sp1-f1').length
+  await actions.deleteShowcaseFeedback('u2', 'sp1-f1')
+  expect(state().showcaseFeedbacks.some((f) => f.id === 'sp1-f1' || f.parentId === 'sp1-f1')).toBe(false)
+  expect(state().showcaseFeedbacks).toHaveLength(othersBefore)
+  expect(state().showcaseFeedbackVotes.some((v) => v.feedbackId === 'sp1-f1')).toBe(false)
+  await expect(actions.deleteShowcaseFeedback('u2', 'sp1-f1')).rejects.toThrow('não existe mais')
 })
