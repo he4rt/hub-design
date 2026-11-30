@@ -7,6 +7,7 @@ import { useAccount } from '@/modules/panel-app/hooks/use-account'
 import { startShowcaseDraft } from '../actions'
 import { AreaStep } from '../components/area-step'
 import { DraftEditor, type SaveStatus } from '../components/draft-editor'
+import { GuidelinesStep } from '../components/guidelines-step'
 import { ShowcaseStepper, type Step } from '../components/showcase-stepper'
 import './create.css'
 
@@ -31,7 +32,20 @@ export default function ShowcaseCreate() {
     setParams(next === 1 ? { step: '1' } : { step: String(next) }, { preventScrollReset: false })
   }
 
+  // P8: before the first publication, the guidelines take the place of the area step, once.
+  const guidelines = !!account && !account.showcaseGuidelinesAcceptedAt && !draft
+
   useDebugActions('Apresentar um projeto', [
+    {
+      label: 'Ver o aceite das diretrizes de novo',
+      description: 'Como na primeira publicação.',
+      run: () =>
+        db.set((state) => ({
+          ...state,
+          users: state.users.map((u) => (u.id === userId ? { ...u, showcaseGuidelinesAcceptedAt: null } : u)),
+          showcaseProjects: state.showcaseProjects.filter((p) => p.id !== draft?.id),
+        })),
+    },
     { label: 'Começar em Design', run: () => startShowcaseDraft(userId, 'design').then(() => goTo(2)) },
     {
       label: 'Descartar o rascunho',
@@ -64,8 +78,10 @@ export default function ShowcaseCreate() {
       </header>
 
       <div className="showcase-create__body">
-        <ShowcaseStepper step={step} furthest={furthest} onSelect={goTo} />
-        {step === 1 || !draft || !account ? (
+        <ShowcaseStepper step={step} furthest={guidelines ? 0 : furthest} onSelect={goTo} />
+        {guidelines ? (
+          <GuidelinesStep userId={userId} />
+        ) : step === 1 || !draft || !account ? (
           <AreaStep key={draft?.area ?? 'none'} userId={userId} area={draft?.area ?? null} onDone={() => goTo(2)} />
         ) : (
           <DraftEditor key={draft.id} draft={draft} account={account} step={step} onStep={goTo} onSaveStatus={setSave} />

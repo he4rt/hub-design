@@ -28,7 +28,7 @@ export function ProjectHeader({
 }) {
   const link = projectLink(project)
   const detail = areaDetail(project)
-  const meta = [author.name, AREA_LABELS[project.area], detail].filter((part): part is string => !!part)
+  const meta = [author.name, AREA_LABELS[project.area], detail, project.commercial && 'Projeto comercial'].filter((part): part is string => !!part)
 
   return (
     <header className="project-header">

@@ -22,7 +22,13 @@ import {
 import { MarkdownField } from './markdown-field'
 import './contribute-step.css'
 
-const COMMUNITY_RULES = ['Critique o trabalho, não a pessoa.', 'Diga onde: tela, arquivo ou trecho.', 'Se alguém já falou, marque como útil.']
+const COMMUNITY_RULES = [
+  'Critique o trabalho, não a pessoa.',
+  'Diga onde: tela, arquivo ou trecho.',
+  'Se alguém já falou, marque como útil.',
+  // R3, in the guidelines' words.
+  'Indique referências e compartilhe exemplos que ajudem na discussão, não use os retornos para fazer autopromoção.',
+]
 
 /**
  * "Contribuir": the feedback form. "Responder" quotes a question in the text, and the quote is what
@@ -203,6 +209,7 @@ export function ContributeStep({
         </Card>
         <Card className="contribute-step__card">
           <h2 className="contribute-step__rules-title">Combinados da comunidade</h2>
+
           <ul className="contribute-step__rules">
             {COMMUNITY_RULES.map((rule) => (
               <li key={rule}>

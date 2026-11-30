@@ -56,10 +56,17 @@
 }
 
 /* The area names the work; it never takes a color of its own. */
-.showcase-card__area {
+.showcase-card__tags {
   position: absolute;
   top: var(--space-3);
   left: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  max-width: calc(100% - 160px);
+}
+
+.showcase-card__area {
   padding: 2px var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);

@@ -72,6 +72,7 @@ export function readUsers(where = '', params: Record<string, unknown> = {}): Use
       username: u.username,
       birthDate: u.birth_date,
       usageNoticeAcceptedAt: u.usage_notice_accepted_at,
+      showcaseGuidelinesAcceptedAt: u.showcase_guidelines_accepted_at,
       onboardingStartedAt: u.onboarding_started_at,
       onboardedAt: u.onboarded_at,
       objective: u.objective,
@@ -227,6 +228,7 @@ function readShowcaseProjects(): ShowcaseProject[] {
     article: p.article_markdown === null ? null : { fileName: p.article_file_name, markdown: p.article_markdown },
     about: p.about,
     aboutSource: p.about_source,
+    commercial: bool(p.commercial),
     github: repository
       ? {
           fullName: repository.full_name,

@@ -30,8 +30,8 @@ const STEP_COPY: Record<2 | 3 | 4, { title: string; hint: string }> = {
 }
 
 function formOf(draft: ShowcaseProject): ShowcaseForm {
-  const { link, kind, dataSource, areaName, title, summary, tools, images, article, about, helpRequests } = draft
-  return { link, kind, dataSource, areaName, title, summary, tools, images, article, about, helpRequests }
+  const { link, kind, dataSource, areaName, title, summary, tools, images, article, about, helpRequests, commercial } = draft
+  return { link, kind, dataSource, areaName, title, summary, tools, images, article, about, helpRequests, commercial }
 }
 
 /**
@@ -55,6 +55,8 @@ export function DraftEditor({
   const [form, setForm] = useState(() => formOf(draft))
   const navigate = useNavigate()
   const publication = useActionRunner()
+  // P3: confirmed on every publication, right above the button; it is not part of the draft.
+  const [authorship, setAuthorship] = useState(false)
   const queued = useRef<ShowcaseDraftChanges>({})
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
@@ -115,7 +117,7 @@ export function DraftEditor({
   const steps: Record<2 | 3 | 4, ReactNode> = {
     2: <ProjectStep key={imports} project={project} account={account} change={change} onImport={importRepository} />,
     3: <AboutStep project={project} account={account} change={change} />,
-    4: <ReviewStep project={project} account={account} onEdit={go} />,
+    4: <ReviewStep project={project} account={account} onEdit={go} authorship={authorship} onAuthorship={setAuthorship} />,
   }
 
   return (
@@ -142,7 +144,7 @@ export function DraftEditor({
             <Button onClick={() => go((step + 1) as Step)}>Próximo: {STEP_NAMES[(step + 1) as Step].toLowerCase()}</Button>
           ) : (
             <Button
-              disabled={missingRequirements(project).length > 0}
+              disabled={missingRequirements(project).length > 0 || !authorship}
               loading={publication.pending}
               onClick={() =>
                 publication.run(async () => {
@@ -158,7 +160,7 @@ export function DraftEditor({
         </footer>
         {step === 4 && <FormMessage tone="error">{publication.error}</FormMessage>}
       </section>
-      <DraftAside project={project} account={account} />
+      <DraftAside project={project} account={account} authorship={authorship} />
     </div>
   )
 }

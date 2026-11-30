@@ -65,6 +65,8 @@ export type User = {
   /** YYYY-MM-DD, required at sign-up; nobody under 18 has an account. Never public. */
   birthDate: string
   usageNoticeAcceptedAt: string | null
+  /** When the member read and accepted the Showcase guidelines, once, before the first publication. */
+  showcaseGuidelinesAcceptedAt: string | null
   /** First time the member reached the Hub profile questions. */
   onboardingStartedAt: string | null
   /** When the member answered (or skipped) the last profile question. */
@@ -531,6 +533,8 @@ export type ShowcaseProject = {
   publishedAt: string | null
   /** 0 to 2, in the author's order; none means the project is open to general feedback. */
   helpRequests: ShowcaseHelpRequest[]
+  /** Declared by the author: a paid product, a SaaS, work for a company. Transparency, never a limit. */
+  commercial: boolean
 }
 
 /** The repository behind a Desenvolvimento project, as read when the member picked it. */
@@ -869,6 +873,7 @@ export function makeUser(
     origin: 'hub',
     linkedAccounts: [],
     usageNoticeAcceptedAt: null,
+    showcaseGuidelinesAcceptedAt: null,
     onboardingStartedAt: null,
     onboardedAt: null,
     objective: null,
@@ -1736,6 +1741,15 @@ const seed: MockDb = {
   ...showcaseSeed,
   ...squadsSeed,
 }
+
+// Whoever published in the seed accepted the Showcase guidelines before their first publication.
+seed.users = seed.users.map((user) => {
+  const first = seed.showcaseProjects
+    .filter((p) => p.authorId === user.id && p.publishedAt)
+    .map((p) => p.publishedAt as string)
+    .sort()[0]
+  return first ? { ...user, showcaseGuidelinesAcceptedAt: first } : user
+})
 
 /** The seed, also loaded into the API's database. */
 export const seedState = seed

@@ -1,0 +1,132 @@
+/* The one-time guidelines: centered like the area step, the rules as a quiet list in one card. */
+.guidelines-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  text-align: center;
+
+  h1 {
+    margin: 0;
+    font: var(--text-display);
+    letter-spacing: -0.02em;
+  }
+
+  > p {
+    max-width: 560px;
+    margin: var(--space-2) 0 0;
+    color: var(--text-muted);
+  }
+
+  .form-message {
+    margin-top: var(--space-2);
+  }
+}
+
+.guidelines-step__rules {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: var(--space-6) 0 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  list-style: none;
+  text-align: left;
+
+  li {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-5);
+
+    & + li {
+      border-top: 1px solid var(--border);
+    }
+
+    svg {
+      flex-shrink: 0;
+      margin-top: 2px;
+      color: var(--brand-text);
+    }
+
+    div {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    strong {
+      color: var(--text);
+      font: var(--text-body-strong);
+    }
+
+    span {
+      color: var(--text-muted);
+      font: var(--text-caption);
+    }
+  }
+}
+
+.guidelines-step > p.guidelines-step__more {
+  margin-top: var(--space-4);
+  font: var(--text-caption);
+
+  a {
+    color: var(--brand-text);
+  }
+}
+
+.guidelines-step__accept {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  margin-top: var(--space-5);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font: var(--text-body);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out);
+
+  &:hover {
+    border-color: var(--border-strong);
+  }
+
+  &[data-checked] {
+    border-color: color-mix(in srgb, var(--brand), transparent 50%);
+    background: var(--brand-tint);
+  }
+}
+
+.guidelines-step__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+
+  .ui-button[data-variant='primary'] {
+    min-width: 200px;
+  }
+}
+
+@media (max-width: 767px) {
+  .guidelines-step__actions {
+    width: 100%;
+
+    .ui-button {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+}

@@ -24,6 +24,7 @@ CREATE TABLE users (
   -- Required at sign-up; nobody under 18 has an account. Never public.
   birth_date TEXT NOT NULL,
   usage_notice_accepted_at TEXT,
+  showcase_guidelines_accepted_at TEXT,
   onboarding_started_at TEXT,
   onboarded_at TEXT,
   objective TEXT CHECK (objective IN ('learn', 'get-job', 'grow')),
@@ -470,6 +471,7 @@ CREATE TABLE showcase_projects (
   about_source TEXT NOT NULL DEFAULT 'written' CHECK (about_source IN ('readme', 'written')),
   article_file_name TEXT,
   article_markdown TEXT,
+  commercial INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   published_at TEXT,

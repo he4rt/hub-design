@@ -230,3 +230,53 @@ test('pulling a repository needs a linked GitHub account and a Desenvolvimento d
   await expect(actions.listShowcaseRepositories('u2')).rejects.toThrow('Conecte sua conta do GitHub')
   await expect(actions.importShowcaseRepository('u2', id, 'ana-souza/caderno-de-estudos')).rejects.toThrow('Conecte sua conta do GitHub')
 })
+
+test('the guidelines are accepted once: the date stays on the member and a second acceptance keeps it', async () => {
+  db.set((state) => ({ ...state, users: state.users.map((u) => (u.id === 'u2' ? { ...u, showcaseGuidelinesAcceptedAt: null } : u)) }))
+  const { acceptedAt } = await actions.acceptShowcaseGuidelines('u2')
+  expect(db.get().users.find((u) => u.id === 'u2')?.showcaseGuidelinesAcceptedAt).toBe(acceptedAt)
+  expect((await actions.acceptShowcaseGuidelines('u2')).acceptedAt).toBe(acceptedAt)
+  expect(db.get().events.filter((e) => e.event === 'showcase_guidelines_accepted')).toHaveLength(1)
+  await expect(actions.acceptShowcaseGuidelines('u3')).rejects.toBeInstanceOf(MockError)
+})
+
+test('whoever published in the seed has already accepted the guidelines; nobody else has', () => {
+  const authors = new Set(seedState.showcaseProjects.filter((p) => p.publishedAt).map((p) => p.authorId))
+  for (const user of seedState.users) expect(!!user.showcaseGuidelinesAcceptedAt).toBe(authors.has(user.id))
+})
+
+test('the commercial mark is saved on the draft and reaches the card', async () => {
+  const { id } = await actions.startShowcaseDraft('u2', 'other')
+  expect(db.get().showcaseProjects.find((p) => p.id === id)?.commercial).toBe(false)
+  await actions.updateShowcaseDraft('u2', id, { commercial: true, areaName: 'Produto', title: 'Agenda', summary: 'Agenda para clínicas.' })
+  const { slug } = await actions.publishShowcaseProject('u2', id)
+  expect(showcaseCards(db.get()).find((c) => c.slug === slug)?.commercial).toBe(true)
+})
+
+test('the main link reads as a profile or a promotion only when it is one', () => {
+  const cases: [string, ReturnType<typeof lib.linkConcern>][] = [
+    ['https://github.com/diego-ramos', 'profile'],
+    ['https://github.com/diego-ramos/fila-zero', null],
+    ['https://www.linkedin.com/in/ana', 'profile'],
+    ['https://www.linkedin.com/company/he4rt', null],
+    ['https://linktr.ee/ana', 'profile'],
+    ['https://www.behance.net/ana', 'profile'],
+    ['https://www.behance.net/gallery/123/app', null],
+    ['https://bit.ly/abc', 'promotion'],
+    ['https://pay.hotmart.com/X123', 'promotion'],
+    ['https://loja.dev/checkout', 'promotion'],
+    ['https://loja.dev/produto?ref=ana', 'promotion'],
+    ['https://loja.dev/precos', null],
+    ['https://loja.dev/checkout-flow-case', null],
+    ['não é link', null],
+  ]
+  for (const [link, expected] of cases) expect([link, lib.linkConcern(link)]).toEqual([link, expected])
+})
+
+test('a sales pitch is flagged; explaining the product is not', () => {
+  expect(lib.soundsLikeAd('Assine o plano pro e use o cupom HE4RT')).toBe(true)
+  expect(lib.soundsLikeAd('Contrate meus serviços')).toBe(true)
+  expect(lib.soundsLikeAd('Inscreva-se no curso')).toBe(true)
+  expect(lib.soundsLikeAd('O plano pago libera relatórios; a assinatura é mensal.')).toBe(false)
+  expect(lib.soundsLikeAd('Agenda para clínicas pequenas.')).toBe(false)
+})

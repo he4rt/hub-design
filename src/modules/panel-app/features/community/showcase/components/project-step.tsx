@@ -3,10 +3,21 @@ import { ClipboardPaste, FileText, Plus, Upload, X } from 'lucide-react'
 import { FormMessage } from '@/components/form-message'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { ShowcaseArea, ShowcaseProject, User } from '@/mocks/db'
-import { importedRepository, LIMITS, needsArticle, ORIGIN_TITLES, platformOf, SHOWCASE_KINDS, type ShowcaseDraftChanges } from '../lib/showcase'
+import {
+  importedRepository,
+  LIMITS,
+  linkConcern,
+  needsArticle,
+  ORIGIN_TITLES,
+  platformOf,
+  SHOWCASE_KINDS,
+  soundsLikeAd,
+  type ShowcaseDraftChanges,
+} from '../lib/showcase'
 import { readImage } from '../lib/read-image'
 import { Count, FlowField, FlowSection } from '@/modules/panel-app/components/flow-field'
 import { GithubSource } from './github-source'
@@ -87,6 +98,7 @@ export function ProjectStep({
   const platform = platformOf(project.link)
   const article = needsArticle(project)
   const linkRequired = project.area !== 'other' && !article
+  const concern = linkConcern(project.link)
 
   const kindField = kinds && (
     <FlowField id="showcase-kind" label={project.area === 'design' ? 'Tipo de trabalho' : 'Formato'} note="obrigatório" group>
@@ -162,6 +174,14 @@ export function ProjectStep({
             placeholder={copy.linkPlaceholder}
             onChange={(e) => change({ link: e.target.value })}
           />
+          {/* P4 and P5: only a nudge; what slips through goes to a report. */}
+          {concern && (
+            <p className="project-step__warning" role="status">
+              {concern === 'profile'
+                ? 'Isso parece um perfil. Use o link do projeto que você está apresentando.'
+                : 'Links de afiliado, cupom, checkout ou encurtador não combinam com o Showcase. Use o link do projeto.'}
+            </p>
+          )}
         </FlowField>
         )}
         {project.area === 'design' && kindField}
@@ -201,6 +221,11 @@ export function ProjectStep({
             placeholder="Ex.: Agenda para clínicas pequenas, feita para acabar com a fila na porta."
             onChange={(e) => change({ summary: e.target.value })}
           />
+          {soundsLikeAd(project.summary) && (
+            <p className="project-step__warning" role="status">
+              Isso soa como anúncio. Conte o que o projeto faz e o que você aprendeu.
+            </p>
+          )}
         </FlowField>
         <FlowField id="showcase-tools" label={copy.tools} note="separe por vírgula">
           <Input
@@ -213,6 +238,14 @@ export function ProjectStep({
             }}
           />
         </FlowField>
+        {/* P9: transparency, never a limit. */}
+        <label className="project-step__commercial" htmlFor="showcase-commercial">
+          <span>
+            <strong>É um projeto comercial</strong>
+            <small>Produto pago, SaaS ou trabalho para empresa. O card e a página mostram a marcação; não limita nada.</small>
+          </span>
+          <Switch id="showcase-commercial" checked={project.commercial} onCheckedChange={(commercial) => change({ commercial })} />
+        </label>
       </FlowSection>
 
       {article ? <ArticleField project={project} change={change} /> : <Demonstrations project={project} change={change} />}

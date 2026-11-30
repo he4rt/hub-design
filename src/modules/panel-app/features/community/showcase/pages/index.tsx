@@ -32,6 +32,7 @@ function generateProjects(count: number): ShowcaseProject[] {
     about: '',
     aboutSource: 'written',
     github: null,
+    commercial: index % 4 === 1,
     createdAt: new Date(Date.now() - index * 36 * 3_600_000).toISOString(),
     updatedAt: new Date(Date.now() - index * 36 * 3_600_000).toISOString(),
     publishedAt: new Date(Date.now() - index * 36 * 3_600_000).toISOString(),

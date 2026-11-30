@@ -52,6 +52,20 @@ function forArea(project: ShowcaseProject, area: ShowcaseArea): ShowcaseProject 
   }
 }
 
+/** Reads and accepts the Showcase guidelines, once: the next publications go straight to the form. */
+export function acceptShowcaseGuidelines(userId: string) {
+  return mockAction('panel-app.showcase.guidelines.acceptance.store', { userId }, () => {
+    signedIn(userId)
+    const user = db.get().users.find((u) => u.id === userId)
+    if (!user) throw new MockError('Entre na sua conta para apresentar um projeto.')
+    if (user.showcaseGuidelinesAcceptedAt) return { acceptedAt: user.showcaseGuidelinesAcceptedAt }
+    const acceptedAt = new Date().toISOString()
+    db.set((state) => ({ ...state, users: state.users.map((u) => (u.id === userId ? { ...u, showcaseGuidelinesAcceptedAt: acceptedAt } : u)) }))
+    track('showcase_guidelines_accepted', {})
+    return { acceptedAt }
+  })
+}
+
 /**
  * Starts presenting a project in an area, or changes the area of the member's draft. The draft is
  * saved on the server from here on, so it is there when the member comes back.
@@ -84,6 +98,7 @@ export function startShowcaseDraft(userId: string, area: ShowcaseArea) {
       aboutSource: 'written',
       github: null,
       helpRequests: [],
+      commercial: false,
       createdAt: now,
       updatedAt: now,
       publishedAt: null,
@@ -148,6 +163,7 @@ function applyChanges(draft: ShowcaseProject, changes: ShowcaseDraftChanges): Sh
     areaName: next.area === 'other' ? optional(next.areaName) : null,
     article: next.area === 'content' ? next.article : null,
     tools,
+    commercial: !!next.commercial,
   }
 }
 

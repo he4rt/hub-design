@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { ShowcaseArea, ShowcaseHelpRequest, ShowcaseProject, User } from '@/mocks/db'
-import { askedQuestions, HELP_TOPICS, importedRepository, isGenericQuestion, LIMITS, type ShowcaseDraftChanges } from '../lib/showcase'
+import { askedQuestions, HELP_TOPICS, importedRepository, isGenericQuestion, LIMITS, soundsLikeAd, type ShowcaseDraftChanges } from '../lib/showcase'
 import { FlowSection } from '@/modules/panel-app/components/flow-field'
 import { MarkdownField } from './markdown-field'
 import './about-step.css'
@@ -57,6 +57,11 @@ export function AboutStep({ project, account, change }: { project: ShowcaseProje
             </p>
           }
         />
+        {soundsLikeAd(project.about) && (
+          <p className="about-step__generic" role="status">
+            Isso soa como anúncio. Conte o que o projeto faz e o que você aprendeu.
+          </p>
+        )}
       </FlowSection>
 
       <section className="about-step__help" aria-labelledby="showcase-help">

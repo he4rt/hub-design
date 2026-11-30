@@ -91,7 +91,7 @@ export const LIMITS = { title: 50, summary: 140, question: 120, context: 280, im
 
 /** What the publication form edits; the rest of the project is set by the actions. */
 export type ShowcaseDraftChanges = Partial<
-  Pick<ShowcaseProject, 'link' | 'kind' | 'dataSource' | 'areaName' | 'title' | 'summary' | 'tools' | 'images' | 'article' | 'about' | 'helpRequests'>
+  Pick<ShowcaseProject, 'link' | 'kind' | 'dataSource' | 'areaName' | 'title' | 'summary' | 'tools' | 'images' | 'article' | 'about' | 'helpRequests' | 'commercial'>
 >
 
 /** Conteúdo as an article or newsletter: the text goes in Markdown instead of images. */
@@ -135,6 +135,36 @@ export function platformOf(link: string): string | null {
   return PLATFORMS.find(([domain]) => domain.test(url.hostname.toLowerCase()))?.[1] ?? 'Site'
 }
 
+/**
+ * What the main link looks like next to the guidelines (P4, P5): a personal profile instead of the
+ * project, or a destination the Showcase does not take (affiliate, coupon, checkout, shortener, sales
+ * page). Only a warning on the form: what slips through goes to a report.
+ */
+export function linkConcern(link: string): 'profile' | 'promotion' | null {
+  const url = parseLink(link)
+  if (!url) return null
+  const host = url.hostname.toLowerCase().replace(/^www\./, '')
+  const path = url.pathname.replace(/\/+$/, '').toLowerCase()
+  const segments = path.split('/').filter(Boolean)
+  const query = [...url.searchParams.keys()].map((k) => k.toLowerCase())
+  if (
+    /^(bit\.ly|tinyurl\.com|t\.co|cutt\.ly|is\.gd|rebrand\.ly|encurtador\.com\.br|shorturl\.at)$/.test(host) ||
+    /(^|\.)(hotmart\.com|kiwify\.com\.br|eduzz\.com|monetizze\.com\.br|pay\.hotmart\.com|buy\.stripe\.com|mpago\.la|pag\.ae)$/.test(host) ||
+    /(^|\/)(checkout|afiliado|affiliate)(\/|$)/.test(path) ||
+    query.some((k) => ['ref', 'aff', 'affiliate', 'afiliado', 'coupon', 'cupom', 'src_aff'].includes(k))
+  ) {
+    return 'promotion'
+  }
+  if (
+    /^(linktr\.ee|instagram\.com|x\.com|twitter\.com|tiktok\.com|facebook\.com|bento\.me|about\.me)$/.test(host) ||
+    (host === 'linkedin.com' && segments[0] === 'in') ||
+    ((host === 'github.com' || host === 'gitlab.com' || host === 'behance.net' || host === 'dribbble.com') && segments.length === 1)
+  ) {
+    return 'profile'
+  }
+  return null
+}
+
 const fold = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
 /** A question that does not say where or what: a warning on the form, never a block. */
@@ -143,6 +173,13 @@ export function isGenericQuestion(question: string): boolean {
   if (!text) return false
   if (text.split(/\s+/).length < 4) return true
   return /\bo que (voces )?(acham|acharam)\b|\bfeedbacks?\b|\bcriticas?\b|\bopiniao\b|\bopinioes\b/.test(text)
+}
+
+/** A sales pitch in the presentation (P6): a warning on the form, never a block. */
+export function soundsLikeAd(text: string): boolean {
+  return /\b(compre|comprem|assine|assinem|use o cupom|cupom de desconto|contrate|contratem|solicite (um )?orcamento|orcamento sem compromisso|inscreva-se|inscrevam-se|garanta (ja )?(a sua|o seu|sua|seu) vaga|link na bio|chame no (whats|direct|dm))\b/.test(
+    fold(text),
+  )
 }
 
 export type Requirement = 'origin' | 'identity' | 'demos'

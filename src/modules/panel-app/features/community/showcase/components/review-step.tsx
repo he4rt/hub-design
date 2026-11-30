@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Avatar } from '@/components/ui/avatar'
+import { Checkbox } from '@/components/ui/checkbox'
 import type { ShowcaseProject, User } from '@/mocks/db'
 import {
   AREA_LABELS,
@@ -16,7 +17,19 @@ import type { Step } from './showcase-stepper'
 import './review-step.css'
 
 /** Step 4: the top of the project page, then one row per part with what is missing and the way back to it. */
-export function ReviewStep({ project, account, onEdit }: { project: ShowcaseProject; account: User; onEdit: (step: Step) => void }) {
+export function ReviewStep({
+  project,
+  account,
+  onEdit,
+  authorship,
+  onAuthorship,
+}: {
+  project: ShowcaseProject
+  account: User
+  onEdit: (step: Step) => void
+  authorship: boolean
+  onAuthorship: (confirmed: boolean) => void
+}) {
   const missing = missingRequirements(project)
   const missingOf = (key: Requirement) => missing.find((m) => m.key === key)?.message
   const article = needsArticle(project)
@@ -31,6 +44,12 @@ export function ReviewStep({ project, account, onEdit }: { project: ShowcaseProj
 
   const rows: { label: string; step: Step; value: ReactNode; empty: string; missing?: string }[] = [
     { label: ORIGIN_TITLES[project.area], step: 2, value: origin || null, empty: 'Não preenchido', missing: missingOf('origin') },
+    {
+      label: 'Projeto comercial',
+      step: 2,
+      value: project.commercial ? 'Sim: o card e a página mostram a marcação' : 'Não',
+      empty: '',
+    },
     { label: toolsLabel, step: 2, value: project.tools.filter((t) => t.trim()).join(', ') || null, empty: 'Não informado' },
     article
       ? {
@@ -86,6 +105,12 @@ export function ReviewStep({ project, account, onEdit }: { project: ShowcaseProj
           ))}
         </dl>
       </section>
+      <label className="review-step__authorship" data-checked={authorship || undefined}>
+        <Checkbox checked={authorship} onCheckedChange={(checked) => onAuthorship(checked === true)} />
+        <span>
+          Confirmo que sou autor(a) ou colaborador(a) deste projeto e tenho autorização para apresentá-lo no Showcase.
+        </span>
+      </label>
     </div>
   )
 }

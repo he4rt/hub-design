@@ -37,6 +37,7 @@ function published(
     about: '',
     aboutSource: 'written',
     github: null,
+    commercial: false,
     createdAt: at,
     updatedAt: at,
     ...fields,

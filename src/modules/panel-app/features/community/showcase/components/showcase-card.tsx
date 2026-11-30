@@ -72,7 +72,11 @@ export function ShowcaseCard({ project, preview = false }: { project: Card; prev
     <>
       <div className="showcase-card__cover" data-empty={!cover || undefined}>
         {cover ? <img src={cover} alt="" loading="lazy" /> : <Icon size={40} strokeWidth={1.75} aria-hidden />}
-        <span className="showcase-card__area">{AREA_LABELS[project.area]}</span>
+        <span className="showcase-card__tags">
+          <span className="showcase-card__area">{AREA_LABELS[project.area]}</span>
+          {/* P9: declared by the author, for transparency; neutral like the area. */}
+          {project.commercial && <span className="showcase-card__area">Comercial</span>}
+        </span>
         {project.feedbackCount === 0 && (
           <Badge variant="warning" className="showcase-card__waiting">
             Sem retorno ainda

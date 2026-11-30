@@ -27,6 +27,14 @@ function open(): Database {
   const matrixColumns = database.query<{ name: string }, []>('PRAGMA table_info(skill_matrices)').all().map((c) => c.name)
   for (const column of ['reassess_in', 'promotion_in'])
     if (!matrixColumns.includes(column)) database.run(`ALTER TABLE skill_matrices ADD COLUMN ${column} TEXT`)
+  const columnsOf = (table: string) => database.query<{ name: string }, []>(`PRAGMA table_info(${table})`).all().map((c) => c.name)
+  // A fresh database has no tables yet; migrateFresh creates them with these columns.
+  const users = columnsOf('users')
+  if (users.length && !users.includes('showcase_guidelines_accepted_at'))
+    database.run('ALTER TABLE users ADD COLUMN showcase_guidelines_accepted_at TEXT')
+  const projects = columnsOf('showcase_projects')
+  if (projects.length && !projects.includes('commercial'))
+    database.run('ALTER TABLE showcase_projects ADD COLUMN commercial INTEGER NOT NULL DEFAULT 0')
   return database
 }
 

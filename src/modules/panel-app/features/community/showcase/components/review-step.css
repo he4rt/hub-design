@@ -137,3 +137,35 @@
     }
   }
 }
+
+/* P3: right above Publicar, on every publication; brand once it is confirmed. */
+.review-step__authorship {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font: var(--text-body);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out);
+
+  .ui-checkbox {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  &:hover {
+    border-color: var(--border-strong);
+  }
+
+  &[data-checked] {
+    border-color: color-mix(in srgb, var(--brand), transparent 50%);
+    background: var(--brand-tint);
+  }
+}
