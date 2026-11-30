@@ -1,13 +1,47 @@
-/* Occupancy beside the list: 4/8 on wide screens, stacked on narrow ones. */
+/* Window and steps beside the list: 4/8 on wide screens, stacked on narrow ones. */
 .validator-queue {
   display: grid;
   grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
   align-items: start;
   gap: var(--space-5);
+
+  @media (max-width: 899px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.validator-queue__aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+/* On narrow screens the requests come right after the window; the steps go last. */
+@media (max-width: 899px) {
+  .validator-queue__aside {
+    display: contents;
+  }
+
+  .validator-queue__how {
+    order: 1;
+  }
 }
 
 .ui-card.validator-queue__occupancy {
   gap: var(--space-2);
+}
+
+.validator-queue__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font: var(--text-caption);
+
+  svg {
+    color: var(--brand-text);
+  }
 }
 
 /* The validator's capacity is content, so it may use the stat style. */
@@ -17,8 +51,156 @@
   letter-spacing: -0.02em;
 }
 
-@media (max-width: 899px) {
-  .validator-queue {
-    grid-template-columns: minmax(0, 1fr);
+/* Numbered steps joined by a line, as in the program intro. */
+.validator-queue__steps {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+
+  > li {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 0 var(--space-4) 40px;
+    counter-increment: step;
+
+    &::before {
+      content: counter(step);
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: grid;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      font: var(--text-label);
+      font-variant-numeric: tabular-nums;
+    }
+
+    &:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      top: 30px;
+      bottom: 4px;
+      left: 13px;
+      border-left: 1px solid var(--border-strong);
+    }
+
+    &:last-child {
+      padding-bottom: 0;
+    }
   }
+
+  strong {
+    font: var(--text-body-strong);
+  }
+
+  span {
+    color: var(--text-muted);
+    font: var(--text-caption);
+  }
+}
+
+.validator-queue__lists {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+/* Icon beside the title, no box around it, as in the Matrix. */
+.validator-queue__list-header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+
+  > svg {
+    flex: none;
+    margin-top: 2px;
+    color: var(--brand-text);
+  }
+
+  h2 {
+    font: var(--text-subheading);
+  }
+
+  p {
+    color: var(--text-muted);
+    font: var(--text-caption);
+  }
+}
+
+.validator-queue__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Avatar, who and when, competency, action; the open offer keeps a border. */
+.validator-queue__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+
+  & + & {
+    margin-top: var(--space-1);
+  }
+
+  &[data-selected] {
+    border-color: var(--border-strong);
+    background: var(--surface-2);
+  }
+
+  @media (max-width: 640px) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+
+    .validator-queue__chips {
+      grid-column: 2 / -1;
+      grid-row: 2;
+    }
+  }
+}
+
+.validator-queue__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  strong {
+    overflow: hidden;
+    font: var(--text-body-strong);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  span {
+    overflow: hidden;
+    color: var(--text-muted);
+    font: var(--text-caption);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    @media (max-width: 640px) {
+      white-space: normal;
+    }
+  }
+}
+
+.validator-queue__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
 }

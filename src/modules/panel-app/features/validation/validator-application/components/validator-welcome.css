@@ -1,0 +1,67 @@
+.validator-welcome__head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  text-align: center;
+
+  > svg {
+    margin-bottom: var(--space-2);
+    color: var(--brand-text);
+  }
+
+  h2 {
+    margin: 0;
+    font: var(--text-heading);
+  }
+
+  p {
+    margin: 0;
+    color: var(--text-muted);
+    font: var(--text-body);
+  }
+}
+
+/* Same list as "Como funciona a análise": the icon stands alone, no box. */
+.validator-welcome__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 2px var(--space-3);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--border);
+
+    &:first-child {
+      padding-top: 0;
+    }
+
+    &:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+  }
+
+  svg {
+    grid-row: span 2;
+    color: var(--brand-text);
+  }
+
+  strong {
+    font: var(--text-body-strong);
+  }
+
+  span {
+    color: var(--text-muted);
+    font: var(--text-caption);
+  }
+}
+
+.validator-welcome__action {
+  width: 100%;
+}

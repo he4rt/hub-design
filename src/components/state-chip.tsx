@@ -49,6 +49,7 @@ const STATES = {
   },
   'validation-request': {
     queued: ['neutral', 'Na fila'],
+    offered: ['neutral', 'Oferecido a um validador'],
     assigned: ['info', 'Atribuído a um validador'],
     recorded: ['success', 'Registrada'],
     cancelled: ['neutral', 'Cancelado'],
@@ -59,6 +60,11 @@ const STATES = {
     recorded: ['success', 'Registrada'],
     'insufficient-evidence': ['neutral', 'Evidência insuficiente'],
   },
+  'validation-publication': {
+    unread: ['info', 'Nova'],
+    private: ['neutral', 'Privada'],
+    published: ['success', 'Publicada no perfil'],
+  },
   contestation: {
     open: ['warning', 'Revisão em andamento'],
     upheld: ['neutral', 'Mantida'],
@@ -68,6 +74,12 @@ const STATES = {
     pending: ['warning', 'Pendente'],
     approved: ['success', 'Aprovada'],
     declined: ['neutral', 'Recusada com retorno'],
+  },
+  validator: {
+    active: ['success', 'Ativo'],
+    'pause-requested': ['warning', 'Pausa em análise'],
+    paused: ['neutral', 'Pausado'],
+    'exit-requested': ['warning', 'Saída em análise'],
   },
   'mural-event': {
     soon: ['neutral', 'Em breve'],
@@ -97,8 +109,10 @@ type States = {
   delivery: SquadDelivery['status']
   'validation-request': ValidationRequest['status']
   validation: Validation['status'] | 'insufficient-evidence'
+  'validation-publication': 'unread' | 'private' | 'published'
   contestation: Contestation['status']
   'validator-application': ValidatorApplication['status']
+  validator: 'active' | 'pause-requested' | 'paused' | 'exit-requested'
   'mural-event': 'soon' | 'today' | 'live' | 'past'
   'mural-application': 'upcoming' | 'open' | 'closing-today' | 'closed'
   'mural-publication': 'draft' | 'scheduled' | 'unpublished'

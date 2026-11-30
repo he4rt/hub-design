@@ -88,9 +88,13 @@ XP é reconhecimento no perfil. Não libera acesso, não aparece em ranking e n�
 | validator_application_submitted | Pedido de habilitação de validador enviado            |
 | validator_application_decided   | Staff aprova ou recusa um pedido de habilitação       |
 | validation_requested            | Pedido de validação criado                            |
-| validation_assigned             | Validação distribuída a um validador                  |
+| validation_assigned             | Pedido oferecido a um validador                       |
+| validation_offer_accepted       | Validador aceita uma oferta                           |
+| validation_offer_declined       | Validador recusa uma oferta, com o motivo             |
+| validation_request_expired      | Oferta ou prazo de registro expira                    |
 | validation_conflict_declared    | Validador devolve um pedido por conflito de interesse |
-| validation_review_decided       | Staff aprova ou devolve uma validação em revisão      |
+| validator_pause_requested       | Validador pede pausa                                  |
+| validator_exit_requested        | Validador pede para sair do time                      |
 | validation_recorded             | Validação registrada                                  |
 | validation_published            | Membro publica uma validação no perfil                |
 | validation_unpublished          | Membro despublica uma validação                       |

@@ -84,7 +84,15 @@ export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
       items: [
         { key: 'squads', to: '/app/squads', end: true, label: 'Squads', icon: UsersRound },
         ...(mySquad ? [{ key: 'my-squad', to: `/app/squads/${mySquad.slug}`, end: true, label: 'Meu squad', icon: Flag }] : []),
-        { key: 'validations', to: '/app/validation', end: true, label: 'Minhas validações', icon: BadgeCheck },
+        // Every page of "Validações" lights the item; the validator's queue has its own.
+        {
+          key: 'validations',
+          to: '/app/validation',
+          end: true,
+          label: 'Validações',
+          icon: BadgeCheck,
+          alsoActive: pathname.startsWith('/app/validation/') && !pathname.startsWith('/app/validation/queue'),
+        },
         // Matriz is a temporary name for a feature still being defined.
         { key: 'matriz', to: '/app/matriz', label: 'Matriz', icon: Grid3x3, tag: 'teste' },
       ],
@@ -110,7 +118,9 @@ export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
 
   const current = currentItem(groups.flatMap((group) => group.items), pathname, search)
   if (!account) return <Navigate to={`/app/login?redirect=${encodeURIComponent(pathname + search)}`} replace />
-  if (needsOnboarding(account)) return <Navigate to="/app/onboarding" replace />
+  // Right after a debug sign-in the store still holds the public view of the new account (no email,
+  // no linked accounts) until the API answers with its own record: that is not a missing onboarding.
+  if (account.email !== '' && needsOnboarding(account)) return <Navigate to="/app/onboarding" replace />
 
   return (
     <div className="app-layout" data-collapsed={collapsed || undefined}>

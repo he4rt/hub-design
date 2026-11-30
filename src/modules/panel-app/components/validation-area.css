@@ -1,0 +1,18 @@
+.validation-area {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.validation-area__icon {
+  flex: none;
+  color: var(--text-muted);
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    transform var(--dur-medium) var(--ease-spring);
+
+  .ui-radio-card[data-state='checked'] & {
+    color: var(--brand-text);
+    transform: scale(1.12);
+  }
+}

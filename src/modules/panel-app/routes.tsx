@@ -38,6 +38,7 @@ import MySquad from './features/squads/squads/pages/show'
 import ProjectEdit from './features/squads/squads/projects/pages/edit'
 import ValidationQueue from './features/validation/queue/pages/index'
 import ValidationRecord from './features/validation/queue/pages/show'
+import ValidatorSettings from './features/validation/queue/settings/pages/index'
 import ValidationRequestCreate from './features/validation/requests/pages/create'
 import ValidatorApplication from './features/validation/validator-application/pages/show'
 import Validations from './features/validation/validations/pages/index'
@@ -133,6 +134,7 @@ export const panelAppRoutes: RouteObject = {
         { path: 'validation/requests/create', Component: ValidationRequestCreate },
         { path: 'validation/validator-application', Component: ValidatorApplication },
         { path: 'validation/queue', Component: ValidationQueue },
+        { path: 'validation/queue/settings', Component: ValidatorSettings },
         { path: 'validation/queue/:request', Component: ValidationRecord },
         { path: 'validation/:validation', Component: Validation },
         { path: 'matriz', Component: Matriz },

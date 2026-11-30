@@ -26,6 +26,9 @@ export type City = { name: string; uf: string }
 
 export type LinkedAccount = { provider: LinkedProvider; handle: string; linkedAt: string }
 
+/** A certification the member is proud of; part of the profile, shown beside a validator's job title. */
+export type Certification = { id: string; name: string; issuer: string; year: number; url: string | null }
+
 /** Fields that count toward the profile completeness. */
 export type ProfileField =
   | 'areas'
@@ -85,6 +88,7 @@ export type User = {
   photoUrl: string | null
   bio: string
   portfolioUrl: string
+  certifications: Certification[]
   /** Profiles are born private; the member publishes them in the settings. */
   published: boolean
   githubSuggestion: GithubSuggestion | null
@@ -267,27 +271,52 @@ export type GithubSync = {
   divergences: { id: string; description: string; detectedAt: string }[]
 }
 
+/** Areas a validator is enabled in. v1: development only; other areas arrive with their squads. */
+export type ValidationArea = Extract<Area, 'front-end' | 'back-end' | 'mobile'>
+
 export type ValidatorApplication = {
   id: string
   userId: string
-  summary: string
+  /** Where requests come first; the secondary area gets requests no primary validator could take. */
+  primaryArea: ValidationArea
+  secondaryArea: ValidationArea | null
+  /** How the member guides others when they see room to improve someone's work; free text, not read from the profile. */
+  mentoring: string
+  /** LinkedIn, GitHub, portfolio and the other references, as sent. */
   links: string[]
+  /** Job title and company as sent; company is null without a current employer. */
   jobTitle: string
-  company: string
-  showEmployer: boolean
+  company: string | null
+  /** Consent for job title, company and certifications to show on every validation (LGPD). */
+  employerConsentAt: string
   status: 'pending' | 'approved' | 'declined'
-  decision: { reason: string; decidedBy: string; decidedAt: string } | null
+  /** A decline carries the main motive, why, and what to bring next time; an approval leaves them empty. */
+  decision: { motive: DeclineMotive | null; reason: string; nextSteps: string; decidedBy: string; decidedAt: string } | null
   createdAt: string
 }
 
+/** The main motive of a decline, one per approval criterion. */
+export type DeclineMotive = 'application' | 'references' | 'technical' | 'community'
+
+/** A pause or an exit the validator asks for, with why; the staff approves it. */
+export type ValidatorStepBack = { reason: string; requestedAt: string; decidedBy: string | null; decidedAt: string | null }
+
 export type Validator = {
   userId: string
+  /** The areas the staff approved; the validator picks the primary and the secondary among them. */
+  approvedAreas: ValidationArea[]
+  primaryArea: ValidationArea
+  secondaryArea: ValidationArea | null
   approvedAt: string
   jobTitle: string
   company: string
   /** The validator agreed to show job title and company on validations. */
   showEmployer: boolean
   suspension: { reason: string; by: string; at: string } | null
+  /** Asked: no new offers. Approved: the offers go back to the queue; accepted requests stay to finish. */
+  pause: ValidatorStepBack | null
+  /** Asked: no new offers. Approved: everything not recorded goes back to the queue and the validator leaves. */
+  exit: ValidatorStepBack | null
   lastAssignedAt: string | null
 }
 
@@ -298,9 +327,14 @@ export type ValidationRequest = {
   deliveryIds: string[]
   /** Id of one of the project's evaluation criteria. */
   criterionId: string
-  status: 'queued' | 'assigned' | 'recorded' | 'cancelled'
+  /** `offered`: shown to one validator, who reads it and accepts or declines; `assigned`: accepted. */
+  status: 'queued' | 'offered' | 'assigned' | 'recorded' | 'cancelled'
   validatorId: string | null
+  /** When the current offer was made; the validator has OFFER_DAYS to answer. */
+  offeredAt?: string | null
   assignedAt: string | null
+  /** Offers turned down, with the reason; only the staff reads them. The request is never offered again to them. */
+  declines?: { validatorId: string; reason: OfferDeclineReason; note: string; at: string }[]
   conflicts: { validatorId: string; description: string; at: string }[]
   /** Set when a request goes back to the queue (conflict, suspension); it then goes to the front. */
   requeuedAt?: string | null
@@ -308,6 +342,8 @@ export type ValidationRequest = {
   supersedesId?: string | null
   createdAt: string
 }
+
+export type OfferDeclineReason = 'out-of-area' | 'no-time' | 'knows-member' | 'insufficient-evidence' | 'other'
 
 export type ValidationPoint = { text: string; evidenceRef: string }
 export type ImprovementPoint = ValidationPoint & { suggestion: string }
@@ -331,6 +367,8 @@ export type Validation = {
   status: 'draft' | 'in-review' | 'recorded'
   review: { reviewerId: string; decision: 'approved' | 'returned'; note: string; at: string } | null
   recordedAt: string | null
+  /** When the member first opened it; publishing comes after reading. */
+  readAt: string | null
   published: boolean
   publishedAt: string | null
   supersedesId: string | null
@@ -887,6 +925,7 @@ export function makeUser(
     photoUrl: null,
     bio: '',
     portfolioUrl: '',
+    certifications: [],
     published: false,
     githubSuggestion: null,
     profileCompletedAt: null,
@@ -1115,6 +1154,8 @@ const seed: MockDb = {
       startingPoint: 'junior',
       languages: ['TypeScript'],
       situation: 'studying',
+      // A validator request needs a public profile; hers was declined (validatorApplications va2).
+      published: true,
       linkedAccounts: [linked('github', 'julia-martins', '2025-11-20T12:00:00Z')],
     }),
   ],

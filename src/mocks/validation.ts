@@ -1,6 +1,42 @@
 import { track } from './analytics'
-import { db, type MockDb, type Validation, type ValidationRequest } from './db'
+import { db, type DeclineMotive, type MockDb, type OfferDeclineReason, type Validation, type ValidationArea, type ValidationRequest, type Validator, type ValidatorApplication } from './db'
 import { isStaff } from './squads'
+import { AREAS, labelOf } from '@/lib/member-profile'
+
+/** Areas a validator can ask for in v1: development only. */
+export const VALIDATION_AREAS: ValidationArea[] = ['front-end', 'back-end', 'mobile']
+
+/** "Principal: Back-end; secundária: Front-end", for an application or a validator. */
+export function specialtyLabel({ primaryArea, secondaryArea }: { primaryArea: ValidationArea; secondaryArea: ValidationArea | null }): string {
+  const primary = `Principal: ${labelOf(AREAS, primaryArea)}`
+  return secondaryArea ? `${primary}; secundária: ${labelOf(AREAS, secondaryArea)}` : primary
+}
+
+/** Shown when the member has no current employer; job title and company always show on validations. */
+export const NO_EMPLOYER = 'Sem vínculo atual'
+
+/** Days after a decline before the member can ask again: time to act on the feedback. */
+export const REAPPLY_DAYS = 30
+
+/** The main motive of a decline, one per approval criterion, as the member reads it. */
+export const DECLINE_MOTIVES: Record<DeclineMotive, string> = {
+  application: 'Informações da candidatura insuficientes',
+  references: 'Redes e referências insuficientes',
+  technical: 'Experiência e evidências técnicas insuficientes',
+  community: 'Pouca contribuição com a comunidade',
+}
+
+/** When the member can ask again after this decline, in ms. */
+export function reopensAt(decidedAt: string): number {
+  return Date.parse(decidedAt) + REAPPLY_DAYS * 24 * 60 * 60 * 1000
+}
+
+/** When a declined member can ask again, in ms; null when nothing holds them back. */
+export function reapplyAt(state: MockDb, userId: string): number | null {
+  const declines = state.validatorApplications.filter((a) => a.userId === userId && a.status === 'declined' && a.decision)
+  if (declines.length === 0) return null
+  return Math.max(...declines.map((a) => reopensAt(a.decision!.decidedAt)))
+}
 
 /** Validations open at once per validator. */
 export const VALIDATOR_WINDOW = 3
@@ -12,12 +48,47 @@ export const MEMBER_OPEN_REQUESTS = 3
 export const STALLED_DAYS = 21
 
 export function isActiveValidator(state: MockDb, userId: string | undefined): boolean {
-  return state.validators.some((v) => v.userId === userId && v.suspension === null)
+  return state.validators.some((v) => v.userId === userId && v.suspension === null && !v.exit?.decidedAt)
 }
 
-/** Assigned requests, drafts and validations in review all hold a slot. */
+/** The validator an approved application creates: enabled in the areas asked for, the primary first. */
+export function validatorFrom(app: ValidatorApplication, now: string): Validator {
+  return {
+    userId: app.userId,
+    approvedAreas: app.secondaryArea ? [app.primaryArea, app.secondaryArea] : [app.primaryArea],
+    primaryArea: app.primaryArea,
+    secondaryArea: app.secondaryArea,
+    approvedAt: now,
+    // Job title and company always show (PRODUCT.md); no current employer leaves the company empty.
+    jobTitle: app.jobTitle,
+    company: app.company ?? '',
+    showEmployer: true,
+    suspension: null,
+    pause: null,
+    exit: null,
+    lastAssignedAt: null,
+  }
+}
+
+/** A pause or exit asks the staff and, until then, already stops new offers. */
+export const STEP_BACK_MIN = 20
+
+/** Days a validator has to accept or decline an offer, and to record once accepted. */
+export const OFFER_DAYS = 3
+export const RECORD_DAYS = 7
+
+/** Why a validator turns an offer down; only the staff reads it. */
+export const OFFER_DECLINE_REASONS: Record<OfferDeclineReason, string> = {
+  'out-of-area': 'Fora da minha especialidade',
+  'no-time': 'Sem disponibilidade agora',
+  'knows-member': 'Conheço o membro',
+  'insufficient-evidence': 'Evidência insuficiente para começar',
+  other: 'Outro',
+}
+
+/** Offers, accepted requests, drafts and validations in review all hold a slot. */
 export function openCount(state: MockDb, validatorId: string): number {
-  return state.validationRequests.filter((r) => r.validatorId === validatorId && r.status === 'assigned').length
+  return state.validationRequests.filter((r) => r.validatorId === validatorId && (r.status === 'offered' || r.status === 'assigned')).length
 }
 
 export function needsReview(state: MockDb, validatorId: string): boolean {
@@ -39,8 +110,9 @@ export function reviewBlocker(state: MockDb, actorId: string, validation: Valida
 /** Who may validate this request: from outside the squad, never the captain, never after a conflict. */
 export function isEligible(state: MockDb, validatorId: string, request: ValidationRequest): boolean {
   const validator = state.validators.find((v) => v.userId === validatorId)
-  if (!validator || validator.suspension) return false
+  if (!validator || validator.suspension || validator.pause || validator.exit) return false
   if (validatorId === request.memberId) return false
+  if (request.declines?.some((d) => d.validatorId === validatorId)) return false
   if (openCount(state, validatorId) >= VALIDATOR_WINDOW) return false
   const project = state.projects.find((p) => p.id === request.projectId)
   const squad = state.squads.find((s) => s.id === project?.squadId)
@@ -53,8 +125,8 @@ export function isEligible(state: MockDb, validatorId: string, request: Validati
 }
 
 /**
- * Hands queued requests, oldest first, to the eligible validator who has
- * waited longest for one. Runs whenever a request enters the queue, a slot
+ * Offers queued requests, oldest first, to the eligible validator who has
+ * waited longest for one; the validator reads it and accepts or declines. Runs whenever a request enters the queue, a slot
  * frees, a validator is enabled or a conflict is declared.
  */
 export function distribute() {
@@ -74,7 +146,7 @@ export function distribute() {
       db.set((s) => ({
         ...s,
         validationRequests: s.validationRequests.map((r) =>
-          r.id === request.id ? { ...r, status: 'assigned' as const, validatorId: candidate.userId, assignedAt: now } : r,
+          r.id === request.id ? { ...r, status: 'offered' as const, validatorId: candidate.userId, offeredAt: now, assignedAt: null } : r,
         ),
         validators: s.validators.map((v) => (v.userId === candidate.userId ? { ...v, lastAssignedAt: now } : v)),
       }))

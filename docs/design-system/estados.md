@@ -16,11 +16,18 @@ Mapa dos estados do domínio para a família semântica de cor. Um estado nunca 
 | `declined` | candidatura | neutral | Recusada com retorno |
 | devolvida | entrega | warning | Devolvida |
 | `queued` | pedido de validação | neutral | Na fila |
-| `assigned` | pedido de validação | info | Atribuído a um validador |
-| `in-review` | validação | warning | Em revisão do admin |
+| `offered` | pedido de validação | info | Oferecido a um validador |
+| `assigned` | pedido de validação | info | Com um validador |
 | `recorded` | validação | success | Registrada |
+| ativo | validador | success | Ativo |
+| pausa pedida | validador | warning | Pausa em análise |
+| pausado | validador | neutral | Pausado |
+| saída pedida | validador | warning | Saída em análise |
 | evidência insuficiente | validação | neutral | Evidência insuficiente |
 | contestação aberta | validação | warning | Revisão em andamento |
+| não lida | validação recebida | info | Nova |
+| privada | validação recebida | neutral | Privada |
+| publicada | validação recebida | success | Publicada no perfil |
 | Técnica / Não técnica | item do board | brand-tint / neutral | Técnica · Não técnica |
 | competência | critério de avaliação | brand-tint | nome da competência |
 | `unavailable` | repositório de projeto pessoal | neutral | Repositório indisponível |

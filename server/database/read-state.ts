@@ -58,6 +58,7 @@ export function readUsers(where = '', params: Record<string, unknown> = {}): Use
   const languages = groupBy(all('SELECT * FROM user_languages ORDER BY position'), 'user_id')
   const spoken = groupBy(all('SELECT * FROM user_spoken_languages ORDER BY position'), 'user_id')
   const accounts = groupBy(all('SELECT * FROM linked_accounts ORDER BY rowid'), 'user_id')
+  const certifications = groupBy(all('SELECT * FROM user_certifications ORDER BY position'), 'user_id')
   const suggestions = groupBy(all('SELECT * FROM github_suggestion_items ORDER BY position'), 'user_id')
   return users.map((u) => {
     const suggestion = suggestions.get(u.id)
@@ -80,6 +81,7 @@ export function readUsers(where = '', params: Record<string, unknown> = {}): Use
       startingPoint: u.starting_point,
       languages: (languages.get(u.id) ?? []).map((l) => l.language),
       spokenLanguages: (spoken.get(u.id) ?? []).map((l) => ({ language: l.language, level: l.level })),
+      certifications: (certifications.get(u.id) ?? []).map((c) => ({ id: c.id, name: c.name, issuer: c.issuer, year: c.year, url: c.url })),
       situation: u.situation,
       openToOpportunities: bool(u.open_to_opportunities),
       city: u.city_name ? { name: u.city_name, uf: u.city_uf } : null,
@@ -359,6 +361,7 @@ function readDeliveries(): SquadDelivery[] {
 function readValidationRequests(): ValidationRequest[] {
   const deliveries = groupBy(all('SELECT * FROM validation_request_deliveries ORDER BY rowid'), 'request_id')
   const conflicts = groupBy(all('SELECT * FROM validation_request_conflicts ORDER BY id'), 'request_id')
+  const declines = groupBy(all('SELECT * FROM validation_request_declines ORDER BY id'), 'request_id')
   return all<R>('SELECT * FROM validation_requests ORDER BY rowid').map((r) => ({
     id: r.id,
     memberId: r.member_id,
@@ -367,7 +370,9 @@ function readValidationRequests(): ValidationRequest[] {
     criterionId: r.criterion_id,
     status: r.status,
     validatorId: r.validator_id,
+    offeredAt: r.offered_at,
     assignedAt: r.assigned_at,
+    declines: (declines.get(r.id) ?? []).map((d) => ({ validatorId: d.validator_id, reason: d.reason, note: d.note, at: d.at })),
     conflicts: (conflicts.get(r.id) ?? []).map((c) => ({ validatorId: c.validator_id, description: c.description, at: c.at })),
     requeuedAt: r.requeued_at,
     supersedesId: r.supersedes_id,
@@ -400,6 +405,7 @@ function readValidations(): Validation[] {
         ? { reviewerId: v.review_reviewer_id, decision: v.review_decision, note: v.review_note, at: v.reviewed_at }
         : null,
       recordedAt: v.recorded_at,
+      readAt: v.read_at,
       published: bool(v.published),
       publishedAt: v.published_at,
       supersedesId: v.supersedes_id,
@@ -558,25 +564,41 @@ export function readState(): MockDb {
       return all<R>('SELECT * FROM validator_applications ORDER BY rowid').map((a) => ({
         id: a.id,
         userId: a.user_id,
-        summary: a.summary,
+        primaryArea: a.primary_area,
+        secondaryArea: a.secondary_area,
+        mentoring: a.mentoring,
         links: (links.get(a.id) ?? []).map((l) => l.url),
         jobTitle: a.job_title,
         company: a.company,
-        showEmployer: bool(a.show_employer),
+        employerConsentAt: a.employer_consent_at,
         status: a.status,
-        decision: a.decided_by ? { reason: a.decision_reason, decidedBy: a.decided_by, decidedAt: a.decided_at } : null,
+        decision: a.decided_by
+          ? { motive: a.decision_motive, reason: a.decision_reason, nextSteps: a.decision_next_steps, decidedBy: a.decided_by, decidedAt: a.decided_at }
+          : null,
         createdAt: a.created_at,
       }))
     })(),
-    validators: all<R>('SELECT * FROM validators ORDER BY rowid').map((v) => ({
+    validators: (() => {
+      const areas = all<R>('SELECT * FROM validator_approved_areas ORDER BY position')
+      const stepBack = (v: R, kind: 'pause' | 'exit') =>
+        v[`${kind}_requested_at`]
+          ? { reason: v[`${kind}_reason`], requestedAt: v[`${kind}_requested_at`], decidedBy: v[`${kind}_decided_by`], decidedAt: v[`${kind}_decided_at`] }
+          : null
+      return all<R>('SELECT * FROM validators ORDER BY rowid').map((v) => ({
       userId: v.user_id,
+      approvedAreas: areas.filter((a) => a.validator_id === v.user_id).map((a) => a.area),
+      primaryArea: v.primary_area,
+      secondaryArea: v.secondary_area,
       approvedAt: v.approved_at,
       jobTitle: v.job_title,
       company: v.company,
       showEmployer: bool(v.show_employer),
       suspension: v.suspended_by ? { reason: v.suspension_reason, by: v.suspended_by, at: v.suspended_at } : null,
+      pause: stepBack(v, 'pause'),
+      exit: stepBack(v, 'exit'),
       lastAssignedAt: v.last_assigned_at,
-    })),
+    }))
+    })(),
     validationRequests: readValidationRequests(),
     validations: readValidations(),
     contestations: all<R>('SELECT * FROM contestations ORDER BY rowid').map((c) => ({

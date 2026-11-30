@@ -72,6 +72,17 @@ CREATE TABLE user_spoken_languages (
 );
 
 -- Discord, GitHub and Google sign in; LinkedIn only links. One account per provider and handle.
+-- Certifications on the profile; a validator's show on every validation.
+CREATE TABLE user_certifications (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  issuer TEXT NOT NULL,
+  year INTEGER NOT NULL,
+  url TEXT,
+  position INTEGER NOT NULL
+);
+
 CREATE TABLE linked_accounts (
   user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
   provider TEXT NOT NULL CHECK (provider IN ('discord', 'github', 'google', 'linkedin')),
@@ -827,12 +838,21 @@ CREATE TABLE github_sync_divergences (
 CREATE TABLE validator_applications (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users (id),
-  summary TEXT NOT NULL,
+  -- Specialty: requests go to the primary area first; the secondary is optional. v1 is development only.
+  primary_area TEXT NOT NULL CHECK (primary_area IN ('front-end', 'back-end', 'mobile')),
+  secondary_area TEXT CHECK (secondary_area IN ('front-end', 'back-end', 'mobile') AND secondary_area <> primary_area),
+  -- How the member guides others' work; free text, not read from the profile.
+  mentoring TEXT NOT NULL,
   job_title TEXT NOT NULL,
-  company TEXT NOT NULL,
-  show_employer INTEGER NOT NULL CHECK (show_employer IN (0, 1)),
+  -- Null without a current employer.
+  company TEXT,
+  -- Consent for job title, company and certifications to show on every validation.
+  employer_consent_at TEXT NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'declined')),
+  -- A decline: the main motive (one per approval criterion), why, and what to bring next time.
+  decision_motive TEXT CHECK (decision_motive IN ('application', 'references', 'technical', 'community')),
   decision_reason TEXT,
+  decision_next_steps TEXT,
   decided_by TEXT REFERENCES users (id),
   decided_at TEXT,
   created_at TEXT NOT NULL
@@ -847,6 +867,9 @@ CREATE TABLE validator_application_links (
 
 CREATE TABLE validators (
   user_id TEXT PRIMARY KEY REFERENCES users (id),
+  -- Requests only go to these areas, the primary one first.
+  primary_area TEXT NOT NULL CHECK (primary_area IN ('front-end', 'back-end', 'mobile')),
+  secondary_area TEXT CHECK (secondary_area IN ('front-end', 'back-end', 'mobile') AND secondary_area <> primary_area),
   approved_at TEXT NOT NULL,
   job_title TEXT NOT NULL,
   company TEXT NOT NULL,
@@ -855,7 +878,24 @@ CREATE TABLE validators (
   suspension_reason TEXT,
   suspended_by TEXT REFERENCES users (id),
   suspended_at TEXT,
+  -- A pause or an exit the validator asks for; asked, it stops new offers; the staff approves it.
+  pause_reason TEXT,
+  pause_requested_at TEXT,
+  pause_decided_by TEXT REFERENCES users (id),
+  pause_decided_at TEXT,
+  exit_reason TEXT,
+  exit_requested_at TEXT,
+  exit_decided_by TEXT REFERENCES users (id),
+  exit_decided_at TEXT,
   last_assigned_at TEXT
+);
+
+-- The areas the staff approved; primary_area and secondary_area are picked among them.
+CREATE TABLE validator_approved_areas (
+  validator_id TEXT NOT NULL REFERENCES validators (user_id) ON DELETE CASCADE,
+  area TEXT NOT NULL CHECK (area IN ('front-end', 'back-end', 'mobile')),
+  position INTEGER NOT NULL,
+  PRIMARY KEY (validator_id, area)
 );
 
 CREATE TABLE validation_requests (
@@ -864,8 +904,10 @@ CREATE TABLE validation_requests (
   project_id TEXT NOT NULL REFERENCES projects (id),
   -- One of the project's evaluation criteria.
   criterion_id TEXT NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('queued', 'assigned', 'recorded', 'cancelled')),
+  -- offered: shown to one validator, who accepts or declines; assigned: accepted.
+  status TEXT NOT NULL CHECK (status IN ('queued', 'offered', 'assigned', 'recorded', 'cancelled')),
   validator_id TEXT REFERENCES validators (user_id),
+  offered_at TEXT,
   assigned_at TEXT,
   -- Set when a request goes back to the queue; it then goes to the front.
   requeued_at TEXT,
@@ -887,6 +929,16 @@ CREATE TABLE validation_request_conflicts (
   request_id TEXT NOT NULL REFERENCES validation_requests (id) ON DELETE CASCADE,
   validator_id TEXT NOT NULL REFERENCES validators (user_id),
   description TEXT NOT NULL,
+  at TEXT NOT NULL
+);
+
+-- Offers a validator turned down; only the staff reads them. The request is never offered to them again.
+CREATE TABLE validation_request_declines (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  request_id TEXT NOT NULL REFERENCES validation_requests (id) ON DELETE CASCADE,
+  validator_id TEXT NOT NULL REFERENCES validators (user_id),
+  reason TEXT NOT NULL CHECK (reason IN ('out-of-area', 'no-time', 'knows-member', 'insufficient-evidence', 'other')),
+  note TEXT NOT NULL,
   at TEXT NOT NULL
 );
 
@@ -913,6 +965,7 @@ CREATE TABLE validations (
   review_note TEXT,
   reviewed_at TEXT,
   recorded_at TEXT,
+  read_at TEXT,
   published INTEGER NOT NULL DEFAULT 0 CHECK (published IN (0, 1)),
   published_at TEXT,
   supersedes_id TEXT REFERENCES validations (id)

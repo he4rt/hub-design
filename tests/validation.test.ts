@@ -122,3 +122,24 @@ test('public history stops at private, missing, draft, foreign or cyclic predece
   expect(validationHistory([a, b, c], { ...c, published: false })).toEqual([])
   expect(validationHistory([{ ...a, supersedesId: 'c' }, b, c], c).map((v) => v.id)).toEqual(['b', 'a'])
 })
+
+test('a declined member asks again only after the waiting period', async () => {
+  const { declineValidator } = await import('@/modules/panel-admin/features/validation/actions')
+  const { applyAsValidator } = await import('@/modules/panel-app/features/validation/validator-application/actions')
+  const { REAPPLY_DAYS } = await import('@/mocks/validation')
+  const state = db.get()
+  const app = state.validatorApplications.find((a) => a.status === 'pending')!
+  db.set((s) => ({ ...s, validatorApplications: s.validatorApplications.filter((a) => a.userId !== app.userId || a.id === app.id) }))
+  const feedback = { reason: 'As referências não mostram atuação prática na área.', nextSteps: 'Traga PRs revisados por você e projetos atualizados.' }
+  await expect(declineValidator(adminId, app.id, { motive: null, ...feedback })).rejects.toThrow('motivo')
+  await declineValidator(adminId, app.id, { motive: 'technical', ...feedback })
+  expect(db.get().validatorApplications.find((a) => a.id === app.id)?.decision).toMatchObject({ motive: 'technical', ...feedback })
+
+  const input = { primaryArea: null, secondaryArea: null, mentoring: '', linkedinUrl: '', jobTitle: '', company: '', noEmployer: false, links: [], certifications: [], consent: false }
+  await expect(applyAsValidator(app.userId, input)).rejects.toThrow('pedir de novo')
+
+  // One minute past the period, the wait no longer blocks: the next check is the form itself.
+  const decidedAt = new Date(Date.now() - (REAPPLY_DAYS * 24 * 60 + 1) * 60_000).toISOString()
+  db.set((s) => ({ ...s, validatorApplications: s.validatorApplications.map((a) => (a.id === app.id ? { ...a, decision: { ...a.decision!, decidedAt } } : a)) }))
+  await expect(applyAsValidator(app.userId, input)).rejects.toThrow('especialização principal')
+})

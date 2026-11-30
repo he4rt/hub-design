@@ -1,0 +1,143 @@
+.ui-card.validator-settings__section {
+  gap: var(--space-4);
+  container-type: inline-size;
+}
+
+/* Icon beside the title, no box around it, as in the Matriz and the queue. */
+.validator-settings__heading {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+
+  > svg {
+    flex: none;
+    margin-top: 2px;
+    color: var(--brand-text);
+  }
+
+  &[data-tone='danger'] > svg {
+    color: var(--danger-text);
+  }
+
+  h2 {
+    font: var(--text-subheading);
+  }
+
+  p {
+    color: var(--text-muted);
+    font: var(--text-caption);
+  }
+}
+
+.validator-settings__role {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  h3 {
+    font: var(--text-body-strong);
+  }
+}
+
+.validator-settings__areas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+
+  &[data-columns='4'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  @container (max-width: 640px) {
+    &[data-columns='4'] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @container (max-width: 480px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ui-radio-card {
+    height: 100%;
+  }
+
+  .ui-radio-card[data-disabled] {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+}
+
+/* Label and hint, the state chip, then the switch on the right. */
+.validator-settings__toggle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  strong {
+    font: var(--text-body-strong);
+  }
+
+  span:not(.ui-badge) {
+    color: var(--text-muted);
+    font: var(--text-caption);
+  }
+
+  @media (max-width: 480px) {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    .ui-badge {
+      grid-row: 2;
+      justify-self: start;
+    }
+  }
+}
+
+.validator-settings__ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.validator-settings__actions,
+.validator-settings__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.validator-settings__footer .form-message {
+  flex: 1;
+  min-width: 0;
+}
+
+.validator-settings__status .ui-callout__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  strong {
+    font: var(--text-body-strong);
+  }
+
+  blockquote {
+    margin: var(--space-2) 0 0;
+    overflow: hidden;
+    color: var(--text-muted);
+    font: var(--text-caption);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+  }
+}

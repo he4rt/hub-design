@@ -1,0 +1,39 @@
+/* Icon, title and line per criterion, with a border between items; the icon stands alone, no box. */
+.approval-guide__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 2px var(--space-3);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--border);
+
+    &:first-child {
+      padding-top: 0;
+    }
+
+    &:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+  }
+
+  svg {
+    grid-row: span 2;
+    color: var(--brand-text);
+  }
+
+  strong {
+    font: var(--text-body-strong);
+  }
+
+  span {
+    color: var(--text-muted);
+    font: var(--text-caption);
+  }
+}

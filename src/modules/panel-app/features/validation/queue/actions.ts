@@ -1,8 +1,8 @@
 import { track } from '@/mocks/analytics'
-import { db, newId, type ImprovementPoint, type ValidationPoint } from '@/mocks/db'
+import { db, newId, type ImprovementPoint, type OfferDeclineReason, type ValidationPoint } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
 import { moderate, requireText } from '@/mocks/squads'
-import { distribute, needsReview } from '@/mocks/validation'
+import { distribute, needsReview, NO_EMPLOYER, OFFER_DECLINE_REASONS } from '@/mocks/validation'
 
 export type ValidationDraft = {
   context: string
@@ -22,6 +22,58 @@ function assigned(validatorId: string, requestId: string) {
     throw new MockError('Esta avaliação está em revisão. Aguarde a decisão da staff.')
   }
   return { state, request }
+}
+
+function offered(validatorId: string, requestId: string) {
+  const request = db.get().validationRequests.find((r) => r.id === requestId && r.validatorId === validatorId && r.status === 'offered')
+  if (!request) throw new MockError('Este pedido não está mais oferecido a você.')
+  return request
+}
+
+/** After reading the request, the validator takes it: RECORD_DAYS to record from now. */
+export function acceptValidationRequest(validatorId: string, requestId: string) {
+  return mockAction('panel-app.validation-requests.acceptance.store', { requestId }, () => {
+    offered(validatorId, requestId)
+    db.set((s) => ({
+      ...s,
+      validationRequests: s.validationRequests.map((r) => (r.id === requestId ? { ...r, status: 'assigned' as const, assignedAt: new Date().toISOString() } : r)),
+    }))
+    track('validation_offer_accepted', { requestId })
+  })
+}
+
+export type OfferDeclineInput = { reason: OfferDeclineReason | null; note: string }
+
+/**
+ * Turns an offer down with a reason only the staff reads. The request goes back to the front of the
+ * queue, to another validator; "Conheço o membro" also records a conflict with this member.
+ */
+export function declineValidationRequest(validatorId: string, requestId: string, input: OfferDeclineInput) {
+  return mockAction('panel-app.validation-requests.offer.destroy', { requestId, ...input }, () => {
+    offered(validatorId, requestId)
+    const reason = input.reason
+    if (!reason || !(reason in OFFER_DECLINE_REASONS)) throw new MockError('Escolha o motivo da recusa.', 'reason')
+    const note = reason === 'other' ? requireText(input.note, 10, 'Conte o motivo em ao menos 10 caracteres.', 'note') : input.note.trim()
+    const now = new Date().toISOString()
+    db.set((s) => ({
+      ...s,
+      validationRequests: s.validationRequests.map((r) =>
+        r.id === requestId
+          ? {
+              ...r,
+              status: 'queued' as const,
+              validatorId: null,
+              offeredAt: null,
+              requeuedAt: now,
+              declines: [...(r.declines ?? []), { validatorId, reason, note, at: now }],
+              conflicts: reason === 'knows-member' ? [...r.conflicts, { validatorId, description: note || OFFER_DECLINE_REASONS[reason], at: now }] : r.conflicts,
+            }
+          : r,
+      ),
+    }))
+    track('validation_offer_declined', { requestId, reason })
+    distribute()
+  })
 }
 
 /** Sends the request back to the front of the queue; it never comes to this validator again. */
@@ -47,6 +99,10 @@ function toValidation(state: ReturnType<typeof db.get>, validatorId: string, req
   const request = state.validationRequests.find((r) => r.id === requestId)!
   const project = state.projects.find((p) => p.id === request.projectId)
   const validator = state.validators.find((v) => v.userId === validatorId)
+  // Job title and company come from the profile at record time; the approval's copy only fills a gap.
+  const experience = state.profiles.find((p) => p.userId === validatorId)?.experiences.find((e) => e.endedAt === null)
+  const jobTitle = experience?.role ?? validator?.jobTitle ?? null
+  const company = experience ? (experience.organization === NO_EMPLOYER ? null : experience.organization) : validator?.company || null
   const existing = state.validations.find((v) => v.requestId === requestId && v.status !== 'recorded')
   return {
     id: existing?.id ?? newId(),
@@ -55,8 +111,8 @@ function toValidation(state: ReturnType<typeof db.get>, validatorId: string, req
     validatorId,
     validator: {
       name: state.users.find((u) => u.id === validatorId)?.name ?? '',
-      jobTitle: validator?.showEmployer ? validator.jobTitle : null,
-      company: validator?.showEmployer ? validator.company : null,
+      jobTitle: validator?.showEmployer ? jobTitle : null,
+      company: validator?.showEmployer ? company : null,
     },
     projectId: request.projectId,
     competency: project?.evaluationCriteria.find((c) => c.id === request.criterionId)?.competency ?? '',
@@ -69,6 +125,7 @@ function toValidation(state: ReturnType<typeof db.get>, validatorId: string, req
     status: 'draft' as const,
     review: existing?.review ?? null,
     recordedAt: null,
+    readAt: null,
     published: false,
     publishedAt: null,
     supersedesId: request.supersedesId ?? null,

@@ -1,0 +1,129 @@
+/* Large stroke icon beside the title; it stands alone, no box. */
+.program-intro__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding-bottom: var(--space-5);
+  border-bottom: 1px solid var(--border);
+
+  > svg {
+    flex: none;
+    color: var(--brand-text);
+  }
+
+  h2 {
+    margin: 0;
+    font: var(--text-title);
+  }
+
+  p {
+    margin: var(--space-1) 0 0;
+    color: var(--text-muted);
+    font: var(--text-body);
+  }
+}
+
+.program-intro__reasons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  h3 {
+    margin: 0;
+    font: var(--text-subheading);
+  }
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 2px var(--space-3);
+    padding: var(--space-3) 0;
+
+    & + li {
+      border-top: 1px solid var(--border);
+    }
+  }
+
+  svg {
+    grid-row: span 2;
+    color: var(--brand-text);
+  }
+
+  strong {
+    font: var(--text-body-strong);
+  }
+
+  span {
+    color: var(--text-muted);
+    font: var(--text-caption);
+  }
+}
+
+/* Numbered steps joined by a line, the same reading order as the request status. */
+.program-steps__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+
+  > li {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 0 var(--space-5) 40px;
+    counter-increment: step;
+
+    &::before {
+      content: counter(step);
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: grid;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      font: var(--text-label);
+      font-variant-numeric: tabular-nums;
+    }
+
+    &:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      top: 30px;
+      bottom: 4px;
+      left: 13px;
+      border-left: 1px solid var(--border-strong);
+    }
+
+    &:last-child {
+      padding-bottom: 0;
+    }
+  }
+
+  strong {
+    font: var(--text-body-strong);
+  }
+
+  span {
+    color: var(--text-muted);
+    font: var(--text-caption);
+  }
+}
+
+.program-steps__action {
+  width: 100%;
+}

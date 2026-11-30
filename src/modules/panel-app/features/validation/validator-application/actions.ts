@@ -1,19 +1,57 @@
+import { emptyProfile } from '@/lib/trajectory/graph'
 import { track } from '@/mocks/analytics'
-import { db, newId } from '@/mocks/db'
+import { db, newId, updateUser, type Certification, type MockDb, type ValidationArea } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
-import { requireText } from '@/mocks/squads'
+import { formatDate, requireText } from '@/mocks/squads'
+import { NO_EMPLOYER, reapplyAt, VALIDATION_AREAS } from '@/mocks/validation'
+import { linkAccount } from '@/modules/panel-app/lib/linked-accounts'
+
+/** Below this the answer is "fraca" and cannot be sent; "boa" from here, "excelente" halfway to MENTORING_EXCELLENT. */
+export const MENTORING_MIN = 200
+/** Where the meter fills: the length worth aiming for, well under the limit. */
+export const MENTORING_EXCELLENT = 400
+export const MENTORING_MAX = 1200
+
+export type CertificationInput = Omit<Certification, 'id'>
 
 export type ValidatorApplicationInput = {
-  summary: string
-  links: string
+  primaryArea: ValidationArea | null
+  secondaryArea: ValidationArea | null
+  mentoring: string
+  /** Only when the LinkedIn is not linked yet: the profile URL, linked on submit. */
+  linkedinUrl: string
+  /** Only without a current experience on the profile; it becomes that experience. */
   jobTitle: string
   company: string
-  showEmployer: boolean
+  noEmployer: boolean
+  /** References beyond LinkedIn, GitHub and the portfolio. */
+  links: string[]
+  /** New certifications; they go to the profile. */
+  certifications: CertificationInput[]
+  consent: boolean
 }
 
 const URL_PATTERN = /^https?:\/\/\S+\.\S+$/
+const LINKEDIN_PATTERN = /^https?:\/\/(www\.)?linkedin\.com\/in\/([\w-]+)\/?$/i
 
-/** "Quero validar": technical proof the staff weighs. A decline is never permanent. */
+/** What the profile already has for the request: it is read, never typed again. */
+export function profileSource(state: MockDb, userId: string) {
+  const user = state.users.find((u) => u.id === userId)
+  const experience = state.profiles.find((p) => p.userId === userId)?.experiences.find((e) => e.endedAt === null) ?? null
+  return {
+    user,
+    linkedin: user?.linkedAccounts.find((a) => a.provider === 'linkedin')?.handle ?? null,
+    github: user?.linkedAccounts.find((a) => a.provider === 'github')?.handle ?? null,
+    portfolio: user?.portfolioUrl || null,
+    experience,
+    certifications: user?.certifications ?? [],
+  }
+}
+
+/**
+ * "Quero validar": technical proof the staff weighs, area by area. What the profile already has is
+ * read from it; what is missing is filled here and saved to the profile. A decline is never permanent: the member asks again after REAPPLY_DAYS.
+ */
 export function applyAsValidator(userId: string, input: ValidatorApplicationInput) {
   return mockAction('panel-app.validator-applications.store', input, () => {
     const state = db.get()
@@ -21,12 +59,77 @@ export function applyAsValidator(userId: string, input: ValidatorApplicationInpu
     if (state.validatorApplications.some((a) => a.userId === userId && a.status === 'pending')) {
       throw new MockError('Seu pedido anterior ainda está com a staff.')
     }
-    const summary = requireText(input.summary, 80, 'Conte sua experiência em ao menos 80 caracteres.', 'summary')
-    const links = input.links.split(/\s+/).filter(Boolean)
-    if (links.length === 0) throw new MockError('Inclua ao menos um link: GitHub, LinkedIn, portfólio ou contribuições.', 'links')
-    if (links.some((l) => !URL_PATTERN.test(l))) throw new MockError('Cada link precisa começar com https://', 'links')
-    const jobTitle = requireText(input.jobTitle, 2, 'Informe seu cargo atual.', 'jobTitle')
-    const company = requireText(input.company, 2, 'Informe a empresa atual.', 'company')
+    const reopensAt = reapplyAt(state, userId)
+    if (reopensAt !== null && Date.now() < reopensAt) {
+      throw new MockError(`Você pode pedir de novo a partir de ${formatDate(new Date(reopensAt).toISOString())}.`)
+    }
+    const source = profileSource(state, userId)
+    if (!source.user) throw new MockError('Conta não encontrada.')
+
+    const primaryArea = input.primaryArea
+    if (!primaryArea || !VALIDATION_AREAS.includes(primaryArea)) throw new MockError('Escolha a sua especialização principal.', 'primaryArea')
+    const secondaryArea = input.secondaryArea
+    if (secondaryArea && (!VALIDATION_AREAS.includes(secondaryArea) || secondaryArea === primaryArea)) {
+      throw new MockError('A secundária precisa ser diferente da principal.', 'secondaryArea')
+    }
+    const mentoring = requireText(input.mentoring, MENTORING_MIN, `Conte como você orienta em ao menos ${MENTORING_MIN} caracteres.`, 'mentoring')
+    if (mentoring.length > MENTORING_MAX) throw new MockError(`Use até ${MENTORING_MAX} caracteres.`, 'mentoring')
+
+    if (!source.github) throw new MockError('Vincule o seu GitHub para validar.', 'github')
+    let linkedin = source.linkedin
+    if (!linkedin) {
+      const match = LINKEDIN_PATTERN.exec(input.linkedinUrl.trim())
+      if (!match) throw new MockError('Informe o link do seu perfil, como https://linkedin.com/in/seu-perfil', 'linkedin')
+      linkedin = match[2]
+      const owner = state.users.find((u) => u.id !== userId && u.linkedAccounts.some((a) => a.provider === 'linkedin' && a.handle === linkedin))
+      if (owner) throw new MockError('Este LinkedIn já está vinculado a outra conta.', 'linkedin')
+    }
+
+    let jobTitle = source.experience?.role ?? ''
+    let company: string | null = source.experience?.organization ?? null
+    if (!source.experience) {
+      jobTitle = requireText(input.jobTitle, 2, 'Informe seu cargo atual.', 'jobTitle')
+      company = input.noEmployer ? null : requireText(input.company, 2, 'Informe a empresa atual ou marque sem vínculo.', 'company')
+    }
+    if (company === NO_EMPLOYER) company = null
+
+    const links = input.links.map((l) => l.trim()).filter(Boolean)
+    if (links.some((l) => !URL_PATTERN.test(l))) throw new MockError('Cada referência precisa começar com https://', 'links')
+
+    const year = new Date().getFullYear()
+    const certifications: Certification[] = input.certifications.map((c) => {
+      const name = requireText(c.name, 2, 'Informe o nome da certificação.', 'certifications')
+      const issuer = requireText(c.issuer, 2, 'Informe quem emitiu a certificação.', 'certifications')
+      if (!Number.isInteger(c.year) || c.year < 1980 || c.year > year) throw new MockError('Informe o ano da certificação.', 'certifications')
+      const url = c.url?.trim() || null
+      if (url && !URL_PATTERN.test(url)) throw new MockError('O link da certificação precisa começar com https://', 'certifications')
+      return { id: newId(), name, issuer, year: c.year, url }
+    })
+
+    if (!source.user.published) throw new MockError('Ligue o seu perfil público para validar.', 'published')
+    if (!input.consent) throw new MockError('Confirme que cargo, empresa e certificações aparecem nas suas validações.', 'consent')
+
+    // What was missing goes to the profile, the single source of the identity.
+    if (!source.linkedin) linkAccount(userId, 'linkedin', linkedin)
+    if (certifications.length > 0) updateUser(userId, (u) => ({ ...u, certifications: [...u.certifications, ...certifications] }))
+    if (!source.experience) {
+      const profile = state.profiles.find((p) => p.userId === userId) ?? emptyProfile(userId)
+      const experience = {
+        id: newId(),
+        role: jobTitle,
+        organization: company ?? NO_EMPLOYER,
+        description: null,
+        startedAt: new Date().toISOString().slice(0, 10),
+        endedAt: null,
+        visibility: 'community' as const,
+      }
+      db.set((s) => ({
+        ...s,
+        profiles: [...s.profiles.filter((p) => p.userId !== userId), { ...profile, experiences: [...profile.experiences, experience] }],
+      }))
+    }
+
+    const now = new Date().toISOString()
     db.set((s) => ({
       ...s,
       validatorApplications: [
@@ -34,30 +137,25 @@ export function applyAsValidator(userId: string, input: ValidatorApplicationInpu
         {
           id: newId(),
           userId,
-          summary,
-          links,
+          primaryArea,
+          secondaryArea,
+          mentoring,
+          // A snapshot of what was sent, so the staff weighs exactly this.
+          links: [
+            `https://www.linkedin.com/in/${linkedin}`,
+            `https://github.com/${source.github}`,
+            ...(source.portfolio ? [source.portfolio] : []),
+            ...links,
+          ],
           jobTitle,
           company,
-          showEmployer: input.showEmployer,
+          employerConsentAt: now,
           status: 'pending',
           decision: null,
-          createdAt: new Date().toISOString(),
+          createdAt: now,
         },
       ],
     }))
     track('validator_application_submitted', { userId })
-  })
-}
-
-/** Job title, company and whether they show; each validation keeps the values of its record time. */
-export function updateValidatorProfile(userId: string, input: { jobTitle: string; company: string; showEmployer: boolean }) {
-  return mockAction('panel-app.validator-profile.update', input, () => {
-    if (!db.get().validators.some((v) => v.userId === userId)) throw new MockError('Você não é validador.')
-    const jobTitle = requireText(input.jobTitle, 2, 'Informe seu cargo atual.', 'jobTitle')
-    const company = requireText(input.company, 2, 'Informe a empresa atual.', 'company')
-    db.set((s) => ({
-      ...s,
-      validators: s.validators.map((v) => (v.userId === userId ? { ...v, jobTitle, company, showEmployer: input.showEmployer } : v)),
-    }))
   })
 }

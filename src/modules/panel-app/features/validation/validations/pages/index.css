@@ -1,0 +1,165 @@
+/* A collapsible section of "Validações": a header row with the count, then a card with the list. */
+.validations {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+}
+
+.validations__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+.validations__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  h2 {
+    margin: 0;
+    font: var(--text-subheading);
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.validations__chevron {
+  flex: none;
+  color: var(--text-muted);
+  transition: transform var(--dur-medium) var(--ease-out);
+
+  [data-state='open'] > & {
+    transform: rotate(180deg);
+  }
+}
+
+.validations__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* List: one card, text with a border line between items. */
+.validations__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  list-style: none;
+}
+
+.validations__item {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--border);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.validations__main {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.validations__name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text);
+  font: var(--text-body-strong);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  &:focus-visible::after {
+    border-radius: var(--radius-sm);
+    box-shadow: var(--focus-ring);
+  }
+}
+
+/* A received validation opens as a whole row: the name's link stretches over it. */
+.validations__item[data-link] .validations__name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.validations__item[data-link]:hover .validations__name {
+  color: var(--brand-text);
+}
+
+.validations__go {
+  flex: none;
+  color: var(--text-muted);
+  transition: transform var(--dur-fast) var(--ease-out);
+
+  .validations__item:hover & {
+    transform: translateX(2px);
+  }
+}
+
+.validations__side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.validations__empty {
+  margin: 0;
+  padding: var(--space-6) var(--space-5);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  color: var(--text-muted);
+  text-align: center;
+
+  &[data-variant='action'] {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+
+    p {
+      margin: 0;
+    }
+  }
+}

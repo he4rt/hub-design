@@ -35,12 +35,60 @@
   }
 }
 
+.ui-dialog[data-placement='side'] {
+  top: 0;
+  right: 0;
+  left: auto;
+  width: min(560px, 100vw);
+  height: 100dvh;
+  max-height: none;
+  border-width: 0 0 0 1px;
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+  transform: none;
+  animation: ui-dialog-slide var(--dur-medium) var(--ease-out);
+
+  &[data-state='closed'] {
+    animation: ui-dialog-slide var(--dur-fast) var(--ease-in) reverse both;
+  }
+
+  @media (max-width: 767px) {
+    border-radius: 0;
+  }
+}
+
 .ui-dialog__header {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
   padding: var(--space-4) var(--space-5);
   border-bottom: 1px solid var(--border);
+}
+
+.ui-dialog[data-placement='side'] .ui-dialog__header {
+  position: relative;
+  padding-right: calc(var(--space-5) + 36px);
+}
+
+/* The side panel closes from its corner too; Esc and the overlay still close it. */
+.ui-dialog__close {
+  position: absolute;
+  top: 50%;
+  right: var(--space-4);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-muted);
+  transform: translateY(-50%);
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+
+  &:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
 }
 
 .ui-dialog__title {
@@ -84,6 +132,13 @@
 @keyframes ui-dialog-fade {
   from {
     opacity: 0;
+  }
+}
+
+@keyframes ui-dialog-slide {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
   }
 }
 

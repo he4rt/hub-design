@@ -1,0 +1,78 @@
+/* A confirmation, centered: the check, the title and one line, then the single action. */
+.application-sent.ui-dialog {
+  width: min(420px, calc(100vw - 2 * var(--space-4)));
+  text-align: center;
+
+  .ui-dialog__header {
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-6) var(--space-6) var(--space-2);
+    border-bottom: none;
+  }
+
+  .ui-dialog__footer {
+    justify-content: center;
+    padding: var(--space-4) var(--space-6) var(--space-6);
+    border-top: none;
+  }
+}
+
+.application-sent__title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.application-sent__icon {
+  color: var(--success-text);
+  animation: application-sent-check var(--dur-slow) var(--ease-spring);
+}
+
+@keyframes application-sent-check {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+.application-sent__footer {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+/* Fills in the same time the page waits before it opens the status. */
+.application-sent__progress {
+  overflow: hidden;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--success-text);
+    transform-origin: left;
+    animation: application-sent-progress var(--sent-delay) linear both;
+  }
+}
+
+@keyframes application-sent-progress {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.application-sent__hint {
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+.application-sent__action {
+  width: 100%;
+}

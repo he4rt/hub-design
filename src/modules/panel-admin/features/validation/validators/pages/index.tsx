@@ -6,13 +6,15 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { RadioCard, RadioCards } from '@/components/ui/radio-cards'
+import { Textarea } from '@/components/ui/textarea'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
-import { db, useDb } from '@/mocks/db'
+import { db, useDb, type DeclineMotive } from '@/mocks/db'
 import { formatDate, isSuperAdmin } from '@/mocks/squads'
-import { openCount, VALIDATOR_WINDOW } from '@/mocks/validation'
+import { DECLINE_MOTIVES, openCount, REAPPLY_DAYS, specialtyLabel, VALIDATOR_WINDOW } from '@/mocks/validation'
 import { useAdmin } from '@/modules/panel-admin/hooks/use-admin'
-import { approveValidator, declineValidator, reinstateValidator, suspendValidator } from '../../actions'
+import { approveValidator, approveValidatorStepBack, declineValidator, reinstateValidator, suspendValidator, type ValidatorDeclineInput } from '../../actions'
 import './index.css'
 
 /** Enablement requests with technical proof, and the enabled validators with their window. */
@@ -20,14 +22,23 @@ export default function Index() {
   const admin = useAdmin()
   const state = useDb((s) => s)
   const { run, pending, error, success } = useActionRunner()
-  const [reason, setReason] = useState('')
+  const [decline, setDecline] = useState<ValidatorDeclineInput>({ motive: null, reason: '', nextSteps: '' })
+  const canDecline = decline.motive !== null && decline.reason.trim().length >= 30 && decline.nextSteps.trim().length >= 30
   const [suspensionReasons, setSuspensionReasons] = useState<Record<string, string>>({})
   const name = (id: string) => state.users.find((u) => u.id === id)?.name ?? '?'
   const pendingApps = state.validatorApplications.filter((a) => a.status === 'pending')
   const superAdmin = isSuperAdmin(admin)
 
   useDebugActions('Validadores', [
-    { label: 'Preencher retorno de recusa', run: () => setReason('Traga exemplos de revisão de código que você fez em outros projetos.') },
+    {
+      label: 'Preencher retorno de recusa',
+      run: () =>
+        setDecline({
+          motive: 'technical',
+          reason: 'Os links enviados não mostram, de forma suficiente, sua atuação e domínio prático na área escolhida.',
+          nextSteps: 'Inclua repositórios atualizados ou PRs revisados por você que mostrem sua experiência técnica na área.',
+        }),
+    },
     { label: 'Sem validadores habilitados', run: () => db.set((s) => ({ ...s, validators: [] })) },
   ])
 
@@ -45,19 +56,35 @@ export default function Index() {
           <p className="validators__muted">Nenhum pedido esperando.</p>
         ) : (
           <>
-            <Field id="decline-reason" label="Retorno da recusa" required hint="Obrigatório para recusar: o que trazer no próximo pedido.">
-              <Input id="decline-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
-            </Field>
+            <div className="validators__decline">
+              <h3 id="decline-motive">Retorno da recusa</h3>
+              <RadioCards
+                aria-labelledby="decline-motive"
+                className="validators__motives"
+                value={decline.motive ?? ''}
+                onValueChange={(motive) => motive && setDecline((d) => ({ ...d, motive: motive as DeclineMotive }))}
+              >
+                {Object.entries(DECLINE_MOTIVES).map(([value, label]) => (
+                  <RadioCard key={value} value={value} label={label} />
+                ))}
+              </RadioCards>
+              <Field id="decline-reason" label="Justificativa" required hint="Ao menos 30 caracteres: o que a candidatura não mostrou.">
+                <Textarea id="decline-reason" rows={2} value={decline.reason} onChange={(e) => setDecline((d) => ({ ...d, reason: e.target.value }))} />
+              </Field>
+              <Field id="decline-next-steps" label="Como pode melhorar" required hint={`Ao menos 30 caracteres. O membro pode pedir de novo em ${REAPPLY_DAYS} dias.`}>
+                <Textarea id="decline-next-steps" rows={2} value={decline.nextSteps} onChange={(e) => setDecline((d) => ({ ...d, nextSteps: e.target.value }))} />
+              </Field>
+            </div>
             <ul className="validators__list">
               {pendingApps.map((a) => (
                 <li key={a.id}>
                   <div className="validators__who">
                     <span className="validators__name">{name(a.userId)}</span>
                     <span className="validators__caption">
-                      {a.jobTitle} na {a.company}. {a.showEmployer ? 'Mostra a empresa no perfil.' : 'Não mostra a empresa no perfil.'}
+                      {a.company ? `${a.jobTitle} na ${a.company}` : `${a.jobTitle}, sem vínculo atual`}. {specialtyLabel(a)}.
                     </span>
                   </div>
-                  <p className="validators__summary">{a.summary}</p>
+                  <p className="validators__summary">{a.mentoring}</p>
                   <ul className="validators__links">
                     {a.links.map((l) => (
                       <li key={l}>
@@ -79,8 +106,13 @@ export default function Index() {
                     <Button
                       size="sm"
                       variant="danger"
-                      disabled={pending || reason.trim().length < 30}
-                      onClick={() => run(() => declineValidator(admin?.id ?? '', a.id, reason), 'Retorno enviado.')}
+                      disabled={pending || !canDecline}
+                      onClick={() =>
+                        run(async () => {
+                          await declineValidator(admin?.id ?? '', a.id, decline)
+                          setDecline({ motive: null, reason: '', nextSteps: '' })
+                        }, 'Retorno enviado.')
+                      }
                     >
                       Recusar com retorno
                     </Button>
@@ -114,6 +146,23 @@ export default function Index() {
                   </span>
                 </div>
                 {v.suspension && <p className="validators__caption">Motivo da suspensão: {v.suspension.reason}</p>}
+                {(['pause', 'exit'] as const).map((kind) => {
+                  const request = v[kind]
+                  if (!request) return null
+                  const what = kind === 'pause' ? 'Pausa' : 'Saída'
+                  return (
+                    <div key={kind} className="validators__row">
+                      <p className="validators__caption">
+                        {what} {request.decidedAt ? `aprovada em ${formatDate(request.decidedAt)}` : `pedida em ${formatDate(request.requestedAt)}`}: {request.reason}
+                      </p>
+                      {!request.decidedAt && (
+                        <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => approveValidatorStepBack(admin?.id ?? '', v.userId, kind), `${what} aprovada.`)}>
+                          Aprovar {what.toLowerCase()}
+                        </Button>
+                      )}
+                    </div>
+                  )
+                })}
                 {superAdmin && !v.suspension && (
                   <Field id={`suspension-${v.userId}`} label="Motivo da suspensão" required hint="Ao menos 10 caracteres. Os pedidos voltam à frente da fila.">
                     <Input id={`suspension-${v.userId}`} value={suspensionReasons[v.userId] ?? ''} disabled={pending} onChange={(e) => setSuspensionReasons((reasons) => ({ ...reasons, [v.userId]: e.target.value }))} />

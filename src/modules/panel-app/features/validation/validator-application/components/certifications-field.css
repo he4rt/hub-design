@@ -1,0 +1,274 @@
+.certifications-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.certifications-field__saved {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+
+  > li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    padding: var(--space-3) 14px;
+
+    & + li {
+      border-top: 1px solid var(--border);
+    }
+  }
+}
+
+.certifications-field__icon {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.certifications-field__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* Nothing yet: the whole box is the action. */
+.certifications-field__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--space-1);
+  padding: var(--space-5) var(--space-4);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+
+  &:hover {
+    border-color: var(--text-muted);
+    background: var(--surface-2);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+.certifications-field__empty-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--text-body-strong);
+}
+
+.certifications-field__name {
+  overflow: hidden;
+  font: var(--text-body-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.certifications-field__meta {
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+/* A new certification: a header that reads back what was typed, then the fields. */
+.certifications-field__card {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  animation: certifications-field-in var(--dur-medium) var(--ease-out);
+  transition: border-color var(--dur-fast) var(--ease-out);
+
+  &[data-filled] {
+    border-color: var(--border-strong);
+  }
+}
+
+@keyframes certifications-field-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.certifications-field__card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border);
+
+  .certifications-field__text {
+    flex: 1;
+  }
+
+  .certifications-field__card:not([data-filled]) & .certifications-field__name {
+    color: var(--text-muted);
+  }
+}
+
+.certifications-field__card-icon {
+  flex: none;
+  color: var(--text-muted);
+  transition: color var(--dur-fast) var(--ease-out);
+
+  [data-filled] & {
+    color: var(--brand-text);
+  }
+}
+
+.certifications-field__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.2fr) 120px;
+  grid-template-areas:
+    'name issuer year'
+    'url url url';
+  gap: var(--space-3);
+  min-width: 0;
+
+  @container (max-width: 560px) {
+    grid-template-columns: minmax(0, 1fr) 120px;
+    grid-template-areas:
+      'name name'
+      'issuer year'
+      'url url';
+  }
+}
+
+.certifications-field__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+
+  &[data-area='name'] {
+    grid-area: name;
+  }
+
+  &[data-area='issuer'] {
+    grid-area: issuer;
+  }
+
+  &[data-area='year'] {
+    grid-area: year;
+
+    .ui-combobox {
+      width: 100%;
+    }
+  }
+
+  &[data-area='url'] {
+    grid-area: url;
+  }
+}
+
+.certifications-field__sr {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.certifications-field__link {
+  position: relative;
+
+  svg {
+    position: absolute;
+    top: 50%;
+    left: var(--space-3);
+    color: var(--text-muted);
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .ui-input {
+    padding-left: calc(var(--space-3) + 24px);
+  }
+}
+
+.certifications-field__credential {
+  flex: none;
+  margin-left: auto;
+  color: var(--brand-text);
+  font: var(--text-caption);
+}
+
+/* Nothing yet: the whole box is the action. */
+.certifications-field__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--space-1);
+  padding: var(--space-5) var(--space-4);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+
+  &:hover {
+    border-color: var(--text-muted);
+    background: var(--surface-2);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+.certifications-field__empty-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--text-body-strong);
+}
+
+.certifications-field__name {
+  overflow: hidden;
+  font: var(--text-body-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.certifications-field__meta {
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+

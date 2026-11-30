@@ -4,7 +4,7 @@ import { MockError, mockAction } from '@/mocks/mock-action'
 import { distribute, MEMBER_OPEN_REQUESTS } from '@/mocks/validation'
 
 export function openRequests(state: MockDb, memberId: string) {
-  return state.validationRequests.filter((r) => r.memberId === memberId && (r.status === 'queued' || r.status === 'assigned'))
+  return state.validationRequests.filter((r) => r.memberId === memberId && (r.status === 'queued' || r.status === 'offered' || r.status === 'assigned'))
 }
 
 /** Accepted deliveries the member is credited on, grouped by the project they came from. */

@@ -1,0 +1,78 @@
+.reference-links {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.reference-links__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Kind, link and action on one line; a narrow form puts the kind above the link. */
+.reference-links__row {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+
+  /* From the profile: read here, edited there, in the same recessed box as the other profile facts. */
+  &[data-saved] {
+    min-height: var(--control-h);
+    padding: 0 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+  }
+
+  @container (max-width: 480px) {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    > .reference-links__kind {
+      grid-column: 1 / -1;
+    }
+
+    &[data-saved] {
+      padding: var(--space-2) 14px;
+    }
+  }
+}
+
+.reference-links__kind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font: var(--text-label);
+
+  svg {
+    flex: none;
+    color: var(--text-muted);
+  }
+}
+
+.reference-links__url {
+  overflow: hidden;
+  color: var(--text-muted);
+  font: var(--text-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reference-links__edit {
+  color: var(--brand-text);
+  font: var(--text-caption);
+}
+
+.reference-links__add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-1);
+}

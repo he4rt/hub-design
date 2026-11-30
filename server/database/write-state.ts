@@ -44,6 +44,9 @@ export function writeState(state: MockDb) {
     })
     user.areas.forEach((area, position) => insert('user_areas', { user_id: user.id, area, position }))
     user.languages.forEach((language, position) => insert('user_languages', { user_id: user.id, language, position }))
+    user.certifications.forEach(({ id, name, issuer, year, url }, position) =>
+      insert('user_certifications', { id, user_id: user.id, name, issuer, year, url, position }),
+    )
     user.spokenLanguages.forEach(({ language, level }, position) => insert('user_spoken_languages', { user_id: user.id, language, level, position }))
     for (const account of user.linkedAccounts) {
       insert('linked_accounts', { user_id: user.id, provider: account.provider, handle: account.handle, linked_at: account.linkedAt })
@@ -453,12 +456,16 @@ function writeValidation(state: MockDb) {
     insert('validator_applications', {
       id: a.id,
       user_id: a.userId,
-      summary: a.summary,
+      primary_area: a.primaryArea,
+      secondary_area: a.secondaryArea,
+      mentoring: a.mentoring,
       job_title: a.jobTitle,
       company: a.company,
-      show_employer: a.showEmployer,
+      employer_consent_at: a.employerConsentAt,
       status: a.status,
+      decision_motive: a.decision?.motive,
       decision_reason: a.decision?.reason,
+      decision_next_steps: a.decision?.nextSteps,
       decided_by: a.decision?.decidedBy,
       decided_at: a.decision?.decidedAt,
       created_at: a.createdAt,
@@ -468,6 +475,8 @@ function writeValidation(state: MockDb) {
   for (const v of state.validators) {
     insert('validators', {
       user_id: v.userId,
+      primary_area: v.primaryArea,
+      secondary_area: v.secondaryArea,
       approved_at: v.approvedAt,
       job_title: v.jobTitle,
       company: v.company,
@@ -475,8 +484,17 @@ function writeValidation(state: MockDb) {
       suspension_reason: v.suspension?.reason,
       suspended_by: v.suspension?.by,
       suspended_at: v.suspension?.at,
+      pause_reason: v.pause?.reason,
+      pause_requested_at: v.pause?.requestedAt,
+      pause_decided_by: v.pause?.decidedBy,
+      pause_decided_at: v.pause?.decidedAt,
+      exit_reason: v.exit?.reason,
+      exit_requested_at: v.exit?.requestedAt,
+      exit_decided_by: v.exit?.decidedBy,
+      exit_decided_at: v.exit?.decidedAt,
       last_assigned_at: v.lastAssignedAt,
     })
+    v.approvedAreas.forEach((area, position) => insert('validator_approved_areas', { validator_id: v.userId, area, position }))
   }
   for (const r of state.validationRequests) {
     insert('validation_requests', {
@@ -486,6 +504,7 @@ function writeValidation(state: MockDb) {
       criterion_id: r.criterionId,
       status: r.status,
       validator_id: r.validatorId,
+      offered_at: r.offeredAt,
       assigned_at: r.assignedAt,
       requeued_at: r.requeuedAt,
       created_at: r.createdAt,
@@ -493,6 +512,9 @@ function writeValidation(state: MockDb) {
     for (const delivery_id of r.deliveryIds) insert('validation_request_deliveries', { request_id: r.id, delivery_id })
     for (const c of r.conflicts) {
       insert('validation_request_conflicts', { request_id: r.id, validator_id: c.validatorId, description: c.description, at: c.at })
+    }
+    for (const d of r.declines ?? []) {
+      insert('validation_request_declines', { request_id: r.id, validator_id: d.validatorId, reason: d.reason, note: d.note, at: d.at })
     }
   }
   for (const v of state.validations) {
@@ -517,6 +539,7 @@ function writeValidation(state: MockDb) {
       review_note: v.review?.note,
       reviewed_at: v.review?.at,
       recorded_at: v.recordedAt,
+      read_at: v.readAt,
       published: v.published,
       published_at: v.publishedAt,
     })

@@ -222,7 +222,7 @@ type SquadProject = {
   name: string
   goal: string
   acceptanceCriteria: { id: string; text: string }[]
-  evaluationCriteria: { id: string; competency: string; description: string }[]
+  evaluationCriteria: { id: string; competency: string; description: string; area: 'front-end' | 'back-end' | 'mobile' }[] // area routes validation requests (validation.md)
   stack: string[]
   expectedLevel: StartingPoint[]
   seats: number

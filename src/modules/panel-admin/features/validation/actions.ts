@@ -1,8 +1,8 @@
 import { track } from '@/mocks/analytics'
-import { db, newId } from '@/mocks/db'
+import { db, newId, type DeclineMotive } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
 import { isStaff, isSuperAdmin, requireText } from '@/mocks/squads'
-import { distribute, isEligible, reviewBlocker } from '@/mocks/validation'
+import { DECLINE_MOTIVES, distribute, isEligible, reviewBlocker, validatorFrom } from '@/mocks/validation'
 
 function staff(actorId: string) {
   if (!isStaff(db.get().users.find((u) => u.id === actorId))) throw new MockError('Só a staff faz isso.')
@@ -21,11 +21,11 @@ export function approveValidator(actorId: string, applicationId: string) {
     db.set((s) => ({
       ...s,
       validatorApplications: s.validatorApplications.map((a) =>
-        a.id === applicationId ? { ...a, status: 'approved' as const, decision: { reason: '', decidedBy: actorId, decidedAt: now } } : a,
+        a.id === applicationId ? { ...a, status: 'approved' as const, decision: { motive: null, reason: '', nextSteps: '', decidedBy: actorId, decidedAt: now } } : a,
       ),
       validators: [
         ...s.validators,
-        { userId: app.userId, approvedAt: now, jobTitle: app.jobTitle, company: app.company, showEmployer: app.showEmployer, suspension: null, lastAssignedAt: null },
+        validatorFrom(app, now),
       ],
     }))
     track('validator_application_decided', { applicationId, decision: 'approved' })
@@ -33,18 +33,22 @@ export function approveValidator(actorId: string, applicationId: string) {
   })
 }
 
-/** Not enough background is a "not yet": the feedback says what to bring next time. */
-export function declineValidator(actorId: string, applicationId: string, reason: string) {
-  return mockAction('panel-admin.validator-applications.update', { applicationId, decision: 'declined', reason }, () => {
+export type ValidatorDeclineInput = { motive: DeclineMotive | null; reason: string; nextSteps: string }
+
+/** Not enough background is a "not yet": the main motive, why, and what to bring after REAPPLY_DAYS. */
+export function declineValidator(actorId: string, applicationId: string, input: ValidatorDeclineInput) {
+  return mockAction('panel-admin.validator-applications.update', { applicationId, decision: 'declined', ...input }, () => {
     staff(actorId)
     const app = db.get().validatorApplications.find((a) => a.id === applicationId && a.status === 'pending')
     if (!app) throw new MockError('Pedido não encontrado ou já decidido.')
-    const text = requireText(reason, 30, 'Escreva um retorno de ao menos 30 caracteres: o que trazer no próximo pedido.', 'reason')
+    if (!input.motive || !(input.motive in DECLINE_MOTIVES)) throw new MockError('Escolha o motivo principal.', 'motive')
+    const reason = requireText(input.reason, 30, 'Justifique em ao menos 30 caracteres: o que a candidatura não mostrou.', 'reason')
+    const nextSteps = requireText(input.nextSteps, 30, 'Diga em ao menos 30 caracteres o que trazer no próximo pedido.', 'nextSteps')
     db.set((s) => ({
       ...s,
       validatorApplications: s.validatorApplications.map((a) =>
         a.id === applicationId
-          ? { ...a, status: 'declined' as const, decision: { reason: text, decidedBy: actorId, decidedAt: new Date().toISOString() } }
+          ? { ...a, status: 'declined' as const, decision: { motive: input.motive, reason, nextSteps, decidedBy: actorId, decidedAt: new Date().toISOString() } }
           : a,
       ),
     }))
@@ -62,8 +66,8 @@ export function suspendValidator(actorId: string, validatorId: string, reason: s
       ...s,
       validators: s.validators.map((v) => (v.userId === validatorId ? { ...v, suspension: { reason: text, by: actorId, at: now } } : v)),
       validationRequests: s.validationRequests.map((r) =>
-        r.validatorId === validatorId && r.status === 'assigned'
-          ? { ...r, status: 'queued' as const, validatorId: null, assignedAt: null, requeuedAt: now }
+        r.validatorId === validatorId && (r.status === 'offered' || r.status === 'assigned')
+          ? { ...r, status: 'queued' as const, validatorId: null, offeredAt: null, assignedAt: null, requeuedAt: now }
           : r,
       ),
       validations: s.validations.filter((v) => !(v.validatorId === validatorId && v.status !== 'recorded')),
@@ -76,6 +80,29 @@ export function reinstateValidator(actorId: string, validatorId: string) {
   return mockAction('panel-admin.validators.update', { validatorId, suspended: false }, () => {
     superAdmin(actorId)
     db.set((s) => ({ ...s, validators: s.validators.map((v) => (v.userId === validatorId ? { ...v, suspension: null } : v)) }))
+    distribute()
+  })
+}
+
+/**
+ * Approves what a validator asked for. A pause sends the offers back to the queue and keeps the accepted
+ * requests with them; an exit sends back everything not recorded, and they stop being a validator.
+ */
+export function approveValidatorStepBack(actorId: string, validatorId: string, kind: 'pause' | 'exit') {
+  return mockAction(`panel-admin.validators.${kind}.update`, { validatorId }, () => {
+    staff(actorId)
+    const request = db.get().validators.find((v) => v.userId === validatorId)?.[kind]
+    if (!request || request.decidedAt) throw new MockError('Nenhum pedido esperando decisão.')
+    const now = new Date().toISOString()
+    const back = (status: string) => status === 'offered' || (kind === 'exit' && status === 'assigned')
+    db.set((s) => ({
+      ...s,
+      validators: s.validators.map((v) => (v.userId === validatorId ? { ...v, [kind]: { ...request, decidedBy: actorId, decidedAt: now } } : v)),
+      validationRequests: s.validationRequests.map((r) =>
+        r.validatorId === validatorId && back(r.status) ? { ...r, status: 'queued' as const, validatorId: null, offeredAt: null, assignedAt: null, requeuedAt: now } : r,
+      ),
+      validations: kind === 'exit' ? s.validations.filter((v) => !(v.validatorId === validatorId && v.status !== 'recorded')) : s.validations,
+    }))
     distribute()
   })
 }

@@ -1,0 +1,78 @@
+import { track } from '@/mocks/analytics'
+import { db, type ValidationArea } from '@/mocks/db'
+import { MockError, mockAction } from '@/mocks/mock-action'
+import { requireText } from '@/mocks/squads'
+import { distribute, isActiveValidator, STEP_BACK_MIN } from '@/mocks/validation'
+
+function validator(userId: string) {
+  const state = db.get()
+  if (!isActiveValidator(state, userId)) throw new MockError('Você não é um validador ativo.')
+  return state.validators.find((v) => v.userId === userId)!
+}
+
+/** Primary and secondary areas, picked only among the areas the staff approved. */
+export function updateSpecialty(userId: string, input: { primaryArea: ValidationArea; secondaryArea: ValidationArea | null }) {
+  return mockAction('panel-app.validators.specialty.update', input, () => {
+    const v = validator(userId)
+    if (!v.approvedAreas.includes(input.primaryArea)) throw new MockError('Escolha uma área em que você foi aprovado.', 'primaryArea')
+    if (input.secondaryArea && (!v.approvedAreas.includes(input.secondaryArea) || input.secondaryArea === input.primaryArea)) {
+      throw new MockError('A secundária precisa ser outra área em que você foi aprovado.', 'secondaryArea')
+    }
+    db.set((s) => ({
+      ...s,
+      validators: s.validators.map((x) => (x.userId === userId ? { ...x, primaryArea: input.primaryArea, secondaryArea: input.secondaryArea } : x)),
+    }))
+    distribute()
+  })
+}
+
+/** Asks the staff for a pause, with why. From now on no new offers; accepted requests stay to finish. */
+export function requestPause(userId: string, reason: string) {
+  return mockAction('panel-app.validators.pause.store', { reason }, () => {
+    const v = validator(userId)
+    if (v.pause) throw new MockError('Você já pediu uma pausa.')
+    if (v.exit) throw new MockError('Sua saída já está em análise.')
+    const text = requireText(reason, STEP_BACK_MIN, `Conte o motivo em ao menos ${STEP_BACK_MIN} caracteres.`, 'reason')
+    const now = new Date().toISOString()
+    db.set((s) => ({
+      ...s,
+      validators: s.validators.map((x) => (x.userId === userId ? { ...x, pause: { reason: text, requestedAt: now, decidedBy: null, decidedAt: null } } : x)),
+    }))
+    track('validator_pause_requested', {})
+  })
+}
+
+/** Cancels a pause still in analysis, or comes back from an approved one: offers start again. */
+export function resumeOffers(userId: string) {
+  return mockAction('panel-app.validators.pause.destroy', {}, () => {
+    const v = validator(userId)
+    if (!v.pause) throw new MockError('Você já está recebendo pedidos.')
+    db.set((s) => ({ ...s, validators: s.validators.map((x) => (x.userId === userId ? { ...x, pause: null } : x)) }))
+    distribute()
+  })
+}
+
+/** Asks the staff to leave the validators, with why. From now on no new offers. */
+export function requestExit(userId: string, reason: string) {
+  return mockAction('panel-app.validators.exit.store', { reason }, () => {
+    const v = validator(userId)
+    if (v.exit) throw new MockError('Sua saída já está em análise.')
+    const text = requireText(reason, STEP_BACK_MIN, `Conte o motivo em ao menos ${STEP_BACK_MIN} caracteres.`, 'reason')
+    const now = new Date().toISOString()
+    db.set((s) => ({
+      ...s,
+      validators: s.validators.map((x) => (x.userId === userId ? { ...x, exit: { reason: text, requestedAt: now, decidedBy: null, decidedAt: null } } : x)),
+    }))
+    track('validator_exit_requested', {})
+  })
+}
+
+/** Withdraws an exit request still in analysis. */
+export function cancelExit(userId: string) {
+  return mockAction('panel-app.validators.exit.destroy', {}, () => {
+    const v = validator(userId)
+    if (!v.exit) throw new MockError('Nenhuma saída em análise.')
+    db.set((s) => ({ ...s, validators: s.validators.map((x) => (x.userId === userId ? { ...x, exit: null } : x)) }))
+    distribute()
+  })
+}

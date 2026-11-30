@@ -20,8 +20,9 @@ export function setValidationPublished(memberId: string, validationId: string, p
     published ? 'panel-app.validations.publication.store' : 'panel-app.validations.publication.destroy',
     { validationId },
     () => {
-      const { state } = own(memberId, validationId)
+      const { validation, state } = own(memberId, validationId)
       const member = state.users.find((u) => u.id === memberId)
+      if (published && !validation.readAt) throw new MockError('Leia a validação antes de publicar.')
       if (published && !canPublish(member?.published ?? false)) {
         throw new MockError('Ligue o perfil público para publicar validações.')
       }
@@ -34,6 +35,16 @@ export function setValidationPublished(memberId: string, validationId: string, p
       track(published ? 'validation_published' : 'validation_unpublished', { validationId })
     },
   )
+}
+
+/** Opening a validation marks it read once: the member decides what to publish after reading it whole. */
+export function markValidationRead(memberId: string, validationId: string) {
+  return mockAction('panel-app.validations.reading.store', { validationId }, () => {
+    const { validation } = own(memberId, validationId)
+    if (validation.readAt) return
+    const now = new Date().toISOString()
+    db.set((s) => ({ ...s, validations: s.validations.map((v) => (v.id === validationId ? { ...v, readAt: now } : v)) }))
+  })
 }
 
 export function hasOpenContestation(contestations: { validationId: string; status: string }[], validationId: string) {

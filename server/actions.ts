@@ -217,7 +217,7 @@ function publicUser(user: User): User {
     ...(user.published ? {
       bio: user.bio, objective: user.objective, areas: user.areas, languages: user.languages, spokenLanguages: user.spokenLanguages,
       situation: user.situation, city: user.city, portfolioUrl: user.portfolioUrl,
-      linkedAccounts: user.linkedAccounts,
+      linkedAccounts: user.linkedAccounts, certifications: user.certifications,
     } : {}),
   })
 }
@@ -320,9 +320,9 @@ export function viewState(context: Context): MockDb {
     githubSync: { ...state.githubSync, repositories: [], divergences: [] },
     validatorApplications: state.validatorApplications.filter((a) => a.userId === me),
     validators: state.validators.filter((v) => v.userId === me || (published.has(v.userId) && !v.suspension)).map((v) => v.userId === me ? v : {
-      ...v, jobTitle: v.showEmployer ? v.jobTitle : '', company: v.showEmployer ? v.company : '', lastAssignedAt: null,
+      ...v, jobTitle: v.showEmployer ? v.jobTitle : '', company: v.showEmployer ? v.company : '', lastAssignedAt: null, pause: null, exit: null,
     }),
-    validationRequests: requests.map((r) => ({ ...r, conflicts: [] })),
+    validationRequests: requests.map((r) => ({ ...r, conflicts: [], declines: [] })),
     validationQueueSize: state.validators.some((v) => v.userId === me && !v.suspension) ? view.validationQueueSize : undefined,
     validations: validations.map((v) => v.validatorId === me ? v : { ...v, review: null }),
     contestations: state.contestations.filter((c) => visibleValidations.has(c.validationId)).map((c) =>

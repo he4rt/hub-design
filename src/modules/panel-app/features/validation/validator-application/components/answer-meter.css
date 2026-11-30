@@ -1,0 +1,91 @@
+.answer-meter {
+  --meter-color: var(--danger-text);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: calc(var(--space-2) * -1);
+
+  &[data-level='good'] {
+    --meter-color: var(--warning-text);
+  }
+
+  &[data-level='excellent'] {
+    --meter-color: var(--success-text);
+  }
+}
+
+.answer-meter__bands {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.answer-meter__band {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* An empty band still shows: a bordered track, visible on both themes. */
+.answer-meter__track {
+  overflow: hidden;
+  height: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+}
+
+.answer-meter__fill {
+  display: block;
+  height: 100%;
+  background: var(--meter-color);
+  transform-origin: left;
+  transition:
+    transform var(--dur-medium) var(--ease-out),
+    background var(--dur-medium) var(--ease-out);
+}
+
+.answer-meter__band-label {
+  color: var(--text-muted);
+  font: var(--text-caption);
+  transition: color var(--dur-fast) var(--ease-out);
+
+  [data-current] > & {
+    color: var(--meter-color);
+    font-weight: 600;
+  }
+
+  [data-empty] [data-current] > & {
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+}
+
+.answer-meter__text {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+.answer-meter__label {
+  color: var(--meter-color);
+  font-weight: 600;
+  transition: color var(--dur-medium) var(--ease-out);
+
+  [data-empty] & {
+    color: var(--text-muted);
+  }
+}
+
+.answer-meter__count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+
+  &[data-over] {
+    color: var(--danger-text);
+  }
+}
