@@ -1,4 +1,4 @@
-import { useRef, useState, useTransition, type CSSProperties } from 'react'
+import { useOptimistic, useRef, useState, useTransition, type CSSProperties } from 'react'
 import { SmilePlus } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipProvider } from '@/components/ui/tooltip'
@@ -82,22 +82,35 @@ export function ReactButton({
   viewerId: string
   onNotice: (notice: Notice) => void
 }) {
-  const [reacting, startReacting] = useTransition()
+  const [, startReacting] = useTransition()
+  // The reaction shows the moment it is clicked; it goes back only if the action fails.
+  const [reactions, toggleShown] = useOptimistic(post.reactions, (current, type: ReactionType) =>
+    current.some((r) => r.userId === viewerId && r.type === type)
+      ? current.filter((r) => !(r.userId === viewerId && r.type === type))
+      : [...current, { userId: viewerId, type, createdAt: new Date().toISOString() }],
+  )
+  // A reaction whose action is still on its way ignores a second click, so a double click sends once.
+  const pending = useRef(new Set<ReactionType>())
   const [open, setOpen] = useState(false)
   const [addTip, setAddTip] = useState(false)
   // Closing the menu returns focus to the add button; that focus should not pop its label.
   const returningFocus = useRef(false)
-  const mine = post.reactions.filter((r) => r.userId === viewerId).map((r) => r.type)
-  const given = REACTIONS.map((r) => ({ ...r, count: post.reactions.filter((x) => x.type === r.value).length })).filter(
+  const mine = reactions.filter((r) => r.userId === viewerId).map((r) => r.type)
+  const given = REACTIONS.map((r) => ({ ...r, count: reactions.filter((x) => x.type === r.value).length })).filter(
     (r) => r.count > 0,
   )
 
   function react(type: ReactionType) {
+    if (pending.current.has(type)) return
+    pending.current.add(type)
     startReacting(async () => {
+      toggleShown(type)
       try {
         await toggleReaction(viewerId, post.id, type)
       } catch (e) {
         onNotice({ tone: 'error', text: errorMessage(e) })
+      } finally {
+        pending.current.delete(type)
       }
     })
   }
@@ -114,7 +127,6 @@ export function ReactButton({
                 data-reaction={r.value}
                 aria-pressed={mine.includes(r.value)}
                 aria-label={post.showReactionCounts ? `${r.label}: ${r.count}` : r.label}
-                disabled={reacting}
                 onClick={() => react(r.value)}
               >
                 <ReactionIcon reaction={r.value} size={26} />
@@ -135,7 +147,7 @@ export function ReactButton({
               setAddTip(next)
             }}
           >
-            <PopoverTrigger className="react-button__add" aria-label="Reagir" disabled={reacting}>
+            <PopoverTrigger className="react-button__add" aria-label="Reagir">
               <SmilePlus size={19} aria-hidden />
             </PopoverTrigger>
           </Tooltip>

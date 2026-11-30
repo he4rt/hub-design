@@ -183,7 +183,7 @@
   height: 34px;
   padding: 0;
   border-radius: var(--radius-pill);
-  color: var(--info-text);
+  color: var(--reaction-accent);
 
   &:hover:not(:disabled) {
     background: var(--surface-2);

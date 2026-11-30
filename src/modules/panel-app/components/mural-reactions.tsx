@@ -1,4 +1,4 @@
-import { useTransition } from 'react'
+import { useOptimistic, useRef, useTransition } from 'react'
 import { Link, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipProvider } from '@/components/ui/tooltip'
@@ -23,18 +23,30 @@ export function MuralReactions({
   viewerId: string | null
   onError: (message: string) => void
 }) {
-  const [reacting, startReacting] = useTransition()
+  const [, startReacting] = useTransition()
   const { pathname } = useLocation()
-  const total = post.reactions.length
-  const mine = new Set(post.reactions.filter((r) => r.userId === viewerId).map((r) => r.type))
+  // The reaction shows the moment it is clicked; it goes back only if the action fails.
+  const [reactions, toggleShown] = useOptimistic(post.reactions, (current, type: MuralReactionType) =>
+    current.some((r) => r.userId === viewerId && r.type === type)
+      ? current.filter((r) => !(r.userId === viewerId && r.type === type))
+      : [...current, { userId: viewerId!, type, createdAt: new Date().toISOString() }],
+  )
+  // A reaction whose action is still on its way ignores a second click, so a double click sends once.
+  const pending = useRef(new Set<MuralReactionType>())
+  const total = reactions.length
+  const mine = new Set(reactions.filter((r) => r.userId === viewerId).map((r) => r.type))
 
   function react(type: MuralReactionType) {
-    if (!viewerId) return
+    if (!viewerId || pending.current.has(type)) return
+    pending.current.add(type)
     startReacting(async () => {
+      toggleShown(type)
       try {
         await toggleMuralReaction(viewerId, post.id, type)
       } catch (e) {
         onError(errorMessage(e))
+      } finally {
+        pending.current.delete(type)
       }
     })
   }
@@ -44,7 +56,7 @@ export function MuralReactions({
     <div className="mural-reactions">
         <ul className="mural-reactions__list" aria-label="Reações">
           {MURAL_REACTIONS.map((r) => {
-            const count = post.reactions.filter((x) => x.type === r.value).length
+            const count = reactions.filter((x) => x.type === r.value).length
             return (
               <li key={r.value}>
                 <Tooltip label={r.label}><span><Button
@@ -56,7 +68,7 @@ export function MuralReactions({
                   aria-pressed={mine.has(r.value)}
                   aria-label={`${r.label}: ${count}`}
                   title={r.label}
-                  disabled={!viewerId || reacting}
+                  disabled={!viewerId}
                   onClick={() => react(r.value)}
                 >
                   <ReactionIcon reaction={r.value} size={28} />

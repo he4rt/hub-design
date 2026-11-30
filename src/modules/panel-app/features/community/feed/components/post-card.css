@@ -240,8 +240,9 @@
     background: var(--surface-2);
   }
 
+  /* Same palette as the reaction icons beside it. */
   &[data-action='comment'] > svg {
-    color: var(--info-text);
+    color: var(--reaction-accent);
   }
 
   &[data-action='save'][data-active] {
