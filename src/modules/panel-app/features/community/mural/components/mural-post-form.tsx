@@ -17,6 +17,7 @@ import { errorMessage } from '@/mocks/mock-action'
 import { isPublished, KIND_LABELS } from '@/modules/panel-app/lib/mural'
 import { BODY_MAX, changesEventSchedule, storeMuralPost, TITLE_MAX, updateMuralPost, validateContent, type Publication } from '../actions'
 import { MuralPostCard } from '@/modules/panel-app/components/mural-post-card'
+import { FIXED_EVENTS, formatFixedEvent, nextFixedDate } from '../lib/fixed-events'
 import './mural-post-form.css'
 
 const KIND_HINTS: Record<MuralPostKind, string> = {
@@ -62,8 +63,23 @@ export function MuralPostForm({ userId, post, onClose, onDone }: { userId: strin
   const [publishAt, setPublishAt] = useState('')
   const [notify, setNotify] = useState<'yes' | 'no' | null>(null)
   const [confirming, setConfirming] = useState(false)
+  const [fixed, setFixed] = useState('none')
   const set = (patch: Partial<MuralPostContent>) => setContent((c) => ({ ...c, ...patch }))
   const setPlace = (patch: Partial<EventPlace>) => setContent((c) => ({ ...c, place: { ...c.place, ...patch } as EventPlace }))
+  /** A fixed event fills its next date, time, length, place and text; the staff adds the theme. */
+  function chooseFixed(id: string) {
+    setFixed(id)
+    const event = FIXED_EVENTS.find((f) => f.id === id)
+    if (!event) return
+    setContent((c) => ({
+      ...c,
+      title: c.title.trim() ? c.title : event.title,
+      body: c.body.trim() ? c.body : event.body,
+      startsAt: nextFixedDate(event, Date.now()),
+      durationMinutes: event.durationMinutes,
+      place: event.place,
+    }))
+  }
   const editingPublished = !!post && isPublished(post, now)
   const moved = editingPublished && changesEventSchedule(contentOf(post!), content)
   const openProjects = projects.filter((p) => p.status !== 'ended' || p.id === post?.projectId)
@@ -122,6 +138,7 @@ export function MuralPostForm({ userId, post, onClose, onDone }: { userId: strin
         setContent({ ...EMPTY, kind: 'event', title: 'Live: perguntas sobre o teste de entrada', body: 'Tire dúvidas sobre o pull request do teste.', startsAt: start.toISOString(), durationMinutes: 60, place: { mode: 'online', platform: 'Twitch', url: 'https://twitch.tv/danielhe4rt' } })
       },
     },
+    { label: 'Preencher o próximo aulão', run: () => { setContent({ ...EMPTY, kind: 'event' }); chooseFixed('class') } },
     { label: 'Preencher candidatura com prazo invertido (erro esperado)', run: () => setContent({ ...EMPTY, kind: 'application', title: 'Candidaturas para o Checkout', body: 'Teste de entrada aprovado.', projectId: 'p1', opensAt: new Date(Date.now() + 86_400_000).toISOString(), closesAt: new Date().toISOString() }) },
     { label: 'Preencher comunicado válido', run: () => setContent({ ...EMPTY, kind: 'notice', title: 'Manutenção programada no sábado', body: 'O Hub fica fora do ar por até uma hora no sábado de manhã. Nenhum registro é perdido.' }) },
   ])
@@ -199,6 +216,16 @@ export function MuralPostForm({ userId, post, onClose, onDone }: { userId: strin
 
               {content.kind === 'event' && (
                 <>
+                  {!post && (
+                    <div className="mural-form__group">
+                      <span className="mural-form__label" id="mural-fixed-label">Encontro</span>
+                      <p className="mural-form__hint">Os encontros fixos já vêm com a próxima data, o horário, o lugar e o texto.</p>
+                      <RadioCards aria-labelledby="mural-fixed-label" value={fixed} onValueChange={chooseFixed}>
+                        <RadioCard value="none" label="Evento avulso" description="Uma live, um workshop, a Conf." />
+                        {FIXED_EVENTS.map((f) => <RadioCard key={f.id} value={f.id} label={f.title} description={formatFixedEvent(f)} />)}
+                      </RadioCards>
+                    </div>
+                  )}
                   <div className="mural-form__row">
                     <Field id="mural-starts" label="Data e hora" hint="No seu fuso. Cada pessoa vê no próprio.">
                       <Input id="mural-starts" type="datetime-local" value={toLocal(content.startsAt)} onChange={(e) => set({ startsAt: fromLocal(e.target.value) })} />

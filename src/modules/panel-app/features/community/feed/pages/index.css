@@ -1,32 +1,11 @@
-/* The Feed sets its own frame: the switcher between the two layouts, then the layout on trial. */
+/* The Feed sets its own frame. */
 .feed {
   max-width: 1120px;
   margin: 0 auto;
   padding: var(--space-8) var(--space-8) var(--space-10);
 }
 
-/* Trial switcher: small and centered, apart from the page it changes. */
-.feed__poc {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-8);
-  color: var(--text-muted);
-  font: var(--text-caption);
-}
-
-/* POC A, Editorial: one centered reading column. */
-.feed__editorial {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-  max-width: 740px;
-  margin: 0 auto;
-}
-
-/* POC B, Contextual: the publications, and beside them, from the filters down, a narrow column to explore. */
+/* The publications, and beside them, from the filters down, a narrow column to explore. */
 .feed__contextual {
   display: grid;
   grid-template-areas:
@@ -162,10 +141,6 @@
 @media (max-width: 767px) {
   .feed {
     padding: var(--space-6) var(--space-4) var(--space-8);
-  }
-
-  .feed__poc {
-    margin-bottom: var(--space-6);
   }
 
   .feed .page-header {

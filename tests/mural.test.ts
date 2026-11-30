@@ -3,6 +3,7 @@ import { Database } from 'bun:sqlite'
 import { seedState } from '../src/mocks/db'
 import { applicationState, calendarLinks, eventState, isPublished, muralIcs, muralNotificationPlan } from '../src/modules/panel-app/lib/mural'
 import { migrateMural } from '../server/database/migrate-mural'
+import { FIXED_EVENTS, nextFixedDate } from '../src/modules/panel-app/features/community/mural/lib/fixed-events'
 
 test('mural time boundaries change the same card and short-notice events do not duplicate reminders', () => {
   const event = { ...seedState.muralPosts.find((p) => p.kind === 'event')!, startsAt: '2030-03-12T20:00:00Z', durationMinutes: 90, publishAt: '2030-03-10T12:00:00Z' }
@@ -44,4 +45,15 @@ test('existing announcements migrate once, preserving content, staff and pin wit
     expect(database.query('SELECT id, kind, title, created_by, pinned_at FROM mural_posts').all()).toEqual([{ id: 'old', kind: 'notice', title: 'Aviso', created_by: 'u1', pinned_at: '2026-11-02T12:00:00Z' }])
     expect(database.query("SELECT name FROM sqlite_master WHERE name='feed_announcements'").all()).toEqual([])
   } finally { database.close() }
+})
+
+test('fixed events fill the next date in Brasília time, the pub on the last Saturday from its first month', () => {
+  const event = (id: string) => FIXED_EVENTS.find((f) => f.id === id)!
+  // Monday 30 Nov, 20:00 in Brasília: tonight's meeting at 21h is still ahead.
+  expect(nextFixedDate(event('meeting'), Date.parse('2026-11-30T23:00:00Z'))).toBe('2026-12-01T00:00:00.000Z')
+  // Once it started, the next one is a week later.
+  expect(nextFixedDate(event('meeting'), Date.parse('2026-12-01T00:00:00Z'))).toBe('2026-12-08T00:00:00.000Z')
+  expect(nextFixedDate(event('class'), Date.parse('2026-11-30T23:00:00Z'))).toBe('2026-12-02T22:00:00.000Z')
+  // No pub in 2026; January 2027 has five Saturdays and the pub is on the last, the 30th.
+  expect(nextFixedDate(event('pub'), Date.parse('2026-11-30T23:00:00Z'))).toBe('2027-01-30T21:00:00.000Z')
 })

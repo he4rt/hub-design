@@ -23,8 +23,6 @@ import { PostCard, type Notice } from '../components/post-card'
 import { ProjectForm } from '../components/project-form'
 import './index.css'
 
-/** The two layouts on trial: A, one centered reading column; B, the column with a context column beside it. */
-type Poc = 'a' | 'b'
 const KINDS = { learning: 'Aprendizados', project: 'Projetos' } as const
 type Kind = keyof typeof KINDS
 
@@ -82,7 +80,6 @@ export default function FeedIndex() {
   const [loading, startLoading] = useTransition()
   const [loadError, setLoadError] = useState<string | null>(null)
 
-  const poc: Poc = params.get('poc') === 'b' ? 'b' : 'a'
   const query = params.get('q') ?? ''
   const terms = fold(query).split(/\s+/).filter(Boolean)
   const kind = (Object.keys(KINDS) as Kind[]).find((value) => value === params.get('kind')) ?? null
@@ -95,10 +92,10 @@ export default function FeedIndex() {
         const next = new URLSearchParams(current)
         if (value) next.set(name, value)
         else next.delete(name)
-        if (name !== 'poc') next.delete('limit')
+        next.delete('limit')
         return next
       },
-      { replace: true, preventScrollReset: true, viewTransition: name === 'poc' },
+      { replace: true, preventScrollReset: true },
     )
   }
 
@@ -267,8 +264,6 @@ export default function FeedIndex() {
       run: () => navigate('/app/saved'),
     },
     { label: 'Nova publicação', run: () => setParams({ compose: '1' }) },
-    { label: 'Ver a POC A (Editorial)', run: () => setParam('poc', null) },
-    { label: 'Ver a POC B (Contextual)', run: () => setParam('poc', 'b') },
     { label: 'Buscar "fila"', run: () => setParam('q', 'fila') },
     { label: 'Buscar sem resultado', run: () => setParam('q', 'kubernetes-quantico') },
     {
@@ -382,7 +377,7 @@ export default function FeedIndex() {
           {filtering ? (
             <>
               <p>Nenhuma publicação encontrada com essa busca ou filtro.</p>
-              <Button variant="secondary" onClick={() => setParams({ ...(poc === 'b' ? { poc } : {}) }, { replace: true })}>
+              <Button variant="secondary" onClick={() => setParams({}, { replace: true })}>
                 Limpar busca e filtros
               </Button>
             </>
@@ -428,35 +423,14 @@ export default function FeedIndex() {
   )
 
   return (
-    <div className="feed" data-poc={poc}>
-      {/* Trial only: switches the composition in place, with the same data, filters and position in the list. */}
-      <div className="feed__poc">
-        <span id="feed-poc-label">Proposta em teste</span>
-        <ToggleGroup
-          type="single"
-          aria-labelledby="feed-poc-label"
-          value={poc}
-          onValueChange={(value) => value && setParam('poc', value === 'a' ? null : value)}
-        >
-          <ToggleGroupItem value="a">POC A, Editorial</ToggleGroupItem>
-          <ToggleGroupItem value="b">POC B, Contextual</ToggleGroupItem>
-        </ToggleGroup>
+    <div className="feed">
+      {/* The publications, and beside them a narrow column to explore. */}
+      <div className="feed__contextual">
+        {header}
+        {filters}
+        {list}
+        <FeedAside />
       </div>
-
-      {poc === 'a' ? (
-        <div className="feed__editorial">
-          {header}
-          {filters}
-          {list}
-        </div>
-      ) : (
-        <div className="feed__contextual">
-          {header}
-          {filters}
-          {list}
-          <FeedAside />
-        </div>
-      )}
 
       {composing === '1' && (
         <Dialog open onOpenChange={(open) => !open && navigate('/app', { preventScrollReset: true })}>
