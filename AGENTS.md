@@ -121,8 +121,8 @@ membro nas laterais; não há feature `home`.
 O perfil público é um só, em `/members/:username` (`landing/community/profiles`): lê a identidade do
 `User` e os registros da trajetória, com recorte por quem lê (dono, membro, visitante). O que o perfil e
 a home dividem (trajetória, visibilidade, datas, evidências) fica em `src/lib`. Squads e validação
-seguem `docs/squads.md` e `docs/validation.md`; conquistas e jornada são calculadas em
-`src/mocks/achievements.ts`, nunca semeadas.
+seguem `docs/squads.md` e `docs/validation.md`, e o Showcase segue `docs/showcase.md`; conquistas e
+jornada são calculadas em `src/mocks/achievements.ts`, nunca semeadas.
 
 - Ao planejar uma feature nova, sugira o grupo e diga por quê. Quando nenhum grupo serve, sugira um novo
   e pergunte antes de criar.
