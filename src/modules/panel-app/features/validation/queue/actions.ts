@@ -2,11 +2,12 @@ import { track } from '@/mocks/analytics'
 import { db, newId, type ImprovementPoint, type OfferDeclineReason, type ValidationPoint } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
 import { moderate, requireText } from '@/mocks/squads'
-import { distribute, needsReview, NO_EMPLOYER, OFFER_DECLINE_REASONS } from '@/mocks/validation'
+import { distribute, needsReview, NO_EMPLOYER, OFFER_DECLINE_REASONS, requestFocus } from '@/mocks/validation'
 
 export type ValidationDraft = {
   context: string
   contribution: string
+  answer?: string
   strengths: ValidationPoint[]
   improvements: ImprovementPoint[]
   conflictDeclared: boolean
@@ -97,7 +98,6 @@ export function declareConflict(validatorId: string, requestId: string, descript
 
 function toValidation(state: ReturnType<typeof db.get>, validatorId: string, requestId: string, draft: ValidationDraft) {
   const request = state.validationRequests.find((r) => r.id === requestId)!
-  const project = state.projects.find((p) => p.id === request.projectId)
   const validator = state.validators.find((v) => v.userId === validatorId)
   // Job title and company come from the profile at record time; the approval's copy only fills a gap.
   const experience = state.profiles.find((p) => p.userId === validatorId)?.experiences.find((e) => e.endedAt === null)
@@ -115,9 +115,10 @@ function toValidation(state: ReturnType<typeof db.get>, validatorId: string, req
       company: validator?.showEmployer ? company : null,
     },
     projectId: request.projectId,
-    competency: project?.evaluationCriteria.find((c) => c.id === request.criterionId)?.competency ?? '',
+    competency: requestFocus(state, request),
     context: draft.context.trim(),
     contribution: draft.contribution.trim(),
+    answer: draft.answer?.trim() || undefined,
     strengths: draft.strengths,
     improvements: draft.improvements,
     conflictOfInterest: { declared: draft.conflictDeclared, description: draft.conflictDeclared ? draft.conflictDescription.trim() : '' },
@@ -149,6 +150,9 @@ export function recordValidation(validatorId: string, requestId: string, draft: 
     const { state, request } = assigned(validatorId, requestId)
     requireText(draft.context, 20, 'Escreva o contexto em ao menos 20 caracteres.', 'context')
     requireText(draft.contribution, 20, 'Descreva a contribuição observada em ao menos 20 caracteres.', 'contribution')
+    if (request.brief || draft.answer?.trim()) {
+      requireText(draft.answer ?? '', 20, 'Responda à dúvida do pedido em ao menos 20 caracteres.', 'answer')
+    }
     const strengths = draft.strengths.filter((p) => p.text.trim())
     const improvements = draft.improvements.filter((p) => p.text.trim())
     if (strengths.length === 0) throw new MockError('Registre ao menos um ponto forte.', 'strengths')

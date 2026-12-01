@@ -10,7 +10,7 @@ import { useActionRunner } from '@/hooks/use-action-runner'
 import { useNow } from '@/hooks/use-now'
 import { db, newId, useDb } from '@/mocks/db'
 import { formatDate } from '@/mocks/squads'
-import { byQueueOrder, distribute, evaluationCriterion, isEligible, STALLED_DAYS, VALIDATOR_WINDOW } from '@/mocks/validation'
+import { byQueueOrder, distribute, requestFocus, isEligible, STALLED_DAYS, VALIDATOR_WINDOW } from '@/mocks/validation'
 import { useAdmin } from '@/modules/panel-admin/hooks/use-admin'
 import { reassignValidationRequest } from '../../actions'
 import './index.css'
@@ -106,7 +106,7 @@ export default function Index() {
                 <li key={r.id} className="admin-queue__stalled">
                   <div className="admin-queue__who">
                     <span className="admin-queue__name">
-                      {name(r.memberId)} <Badge variant="comp">{evaluationCriterion(state, r)?.competency}</Badge>
+                      {name(r.memberId)} <Badge variant="comp">{requestFocus(state, r)}</Badge>
                     </span>
                     <span className="admin-queue__caption">
                       Com {name(r.validatorId)} desde {formatDate(r.assignedAt)}.
@@ -147,7 +147,7 @@ export default function Index() {
               <li key={r.id} className="admin-queue__line">
                 <span className="admin-queue__name">
                   <span className="admin-queue__pos">{i + 1}.</span> {name(r.memberId)}{' '}
-                  <Badge variant="comp">{evaluationCriterion(state, r)?.competency}</Badge>
+                  <Badge variant="comp">{requestFocus(state, r)}</Badge>
                 </span>
                 <span className="admin-queue__caption">
                   {r.requeuedAt ? 'Devolvido à frente da fila.' : `Na fila desde ${formatDate(r.createdAt)}.`}

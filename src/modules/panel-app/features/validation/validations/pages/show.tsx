@@ -12,6 +12,7 @@ import { Card, CardHeader } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
 import { TrailLog, TrailLogItem } from '@/components/ui/trail-log'
 import { ValidationRecord } from '@/components/validation/validation-record'
+import { RequestBrief } from '@/modules/panel-app/components/request-brief'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { db, useDb } from '@/mocks/db'
@@ -20,6 +21,7 @@ import { formatDate } from '@/mocks/squads'
 import { validationHistory } from '@/mocks/validation'
 import { canPublish, contestValidation, hasOpenContestation, markValidationRead, setValidationPublished } from '../actions'
 import '@/components/validation/validation-page.css'
+import './show.css'
 
 const OUTCOME = { open: 'Revisão em andamento', upheld: 'Mantida', corrected: 'Corrigida por um novo registro' } as const
 
@@ -63,31 +65,34 @@ export default function Show() {
   const project = state.projects.find((p) => p.id === validation.projectId)
   const member = state.users.find((u) => u.id === memberId)
   const publishable = canPublish(member?.published ?? false)
-  const employer = validation.validator.jobTitle && validation.validator.company
+  const brief = state.validationRequests.find((r) => r.id === validation.requestId)?.brief
 
   return (
-    <div className="validation-page">
+    <div className="validation-page received-validation">
       <PageHeader
-        title={validation.competency}
+        title="Avaliação recebida"
+        description={project?.name}
         actions={
           <Button asChild variant="secondary">
             <Link to="/app/validation">Minhas validações</Link>
           </Button>
         }
       />
-      <Card>
-        <ValidationRecord validation={validation} projectName={project?.name} showHistory={false} />
-      </Card>
+      <div className="received-validation__reading" data-has-brief={!!brief}>
+        <Card className="received-validation__feedback">
+          <CardHeader><h2>Retorno do validador</h2></CardHeader>
+          <ValidationRecord validation={validation} showHistory={false} />
+        </Card>
+        {brief && <aside className="received-validation__request"><RequestBrief brief={brief} title="Seu pedido" /></aside>}
+      </div>
       <Card>
         <CardHeader>
           <h2>No seu perfil público</h2>
           <StateChip entity="validation-publication" state={validation.published ? 'published' : 'private'} />
         </CardHeader>
         <p className="validation-page__text">
-          {validation.published ? 'Aparece' : 'Publicada, ela aparece'} inteira na aba Validações do seu perfil: competência, projeto,
-          contexto, contribuição, pontos fortes e pontos de melhoria, com o nome de {validation.validator.name}
-          {employer ? ', o cargo e a empresa.' : '. Sem cargo e empresa, porque o validador não liberou.'} Quem visita vê o que uma pessoa
-          de fora do squad observou no seu trabalho. Você pode tirar do perfil quando quiser.
+          {validation.published ? 'O retorno completo está no seu perfil.' : 'Este retorno fica privado até você decidir publicar.'}
+          {' '}A publicação inclui a resposta, as observações e as orientações do validador. Seu pedido continua privado.
         </p>
         {!publishable && !validation.published && (
           <Callout icon={<ShieldCheck size={16} aria-hidden />}>

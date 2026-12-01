@@ -10,11 +10,12 @@ import { RadioCard, RadioCards } from '@/components/ui/radio-cards'
 import { Textarea } from '@/components/ui/textarea'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
+import { AREAS, labelOf } from '@/lib/member-profile'
 import { db, useDb, type DeclineMotive } from '@/mocks/db'
 import { formatDate, isSuperAdmin } from '@/mocks/squads'
-import { DECLINE_MOTIVES, openCount, REAPPLY_DAYS, specialtyLabel, VALIDATOR_WINDOW } from '@/mocks/validation'
+import { approvalBlocker, DECLINE_MOTIVES, openCount, REAPPLY_DAYS, specialtyLabel, VALIDATOR_WINDOW } from '@/mocks/validation'
 import { useAdmin } from '@/modules/panel-admin/hooks/use-admin'
-import { approveValidator, approveValidatorStepBack, declineValidator, reinstateValidator, suspendValidator, type ValidatorDeclineInput } from '../../actions'
+import { approveValidator, approveValidatorStepBack, decideAreaChange, declineValidator, reinstateValidator, suspendValidator, type ValidatorDeclineInput } from '../../actions'
 import './index.css'
 
 /** Enablement requests with technical proof, and the enabled validators with their window. */
@@ -25,6 +26,9 @@ export default function Index() {
   const [decline, setDecline] = useState<ValidatorDeclineInput>({ motive: null, reason: '', nextSteps: '' })
   const canDecline = decline.motive !== null && decline.reason.trim().length >= 30 && decline.nextSteps.trim().length >= 30
   const [suspensionReasons, setSuspensionReasons] = useState<Record<string, string>>({})
+  const [changeNotes, setChangeNotes] = useState<Record<string, string>>({})
+  const [changeReasons, setChangeReasons] = useState<Record<string, string>>({})
+  const [changeNextSteps, setChangeNextSteps] = useState<Record<string, string>>({})
   const name = (id: string) => state.users.find((u) => u.id === id)?.name ?? '?'
   const pendingApps = state.validatorApplications.filter((a) => a.status === 'pending')
   const superAdmin = isSuperAdmin(admin)
@@ -40,6 +44,14 @@ export default function Index() {
         }),
     },
     { label: 'Sem validadores habilitados', run: () => db.set((s) => ({ ...s, validators: [] })) },
+    {
+      label: 'Pedido de antes da especialização (sem área nem consentimento)',
+      run: () =>
+        db.set((s) => ({
+          ...s,
+          validatorApplications: s.validatorApplications.map((a) => (a.status === 'pending' ? { ...a, primaryArea: null, secondaryArea: null, employerConsentAt: null } : a)),
+        })),
+    },
   ])
 
   return (
@@ -94,11 +106,12 @@ export default function Index() {
                       </li>
                     ))}
                   </ul>
+                  {approvalBlocker(a) && <p className="validators__caption">{approvalBlocker(a)}</p>}
                   <div className="validators__actions">
                     <Button
                       size="sm"
                       variant="secondary"
-                      disabled={pending}
+                      disabled={pending || !!approvalBlocker(a)}
                       onClick={() => run(() => approveValidator(admin?.id ?? '', a.id), 'Validador habilitado.')}
                     >
                       Habilitar validador
@@ -137,7 +150,7 @@ export default function Index() {
                   <div className="validators__who">
                     <span className="validators__name">{name(v.userId)}</span>
                     <span className="validators__caption">
-                      {v.jobTitle} na {v.company}, validador desde {formatDate(v.approvedAt)}.
+                      {v.jobTitle} na {v.company}, validador desde {formatDate(v.approvedAt)}. {v.primaryArea ? specialtyLabel(v) : 'Área não definida: não recebe pedidos.'}
                     </span>
                   </div>
                   <span className="validators__window">
@@ -146,6 +159,35 @@ export default function Index() {
                   </span>
                 </div>
                 {v.suspension && <p className="validators__caption">Motivo da suspensão: {v.suspension.reason}</p>}
+                {v.areaChange?.status === 'pending' && (
+                  <div className="validators__area-change">
+                    <p className="validators__caption">
+                      Especialização solicitada em {formatDate(v.areaChange.requestedAt)}: {[v.areaChange.primaryArea, v.areaChange.secondaryArea].filter((area) => area !== null).map((area) => labelOf(AREAS, area)).join(' e ')}. {v.areaChange.reason}
+                    </p>
+                    <Field id={`change-reason-${v.userId}`} label="Motivo da recusa" hint="Preencha os três campos para recusar; ao menos 10 caracteres em cada.">
+                      <Input id={`change-reason-${v.userId}`} value={changeReasons[v.userId] ?? ''} disabled={pending} onChange={(e) => setChangeReasons((notes) => ({ ...notes, [v.userId]: e.target.value }))} />
+                    </Field>
+                    <Field id={`change-note-${v.userId}`} label="Justificativa">
+                      <Textarea id={`change-note-${v.userId}`} value={changeNotes[v.userId] ?? ''} disabled={pending} onChange={(e) => setChangeNotes((notes) => ({ ...notes, [v.userId]: e.target.value }))} />
+                    </Field>
+                    <Field id={`change-next-${v.userId}`} label="Como pode melhorar">
+                      <Textarea id={`change-next-${v.userId}`} value={changeNextSteps[v.userId] ?? ''} disabled={pending} onChange={(e) => setChangeNextSteps((notes) => ({ ...notes, [v.userId]: e.target.value }))} />
+                    </Field>
+                    <div className="validators__actions">
+                      <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => decideAreaChange(admin?.id ?? '', v.userId, 'approved', ''), 'Áreas aprovadas.')}>
+                        Aprovar especialização
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        disabled={pending || [changeNotes[v.userId], changeReasons[v.userId], changeNextSteps[v.userId]].some((text) => (text ?? '').trim().length < 10)}
+                        onClick={() => run(() => decideAreaChange(admin?.id ?? '', v.userId, 'declined', changeNotes[v.userId] ?? '', { reason: changeReasons[v.userId] ?? '', nextSteps: changeNextSteps[v.userId] ?? '' }), 'Solicitação recusada.')}
+                      >
+                        Recusar solicitação
+                      </Button>
+                    </div>
+                  </div>
+                )}
                 {(['pause', 'exit'] as const).map((kind) => {
                   const request = v[kind]
                   if (!request) return null

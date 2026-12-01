@@ -12,10 +12,11 @@ import { Callout } from '@/components/ui/callout'
 import { Card, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Textarea } from '@/components/ui/textarea'
+import { RequestBrief } from '@/modules/panel-app/components/request-brief'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useDb } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
-import { evaluationCriterion, needsReview } from '@/mocks/validation'
+import { requestFocus, needsReview } from '@/mocks/validation'
 import { declareConflict, newPoint, recordValidation, saveValidationDraft, type PointRow, type ValidationDraft } from '../actions'
 import { PointsEditor } from '../components/points-editor'
 import '@/components/validation/validation-page.css'
@@ -36,6 +37,7 @@ export default function Show() {
 
   const [context, setContext] = useState(draft?.context ?? '')
   const [contribution, setContribution] = useState(draft?.contribution ?? '')
+  const [answer, setAnswer] = useState(draft?.answer ?? '')
   const [strengths, setStrengths] = useState<PointRow[]>(() => toRows(draft?.strengths))
   const [improvements, setImprovements] = useState<PointRow[]>(() => toRows(draft?.improvements))
   const [conflictDeclared, setConflictDeclared] = useState(draft?.conflictOfInterest.declared ?? false)
@@ -46,6 +48,7 @@ export default function Show() {
   const current = (): ValidationDraft => ({
     context,
     contribution,
+    answer,
     strengths: strengths.map(({ text, evidenceRef }) => ({ text: text.trim(), evidenceRef: evidenceRef.trim() })),
     improvements: improvements.map(({ text, evidenceRef, suggestion }) => ({ text: text.trim(), evidenceRef: evidenceRef.trim(), suggestion: suggestion.trim() })),
     conflictDeclared,
@@ -65,9 +68,9 @@ export default function Show() {
         navigate('/app/validation/queue')
         return null
       }
-      const { status } = await recordValidation(userId, requestId ?? '', current())
-      if (status === 'recorded') navigate('/app/validation/queue')
-      return { tone: 'success', text: 'Enviada para revisão da staff. Ela ainda ocupa um lugar da sua janela.' }
+      await recordValidation(userId, requestId ?? '', current())
+      navigate('/app/validation/queue?aba=historico')
+      return null
     } catch (e) {
       return { tone: 'error', text: errorMessage(e) }
     }
@@ -77,10 +80,17 @@ export default function Show() {
     {
       label: 'Preencher válida',
       run: () => {
-        setContext('Entrega do cálculo de frete no projeto Checkout, feita em dupla com o capitão.')
-        setContribution('Escreveu o cálculo, o tratamento de CEP inválido e todos os testes do PR.')
-        setStrengths([{ ...newPoint(), text: 'Testes cobrem os casos que mais quebram em produção.', evidenceRef: 'loja-checkout#34' }])
-        setImprovements([{ ...newPoint(), text: 'Montagem do carrinho repetida em cada teste.', evidenceRef: 'loja-checkout#34', suggestion: 'Usar datasets do Pest.' }])
+        const delivery = state.deliveries.find((d) => request?.deliveryIds.includes(d.id))
+        const evidenceRef = delivery?.evidence[0]?.ref ?? ''
+        setContext(`Exemplo de análise da entrega ${delivery?.title ?? ''}, considerando ${request?.brief?.topics.join(', ') ?? 'o critério do pedido'}.`)
+        setContribution(`Exemplo de observação: ${delivery?.credits.find((c) => c.userId === request?.memberId)?.part ?? 'A participação individual está identificada nas mudanças enviadas.'}`)
+        setAnswer({
+          'front-end': 'Exemplo de retorno: separe o estado da apresentação e teste os componentes com teclado, conteúdo longo e estados vazios. Isso ajuda a identificar onde a interação precisa de ajustes.',
+          'back-end': 'Exemplo de retorno: diferencie erros das regras de negócio de falhas da integração. Teste cada caminho separadamente e devolva uma orientação específica em cada caso.',
+          mobile: 'Exemplo de retorno: preserve o estado ao voltar entre telas e teste a navegação com conexão lenta. Mostre o resultado da ação sem bloquear os demais controles.',
+        }[request?.brief?.area ?? 'back-end'])
+        setStrengths([{ ...newPoint(), text: 'As responsabilidades da implementação estão bem delimitadas.', evidenceRef }])
+        setImprovements([{ ...newPoint(), text: 'Os cenários de erro precisam de evidências adicionais.', evidenceRef, suggestion: 'Adicione exemplos reproduzíveis para cada cenário de falha.' }])
       },
     },
     {
@@ -102,16 +112,17 @@ export default function Show() {
   return (
     <div className="validation-page">
       <PageHeader
-        title={`${member?.name}: ${evaluationCriterion(state, request)?.competency}`}
+        title={`${member?.name}: ${requestFocus(state, request)}`}
         description={needsReview(state, userId) ? 'Suas primeiras validações passam por revisão da staff antes do registro.' : undefined}
         actions={
           <Button asChild variant="secondary">
-            <Link to="/app/validation/queue">Voltar para a fila</Link>
+            <Link to={inReview ? '/app/validation/queue?aba=historico' : '/app/validation/queue'}>{inReview ? 'Voltar ao histórico' : 'Voltar para a fila'}</Link>
           </Button>
         }
       />
       <div className="validation-record-page">
         <div className="validation-record-page__context">
+          {request.brief && <RequestBrief brief={request.brief} />}
           {project && (
             <Card>
               <CardHeader>
@@ -159,7 +170,7 @@ export default function Show() {
 
         <Card>
           <CardHeader>
-            <h2>Sua validação</h2>
+            <h2>Seu retorno ao membro</h2>
             {inReview && <StateChip entity="validation" state="in-review" />}
           </CardHeader>
           {draft?.review?.decision === 'returned' && (
@@ -172,10 +183,13 @@ export default function Show() {
               ))}
             </datalist>
             <fieldset disabled={inReview} className="validation-record-page__fields">
-              <Field id="context" label="Contexto">
+              {request.brief && <Field id="answer" label="Resposta à dúvida do membro" hint="Responda à pergunta do pedido, considerando os focos escolhidos. Use ao menos 20 caracteres.">
+                <Textarea id="answer" rows={5} value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="O que a pessoa precisa entender para avançar nessa dúvida?" />
+              </Field>}
+              <Field id="context" label="O que você analisou" hint="Delimite a parte da entrega e as evidências que sustentam seu retorno.">
                 <Textarea id="context" value={context} onChange={(e) => setContext(e.target.value)} />
               </Field>
-              <Field id="contribution" label="Contribuição observada" hint="O que foi desta pessoa, separado do que foi do time.">
+              <Field id="contribution" label="Contribuição observada" hint="O que as evidências mostram sobre a participação descrita no pedido.">
                 <Textarea id="contribution" value={contribution} onChange={(e) => setContribution(e.target.value)} />
               </Field>
               <PointsEditor legend="Pontos fortes" tone="success" rows={strengths} onChange={setStrengths} evidence={evidence} />

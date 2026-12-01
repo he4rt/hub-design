@@ -351,6 +351,7 @@ export const squadsSeed: Pick<
       suspension: null,
       pause: null,
       exit: null,
+      areaChange: null,
       lastAssignedAt: '2026-10-05T12:00:00Z',
     },
     {
@@ -365,6 +366,7 @@ export const squadsSeed: Pick<
       suspension: null,
       pause: null,
       exit: null,
+      areaChange: null,
       lastAssignedAt: null,
     },
   ],

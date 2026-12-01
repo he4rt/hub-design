@@ -9,11 +9,17 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useDebugActions } from '@/debug/use-debug-actions'
-import { db, newId, useDb, type ValidationRequest } from '@/mocks/db'
+import { AREAS, labelOf } from '@/lib/member-profile'
+import { FEEDBACK_TOPICS } from '@/modules/panel-app/lib/validation-request'
+import { db, newId, seedState, useDb, type ValidationRequest } from '@/mocks/db'
 import { formatDate } from '@/mocks/squads'
-import { distribute, evaluationCriterion, isActiveValidator, OFFER_DAYS, RECORD_DAYS, VALIDATOR_WINDOW } from '@/mocks/validation'
+import { distribute, requestFocus, isActiveValidator, OFFER_DAYS, RECORD_DAYS, VALIDATOR_WINDOW } from '@/mocks/validation'
 import { OfferPanel } from '../components/offer-panel'
+import { ValidationHistory } from '../components/validation-history'
+import { ValidatorExitSummary } from '@/modules/panel-app/components/validator-exit-summary'
+import { ValidatorSuspension } from '@/modules/panel-app/components/validator-suspension'
 import '@/components/validation/validation-page.css'
 import './index.css'
 
@@ -32,8 +38,13 @@ export default function Index() {
   const mine = state.validationRequests
     .filter((r) => r.validatorId === userId && (r.status === 'offered' || r.status === 'assigned'))
     .sort((a, b) => (a.offeredAt ?? a.createdAt).localeCompare(b.offeredAt ?? b.createdAt))
+  const sent = state.validations
+    .filter((v) => v.validatorId === userId && v.status !== 'draft')
+    .sort((a, b) => (b.recordedAt ?? '').localeCompare(a.recordedAt ?? ''))
+  const inReview = sent.filter((v) => v.status === 'in-review').length
   const offers = mine.filter((r) => r.status === 'offered')
-  const accepted = mine.filter((r) => r.status === 'assigned')
+  const accepted = mine.filter((r) => r.status === 'assigned' && !sent.some((v) => v.requestId === r.id))
+  const tab = searchParams.get('aba') === 'historico' ? 'historico' : 'fila'
   const open = offers.find((r) => r.id === searchParams.get('pedido'))
   const queued = state.validationQueueSize ?? state.validationRequests.filter((r) => r.status === 'queued').length
 
@@ -41,6 +52,32 @@ export default function Index() {
   const closeOffer = () => setSearchParams({}, { replace: true })
 
   useDebugActions('Fila do validador', [
+    {
+      label: 'Histórico vazio',
+      run: () => {
+        db.set((s) => ({ ...s, validations: s.validations.filter((v) => v.validatorId !== userId || v.status === 'draft') }))
+        setSearchParams({ aba: 'historico' })
+      },
+    },
+    {
+      label: 'Gerar 20 validações no histórico',
+      description: 'Registros fictícios para testar a lista, sem publicar no perfil dos membros.',
+      run: () => {
+        const records = Array.from({ length: 20 }, (_, i) => ({
+          ...seedState.validations[0], id: newId(), requestId: newId(), validatorId: userId,
+          validator: { name: state.users.find((u) => u.id === userId)?.name ?? '', jobTitle: null, company: null },
+          context: 'Registro fictício gerado pelo painel de debug.',
+          recordedAt: new Date(Date.now() - i * 86_400_000).toISOString(),
+          readAt: null, published: false, publishedAt: null, supersedesId: null,
+        }))
+        db.set((s) => ({
+          ...s,
+          validationRequests: [...s.validationRequests, ...records.map((v) => ({ ...seedState.validationRequests[0], id: v.requestId, validatorId: userId, status: 'recorded' as const }))],
+          validations: [...s.validations, ...records],
+        }))
+        setSearchParams({ aba: 'historico' })
+      },
+    },
     {
       label: 'Membros pedem 4 validações',
       description: 'Até 3 viram ofertas para você; o que sobra fica na fila única.',
@@ -54,7 +91,15 @@ export default function Index() {
               memberId: i % 2 ? 'u7' : 'u2',
               projectId: 'p1',
               deliveryIds: ['d1'],
-              criterionId: ['ec1', 'ec2', 'ec3'][i % 3],
+              criterionId: null,
+              brief: {
+                contributionKinds: ['tests'],
+                contribution: 'Exemplo de debug: escrevi os testes de erro desta entrega.',
+                area: validator?.primaryArea ?? 'back-end',
+                topics: [FEEDBACK_TOPICS[validator?.primaryArea ?? 'back-end'][i % 3]],
+                question: 'Quais cenários faltam para verificar o comportamento da entrega quando a integração falha?',
+                reference: 'PR da entrega, cenários de erro.',
+              },
               status: 'queued' as const,
               validatorId: null,
               offeredAt: null,
@@ -71,15 +116,44 @@ export default function Index() {
     { label: 'Abrir a primeira oferta', run: () => offers[0] && openOffer(offers[0].id) },
     { label: 'Entrar como Diego (validador)', run: () => db.set((s) => ({ ...s, session: { userId: 'u9' } })) },
     { label: 'Entrar como Ana (não validadora)', run: () => db.set((s) => ({ ...s, session: { userId: 'u2' } })) },
+    {
+      label: 'Simular suspensão de Diego',
+      run: () => {
+        const now = new Date().toISOString()
+        db.set((s) => ({
+          ...s,
+          session: { userId: 'u9' },
+          validators: s.validators.map((v) => v.userId === 'u9' ? { ...v, suspension: { reason: 'Os retornos recentes incluíram comentários sobre a pessoa, em vez de evidências do projeto. Revise a linguagem e apresente sugestões práticas antes de retomar as validações.', by: 'u1', at: now } } : v),
+          validationRequests: s.validationRequests.map((r) => r.validatorId === 'u9' && (r.status === 'offered' || r.status === 'assigned') ? { ...r, status: 'queued' as const, validatorId: null, offeredAt: null, assignedAt: null, requeuedAt: now } : r),
+          validations: s.validations.filter((v) => v.validatorId !== 'u9' || v.status === 'recorded'),
+        }))
+        distribute()
+      },
+    },
+    {
+      label: 'Reativar Diego (staff)',
+      run: () => {
+        db.set((s) => ({ ...s, validators: s.validators.map((v) => v.userId === 'u9' ? { ...v, suspension: null } : v) }))
+        distribute()
+      },
+    },
   ])
 
+  const validator = state.validators.find((v) => v.userId === userId)
+  const exit = validator?.exit
+  if (exit?.decidedAt) return (
+    <div className="validation-page"><PageHeader title="Fila do validador" /><ValidatorExitSummary decidedAt={exit.decidedAt} /></div>
+  )
+  if (validator?.suspension) return (
+    <div className="validation-page"><PageHeader title="Fila do validador" /><ValidatorSuspension suspension={validator.suspension} /></div>
+  )
   if (!isActiveValidator(state, userId)) return <NotFound />
 
   return (
     <div className="validation-page">
       <PageHeader
-        title="Fila do validador"
-        description="Leia cada pedido antes de aceitar ou recusar. Uma recusa devolve o pedido à fila."
+        title="Validações"
+        description="Acompanhe seus pedidos e consulte as validações que enviou."
         actions={
           <Button asChild variant="secondary">
             <Link viewTransition to="/app/validation/queue/settings">
@@ -89,49 +163,61 @@ export default function Index() {
           </Button>
         }
       />
-      <div className="validator-queue">
-        <aside className="validator-queue__aside">
-          <Card className="validator-queue__occupancy">
-            <span className="validator-queue__label">
-              <Layers size={18} aria-hidden />
-              Sua janela
-            </span>
-            <span className="validator-queue__stat">
-              {mine.length} de {VALIDATOR_WINDOW} abertas
-            </span>
-            <Progress value={(mine.length / VALIDATOR_WINDOW) * 100} aria-label="Ocupação da sua janela" />
-            <span className="validation-page__muted">
-              {queued === 0 ? 'Ninguém esperando na fila única.' : `${queued} ${queued === 1 ? 'pedido espera' : 'pedidos esperam'} na fila única.`}
-            </span>
-          </Card>
-          <Card className="validator-queue__how">
-            <CardHeader>
-              <h2>Como funciona</h2>
-            </CardHeader>
-            <ol className="validator-queue__steps">
-              {STEPS.map((step) => (
-                <li key={step.title}>
-                  <strong>{step.title}</strong>
-                  <span>{step.text}</span>
-                </li>
-              ))}
-            </ol>
-          </Card>
-        </aside>
+      <Tabs className="validator-queue-tabs" value={tab} onValueChange={(value) => setSearchParams(value === 'historico' ? { aba: value } : {})}>
+        <TabsList aria-label="Atuação como validador">
+          <TabsTrigger value="fila">Fila do validador ({offers.length + accepted.length})</TabsTrigger>
+          <TabsTrigger value="historico">Validações enviadas ({sent.length})</TabsTrigger>
+        </TabsList>
+        <TabsContent value="fila">
+          <div className="validator-queue">
+            <aside className="validator-queue__aside">
+              <Card className="validator-queue__occupancy">
+                <span className="validator-queue__label">
+                  <Layers size={18} aria-hidden />
+                  Sua janela
+                </span>
+                <span className="validator-queue__stat">
+                  {mine.length} de {VALIDATOR_WINDOW} abertas
+                </span>
+                <Progress value={(mine.length / VALIDATOR_WINDOW) * 100} aria-label="Ocupação da sua janela" />
+                <span className="validation-page__muted">
+                  {queued === 0 ? 'Ninguém esperando na fila única.' : `${queued} ${queued === 1 ? 'pedido espera' : 'pedidos esperam'} na fila única.`}
+                </span>
+                {inReview > 0 && <span className="validation-page__muted">{inReview} em revisão da staff, no histórico, ainda {inReview === 1 ? 'ocupa' : 'ocupam'} sua janela.</span>}
+              </Card>
+              <Card className="validator-queue__how">
+                <CardHeader>
+                  <h2>Como funciona</h2>
+                </CardHeader>
+                <ol className="validator-queue__steps">
+                  {STEPS.map((step) => (
+                    <li key={step.title}>
+                      <strong>{step.title}</strong>
+                      <span>{step.text}</span>
+                    </li>
+                  ))}
+                </ol>
+              </Card>
+            </aside>
 
-        <div className="validator-queue__lists">
-          <RequestList icon={FileText} title={`Pedidos na fila (${offers.length})`} description="Leia e decida se aceita ou recusa." empty="Nenhum pedido esperando sua decisão.">
-            {offers.map((r) => (
-              <RequestRow key={r.id} request={r} selected={r.id === open?.id} onOpen={() => openOffer(r.id)} />
-            ))}
-          </RequestList>
-          <RequestList icon={ListChecks} title={`Aceitos para validar (${accepted.length})`} description={`Registre cada um em até ${RECORD_DAYS} dias depois de aceitar.`} empty="Ao aceitar um pedido, ele aparece aqui.">
-            {accepted.map((r) => (
-              <RequestRow key={r.id} request={r} selected={false} onOpen={() => openOffer(r.id)} />
-            ))}
-          </RequestList>
-        </div>
-      </div>
+            <div className="validator-queue__lists">
+              <RequestList icon={FileText} title={`Pedidos na fila (${offers.length})`} description="Leia e decida se aceita ou recusa." empty="Nenhum pedido esperando sua decisão.">
+                {offers.map((r) => (
+                  <RequestRow key={r.id} request={r} selected={r.id === open?.id} onOpen={() => openOffer(r.id)} />
+                ))}
+              </RequestList>
+              <RequestList icon={ListChecks} title={`Aceitos para validar (${accepted.length})`} description={`Registre cada um em até ${RECORD_DAYS} dias depois de aceitar.`} empty="Ao aceitar um pedido, ele aparece aqui.">
+                {accepted.map((r) => (
+                  <RequestRow key={r.id} request={r} selected={false} onOpen={() => openOffer(r.id)} />
+                ))}
+              </RequestList>
+            </div>
+          </div>
+        </TabsContent>
+        <TabsContent value="historico">
+          <ValidationHistory validations={sent} />
+        </TabsContent>
+      </Tabs>
       <OfferPanel request={open} onClose={closeOffer} />
     </div>
   )
@@ -167,9 +253,10 @@ function RequestRow({ request, selected, onOpen }: { request: ValidationRequest;
             ? `Oferecido em ${formatDate(request.offeredAt ?? request.createdAt)}`
             : `Registre até ${formatDate(new Date(Date.parse(request.assignedAt ?? request.createdAt) + RECORD_DAYS * 86_400_000).toISOString())}`}
         </span>
+        {request.brief && <span title={request.brief.topics.join(', ')}>{request.brief.topics.join(', ')}</span>}
       </div>
       <span className="validator-queue__chips">
-        <Badge variant="comp">{evaluationCriterion(state, request)?.competency}</Badge>
+        <Badge variant="comp">{request.brief ? labelOf(AREAS, request.brief.area) : requestFocus(state, request)}</Badge>
         {draft && <StateChip entity="validation" state={draft.status} />}
       </span>
       {offered ? (

@@ -26,8 +26,14 @@ export function ValidationRecord({ validation, projectName, showHistory = true }
         {validation.insufficientEvidence && <StateChip entity="validation" state="insufficient-evidence" />}
       </header>
 
+      {validation.answer && (
+        <section className="validation-record__section validation-record__answer">
+          <h4>Resposta à dúvida</h4>
+          <p className="validation-record__text">{validation.answer}</p>
+        </section>
+      )}
       <section className="validation-record__section">
-        <h4>Contexto</h4>
+        <h4>Contexto da análise</h4>
         <p className="validation-record__text">{validation.context}</p>
       </section>
       <section className="validation-record__section">

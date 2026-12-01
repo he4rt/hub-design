@@ -70,6 +70,7 @@ export type AnalyticsEventName =
   | 'validation_offer_declined'
   | 'validator_pause_requested'
   | 'validator_exit_requested'
+  | 'validator_area_change_requested'
   | 'validation_conflict_declared'
   | 'validation_review_decided'
   | 'validation_recorded'

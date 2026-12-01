@@ -1,0 +1,21 @@
+.received-validation__reading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+
+  &[data-has-brief='true'] { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); }
+}
+
+.received-validation__feedback { gap: var(--space-5); }
+.received-validation__request { min-width: 0; }
+.received-validation__request .ui-badge {
+  height: auto;
+  min-height: 24px;
+  padding-block: var(--space-1);
+  white-space: normal;
+}
+
+@media (max-width: 1000px) {
+  .received-validation__reading[data-has-brief='true'] { grid-template-columns: minmax(0, 1fr); }
+}

@@ -9,14 +9,16 @@ import './validator-welcome.css'
 
 /** Beside an approved request: what changes now that the member validates, and the way to the queue. */
 export function ValidatorWelcome({ validator }: { validator: Validator }) {
-  const primary = labelOf(AREAS, validator.primaryArea)
+  const primary = validator.primaryArea ? labelOf(AREAS, validator.primaryArea) : ''
   const items: { icon: LucideIcon; title: string; text: string }[] = [
     {
       icon: Layers,
       title: 'Sua especialização',
-      text: validator.secondaryArea
-        ? `Os pedidos chegam primeiro de ${primary}; ${labelOf(AREAS, validator.secondaryArea)} recebe os que sobram.`
-        : `Os pedidos chegam de ${primary}.`,
+      text: !validator.primaryArea
+        ? 'A staff ainda vai definir sua área. Até lá, você não recebe pedidos.'
+        : validator.secondaryArea
+          ? `Os pedidos chegam primeiro de ${primary}; ${labelOf(AREAS, validator.secondaryArea)} recebe os que sobram.`
+          : `Os pedidos chegam de ${primary}.`,
     },
     {
       icon: Inbox,

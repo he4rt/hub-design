@@ -7,7 +7,8 @@ import { AREAS, labelOf } from '@/lib/member-profile'
 export const VALIDATION_AREAS: ValidationArea[] = ['front-end', 'back-end', 'mobile']
 
 /** "Principal: Back-end; secundária: Front-end", for an application or a validator. */
-export function specialtyLabel({ primaryArea, secondaryArea }: { primaryArea: ValidationArea; secondaryArea: ValidationArea | null }): string {
+export function specialtyLabel({ primaryArea, secondaryArea }: { primaryArea: ValidationArea | null; secondaryArea: ValidationArea | null }): string {
+  if (!primaryArea) return 'Especialização não definida'
   const primary = `Principal: ${labelOf(AREAS, primaryArea)}`
   return secondaryArea ? `${primary}; secundária: ${labelOf(AREAS, secondaryArea)}` : primary
 }
@@ -42,8 +43,6 @@ export function reapplyAt(state: MockDb, userId: string): number | null {
 export const VALIDATOR_WINDOW = 3
 /** A new validator's first validations go through review before they are recorded. */
 export const REVIEWED_VALIDATIONS = 5
-/** Open requests a member can have at once. */
-export const MEMBER_OPEN_REQUESTS = 3
 /** An assigned request older than this shows as stalled to the staff. No deadline is promised to the member. */
 export const STALLED_DAYS = 21
 
@@ -51,11 +50,22 @@ export function isActiveValidator(state: MockDb, userId: string | undefined): bo
   return state.validators.some((v) => v.userId === userId && v.suspension === null && !v.exit?.decidedAt)
 }
 
+/**
+ * Why the staff cannot approve this request yet. A request sent before the specialty and the consent
+ * existed has neither: approving it would enable an area and show the employer without anyone deciding.
+ */
+export function approvalBlocker(app: ValidatorApplication): string | null {
+  if (!app.primaryArea) return 'O pedido não tem especialização escolhida. Peça ao membro um novo pedido.'
+  if (!app.employerConsentAt) return 'O pedido não tem o consentimento para mostrar cargo, empresa e certificações. Peça ao membro um novo pedido.'
+  return null
+}
+
 /** The validator an approved application creates: enabled in the areas asked for, the primary first. */
 export function validatorFrom(app: ValidatorApplication, now: string): Validator {
+  const areas = [app.primaryArea, app.secondaryArea].filter((a): a is ValidationArea => a !== null)
   return {
     userId: app.userId,
-    approvedAreas: app.secondaryArea ? [app.primaryArea, app.secondaryArea] : [app.primaryArea],
+    approvedAreas: areas,
     primaryArea: app.primaryArea,
     secondaryArea: app.secondaryArea,
     approvedAt: now,
@@ -66,6 +76,7 @@ export function validatorFrom(app: ValidatorApplication, now: string): Validator
     suspension: null,
     pause: null,
     exit: null,
+    areaChange: null,
     lastAssignedAt: null,
   }
 }
@@ -111,6 +122,9 @@ export function reviewBlocker(state: MockDb, actorId: string, validation: Valida
 export function isEligible(state: MockDb, validatorId: string, request: ValidationRequest): boolean {
   const validator = state.validators.find((v) => v.userId === validatorId)
   if (!validator || validator.suspension || validator.pause || validator.exit) return false
+  // No area approved by the staff yet: nothing to validate in.
+  if (validator.approvedAreas.length === 0) return false
+  if (request.brief && !validator.approvedAreas.includes(request.brief.area)) return false
   if (validatorId === request.memberId) return false
   if (request.declines?.some((d) => d.validatorId === validatorId)) return false
   if (openCount(state, validatorId) >= VALIDATOR_WINDOW) return false
@@ -140,7 +154,12 @@ export function distribute() {
     for (const request of queue) {
       const candidate = state.validators
         .filter((v) => isEligible(state, v.userId, request))
-        .sort((a, b) => (a.lastAssignedAt ?? '').localeCompare(b.lastAssignedAt ?? ''))[0]
+        .sort((a, b) => {
+          const preferred = request.brief
+            ? Number(b.primaryArea === request.brief.area) - Number(a.primaryArea === request.brief.area)
+            : 0
+          return preferred || (a.lastAssignedAt ?? '').localeCompare(b.lastAssignedAt ?? '')
+        })[0]
       if (!candidate) continue
       const now = new Date().toISOString()
       db.set((s) => ({
@@ -166,6 +185,12 @@ export function byQueueOrder(a: ValidationRequest, b: ValidationRequest): number
 
 export function evaluationCriterion(state: MockDb, request: ValidationRequest) {
   return state.projects.find((p) => p.id === request.projectId)?.evaluationCriteria.find((c) => c.id === request.criterionId)
+}
+
+export function requestFocus(state: MockDb, request: ValidationRequest): string {
+  return request.brief
+    ? `${labelOf(AREAS, request.brief.area)}: ${request.brief.topics.join(', ')}`
+    : evaluationCriterion(state, request)?.competency ?? 'Validação da entrega'
 }
 
 /** Walk only authorized links; a missing/private link never discloses its predecessors. */

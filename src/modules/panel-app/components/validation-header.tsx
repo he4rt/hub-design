@@ -3,7 +3,6 @@ import { NavLink, useLocation } from 'react-router'
 import { PageHeader } from '@/components/page-header'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useDb } from '@/mocks/db'
-import { isActiveValidator } from '@/mocks/validation'
 import './validation-header.css'
 
 /** Header of "Validações": the validations the member received and the way to validate others. */
@@ -11,7 +10,7 @@ export function ValidationHeader({ actions }: { actions?: ReactNode }) {
   const { pathname } = useLocation()
   const memberId = useDb((s) => s.session?.userId)
   const validations = useDb((s) => s.validations)
-  const validator = useDb((s) => isActiveValidator(s, s.session?.userId))
+  const validator = useDb((s) => s.validators.some((v) => v.userId === s.session?.userId && !v.exit?.decidedAt))
   const received = validations.filter((v) => v.memberId === memberId && v.status === 'recorded').length
   const tab = pathname.startsWith('/app/validation/validator-application') ? 'validator' : 'mine'
 

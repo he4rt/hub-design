@@ -1,0 +1,19 @@
+/* The private request accompanies the member and validator views. */
+.request-brief {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+
+  h3 { font: var(--text-subheading); }
+  dl { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; }
+  dt { font: var(--text-body-strong); }
+  dd { margin: var(--space-1) 0 0; font: var(--text-body); white-space: pre-line; }
+}
+
+.request-brief__tags { display: flex; flex-wrap: wrap; gap: var(--space-2); }

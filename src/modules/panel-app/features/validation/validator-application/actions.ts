@@ -55,7 +55,7 @@ export function profileSource(state: MockDb, userId: string) {
 export function applyAsValidator(userId: string, input: ValidatorApplicationInput) {
   return mockAction('panel-app.validator-applications.store', input, () => {
     const state = db.get()
-    if (state.validators.some((v) => v.userId === userId)) throw new MockError('Você já é validador.')
+    if (state.validators.some((v) => v.userId === userId && !v.exit?.decidedAt)) throw new MockError('Você já é validador.')
     if (state.validatorApplications.some((a) => a.userId === userId && a.status === 'pending')) {
       throw new MockError('Seu pedido anterior ainda está com a staff.')
     }

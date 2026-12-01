@@ -375,12 +375,22 @@ function readValidationRequests(): ValidationRequest[] {
   const deliveries = groupBy(all('SELECT * FROM validation_request_deliveries ORDER BY rowid'), 'request_id')
   const conflicts = groupBy(all('SELECT * FROM validation_request_conflicts ORDER BY id'), 'request_id')
   const declines = groupBy(all('SELECT * FROM validation_request_declines ORDER BY id'), 'request_id')
+  const contributions = groupBy(all('SELECT * FROM validation_request_contributions ORDER BY position'), 'request_id')
+  const topics = groupBy(all('SELECT * FROM validation_request_topics ORDER BY position'), 'request_id')
   return all<R>('SELECT * FROM validation_requests ORDER BY rowid').map((r) => ({
     id: r.id,
     memberId: r.member_id,
     projectId: r.project_id,
     deliveryIds: (deliveries.get(r.id) ?? []).map((d) => d.delivery_id),
     criterionId: r.criterion_id,
+    brief: r.feedback_area ? {
+      contributionKinds: (contributions.get(r.id) ?? []).map((c) => c.kind),
+      contribution: r.contribution,
+      area: r.feedback_area,
+      topics: (topics.get(r.id) ?? []).map((t) => t.topic),
+      question: r.feedback_question,
+      reference: r.feedback_reference ?? '',
+    } : null,
     status: r.status,
     validatorId: r.validator_id,
     offeredAt: r.offered_at,
@@ -407,6 +417,7 @@ function readValidations(): Validation[] {
       competency: v.competency,
       context: v.context,
       contribution: v.contribution,
+      answer: v.answer ?? undefined,
       strengths: own.filter((p) => p.kind === 'strength').map((p) => ({ text: p.text, evidenceRef: p.evidence_ref })),
       improvements: own
         .filter((p) => p.kind === 'improvement')
@@ -610,6 +621,20 @@ export function readState(): MockDb {
       suspension: v.suspended_by ? { reason: v.suspension_reason, by: v.suspended_by, at: v.suspended_at } : null,
       pause: stepBack(v, 'pause'),
       exit: stepBack(v, 'exit'),
+      areaChange: v.area_change_requested_at
+        ? {
+            primaryArea: v.area_change_primary,
+            secondaryArea: v.area_change_secondary,
+            reason: v.area_change_reason,
+            requestedAt: v.area_change_requested_at,
+            status: v.area_change_status,
+            decidedBy: v.area_change_decided_by,
+            decidedAt: v.area_change_decided_at,
+            note: v.area_change_note,
+            declineReason: v.area_change_decline_reason,
+            nextSteps: v.area_change_next_steps,
+          }
+        : null,
       lastAssignedAt: v.last_assigned_at,
     }))
     })(),

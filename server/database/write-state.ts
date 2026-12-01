@@ -505,6 +505,16 @@ function writeValidation(state: MockDb) {
       exit_requested_at: v.exit?.requestedAt,
       exit_decided_by: v.exit?.decidedBy,
       exit_decided_at: v.exit?.decidedAt,
+      area_change_primary: v.areaChange?.primaryArea,
+      area_change_secondary: v.areaChange?.secondaryArea,
+      area_change_reason: v.areaChange?.reason,
+      area_change_requested_at: v.areaChange?.requestedAt,
+      area_change_status: v.areaChange?.status,
+      area_change_decided_by: v.areaChange?.decidedBy,
+      area_change_decided_at: v.areaChange?.decidedAt,
+      area_change_note: v.areaChange?.note,
+      area_change_decline_reason: v.areaChange?.declineReason,
+      area_change_next_steps: v.areaChange?.nextSteps,
       last_assigned_at: v.lastAssignedAt,
     })
     v.approvedAreas.forEach((area, position) => insert('validator_approved_areas', { validator_id: v.userId, area, position }))
@@ -515,6 +525,10 @@ function writeValidation(state: MockDb) {
       member_id: r.memberId,
       project_id: r.projectId,
       criterion_id: r.criterionId,
+      feedback_area: r.brief?.area,
+      contribution: r.brief?.contribution,
+      feedback_question: r.brief?.question,
+      feedback_reference: r.brief?.reference,
       status: r.status,
       validator_id: r.validatorId,
       offered_at: r.offeredAt,
@@ -523,6 +537,8 @@ function writeValidation(state: MockDb) {
       created_at: r.createdAt,
     })
     for (const delivery_id of r.deliveryIds) insert('validation_request_deliveries', { request_id: r.id, delivery_id })
+    r.brief?.contributionKinds.forEach((kind, position) => insert('validation_request_contributions', { request_id: r.id, kind, position }))
+    r.brief?.topics.forEach((topic, position) => insert('validation_request_topics', { request_id: r.id, topic, position }))
     for (const c of r.conflicts) {
       insert('validation_request_conflicts', { request_id: r.id, validator_id: c.validatorId, description: c.description, at: c.at })
     }
@@ -543,6 +559,7 @@ function writeValidation(state: MockDb) {
       competency: v.competency,
       context: v.context,
       contribution: v.contribution,
+      answer: v.answer,
       conflict_declared: v.conflictOfInterest.declared,
       conflict_description: v.conflictOfInterest.description,
       insufficient_evidence: v.insufficientEvidence,

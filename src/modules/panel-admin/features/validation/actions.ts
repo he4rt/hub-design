@@ -2,7 +2,7 @@ import { track } from '@/mocks/analytics'
 import { db, newId, type DeclineMotive } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
 import { isStaff, isSuperAdmin, requireText } from '@/mocks/squads'
-import { DECLINE_MOTIVES, distribute, isEligible, reviewBlocker, validatorFrom } from '@/mocks/validation'
+import { approvalBlocker, DECLINE_MOTIVES, distribute, isEligible, reviewBlocker, validatorFrom } from '@/mocks/validation'
 
 function staff(actorId: string) {
   if (!isStaff(db.get().users.find((u) => u.id === actorId))) throw new MockError('Só a staff faz isso.')
@@ -17,6 +17,8 @@ export function approveValidator(actorId: string, applicationId: string) {
     staff(actorId)
     const app = db.get().validatorApplications.find((a) => a.id === applicationId && a.status === 'pending')
     if (!app) throw new MockError('Pedido não encontrado ou já decidido.')
+    const blocker = approvalBlocker(app)
+    if (blocker) throw new MockError(blocker)
     const now = new Date().toISOString()
     db.set((s) => ({
       ...s,
@@ -24,7 +26,7 @@ export function approveValidator(actorId: string, applicationId: string) {
         a.id === applicationId ? { ...a, status: 'approved' as const, decision: { motive: null, reason: '', nextSteps: '', decidedBy: actorId, decidedAt: now } } : a,
       ),
       validators: [
-        ...s.validators,
+        ...s.validators.filter((v) => v.userId !== app.userId),
         validatorFrom(app, now),
       ],
     }))
@@ -102,6 +104,41 @@ export function approveValidatorStepBack(actorId: string, validatorId: string, k
         r.validatorId === validatorId && back(r.status) ? { ...r, status: 'queued' as const, validatorId: null, offeredAt: null, assignedAt: null, requeuedAt: now } : r,
       ),
       validations: kind === 'exit' ? s.validations.filter((v) => !(v.validatorId === validatorId && v.status !== 'recorded')) : s.validations,
+    }))
+    distribute()
+  })
+}
+
+/**
+ * Adds approved areas without changing the validator's preferences. Keep the decision for follow-up.
+ */
+export function decideAreaChange(actorId: string, validatorId: string, decision: 'approved' | 'declined', note: string, feedback?: { reason: string; nextSteps: string }) {
+  return mockAction('panel-admin.validators.area-change.update', { validatorId, decision, note, feedback }, () => {
+    staff(actorId)
+    const change = db.get().validators.find((v) => v.userId === validatorId)?.areaChange
+    if (change?.status !== 'pending') throw new MockError('Nenhuma especialização esperando decisão.')
+    const now = new Date().toISOString()
+    if (decision === 'declined') {
+      const text = requireText(note, 10, 'Explique a recusa em ao menos 10 caracteres.', 'note')
+      const declineReason = requireText(feedback?.reason ?? '', 10, 'Descreva o motivo em ao menos 10 caracteres.', 'reason')
+      const nextSteps = requireText(feedback?.nextSteps ?? '', 10, 'Oriente como melhorar em ao menos 10 caracteres.', 'nextSteps')
+      db.set((s) => ({
+        ...s,
+        validators: s.validators.map((v) => (v.userId === validatorId ? { ...v, areaChange: { ...change, status: 'declined' as const, decidedBy: actorId, decidedAt: now, note: text, declineReason, nextSteps } } : v)),
+      }))
+      return
+    }
+    const areas = change.secondaryArea ? [change.primaryArea, change.secondaryArea] : [change.primaryArea]
+    db.set((s) => ({
+      ...s,
+      validators: s.validators.map((v) =>
+        v.userId === validatorId ? {
+          ...v,
+          approvedAreas: [...new Set([...v.approvedAreas, ...areas])],
+          primaryArea: v.primaryArea ?? change.primaryArea,
+          areaChange: { ...change, status: 'approved' as const, decidedBy: actorId, decidedAt: now },
+        } : v,
+      ),
     }))
     distribute()
   })

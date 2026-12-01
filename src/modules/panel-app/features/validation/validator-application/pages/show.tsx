@@ -1,6 +1,6 @@
 import { useActionState, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Ban, ShieldCheck } from 'lucide-react'
+import { Ban, LogOut, ShieldCheck } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { Field } from '@/components/field'
 import { FormMessage } from '@/components/form-message'
@@ -19,6 +19,7 @@ import { errorMessage } from '@/mocks/mock-action'
 import { formatDate } from '@/mocks/squads'
 import { DECLINE_MOTIVES, REAPPLY_DAYS, reopensAt, specialtyLabel, VALIDATION_AREAS, validatorFrom } from '@/mocks/validation'
 import { ValidationHeader } from '@/modules/panel-app/components/validation-header'
+import { ValidatorSuspension } from '@/modules/panel-app/components/validator-suspension'
 import { githubOAuthUrl } from '@/modules/panel-app/lib/github-oauth'
 import { applyAsValidator, profileSource } from '../actions'
 import { ApplicationSentDialog, SENT_DELAY_MS } from '../components/application-sent-dialog'
@@ -55,7 +56,7 @@ export default function Show() {
   // Signing in as someone else starts a fresh form.
   const userId = useDb((s) => s.session?.userId)
   // Becoming a validator starts the page over too: the profile form reads the new validator.
-  const isValidator = useDb((s) => s.validators.some((v) => v.userId === s.session?.userId))
+  const isValidator = useDb((s) => s.validators.some((v) => v.userId === s.session?.userId && !v.exit?.decidedAt))
   return <Application key={`${userId}-${isValidator}`} />
 }
 
@@ -63,7 +64,9 @@ function Application() {
   const state = useDb((s) => s)
   const userId = state.session?.userId ?? ''
   const source = profileSource(state, userId)
-  const validator = state.validators.find((v) => v.userId === userId)
+  const record = state.validators.find((v) => v.userId === userId)
+  const exit = record?.exit
+  const validator = exit?.decidedAt ? undefined : record
   const history = state.validatorApplications.filter((a) => a.userId === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const pendingRequest = history.find((a) => a.status === 'pending')
   // The intro comes first; "Quero me candidatar" (or "Pedir de novo") opens the form at ?etapa=pedido.
@@ -207,9 +210,27 @@ function Application() {
   const holdForm = sentOpen || pending
   const intro = !validator && !openRequest && !filling && !holdForm
 
+  if (validator?.suspension) return (
+    <div className="validation-page validator-application">
+      <ValidationHeader />
+      <ValidatorSuspension suspension={validator.suspension} />
+    </div>
+  )
+
   return (
     <div className="validation-page validator-application">
       <ValidationHeader />
+      {exit && (
+        <Callout className="validator-application__exit" icon={<LogOut size={18} aria-hidden />}
+          action={<Button asChild variant="secondary" size="sm"><Link to="/app/validation/queue/settings" viewTransition>Ver solicitação de saída</Link></Button>}>
+          <strong>{exit.decidedAt ? 'Sua atuação como validador foi encerrada' : 'Sua saída está em análise'}</strong>
+          <p>{exit.decidedAt
+            ? pendingRequest
+              ? 'Sua nova candidatura está em análise. O retorno ao time depende da aprovação da staff.'
+              : 'Seu histórico permanece. Para voltar ao time, envie uma nova candidatura para análise da staff.'
+            : 'Você não recebe novas ofertas. Continue cuidando dos pedidos aceitos até a decisão da staff.'}</p>
+        </Callout>
+      )}
       <ApplicationSentDialog
         open={sentOpen}
         // Closing early (button, Esc or outside) goes to the status right away.
@@ -524,4 +545,3 @@ function declineOpen(userId: string, minutesAgo: number) {
     ),
   }))
 }
-

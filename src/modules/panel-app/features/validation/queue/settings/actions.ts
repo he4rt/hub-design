@@ -2,7 +2,7 @@ import { track } from '@/mocks/analytics'
 import { db, type ValidationArea } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
 import { requireText } from '@/mocks/squads'
-import { distribute, isActiveValidator, STEP_BACK_MIN } from '@/mocks/validation'
+import { distribute, isActiveValidator, STEP_BACK_MIN, VALIDATION_AREAS } from '@/mocks/validation'
 
 function validator(userId: string) {
   const state = db.get()
@@ -74,5 +74,42 @@ export function cancelExit(userId: string) {
     if (!v.exit) throw new MockError('Nenhuma saída em análise.')
     db.set((s) => ({ ...s, validators: s.validators.map((x) => (x.userId === userId ? { ...x, exit: null } : x)) }))
     distribute()
+  })
+}
+
+export type AreaChangeInput = { area: ValidationArea | null; reason: string }
+
+/**
+ * Asks the staff for an additional area, with why. Until the
+ * staff decides, the validator keeps validating in the areas already approved.
+ */
+export function requestAreaChange(userId: string, input: AreaChangeInput) {
+  return mockAction('panel-app.validators.area-change.store', input, () => {
+    const v = validator(userId)
+    if (v.areaChange?.status === 'pending') throw new MockError('Você já tem uma especialização em análise.')
+    const { area } = input
+    if (!area || !VALIDATION_AREAS.includes(area)) throw new MockError('Escolha a especialização que deseja adicionar.', 'area')
+    if (v.approvedAreas.includes(area)) {
+      throw new MockError('Essa especialização já foi aprovada. Ajuste sua preferência em Áreas de especialidade.', 'area')
+    }
+    const reason = requireText(input.reason, STEP_BACK_MIN, `Justifique em ao menos ${STEP_BACK_MIN} caracteres.`, 'reason')
+    db.set((s) => ({
+      ...s,
+      validators: s.validators.map((x) =>
+        x.userId === userId
+          ? { ...x, areaChange: { primaryArea: area, secondaryArea: null, reason, requestedAt: new Date().toISOString(), status: 'pending' as const, decidedBy: null, decidedAt: null, note: null, declineReason: null, nextSteps: null } }
+          : x,
+      ),
+    }))
+    track('validator_area_change_requested', {})
+  })
+}
+
+/** Withdraws a change still in analysis. */
+export function cancelAreaChange(userId: string) {
+  return mockAction('panel-app.validators.area-change.destroy', {}, () => {
+    const v = validator(userId)
+    if (v.areaChange?.status !== 'pending') throw new MockError('Nenhuma especialização em análise.')
+    db.set((s) => ({ ...s, validators: s.validators.map((x) => (x.userId === userId ? { ...x, areaChange: null } : x)) }))
   })
 }

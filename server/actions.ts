@@ -320,11 +320,11 @@ export function viewState(context: Context): MockDb {
     }),
     githubSync: { ...state.githubSync, repositories: [], divergences: [] },
     validatorApplications: state.validatorApplications.filter((a) => a.userId === me),
-    validators: state.validators.filter((v) => v.userId === me || (published.has(v.userId) && !v.suspension)).map((v) => v.userId === me ? v : {
-      ...v, jobTitle: v.showEmployer ? v.jobTitle : '', company: v.showEmployer ? v.company : '', lastAssignedAt: null, pause: null, exit: null,
+    validators: state.validators.filter((v) => v.userId === me || (published.has(v.userId) && !v.suspension && !v.exit?.decidedAt)).map((v) => v.userId === me ? v : {
+      ...v, jobTitle: v.showEmployer ? v.jobTitle : '', company: v.showEmployer ? v.company : '', lastAssignedAt: null, pause: null, exit: null, areaChange: null,
     }),
     validationRequests: requests.map((r) => ({ ...r, conflicts: [], declines: [] })),
-    validationQueueSize: state.validators.some((v) => v.userId === me && !v.suspension) ? view.validationQueueSize : undefined,
+    validationQueueSize: state.validators.some((v) => v.userId === me && !v.suspension && !v.exit?.decidedAt) ? view.validationQueueSize : undefined,
     validations: validations.map((v) => v.validatorId === me ? v : { ...v, review: null }),
     contestations: state.contestations.filter((c) => visibleValidations.has(c.validationId)).map((c) =>
       c.openedBy === me || validations.some((v) => v.id === c.validationId && v.memberId === me)

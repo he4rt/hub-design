@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test'
 import { Database } from 'bun:sqlite'
 import { mkdtempSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { seedState, type MockDb, type MuralPostContent } from '@/mocks/db'
+import { seedState, type MockDb, type MuralPostContent, type ValidationRequestBrief } from '@/mocks/db'
 
 const AUTH = 'modules/panel-app/features/auth/actions'
 const QUEUE = 'modules/panel-app/features/validation/queue/actions'
@@ -161,6 +161,24 @@ test('the recipient sees recorded assessments but not drafts, reviews or private
   expect(view.users.find((u) => u.id === 'u2')!.email).toBe(fixture.users.find((u) => u.id === 'u2')!.email)
 })
 
+test('the author can consult private recorded validations without publishing or reading them for the recipient', async () => {
+  const record = fixture.validations[0]
+  record.published = false
+  record.readAt = null
+  fixture.users.find((u) => u.id === record.memberId)!.published = false
+  fixture.validators.push({ ...fixture.validators[0], userId: 'u3' })
+  fixture.validations.push({ ...record, id: 'another-author', validatorId: 'u3' })
+  saveFixture()
+
+  const author = await state(await login(record.validatorId))
+  expect(author.validations.map((v) => v.id)).toEqual([record.id])
+  expect(author.validations[0]).toMatchObject({ context: record.context, readAt: null, published: false })
+  const recipient = await state(await login(record.memberId))
+  expect(recipient.validations.find((v) => v.id === record.id)).toMatchObject({ readAt: null, published: false })
+  expect((await state(await login('u7'))).validations).toEqual([])
+  expect((await state()).validations).toEqual([])
+})
+
 test.each(['/api', '/api/tables', '/api/tables/users', '/api/github/manifest'])('development endpoint %s is unavailable with debug disabled', async (path) => {
   expect((await fetch(`${origin}${path}`)).status).toBe(404)
   const cookie = await login('u1', true)
@@ -191,11 +209,23 @@ test('same-origin form submissions through the Vite proxy succeed and foreign or
 
 test('active validators receive the queue size without the private requests behind it', async () => {
   fixture.validationRequests.push({ ...fixture.validationRequests[0], id: 'queued-private', memberId: 'u3', status: 'queued', validatorId: null, assignedAt: null })
+  fixture.users.find((u) => u.id === 'u9')!.published = true
   saveFixture()
   const validator = await state(await login('u9'))
   expect(validator.validationQueueSize).toBe(1)
   expect(validator.validationRequests.map((r) => r.id)).toEqual(['vr1'])
   expect((await state()).validationQueueSize).toBeUndefined()
+  expect((await state()).validators.some((v) => v.userId === 'u9')).toBe(true)
+
+  const now = new Date().toISOString()
+  fixture.validators.find((v) => v.userId === 'u9')!.exit = { reason: 'Sem disponibilidade neste momento.', requestedAt: now, decidedAt: now, decidedBy: 'u1' }
+  saveFixture()
+  const former = await state(await login('u9'))
+  expect(former.validationQueueSize).toBeUndefined()
+  expect(former.validators.find((v) => v.userId === 'u9')?.exit?.decidedAt).toBe(now)
+  const visitor = await state()
+  expect(visitor.validators.some((v) => v.userId === 'u9')).toBe(false)
+  expect(visitor.validations.find((v) => v.id === fixture.validations[0].id)?.validator).toEqual(fixture.validations[0].validator)
 })
 
 test('onboarding cannot modify a different account or complete missing mandatory steps', async () => {
@@ -330,13 +360,23 @@ test('captain acceptance becomes a private validation, then a member-published r
   const decision = { credits: [{ userId: 'u2', part: 'Implementou o cálculo e os testes de CEP inválido.' }], collaboration: 'individual', context: 'O cálculo cobre CEP válido e inválido com testes de regressão.' }
   expect((await call(deliveries, 'acceptDelivery', ['u3', delivery.id, decision], outsider)).status).toBe(422)
   expect((await call(deliveries, 'acceptDelivery', ['u6', delivery.id, decision], captain)).status).toBe(200)
-  const requestResponse = await call(requests, 'requestValidation', ['u2', { deliveryIds: [delivery.id], criterionId: 'ec1' }], member)
+  const brief: ValidationRequestBrief = {
+    contributionKinds: ['logic', 'tests'], contribution: 'Implementei o cálculo de frete e os testes de CEP inválido.',
+    area: 'back-end', topics: ['Regras de negócio', 'Testes'],
+    question: 'O tratamento de CEP inválido cobre os casos de borda? Que cenários de teste faltam?',
+    reference: 'PR #34, função calcularFrete e testes de CEP.',
+  }
+  const requestResponse = await call(requests, 'requestValidation', ['u2', { deliveryIds: [delivery.id], brief }], member)
   expect(requestResponse.status).toBe(200)
   const requestId = (await requestResponse.json()).output.id as string
+  expect((await state(validator)).validationRequests.find((r) => r.id === requestId)).toMatchObject({ status: 'offered', brief })
+  expect((await state(outsider)).validationRequests.some((r) => r.id === requestId)).toBe(false)
+  expect((await call(QUEUE, 'acceptValidationRequest', ['u9', requestId], validator)).status).toBe(200)
   expect((await state(validator)).validationRequests.find((r) => r.id === requestId)?.status).toBe('assigned')
   const draft = {
     context: 'A implementação trata o cálculo do frete e a resposta em caso de falha.',
     contribution: 'A pessoa criou os testes de regressão e isolou a integração com os Correios.',
+    answer: 'O CEP malformado está coberto. Falta simular CEP inexistente e timeout do serviço, com mensagens diferentes para cada caso.',
     strengths: [{ text: 'Casos de erro cobertos com dados independentes.', evidenceRef: 'loja-checkout#34' }],
     improvements: [{ text: 'A montagem dos dados de teste pode ser reduzida.', evidenceRef: 'loja-checkout#34', suggestion: 'Extrair um dataset reutilizável.' }],
     conflictDeclared: false, conflictDescription: '', insufficientEvidence: false,
@@ -348,6 +388,7 @@ test('captain acceptance becomes a private validation, then a member-published r
   expect((await call('modules/panel-admin/features/validation/actions', 'decideReview', ['u1', assessment.id, 'approved', ''], admin)).status).toBe(200)
   expect((await state(member)).validations.find((v) => v.id === assessment.id)?.published).toBe(false)
   expect((await state()).validations).toEqual([])
+  expect((await call(publications, 'markValidationRead', ['u2', assessment.id], member)).status).toBe(200)
   expect((await call(publications, 'setValidationPublished', ['u2', assessment.id, true], member)).status).toBe(200)
   expect((await state()).validations.find((v) => v.id === assessment.id)?.contribution).toBe(draft.contribution)
   const publicDelivery = (await state()).deliveries.find((d) => d.id === delivery.id)!
@@ -357,7 +398,11 @@ test('captain acceptance becomes a private validation, then a member-published r
   await servers[0].exited
   origin = await startApi(apiDirectory, false)
   expect((await state(member)).session?.userId).toBe('u2')
+  expect((await state(member)).validationRequests.find((r) => r.id === requestId)?.brief).toEqual(brief)
+  expect((await state()).validationRequests.some((r) => r.id === requestId)).toBe(false)
+  expect((await state()).validations.find((v) => v.id === assessment.id)?.competency).toBe('Back-end: Regras de negócio, Testes')
   expect((await state()).validations.find((v) => v.id === assessment.id)?.status).toBe('recorded')
+  expect((await state()).validations.find((v) => v.id === assessment.id)?.answer).toBe(draft.answer)
   const events = connection.all<{ event: string }>('SELECT event FROM analytics_events').map((e) => e.event)
   expect(events).toContain('delivery_accepted')
   expect(events).toContain('validation_requested')

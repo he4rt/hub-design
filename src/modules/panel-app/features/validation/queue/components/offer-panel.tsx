@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { RadioCard, RadioCards } from '@/components/ui/radio-cards'
 import { Textarea } from '@/components/ui/textarea'
+import { RequestBrief } from '@/modules/panel-app/components/request-brief'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { labelOf, STARTING_POINTS } from '@/lib/member-profile'
 import { useDb, type OfferDeclineReason, type ValidationRequest } from '@/mocks/db'
@@ -110,12 +111,12 @@ function OfferContent({ request, onClose }: { request: ValidationRequest; onClos
             {criterion && <Badge variant="comp">{criterion.competency}</Badge>}
           </header>
 
-          <section className="offer-panel__section" aria-labelledby="offer-what">
+          {request.brief ? <RequestBrief brief={request.brief} /> : <section className="offer-panel__section" aria-labelledby="offer-what">
             <h3 id="offer-what">
               <FileText size={18} aria-hidden />O que validar
             </h3>
             <p>{criterion?.description}</p>
-          </section>
+          </section>}
 
           <dl className="offer-panel__facts">
             <div>

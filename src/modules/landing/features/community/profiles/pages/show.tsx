@@ -42,7 +42,7 @@ export default function PublicProfile() {
   const [params, setParams] = useSearchParams()
   const user = useDb((s) => s.users.find((u) => u.username === username && u.onboardedAt))
   const storedProfile = useDb((s) => s.profiles.find((p) => p.userId === user?.id))
-  const validatorRecord = useDb((s) => s.validators.find((v) => v.userId === user?.id && v.suspension === null))
+  const validatorRecord = useDb((s) => s.validators.find((v) => v.userId === user?.id && v.suspension === null && !v.exit?.decidedAt))
   const collections = useDb((s) => s.feedCollections)
   const contestations = useDb((s) => s.contestations)
   const sessionUserId = useDb((db) => db.session?.userId)

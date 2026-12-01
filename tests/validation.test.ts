@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'bun:test'
 import type { ValidationDraft } from '@/modules/panel-app/features/validation/queue/actions'
-import type { Validation } from '@/mocks/db'
+import type { Validation, ValidationRequestBrief } from '@/mocks/db'
 
 // Run the public action handlers against an in-memory store only, never the API/database.
 Object.assign(globalThis, { __HUB_SERVER__: true, window: { matchMedia: () => ({ matches: false }) } })
@@ -8,10 +8,60 @@ const { db, seedState } = await import('@/mocks/db')
 const { validationHistory } = await import('@/mocks/validation')
 const { recordValidation, saveValidationDraft, declareConflict } = await import('@/modules/panel-app/features/validation/queue/actions')
 const { decideReview, reassignValidationRequest, openContestation, suspendValidator, reinstateValidator } = await import('@/modules/panel-admin/features/validation/actions')
+const { requestValidation, cancelValidationRequest } = await import('@/modules/panel-app/features/validation/requests/actions')
+const { acceptValidationRequest, declineValidationRequest } = await import('@/modules/panel-app/features/validation/queue/actions')
+
+const brief: ValidationRequestBrief = {
+  contributionKinds: ['logic', 'tests'], contribution: 'Implementei o cálculo de frete e os testes para CEP inválido.',
+  area: 'back-end', topics: ['Regras de negócio', 'Testes'],
+  question: 'O tratamento de CEP inválido cobre os casos de borda? Quais cenários faltam?', reference: 'PR #34, calcularFrete.',
+}
+
+test('a focused request reaches approved primary expertise, falls back on decline, and keeps its focus in the record', async () => {
+  db.set((s) => ({ ...s, validationRequests: [], memberships: [], validators: [
+    { ...s.validators[0], userId: 'u1', approvedAreas: ['front-end', 'back-end'], primaryArea: 'front-end', secondaryArea: 'back-end', lastAssignedAt: null },
+    { ...s.validators[0], userId: 'u9', approvedAreas: ['back-end'], primaryArea: 'back-end', secondaryArea: null, lastAssignedAt: '2026-12-01T12:00:00Z' },
+    { ...s.validators[0], userId: 'u3', approvedAreas: ['mobile'], primaryArea: 'mobile', secondaryArea: null, lastAssignedAt: null },
+  ] }))
+  const { id } = await requestValidation('u2', { deliveryIds: ['d1'], brief })
+  expect(db.get().validationRequests.find((r) => r.id === id)).toMatchObject({ brief, status: 'offered', validatorId: 'u9' })
+  await declineValidationRequest('u9', id, { reason: 'no-time', note: '' })
+  expect(db.get().validationRequests.find((r) => r.id === id)).toMatchObject({ brief, status: 'offered', validatorId: 'u1' })
+  await acceptValidationRequest('u1', id)
+  await recordValidation('u1', id, draft)
+  expect(db.get().validations.find((v) => v.requestId === id)).toMatchObject({
+    competency: 'Back-end: Regras de negócio, Testes',
+    answer: 'Diferencie CEP inválido de timeout e cubra os dois caminhos com testes independentes.',
+    published: false,
+  })
+})
+
+test('no eligible specialty leaves the request queued; only one open request or contestation per project', async () => {
+  db.set((s) => ({ ...s, validationRequests: [], validators: s.validators.map((v) => ({ ...v, approvedAreas: ['mobile'], primaryArea: 'mobile', secondaryArea: null })) }))
+  const { id } = await requestValidation('u2', { deliveryIds: ['d1'], brief })
+  expect(db.get().validationRequests.find((r) => r.id === id)).toMatchObject({ status: 'queued', validatorId: null })
+  await expect(requestValidation('u2', { deliveryIds: ['d1'], brief })).rejects.toThrow('em andamento neste projeto')
+  await cancelValidationRequest('u2', id)
+  await expect(requestValidation('u2', { deliveryIds: ['d1'], brief })).resolves.toHaveProperty('id')
+  db.set((s) => ({ ...s, validationRequests: [], validations: [original], contestations: [{ id: 'open-contestation', validationId: original.id, openedBy: 'u2', reason: 'Reavaliar o foco pedido.', status: 'open', decision: null, createdAt: '2026-12-01T12:00:00Z' }] }))
+  await expect(requestValidation(original.memberId, { deliveryIds: ['d1'], brief })).rejects.toThrow('em andamento neste projeto')
+})
+
+test('request action rejects mismatched focus, missing brief, short answers and uncredited delivery without writing', async () => {
+  db.set((s) => ({ ...s, validationRequests: [] }))
+  const before = structuredClone(db.get())
+  for (const changed of [undefined, { ...brief, topics: ['Layout e hierarquia'] }, { ...brief, contributionKinds: [] }, { ...brief, contribution: 'curto' }, { ...brief, question: 'Está bom?' }]) {
+    await expect(requestValidation('u2', { deliveryIds: ['d1'], brief: changed as ValidationRequestBrief })).rejects.toThrow()
+    expect(db.get()).toEqual(before)
+  }
+  await expect(requestValidation('u11', { deliveryIds: ['d1'], brief })).rejects.toThrow('crédito')
+  expect(db.get()).toEqual(before)
+})
 
 const draft: ValidationDraft = {
   context: 'Contexto observado nas entregas aceitas do projeto.',
   contribution: 'Implementou os testes e o fluxo de cadastro do projeto.',
+  answer: 'Diferencie CEP inválido de timeout e cubra os dois caminhos com testes independentes.',
   strengths: [{ text: 'Cobriu os principais cenários.', evidenceRef: 'repo#34' }],
   improvements: [{ text: 'Falta cobrir timeout.', evidenceRef: 'repo#34', suggestion: 'Simular o timeout nos testes.' }],
   conflictDeclared: false, conflictDescription: '', insufficientEvidence: false,
@@ -35,6 +85,7 @@ beforeEach(() => {
 })
 
 const offensiveInputs: [string, (d: ValidationDraft) => void][] = [
+  ['answer', (d) => { d.answer = 'Sua implementação está idiota.' }],
   ['context', (d) => { d.context += ' idiota' }],
   ['contribution', (d) => { d.contribution += ' idiota' }],
   ['strength', (d) => { d.strengths[0].text = 'idiota' }],
@@ -44,6 +95,26 @@ const offensiveInputs: [string, (d: ValidationDraft) => void][] = [
   ['improvement evidence', (d) => { d.improvements[0].evidenceRef = 'idiota' }],
   ['conflict', (d) => { d.conflictDeclared = true; d.conflictDescription = 'Esta pessoa é idiota' }],
 ]
+
+test('focused feedback needs its own answer, preserves incomplete drafts, and never copies context into it', async () => {
+  db.set((s) => ({ ...s, validationRequests: s.validationRequests.map((r) => ({ ...r, brief })) }))
+  await saveValidationDraft(validatorId, requestId, { ...draft, answer: '  rascunho  ' })
+  expect(db.get().validations[0].answer).toBe('rascunho')
+  const before = structuredClone(db.get())
+  for (const answer of [undefined, '', '  ', 'a'.repeat(19)]) {
+    await expect(recordValidation(validatorId, requestId, { ...draft, answer })).rejects.toThrow('Responda à dúvida')
+    expect(db.get()).toEqual(before)
+  }
+  await recordValidation(validatorId, requestId, { ...draft, answer: `  ${'a'.repeat(20)}  ` })
+  expect(db.get().validations[0].answer).toBe('a'.repeat(20))
+})
+
+test('legacy requests can still be recorded without inventing a question or answer', async () => {
+  await recordValidation(validatorId, requestId, { ...draft, answer: undefined })
+  expect(db.get().validations[0].answer).toBeUndefined()
+  expect(db.get().validations[0].context).toBe(draft.context)
+})
+
 for (const [field, change] of offensiveInputs) {
   test(`moderates ${field} without changing the saved draft or emitting success`, async () => {
     await saveValidationDraft(validatorId, requestId, draft)
@@ -142,4 +213,102 @@ test('a declined member asks again only after the waiting period', async () => {
   const decidedAt = new Date(Date.now() - (REAPPLY_DAYS * 24 * 60 + 1) * 60_000).toISOString()
   db.set((s) => ({ ...s, validatorApplications: s.validatorApplications.map((a) => (a.id === app.id ? { ...a, decision: { ...a.decision!, decidedAt } } : a)) }))
   await expect(applyAsValidator(app.userId, input)).rejects.toThrow('especialização principal')
+})
+
+test('no specialty or consent the member never gave: staff cannot approve it, and an area-less validator gets no offers', async () => {
+  const { approveValidator } = await import('@/modules/panel-admin/features/validation/actions')
+  const { distribute } = await import('@/mocks/validation')
+  const app = db.get().validatorApplications.find((a) => a.status === 'pending')!
+  // A request sent before the specialty and the consent existed, as the migration keeps it.
+  db.set((s) => ({ ...s, validatorApplications: s.validatorApplications.map((a) => (a.id === app.id ? { ...a, primaryArea: null, secondaryArea: null, employerConsentAt: null } : a)) }))
+  await expect(approveValidator(adminId, app.id)).rejects.toThrow('especialização')
+  db.set((s) => ({ ...s, validatorApplications: s.validatorApplications.map((a) => (a.id === app.id ? { ...a, primaryArea: 'front-end' } : a)) }))
+  await expect(approveValidator(adminId, app.id)).rejects.toThrow('consentimento')
+  expect(db.get().validators.some((v) => v.userId === app.userId)).toBe(false)
+
+  // The only validators were enabled before the specialty: the request waits instead of going to them.
+  db.set((s) => ({
+    ...s,
+    validators: s.validators.map((v) => ({ ...v, approvedAreas: [], primaryArea: null, secondaryArea: null })),
+    validationRequests: s.validationRequests.map((r) => ({ ...r, status: 'queued' as const, validatorId: null })),
+  }))
+  distribute()
+  expect(db.get().validationRequests.every((r) => r.status === 'queued' && r.validatorId === null)).toBe(true)
+  // Once the staff approves an area, the same request is offered.
+  db.set((s) => ({ ...s, validators: s.validators.map((v) => (v.userId === validatorId ? { ...v, approvedAreas: ['back-end'], primaryArea: 'back-end' } : v)) }))
+  distribute()
+  expect(db.get().validationRequests[0]).toMatchObject({ status: 'offered', validatorId })
+})
+
+test('adding a specialization preserves qualifications and preferences, with a lasting staff decision', async () => {
+  const { requestAreaChange, cancelAreaChange, updateSpecialty } = await import('@/modules/panel-app/features/validation/queue/settings/actions')
+  const { decideAreaChange } = await import('@/modules/panel-admin/features/validation/actions')
+  db.set((s) => ({ ...s, validators: s.validators.map((v) => (v.userId === validatorId ? { ...v, approvedAreas: ['back-end'], primaryArea: 'back-end', secondaryArea: null } : v)) }))
+  const reason = 'Atuo com React Native há dois anos no meu trabalho atual.'
+  await expect(updateSpecialty(validatorId, { primaryArea: 'mobile', secondaryArea: null })).rejects.toThrow('aprovado')
+  await expect(requestAreaChange(validatorId, { area: 'back-end', reason })).rejects.toThrow('já foi aprovada')
+  await expect(requestAreaChange(validatorId, { area: 'mobile', reason: ' ' })).rejects.toThrow('20 caracteres')
+  await requestAreaChange(validatorId, { area: 'mobile', reason })
+  await expect(requestAreaChange(validatorId, { area: 'front-end', reason })).rejects.toThrow('em análise')
+  // Until the staff decides, nothing changes.
+  expect(db.get().validators.find((v) => v.userId === validatorId)).toMatchObject({ approvedAreas: ['back-end'], primaryArea: 'back-end' })
+  await cancelAreaChange(validatorId)
+  expect(db.get().validators.find((v) => v.userId === validatorId)?.areaChange).toBeNull()
+  await requestAreaChange(validatorId, { area: 'mobile', reason })
+  await expect(decideAreaChange(adminId, validatorId, 'declined', '')).rejects.toThrow('10 caracteres')
+  await expect(decideAreaChange(adminId, validatorId, 'declined', 'Faltam evidências recentes em mobile.')).rejects.toThrow('motivo')
+  const feedback = { reason: 'Evidências insuficientes', nextSteps: 'Envie projetos recentes em React Native.' }
+  await decideAreaChange(adminId, validatorId, 'declined', 'Faltam evidências recentes em mobile.', feedback)
+  expect(db.get().validators.find((v) => v.userId === validatorId)).toMatchObject({ approvedAreas: ['back-end'], areaChange: { status: 'declined', note: 'Faltam evidências recentes em mobile.', declineReason: feedback.reason, nextSteps: feedback.nextSteps } })
+  await requestAreaChange(validatorId, { area: 'mobile', reason })
+  await expect(decideAreaChange(validatorId, validatorId, 'approved', '')).rejects.toThrow()
+  await decideAreaChange(adminId, validatorId, 'approved', '')
+  expect(db.get().validators.find((v) => v.userId === validatorId)).toMatchObject({ approvedAreas: ['back-end', 'mobile'], primaryArea: 'back-end', secondaryArea: null, areaChange: { status: 'approved', decidedBy: adminId } })
+  await expect(decideAreaChange(adminId, validatorId, 'approved', '')).rejects.toThrow('esperando decisão')
+  await expect(cancelAreaChange(validatorId)).rejects.toThrow('em análise')
+  await updateSpecialty(validatorId, { primaryArea: 'mobile', secondaryArea: 'back-end' })
+  await requestAreaChange(validatorId, { area: 'front-end', reason })
+  await decideAreaChange(adminId, validatorId, 'approved', '')
+  expect(db.get().validators.find((v) => v.userId === validatorId)).toMatchObject({ approvedAreas: ['back-end', 'mobile', 'front-end'], primaryArea: 'mobile', secondaryArea: 'back-end', areaChange: { status: 'approved', primaryArea: 'front-end' } })
+})
+
+test('leaving preserves recorded contributions, returns open work and requires a new approval to return', async () => {
+  const { requestExit, cancelExit } = await import('@/modules/panel-app/features/validation/queue/settings/actions')
+  const { approveValidatorStepBack, approveValidator } = await import('@/modules/panel-admin/features/validation/actions')
+  const { applyAsValidator } = await import('@/modules/panel-app/features/validation/validator-application/actions')
+  const { isActiveValidator } = await import('@/mocks/validation')
+  await saveValidationDraft(validatorId, requestId, draft)
+  const recorded = { ...original, id: 'old-final', requestId: 'old-request' }
+  db.set((s) => ({
+    ...s,
+    validators: s.validators.filter((v) => v.userId === validatorId),
+    validations: [...s.validations, recorded],
+    validationRequests: [...s.validationRequests, { ...s.validationRequests[0], id: 'offered-request', status: 'offered' }],
+    users: s.users.map((u) => u.id === validatorId ? { ...u, published: true } : u),
+    validatorApplications: s.validatorApplications.filter((a) => a.userId !== validatorId || a.status === 'approved'),
+  }))
+  const input = {
+    primaryArea: 'mobile' as const, secondaryArea: null,
+    mentoring: 'Nas revisões, explico o contexto das decisões técnicas, relaciono os pontos de melhoria às evidências do projeto e sugiro passos que o membro possa experimentar. Acompanho o aprendizado com exemplos concretos e respeito seu momento de desenvolvimento.',
+    linkedinUrl: 'https://linkedin.com/in/returning-validator', jobTitle: 'Desenvolvedor', company: '', noEmployer: true,
+    links: [], certifications: [], consent: true,
+  }
+  await requestExit(validatorId, 'Preciso me dedicar a outros projetos neste momento.')
+  expect(isActiveValidator(db.get(), validatorId)).toBe(true)
+  await expect(applyAsValidator(validatorId, input)).rejects.toThrow('já é validador')
+  await approveValidatorStepBack(adminId, validatorId, 'exit')
+  expect(isActiveValidator(db.get(), validatorId)).toBe(false)
+  expect(db.get().validators[0].exit?.decidedBy).toBe(adminId)
+  expect(db.get().validationRequests.map((r) => [r.status, r.validatorId])).toEqual([['queued', null], ['queued', null]])
+  expect(db.get().validations).toEqual([recorded])
+  await expect(cancelExit(validatorId)).rejects.toThrow()
+  await expect(saveValidationDraft(validatorId, requestId, draft)).rejects.toThrow()
+  await applyAsValidator(validatorId, input)
+  expect(isActiveValidator(db.get(), validatorId)).toBe(false)
+  const application = db.get().validatorApplications.find((a) => a.userId === validatorId && a.status === 'pending')!
+  await approveValidator(adminId, application.id)
+  expect(isActiveValidator(db.get(), validatorId)).toBe(true)
+  expect(db.get().validators.filter((v) => v.userId === validatorId)).toHaveLength(1)
+  expect(db.get().validators[0]).toMatchObject({ exit: null, approvedAreas: ['mobile'], primaryArea: 'mobile' })
+  expect(db.get().validations).toEqual([recorded])
 })

@@ -12,8 +12,8 @@ validação" que o `PRODUCT.md` cita.
 - A validação é um retorno técnico sobre o trabalho entregue num projeto, numa competência. O membro
   usa no portfólio. Não avalia a pessoa como profissional, não é indicação, recomendação de
   contratação nem garantia de vaga.
-- O membro pede validação de entregas aceitas, para uma competência entre os critérios de avaliação do
-  projeto, com um pedido aberto por projeto. O pedido entra numa fila única e é oferecido a um
+- O membro escolhe uma entrega aceita, descreve sua contribuição e pede feedback numa área e em focos
+  específicos, com um pedido aberto por projeto. O pedido entra numa fila única e é oferecido a um
   validador da área, de fora do squad, com até 3 pedidos abertos por validador. O validador aceita ou
   recusa em até 3 dias e registra em até 7 dias depois de aceitar; senão o pedido volta para a fila.
 - A validação traz contexto, contribuição, pontos fortes e pontos de melhoria, cada um citando a
@@ -42,7 +42,7 @@ Ter uma validação registrada continua sendo um dos pisos de acesso às vagas e
 | --- | --- | --- |
 | Quem valida | Pessoa com domínio técnico na área, em geral já no mercado | Daniel, rodada 1 |
 | Especialidade | O validador declara uma área principal e uma secundária opcional; a staff aprova cada uma; ele só recebe pedidos delas, primeiro da principal. Na v1, só áreas de desenvolvimento | Daniel, rodadas 4, 7 e 8 |
-| Área da competência | O capitão escolhe a área de cada critério de avaliação ao criar o projeto | Rodada 7 |
+| Área do feedback | O membro escolhe a especialidade e os focos do pedido, separados da contribuição e dos critérios de aceite da entrega | Daniel, reformulação do pedido |
 | Consentimento | A adesão pede consentimento explícito para cargo, empresa e certificações aparecerem (LGPD) | Rodada 7 |
 | Escopo | Retorno técnico sobre o projeto e a competência; nunca indicação ou atalho para contratação | Daniel, rodadas 4 e 5 |
 | Cargo, empresa e certificações | Sempre visíveis; sem vínculo aparece como "autônomo" ou "sem vínculo atual" | Daniel, rodada 5 (substitui a rodada 2) |
@@ -126,13 +126,24 @@ Ter uma validação registrada continua sendo um dos pisos de acesso às vagas e
    perfil no momento do registro (Daniel, rodada 12). Cada validação guarda cargo,
    empresa e certificações do momento do registro.
 7. Em Configurações (`/app/validation/queue/settings`, botão no topo da fila), o validador escolhe a área
-   principal e a secundária só entre as áreas da aprovação; outra área passa por nova aprovação (Daniel,
-   rodada 13).
+   principal e a secundária só entre as áreas da aprovação. Em "Adicionar especialização", solicita uma
+   área ainda não aprovada e apresenta sua experiência (ao menos 20 caracteres). A aprovação soma a área
+   às existentes, sem mudar as preferências; se ainda não havia principal, a nova área passa a ser a principal.
+   O validador pode alternar suas preferências sem perder as demais habilitações. Um card abaixo das áreas
+   acompanha o último pedido: em análise, aprovado ou recusado. Enquanto aguarda, pode retirar o pedido.
+   Na recusa, um modal mostra motivo, justificativa e como melhorar, preenchidos pela staff (ao menos 10
+   caracteres em cada campo). A decisão fica visível até um novo pedido; não há prazo adicional para
+   tentar outra vez. Os critérios ficam acessíveis no formulário e no retorno da recusa.
 8. Pausa: ele desliga "Receber novos pedidos" e justifica. Pedida, já não recebe ofertas; a staff aprova,
    e as ofertas voltam para a frente da fila, enquanto os aceitos ficam com ele. Ele retoma quando quiser,
    e pode retirar o pedido antes da decisão.
 9. Saída do time: pedido com motivo; pedida, já não recebe ofertas e vê "Saída em análise". A staff
    aprova, e tudo o que não foi registrado volta para a fila. Para voltar, novo pedido de habilitação.
+   Antes de enviar, um modal confirma as consequências imediatas e as que dependem da aprovação.
+   A decisão permanece acessível nas configurações e ao abrir a antiga fila, em uma devolutiva neutra:
+   pedidos devolvidos, acesso à fila e identificação de validador encerrados, validações registradas
+   preservadas com autoria. A página do programa reforça o status e permite nova candidatura;
+   só uma nova aprovação devolve a atuação. A conta e a participação na comunidade não são removidas.
 10. O super admin pode suspender um validador com motivo, com o mesmo efeito na fila.
 
 #### Roteiro de aprovação
@@ -150,8 +161,21 @@ Por área, cada item é "atende" ou "não atende". A tela de adesão mostra os m
 
 ### Pedido de validação
 
-1. Em Meu squad, o membro escolhe uma ou mais entregas aceitas em que tem crédito e uma competência
-   entre os critérios de avaliação do projeto. A competência define a área do validador.
+1. O pedido tem três perguntas:
+   - **O que você fez?** Uma entrega aceita em que o membro tem crédito, cartões de participação
+     (interface, lógica e integrações, dados, testes, planejamento ou outra) e sua contribuição em texto.
+   - **Em qual área quer feedback?** Front-end, Back-end ou Mobile, as especialidades habilitáveis na v1.
+     Dados e testes são focos dentro delas, não habilitações independentes de Dados ou QA.
+   - **Onde o validador deve olhar?** De um a três focos da área, a dúvida concreta e, opcionalmente,
+     um arquivo, componente, tela ou link. As evidências e os créditos da entrega acompanham o pedido.
+   A contribuição usa 20–600 caracteres; a dúvida, 30–1000. Trocar de área limpa os focos incompatíveis.
+   Essas respostas aparecem para o membro, na oferta antes de aceitar/recusar e ao registrar a validação.
+   O registro identifica a área e os focos. Pedidos antigos mantêm o critério original, sem inventar respostas.
+   Para pedidos com dúvida, o validador registra uma resposta própria (ao menos 20 caracteres), além
+   do contexto analisado, da contribuição observada e dos pontos fortes e de melhoria com evidências.
+   Em Recebidas, o membro vê a dúvida e a prévia da resposta; a leitura completa mantém seu pedido
+   separado das observações do validador. Publicar mostra o retorno inteiro, não o pedido privado.
+   Registros anteriores sem resposta específica continuam mostrando apenas o que foi registrado.
 2. O membro tem no máximo um pedido aberto por projeto (uma contestação em andamento conta como ele), e nunca pede de novo uma competência já
    registrada no mesmo projeto (para discordar, contesta).
 3. O pedido entra na fila com estado `queued` e dispara `validation_requested`.
@@ -237,6 +261,18 @@ privada continua contando na trajetória e no piso das vagas.
 
 ## Modelo de dados
 
+### Bancos de antes de Validadores
+
+A API atualiza um banco existente ao abrir (`server/database/connection.ts`) sem inventar decisões:
+
+- Pedido de habilitação antigo: o texto (`summary`) vira `mentoring`. Especialização e consentimento ficam
+  `null`, porque o membro nunca os deu; o antigo "mostrar empregador" não cobre certificações nem os termos
+  atuais. A staff não consegue aprovar esse pedido e vê o motivo; o membro precisa fazer um novo pedido.
+- Validador habilitado antes da especialização: fica sem área aprovada e não recebe ofertas até a staff
+  aprovar uma área. Ele pede a área em Configurações ("Solicitar área"), pelo mesmo pedido de especialização.
+- Uma coluna removida do schema só sai do banco se estiver declarada em `DROPPED`, com o destino dos dados;
+  senão a migração para e não altera nada.
+
 ```ts
 // v1: development only; other areas arrive with their squads.
 type ValidationArea = 'front-end' | 'back-end' | 'mobile'
@@ -253,13 +289,13 @@ type StaffQualification = { approvesValidators: boolean }
 type ValidatorApplication = {
   id: string
   userId: string
-  primaryArea: ValidationArea
+  primaryArea: ValidationArea | null // null: request from before the specialty
   secondaryArea: ValidationArea | null
   mentoring: string
   links: string[]
   // snapshot of the profile at submission
   snapshot: { linkedin: string; github: string; jobTitle: string; company: string | null; certifications: Certification[] }
-  employerConsentAt: string
+  employerConsentAt: string | null // null: never given; the staff cannot approve it
   status: 'pending' | 'approved' | 'declined'
   decision: {
     approvedAreas: ValidationArea[]
@@ -274,8 +310,8 @@ type ValidatorApplication = {
 type Validator = {
   userId: string
   /** Areas the staff approved; primary and secondary are picked among them. */
-  approvedAreas: ValidationArea[]
-  primaryArea: ValidationArea
+  approvedAreas: ValidationArea[] // empty: no area decided by the staff; gets no offers
+  primaryArea: ValidationArea | null
   secondaryArea: ValidationArea | null
   approvedAt: string
   pause: { reason: string; requestedAt: string; decidedBy: string | null; decidedAt: string | null } | null
@@ -289,7 +325,15 @@ type ValidationRequest = {
   memberId: string
   projectId: string
   deliveryIds: string[]
-  criterionId: string // SquadProject.evaluationCriteria id; its competency maps to an area
+  criterionId: string | null // legacy requests keep their project evaluation criterion
+  brief?: {
+    contributionKinds: string[]
+    contribution: string
+    area: ValidationArea
+    topics: string[]
+    question: string
+    reference: string
+  } | null
   status: 'queued' | 'offered' | 'assigned' | 'recorded' | 'cancelled'
   validatorId: string | null
   offeredAt: string | null // 3 days to accept
@@ -347,7 +391,7 @@ type Contestation = {
 
 | Página | URL | Arquivo | Conteúdo e estados |
 | --- | --- | --- | --- |
-| Pedir validação | `/app/validation/requests/create?squad=:squad` | `panel-app/features/validation/requests/pages/create.tsx` | Entregas aceitas do membro, competência, aviso de escopo; bloqueado com pedido aberto no projeto ou sem entrega aceita |
+| Pedir validação | `/app/validation/requests/create?squad=:squad` | `panel-app/features/validation/requests/pages/create.tsx` | Entrega aceita, participação, área, focos, dúvida e trecho; créditos e evidências ao lado; bloqueado com pedido ou contestação aberta no projeto ou sem entrega aceita |
 | Minhas validações | `/app/validation` | `.../validation/validations/pages/index.tsx` | Abas Minhas validações e Quero validar; Recebidas (Nova, Privada, Publicada no perfil) e Pedidos, recolhíveis |
 | Validação | `/app/validation/:validation` | `.../validation/validations/pages/show.tsx` | A validação inteira com o aviso, Publicar no perfil ou Tirar do perfil, registros anteriores, Contestar (rodada e escolha de quem avalia) |
 | Quero validar | `/app/validation/validator-application` | `.../validation/validator-application/pages/show.tsx` | Especialização principal e secundária; experiência em orientar (texto livre com medidor); perfil profissional (redes, cargo, empresa e certificações do perfil, só leitura ou a preencher); outras referências; roteiro de aprovação ao lado; modal de pedido enviado; status do pedido em etapas com o que foi enviado; pedidos anteriores com o retorno da recusa; pedir de novo |
@@ -407,6 +451,9 @@ nenhuma. Cada uma aparece inteira, com o aviso de escopo.
 | `POST /app/validation/queue/settings/pause` | `panel-app.validators.pause.store` | `requestPause` | Validador | Sem pausa nem saída pedida; motivo com ao menos 20 caracteres |
 | `DELETE /app/validation/queue/settings/pause` | `panel-app.validators.pause.destroy` | `resumeOffers` | Validador com pausa | Retira o pedido ou volta da pausa |
 | `POST /app/validation/queue/settings/exit` | `panel-app.validators.exit.store` | `requestExit` | Validador | Sem saída pedida; motivo com ao menos 20 caracteres |
+| `POST /app/validation/queue/settings/area-change` | `panel-app.validators.area-change.store` | `requestAreaChange` | Validador | Sem pedido em análise; uma área ainda não aprovada; justificativa com ao menos 20 caracteres |
+| `DELETE /app/validation/queue/settings/area-change` | `panel-app.validators.area-change.destroy` | `cancelAreaChange` | Validador com pedido em análise | Retira o pedido |
+| `PATCH /admin/validation/validators/{validator}/area-change` | `panel-admin.validators.area-change.update` | `decideAreaChange` | Staff | Pedido em análise; aprovação acrescenta áreas; recusa exige motivo, justificativa e orientação com ao menos 10 caracteres cada |
 | `DELETE /app/validation/queue/settings/exit` | `panel-app.validators.exit.destroy` | `cancelExit` | Validador com saída em análise | Retira o pedido |
 | `PATCH /admin/validation/validator-applications/{application}` | `panel-admin.validator-applications.update` | `approveValidator`, `declineValidator` | Staff qualificada | `pending`; roteiro preenchido por área; recusa exige retorno |
 | `PATCH /admin/validation/validators/{validator}/pause` | `panel-admin.validators.pause.update` | `approveValidatorStepBack` | Staff | Pausa pendente; devolve as ofertas à fila |

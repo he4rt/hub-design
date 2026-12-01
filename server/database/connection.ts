@@ -2,14 +2,18 @@ import { Database } from 'bun:sqlite'
 import { randomUUIDv7 } from 'bun'
 import { readFileSync } from 'node:fs'
 import { migrateGithub } from '../github-queue'
+import { migrateFeed } from './migrate-feed'
+import { migrateFeedRemoval } from './migrate-feed-removal'
+import { migrateMural } from './migrate-mural'
+import { migrateProfileAbout } from './migrate-profile-about'
+import { migrateProfileCover } from './migrate-profile-cover'
+import { migrateReactions } from './migrate-reactions'
+import { migrateSpokenLanguages } from './migrate-spoken-languages'
 
 const DATABASE_PATH = process.env.DB_PATH ?? new URL('./hub.sqlite', import.meta.url).pathname
 const SCHEMA_PATH = new URL('./schema.sql', import.meta.url).pathname
 
 export type Row = Record<string, string | number | null>
-
-/** The single SQLite connection. Foreign keys are off by default in SQLite, so turn them on. */
-export const sql = open()
 
 function open(): Database {
   const database = new Database(DATABASE_PATH, { create: true, strict: true })
@@ -17,37 +21,94 @@ function open(): Database {
   database.run('PRAGMA foreign_keys = ON')
   database.run('PRAGMA busy_timeout = 5000')
   migrateGithub(database)
-  // Read additive domain DDL from the canonical schema; never reset existing data.
-  const schema = readFileSync(SCHEMA_PATH, 'utf8')
-  for (const table of ['github_repositories', 'squad_delivery_decisions', 'board_item_pull_request_reviewers', 'profile_revisions', 'showcase_projects', 'showcase_project_tools', 'showcase_project_images', 'showcase_help_requests', 'showcase_feedbacks', 'skill_matrices', 'skill_matrix_skills', 'project_roles', 'project_role_criteria', 'squad_application_evidence']) {
-    const ddl = schema.match(new RegExp(`CREATE TABLE ${table} \\([\\s\\S]*?\\n\\);`))?.[0]
-    if (ddl) database.transaction(() => database.run(ddl.replace('CREATE TABLE ', 'CREATE TABLE IF NOT EXISTS ')))()
+  // A fresh database has no tables yet: the seed creates them from the schema.
+  if (database.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users'").get()) {
+    // Data migrations read old columns and values, so they run before the schema sync drops them.
+    for (const migrate of [migrateProfileAbout, migrateFeed, migrateProfileCover, migrateFeedRemoval, migrateSpokenLanguages, migrateMural, migrateReactions])
+      migrate(database)
+    migrateSchema(database)
   }
-  // Columns added to a table that may already exist, as an additive migration would.
-  const matrixColumns = database.query<{ name: string }, []>('PRAGMA table_info(skill_matrices)').all().map((c) => c.name)
-  for (const column of ['reassess_in', 'promotion_in'])
-    if (!matrixColumns.includes(column)) database.run(`ALTER TABLE skill_matrices ADD COLUMN ${column} TEXT`)
-  const columnsOf = (table: string) => database.query<{ name: string }, []>(`PRAGMA table_info(${table})`).all().map((c) => c.name)
-  // A fresh database has no tables yet; migrateFresh creates them with these columns.
-  const users = columnsOf('users')
-  if (users.length && !users.includes('showcase_guidelines_accepted_at'))
-    database.run('ALTER TABLE users ADD COLUMN showcase_guidelines_accepted_at TEXT')
-  if (users.length && !users.includes('code_of_conduct_accepted_at'))
-    database.run('ALTER TABLE users ADD COLUMN code_of_conduct_accepted_at TEXT')
-  // Roles and the application window of squad projects.
-  const added: [string, string][] = [
-    ['projects', 'window_opens_at'], ['projects', 'window_closes_at'],
-    ['squad_memberships', 'role'], ['squad_applications', 'role'], ['squad_applications', 'second_role'],
-  ]
-  for (const [table, column] of added) {
-    const columns = columnsOf(table)
-    if (columns.length && !columns.includes(column)) database.run(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`)
-  }
-  const projects = columnsOf('showcase_projects')
-  if (projects.length && !projects.includes('commercial'))
-    database.run('ALTER TABLE showcase_projects ADD COLUMN commercial INTEGER NOT NULL DEFAULT 0')
   return database
 }
+
+/**
+ * Values for NOT NULL columns a table gains without a default, read from the old row (`old`). Only a
+ * value the member or the staff actually gave goes here: never a consent, an approval or an area
+ * inferred from something else. Unknown stays null, as a pending decision.
+ */
+const BACKFILL: Record<string, Record<string, string>> = {
+  // The free text the member sent with the request, the one answer the old form had.
+  validator_applications: { mentoring: 'old.summary' },
+}
+
+/**
+ * Columns the schema dropped, each with where its data went. A rebuild refuses to drop any other
+ * column that still exists, so no data leaves the database without a decision written here.
+ */
+const DROPPED: Record<string, Record<string, string>> = {
+  validator_applications: {
+    summary: 'BACKFILL: mentoring',
+    // The old "show my employer" choice does not cover certifications nor the new terms; the request
+    // keeps employer_consent_at null and cannot be approved until the member consents again.
+    show_employer: 'replaced by employer_consent_at, left null',
+  },
+}
+
+/**
+ * Brings an existing database to schema.sql without losing rows, as Laravel migrations would: creates
+ * the tables it lacks, and rebuilds a table whose definition changed (columns added or dropped, a new
+ * CHECK), copying every row.
+ */
+function migrateSchema(database: Database) {
+  const tablesOf = (db: Database) =>
+    db.query<{ name: string; sql: string }, []>("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all()
+  const existing = new Map(tablesOf(database).map((t) => [t.name, t.sql]))
+  const canonical = new Database(':memory:')
+  canonical.run(readFileSync(SCHEMA_PATH, 'utf8'))
+  const columnsOf = (db: Database, table: string) => db.query<{ name: string; notnull: number; dflt_value: string | null }, []>(`PRAGMA table_info("${table}")`).all()
+  // ALTER TABLE rewrites the name as "name"; compare from the column list on.
+  const body = (ddl: string) => ddl.slice(ddl.indexOf('('))
+  database.run('PRAGMA foreign_keys = OFF')
+  try {
+    database.transaction(() => {
+      for (const { name, sql: ddl } of tablesOf(canonical)) {
+        const current = existing.get(name)
+        if (!current) {
+          database.run(ddl)
+          continue
+        }
+        if (body(current) === body(ddl)) continue
+        const old = new Set(columnsOf(database, name).map((c) => c.name))
+        const kept = new Set(columnsOf(canonical, name).map((c) => c.name))
+        const lost = [...old].filter((c) => !kept.has(c) && !DROPPED[name]?.[c])
+        if (lost.length) throw new Error(`Migração: ${name} perderia ${lost.join(', ')}; migre os dados antes e declare em DROPPED.`)
+        const copied = columnsOf(canonical, name).flatMap((c) => {
+          if (old.has(c.name)) return [[c.name, `old."${c.name}"`]]
+          const fill = BACKFILL[name]?.[c.name]
+          if (fill) return [[c.name, fill]]
+          if (c.notnull && c.dflt_value === null) throw new Error(`Migração: ${name}.${c.name} é NOT NULL sem default; adicione-a em BACKFILL.`)
+          return []
+        })
+        const next = `${name}__next`
+        database.run(`CREATE TABLE "${next}" ${body(ddl)}`)
+        database.run(`INSERT INTO "${next}" (${copied.map(([c]) => `"${c}"`).join(', ')}) SELECT ${copied.map(([, e]) => e).join(', ')} FROM "${name}" AS old`)
+        database.run(`DROP TABLE "${name}"`)
+        database.run(`ALTER TABLE "${next}" RENAME TO "${name}"`)
+      }
+      // A rebuilt table loses its indexes; create every index the schema declares.
+      for (const { sql: ddl } of canonical.query<{ sql: string }, []>("SELECT sql FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL").all())
+        database.run(ddl.replace(/^CREATE (UNIQUE )?INDEX /, 'CREATE $1INDEX IF NOT EXISTS '))
+      const broken = database.query('PRAGMA foreign_key_check').all()
+      if (broken.length > 0) throw new Error(`Migração quebrou chaves estrangeiras: ${JSON.stringify(broken.slice(0, 3))}`)
+    })()
+  } finally {
+    database.run('PRAGMA foreign_keys = ON')
+    canonical.close()
+  }
+}
+
+/** The single SQLite connection. Foreign keys are off by default in SQLite, so turn them on. */
+export const sql = open()
 
 /** Drops every table and runs the schema again, like `php artisan migrate:fresh`. */
 export function migrateFresh() {

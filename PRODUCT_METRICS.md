@@ -95,6 +95,7 @@ XP é reconhecimento no perfil. Não libera acesso, não aparece em ranking e n�
 | validation_conflict_declared    | Validador devolve um pedido por conflito de interesse |
 | validator_pause_requested       | Validador pede pausa                                  |
 | validator_exit_requested        | Validador pede para sair do time                      |
+| validator_area_change_requested | Validador solicita uma especialização adicional       |
 | validation_recorded             | Validação registrada                                  |
 | validation_published            | Membro publica uma validação no perfil                |
 | validation_unpublished          | Membro despublica uma validação                       |

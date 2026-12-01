@@ -1,3 +1,16 @@
+.validator-queue-tabs {
+  min-width: 0;
+
+  > .ui-tabs__content[data-state='active'] {
+    margin-top: var(--space-5);
+    animation: validator-queue-appear var(--dur-medium) var(--ease-out);
+  }
+}
+
+@keyframes validator-queue-appear {
+  from { opacity: 0; }
+}
+
 /* Window and steps beside the list: 4/8 on wide screens, stacked on narrow ones. */
 .validator-queue {
   display: grid;

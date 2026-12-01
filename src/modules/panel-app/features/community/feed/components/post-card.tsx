@@ -78,7 +78,7 @@ export function PostCard({
   const own = canManagePost(post, viewerId)
   const name = author?.name ?? 'Membro'
   const authorProfile = useDb((state) => state.profiles.find((p) => p.userId === post.userId))
-  const validator = useDb((state) => state.validators.some((v) => v.userId === post.userId && v.suspension === null))
+  const validator = useDb((state) => state.validators.some((v) => v.userId === post.userId && v.suspension === null && !v.exit?.decidedAt))
   // One line: what the author does today, or their areas. The bio stays on the profile.
   const currentRole = authorProfile?.experiences.find((e) => e.endedAt === null)?.role
   const headline = author ? currentRole || areaLabels(author.areas) : ''

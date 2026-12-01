@@ -1,4 +1,4 @@
-import { Ban, CalendarClock, CalendarDays, Layers, LogOut, type LucideIcon } from 'lucide-react'
+import { Ban, CalendarClock, CalendarDays, CheckCircle2, CircleX, Layers, LogOut, Plus, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { NotFound } from '@/components/not-found'
 import { FormMessage } from '@/components/form-message'
@@ -8,6 +8,7 @@ import { StateChip } from '@/components/state-chip'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { Card } from '@/components/ui/card'
+import { Dialog, DialogClose, DialogContent, DialogTrigger } from '@/components/ui/dialog'
 import { RadioCard, RadioCards } from '@/components/ui/radio-cards'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
@@ -17,8 +18,11 @@ import { db, useDb, type ValidationArea, type Validator } from '@/mocks/db'
 import { formatDate } from '@/mocks/squads'
 import { isActiveValidator, STEP_BACK_MIN, VALIDATION_AREAS } from '@/mocks/validation'
 import { AreaLabel } from '@/modules/panel-app/components/validation-area'
+import { ValidatorExitSummary } from '@/modules/panel-app/components/validator-exit-summary'
+import { ValidatorSuspension } from '@/modules/panel-app/components/validator-suspension'
 import { AREA_OPTIONS } from '@/modules/panel-app/lib/validation-areas'
-import { cancelExit, requestExit, requestPause, resumeOffers, updateSpecialty } from '../actions'
+import { cancelAreaChange, cancelExit, requestExit, requestPause, resumeOffers, updateSpecialty } from '../actions'
+import { AreaChangePanel, SpecializationCriteria } from '../components/area-change-panel'
 import '@/components/validation/validation-page.css'
 import './index.css'
 
@@ -30,33 +34,83 @@ export default function Index() {
   const state = useDb((s) => s)
   const userId = state.session?.userId ?? ''
   const validator = state.validators.find((v) => v.userId === userId)
+  const [changing, setChanging] = useState(false)
 
   useDebugActions('Configurações do validador', [
     { label: 'Entrar como Diego (validador)', run: () => db.set((s) => ({ ...s, session: { userId: 'u9' } })) },
     { label: 'Staff aprova a pausa pedida', run: () => decide('pause') },
     { label: 'Staff aprova a saída pedida', run: () => decide('exit') },
     { label: 'Voltar a receber, sem pedidos', run: () => patch(userId, { pause: null, exit: null }) },
+    { label: 'Habilitado antes da especialização (sem área)', run: () => patch(userId, { approvedAreas: [], primaryArea: null, secondaryArea: null }) },
+    { label: 'Adicionar especialização', run: () => setChanging(true) },
+    { label: 'Staff aprova a especialização', run: () => decideChange('approved') },
+    { label: 'Staff recusa a especialização', run: () => decideChange('declined') },
     { label: 'Aprovado só em Back-end', run: () => patch(userId, { approvedAreas: ['back-end'], primaryArea: 'back-end', secondaryArea: null }) },
   ])
 
+  if (validator?.exit?.decidedAt) return (
+    <div className="validation-page">
+      <PageHeader title="Saída do time de validadores" parent={{ to: '/app/validation/validator-application', label: 'Programa de validadores' }} />
+      <ValidatorExitSummary decidedAt={validator.exit.decidedAt} />
+    </div>
+  )
+  if (validator?.suspension) return (
+    <div className="validation-page">
+      <PageHeader title="Configurações do validador" parent={{ to: '/app/validation/queue', label: 'Fila do validador' }} />
+      <ValidatorSuspension suspension={validator.suspension} />
+    </div>
+  )
   if (!validator || !isActiveValidator(state, userId)) return <NotFound />
 
   return (
-    <div className="validation-page validator-settings">
-      <PageHeader
-        title="Configurações"
-        parent={{ to: '/app/validation/queue', label: 'Fila do validador' }}
-        description="Suas áreas, o recebimento de pedidos e sua participação no time de validadores."
-      />
-      {/* Reset the forms when what was saved changes. */}
-      <SpecialtySection key={`${validator.primaryArea}-${validator.secondaryArea}-${validator.approvedAreas.join()}`} validator={validator} />
-      <OffersSection key={`pause-${validator.pause?.requestedAt}`} validator={validator} />
-      <ExitSection key={`exit-${validator.exit?.requestedAt}`} validator={validator} />
-    </div>
+    <Dialog open={changing} onOpenChange={setChanging}>
+      <div className="validation-page validator-settings">
+        <PageHeader
+          title="Configurações"
+          parent={{ to: '/app/validation/queue', label: 'Fila do validador' }}
+          description="Suas áreas, o recebimento de pedidos e sua participação no time de validadores."
+        />
+        {/* Reset the forms when what was saved changes. */}
+        {validator.primaryArea ? (
+          <SpecialtySection
+            key={`${validator.primaryArea}-${validator.secondaryArea}-${validator.approvedAreas.join()}`}
+            validator={validator}
+            primaryArea={validator.primaryArea}
+            onRequestChange={() => setChanging(true)}
+          />
+        ) : (
+          // Enabled before the specialty existed: the area comes from a request the staff approves.
+          <Section
+            icon={Layers}
+            title="Áreas de especialidade"
+            description="Sua área ainda não foi definida. Até a staff aprovar uma, você não recebe novos pedidos."
+            action={<ChangeButton validator={validator} label="Solicitar área" onClick={() => setChanging(true)} />}
+          />
+        )}
+        <AreaChangeStatus validator={validator} />
+        <OffersSection key={`pause-${validator.pause?.requestedAt}`} validator={validator} />
+        <ExitSection key={`exit-${validator.exit?.requestedAt}`} validator={validator} />
+        <AreaChangePanel validator={validator} open={changing} onClose={() => setChanging(false)} />
+      </div>
+    </Dialog>
   )
 }
 
-function Section({ icon: Icon, title, description, tone, children }: { icon: LucideIcon; title: string; description: ReactNode; tone?: 'danger'; children: ReactNode }) {
+function Section({
+  icon: Icon,
+  title,
+  description,
+  tone,
+  action,
+  children,
+}: {
+  icon: LucideIcon
+  title: string
+  description: ReactNode
+  tone?: 'danger'
+  action?: ReactNode
+  children?: ReactNode
+}) {
   return (
     <Card className="validator-settings__section">
       <header className="validator-settings__heading" data-tone={tone}>
@@ -65,15 +119,70 @@ function Section({ icon: Icon, title, description, tone, children }: { icon: Luc
           <h2>{title}</h2>
           <p>{description}</p>
         </div>
+        {action}
       </header>
       {children}
     </Card>
   )
 }
 
-function SpecialtySection({ validator }: { validator: Validator }) {
+/** Opens the change request; while one is in analysis there is nothing more to ask. */
+function ChangeButton({ validator, label, onClick }: { validator: Validator; label: string; onClick: () => void }) {
+  const pendingChange = validator.areaChange?.status === 'pending'
+  const allApproved = VALIDATION_AREAS.every((area) => validator.approvedAreas.includes(area))
+  return (
+    <DialogTrigger asChild>
+      <Button variant="secondary" size="sm" className="validator-settings__change" disabled={pendingChange || allApproved} title={pendingChange ? 'Sua especialização está em análise' : allApproved ? 'Todas as especializações disponíveis já foram aprovadas' : undefined} onClick={onClick}>
+        <Plus size={16} aria-hidden />
+        {label}
+      </Button>
+    </DialogTrigger>
+  )
+}
+
+/** The change in analysis, with a way to withdraw it, or the staff's note on a declined one. */
+function AreaChangeStatus({ validator }: { validator: Validator }) {
+  const { run, pending, error } = useActionRunner()
+  const change = validator.areaChange
+  if (!change) return null
+  const names = [change.primaryArea, change.secondaryArea].filter((a) => a !== null).map((a) => AREA_OPTIONS[a].name)
+  const asked = names.join(' e ')
+  const Icon = change.status === 'approved' ? CheckCircle2 : change.status === 'declined' ? CircleX : CalendarClock
+  const title = change.status === 'approved' ? 'Especialização aprovada' : change.status === 'declined' ? 'Solicitação recusada' : 'Especialização em análise'
+  const description = change.status === 'approved'
+    ? `${asked} já está disponível para seleção. Suas outras especializações continuam aprovadas.`
+    : change.status === 'declined'
+      ? `A solicitação para ${asked} não foi aprovada. Suas áreas atuais não mudaram.`
+      : `Você solicitou ${asked} em ${formatDate(change.requestedAt)}. A staff está analisando seu pedido.`
+  return (
+    <Card className="validator-settings__area-status" data-status={change.status}>
+      <div className="validator-settings__area-status-row">
+        <Icon size={24} aria-hidden />
+        <div><h2>{title}</h2><p>{description}</p></div>
+        {change.status === 'pending' && <Button variant="secondary" size="sm" loading={pending} disabled={pending} onClick={() => run(() => cancelAreaChange(validator.userId))}>Retirar pedido</Button>}
+        {change.status === 'declined' && (
+          <Dialog>
+            <DialogTrigger asChild><Button variant="secondary" size="sm">Ver motivo da recusa</Button></DialogTrigger>
+            <DialogContent title="Solicitação recusada" description={`${asked}, análise concluída em ${formatDate(change.decidedAt ?? change.requestedAt)}.`}
+              footer={<DialogClose asChild><Button variant="secondary">Entendi</Button></DialogClose>}>
+              <dl className="validator-settings__decision">
+                {change.declineReason && <div><dt>Motivo da recusa</dt><dd>{change.declineReason}</dd></div>}
+                <div><dt>Justificativa</dt><dd>{change.note}</dd></div>
+                {change.nextSteps && <div><dt>Como você pode melhorar</dt><dd>{change.nextSteps}</dd></div>}
+              </dl>
+              <SpecializationCriteria />
+            </DialogContent>
+          </Dialog>
+        )}
+      </div>
+      {change.status === 'pending' && <FormMessage tone="error">{error}</FormMessage>}
+    </Card>
+  )
+}
+
+function SpecialtySection({ validator, primaryArea, onRequestChange }: { validator: Validator; primaryArea: ValidationArea; onRequestChange: () => void }) {
   const { run, pending, error, success } = useActionRunner()
-  const [primary, setPrimary] = useState<ValidationArea>(validator.primaryArea)
+  const [primary, setPrimary] = useState<ValidationArea>(primaryArea)
   const [secondary, setSecondary] = useState<ValidationArea | null>(validator.secondaryArea)
   const approved = validator.approvedAreas
   const changed = primary !== validator.primaryArea || secondary !== validator.secondaryArea
@@ -84,7 +193,8 @@ function SpecialtySection({ validator }: { validator: Validator }) {
     <Section
       icon={Layers}
       title="Áreas de especialidade"
-      description={`Você foi aprovado em ${names}. Os pedidos chegam primeiro pela principal; a secundária recebe os que sobram.`}
+      description={`Especializações aprovadas: ${names}. Alterne sua preferência sem perder a habilitação nas outras áreas.`}
+      action={<ChangeButton validator={validator} label="Adicionar especialização" onClick={onRequestChange} />}
     >
       <div className="validator-settings__role">
         <h3 id="settings-primary">Área principal</h3>
@@ -136,7 +246,6 @@ function SpecialtySection({ validator }: { validator: Validator }) {
           <RadioCard value={NO_SECONDARY} disabled={pending} label={<AreaLabel icon={Ban} name="Nenhuma" />} />
         </RadioCards>
       </div>
-      <p className="validation-page__muted">Para validar em outra área, ela precisa passar pela aprovação da staff.</p>
       <footer className="validator-settings__footer">
         <FormMessage tone={error ? 'error' : 'success'}>{error ?? success}</FormMessage>
         <Button
@@ -219,6 +328,7 @@ function OffersSection({ validator }: { validator: Validator }) {
 function ExitSection({ validator }: { validator: Validator }) {
   const { run, pending, error, success } = useActionRunner()
   const [reason, setReason] = useState('')
+  const [confirming, setConfirming] = useState(false)
   const exit = validator.exit
 
   return (
@@ -242,9 +352,20 @@ function ExitSection({ validator }: { validator: Validator }) {
           </Field>
           <footer className="validator-settings__footer">
             <FormMessage tone={error ? 'error' : 'success'}>{error ?? success}</FormMessage>
-            <Button variant="danger" loading={pending} disabled={pending || reason.trim().length < STEP_BACK_MIN} onClick={() => run(() => requestExit(validator.userId, reason))}>
-              Pedir saída
-            </Button>
+            <Dialog open={confirming} onOpenChange={(open) => !pending && setConfirming(open)}>
+              <DialogTrigger asChild><Button variant="danger" disabled={reason.trim().length < STEP_BACK_MIN}>Pedir saída</Button></DialogTrigger>
+              <DialogContent title="Solicitar saída do time?" description="Confira o que muda antes de enviar. Sua conta e sua participação na comunidade continuam."
+                onEscapeKeyDown={(event) => pending && event.preventDefault()}
+                onPointerDownOutside={(event) => pending && event.preventDefault()}
+                footer={<><DialogClose asChild><Button variant="secondary" disabled={pending}>Voltar</Button></DialogClose><Button variant="danger" loading={pending} disabled={pending} onClick={() => run(() => requestExit(validator.userId, reason), () => setConfirming(false))}>Confirmar pedido de saída</Button></>}>
+                <dl className="validator-settings__decision">
+                  <div><dt>Ao enviar o pedido</dt><dd>Você deixa de receber novas ofertas. Os pedidos já aceitos continuam sob sua responsabilidade até a decisão da staff.</dd></div>
+                  <div><dt>Quando a saída for aprovada</dt><dd>Os pedidos em aberto voltam à fila. Seu acesso à fila e sua identificação de validador são encerrados; as validações registradas permanecem.</dd></div>
+                  <div><dt>Se quiser voltar</dt><dd>Você pode se candidatar novamente. O retorno depende de uma nova aprovação da staff.</dd></div>
+                </dl>
+                <FormMessage tone="error">{error}</FormMessage>
+              </DialogContent>
+            </Dialog>
           </footer>
         </>
       )}
@@ -289,5 +410,22 @@ function decide(kind: 'pause' | 'exit') {
     validationRequests: st.validationRequests.map((r) =>
       r.validatorId === userId && back(r.status) ? { ...r, status: 'queued' as const, validatorId: null, offeredAt: null, assignedAt: null, requeuedAt: now } : r,
     ),
+    validations: kind === 'exit' ? st.validations.filter((v) => !(v.validatorId === userId && v.status !== 'recorded')) : st.validations,
   }))
+}
+
+/** Debug: the staff decides the signed-in validator's change of areas, as decideAreaChange does. */
+function decideChange(decision: 'approved' | 'declined') {
+  const s = db.get()
+  const userId = s.session?.userId
+  const change = s.validators.find((v) => v.userId === userId)?.areaChange
+  if (change?.status !== 'pending') return
+  const now = new Date().toISOString()
+  if (decision === 'declined') {
+    const note = 'Ainda não vemos evidências da sua atuação nessa área. Traga PRs ou projetos recentes nela.'
+    return patch(userId!, { areaChange: { ...change, status: 'declined', decidedBy: 'u1', decidedAt: now, note, declineReason: 'Evidências técnicas insuficientes', nextSteps: 'Inclua projetos recentes e revisões de código que demonstrem sua atuação nessa especialização.' } })
+  }
+  const areas = change.secondaryArea ? [change.primaryArea, change.secondaryArea] : [change.primaryArea]
+  const validator = s.validators.find((v) => v.userId === userId)!
+  patch(userId!, { approvedAreas: [...new Set([...validator.approvedAreas, ...areas])], primaryArea: validator.primaryArea ?? change.primaryArea, areaChange: { ...change, status: 'approved', decidedBy: 'u1', decidedAt: now } })
 }

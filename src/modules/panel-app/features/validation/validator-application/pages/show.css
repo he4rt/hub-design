@@ -263,3 +263,11 @@
   width: 100%;
   max-width: 420px;
 }
+
+.validator-application__exit {
+  flex-wrap: wrap;
+  align-items: center;
+
+  .ui-callout__text { flex-basis: 240px; }
+  .ui-callout__body p { margin-top: var(--space-1); }
+}

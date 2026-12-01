@@ -31,7 +31,6 @@ import { useDb } from '@/mocks/db'
 import { useNow } from '@/hooks/use-now'
 import { hasUnseenPost } from '@/modules/panel-app/lib/mural'
 import { activeSquadIds, githubHandle } from '@/mocks/squads'
-import { isActiveValidator } from '@/mocks/validation'
 import { ThemeToggle } from '@/modules/panel-app/components/theme-toggle'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
 import { logout, needsOnboarding } from '@/modules/panel-app/features/auth/actions'
@@ -48,7 +47,8 @@ const sidebar = createStore({ collapsed: false }, { persist: 'he4rt:app-sidebar'
 export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
   const account = useAccount()
   const now = useNow()
-  const validator = useDb((s) => isActiveValidator(s, s.session?.userId))
+  // Suspended validators still need the queue link to read the staff's decision.
+  const validator = useDb((s) => s.validators.some((v) => v.userId === s.session?.userId && !v.exit?.decidedAt))
   const state = useDb((s) => s)
   const navigate = useNavigate()
   const { pathname, search } = useLocation()

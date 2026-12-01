@@ -304,8 +304,11 @@ export type ValidationArea = Extract<Area, 'front-end' | 'back-end' | 'mobile'>
 export type ValidatorApplication = {
   id: string
   userId: string
-  /** Where requests come first; the secondary area gets requests no primary validator could take. */
-  primaryArea: ValidationArea
+  /**
+   * Where requests come first; the secondary area gets requests no primary validator could take.
+   * Null only on a request sent before the specialty existed: the member never chose one.
+   */
+  primaryArea: ValidationArea | null
   secondaryArea: ValidationArea | null
   /** How the member guides others when they see room to improve someone's work; free text, not read from the profile. */
   mentoring: string
@@ -314,8 +317,8 @@ export type ValidatorApplication = {
   /** Job title and company as sent; company is null without a current employer. */
   jobTitle: string
   company: string | null
-  /** Consent for job title, company and certifications to show on every validation (LGPD). */
-  employerConsentAt: string
+  /** Consent for job title, company and certifications to show on every validation (LGPD). Null: never given (request from before it existed). */
+  employerConsentAt: string | null
   status: 'pending' | 'approved' | 'declined'
   /** A decline carries the main motive, why, and what to bring next time; an approval leaves them empty. */
   decision: { motive: DeclineMotive | null; reason: string; nextSteps: string; decidedBy: string; decidedAt: string } | null
@@ -330,9 +333,10 @@ export type ValidatorStepBack = { reason: string; requestedAt: string; decidedBy
 
 export type Validator = {
   userId: string
-  /** The areas the staff approved; the validator picks the primary and the secondary among them. */
+  /** The areas the staff approved; the validator picks the primary and the secondary among them. Empty: none decided yet. */
   approvedAreas: ValidationArea[]
-  primaryArea: ValidationArea
+  /** Null until the staff approves an area: a validator enabled before the specialty existed. */
+  primaryArea: ValidationArea | null
   secondaryArea: ValidationArea | null
   approvedAt: string
   jobTitle: string
@@ -344,7 +348,34 @@ export type Validator = {
   pause: ValidatorStepBack | null
   /** Asked: no new offers. Approved: everything not recorded goes back to the queue and the validator leaves. */
   exit: ValidatorStepBack | null
+  /**
+   * The latest request for additional areas. Approval preserves existing qualifications and preferences;
+   * both decisions remain visible until another request is submitted.
+   */
+  areaChange: ValidatorAreaChange | null
   lastAssignedAt: string | null
+}
+
+export type ValidatorAreaChange = {
+  primaryArea: ValidationArea
+  secondaryArea: ValidationArea | null
+  reason: string
+  requestedAt: string
+  status: 'pending' | 'approved' | 'declined'
+  decidedBy: string | null
+  decidedAt: string | null
+  note: string | null
+  declineReason: string | null
+  nextSteps: string | null
+}
+
+export type ValidationRequestBrief = {
+  contributionKinds: string[]
+  contribution: string
+  area: ValidationArea
+  topics: string[]
+  question: string
+  reference: string
 }
 
 export type ValidationRequest = {
@@ -352,8 +383,9 @@ export type ValidationRequest = {
   memberId: string
   projectId: string
   deliveryIds: string[]
-  /** Id of one of the project's evaluation criteria. */
-  criterionId: string
+  /** Legacy requests chose a project criterion; new ones carry the member's own brief. */
+  criterionId: string | null
+  brief?: ValidationRequestBrief | null
   /** `offered`: shown to one validator, who reads it and accepts or declines; `assigned`: accepted. */
   status: 'queued' | 'offered' | 'assigned' | 'recorded' | 'cancelled'
   validatorId: string | null
@@ -387,6 +419,8 @@ export type Validation = {
   competency: string
   context: string
   contribution: string
+  /** Direct response to the request's question; absent in older records. */
+  answer?: string
   strengths: ValidationPoint[]
   improvements: ImprovementPoint[]
   conflictOfInterest: { declared: boolean; description: string }

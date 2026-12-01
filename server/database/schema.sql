@@ -879,15 +879,16 @@ CREATE TABLE validator_applications (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users (id),
   -- Specialty: requests go to the primary area first; the secondary is optional. v1 is development only.
-  primary_area TEXT NOT NULL CHECK (primary_area IN ('front-end', 'back-end', 'mobile')),
+  -- Null only on a request sent before the specialty existed.
+  primary_area TEXT CHECK (primary_area IN ('front-end', 'back-end', 'mobile')),
   secondary_area TEXT CHECK (secondary_area IN ('front-end', 'back-end', 'mobile') AND secondary_area <> primary_area),
   -- How the member guides others' work; free text, not read from the profile.
   mentoring TEXT NOT NULL,
   job_title TEXT NOT NULL,
   -- Null without a current employer.
   company TEXT,
-  -- Consent for job title, company and certifications to show on every validation.
-  employer_consent_at TEXT NOT NULL,
+  -- Consent for job title, company and certifications to show on every validation; null: never given.
+  employer_consent_at TEXT,
   status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'declined')),
   -- A decline: the main motive (one per approval criterion), why, and what to bring next time.
   decision_motive TEXT CHECK (decision_motive IN ('application', 'references', 'technical', 'community')),
@@ -907,8 +908,8 @@ CREATE TABLE validator_application_links (
 
 CREATE TABLE validators (
   user_id TEXT PRIMARY KEY REFERENCES users (id),
-  -- Requests only go to these areas, the primary one first.
-  primary_area TEXT NOT NULL CHECK (primary_area IN ('front-end', 'back-end', 'mobile')),
+  -- Requests only go to these areas, the primary one first. Null until the staff approves an area.
+  primary_area TEXT CHECK (primary_area IN ('front-end', 'back-end', 'mobile')),
   secondary_area TEXT CHECK (secondary_area IN ('front-end', 'back-end', 'mobile') AND secondary_area <> primary_area),
   approved_at TEXT NOT NULL,
   job_title TEXT NOT NULL,
@@ -927,6 +928,17 @@ CREATE TABLE validators (
   exit_requested_at TEXT,
   exit_decided_by TEXT REFERENCES users (id),
   exit_decided_at TEXT,
+  -- Latest request for additional areas; approval preserves the existing qualifications.
+  area_change_primary TEXT CHECK (area_change_primary IN ('front-end', 'back-end', 'mobile')),
+  area_change_secondary TEXT CHECK (area_change_secondary IN ('front-end', 'back-end', 'mobile') AND area_change_secondary <> area_change_primary),
+  area_change_reason TEXT,
+  area_change_requested_at TEXT,
+  area_change_status TEXT CHECK (area_change_status IN ('pending', 'approved', 'declined')),
+  area_change_decided_by TEXT REFERENCES users (id),
+  area_change_decided_at TEXT,
+  area_change_note TEXT,
+  area_change_decline_reason TEXT,
+  area_change_next_steps TEXT,
   last_assigned_at TEXT
 );
 
@@ -942,8 +954,12 @@ CREATE TABLE validation_requests (
   id TEXT PRIMARY KEY,
   member_id TEXT NOT NULL REFERENCES users (id),
   project_id TEXT NOT NULL REFERENCES projects (id),
-  -- One of the project's evaluation criteria.
-  criterion_id TEXT NOT NULL,
+  -- Legacy project criterion; new requests carry a specific feedback brief.
+  criterion_id TEXT,
+  feedback_area TEXT CHECK (feedback_area IN ('front-end', 'back-end', 'mobile')),
+  contribution TEXT,
+  feedback_question TEXT,
+  feedback_reference TEXT,
   -- offered: shown to one validator, who accepts or declines; assigned: accepted.
   status TEXT NOT NULL CHECK (status IN ('queued', 'offered', 'assigned', 'recorded', 'cancelled')),
   validator_id TEXT REFERENCES validators (user_id),
@@ -957,6 +973,20 @@ CREATE TABLE validation_requests (
   FOREIGN KEY (project_id, criterion_id) REFERENCES project_evaluation_criteria (project_id, id)
 );
 CREATE INDEX validation_requests_queue_index ON validation_requests (status, requeued_at, created_at);
+
+CREATE TABLE validation_request_contributions (
+  request_id TEXT NOT NULL REFERENCES validation_requests (id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  PRIMARY KEY (request_id, kind)
+);
+
+CREATE TABLE validation_request_topics (
+  request_id TEXT NOT NULL REFERENCES validation_requests (id) ON DELETE CASCADE,
+  topic TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  PRIMARY KEY (request_id, topic)
+);
 
 CREATE TABLE validation_request_deliveries (
   request_id TEXT NOT NULL REFERENCES validation_requests (id) ON DELETE CASCADE,
@@ -996,6 +1026,7 @@ CREATE TABLE validations (
   competency TEXT NOT NULL,
   context TEXT NOT NULL,
   contribution TEXT NOT NULL,
+  answer TEXT,
   conflict_declared INTEGER NOT NULL CHECK (conflict_declared IN (0, 1)),
   conflict_description TEXT NOT NULL DEFAULT '',
   insufficient_evidence INTEGER NOT NULL CHECK (insufficient_evidence IN (0, 1)),
