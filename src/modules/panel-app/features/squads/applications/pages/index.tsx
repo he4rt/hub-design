@@ -55,7 +55,11 @@ export default function Index() {
 
   return (
     <div className="my-applications">
-      <PageHeader title="Minhas candidaturas" description="Toda candidatura recebe resposta do capitão, e toda recusa vem com retorno." />
+      <PageHeader
+        path={[{ to: '/app/squads', label: 'Squads' }]}
+        title="Minhas candidaturas"
+        description="Acompanhe suas candidaturas e leia o retorno do capitão."
+      />
       <Callout icon={<ShieldCheck size={16} aria-hidden />}>
         {sent
           ? 'Candidatura enviada. O capitão confere os critérios, e todo mundo recebe retorno antes de o projeto começar.'

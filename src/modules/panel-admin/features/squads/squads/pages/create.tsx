@@ -39,7 +39,11 @@ export default function Create() {
 
   return (
     <div className="admin-squad-create">
-      <PageHeader title="Novo squad" description="O squad nasce inativo e fica ativo quando recebe um projeto." />
+      <PageHeader
+        path={[{ to: '/admin/squads', label: 'Squads' }]}
+        title="Novo squad"
+        description="Ele começa inativo e fica ativo com o primeiro projeto."
+      />
       <Card>
         <form action={submit} className="admin-squad-create__form">
           <Field id="name" label="Nome">

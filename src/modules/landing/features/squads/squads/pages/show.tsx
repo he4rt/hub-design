@@ -1,5 +1,6 @@
 import { Link, useNavigate, useParams } from 'react-router'
 import { NotFound } from '@/components/not-found'
+import { PageHeader } from '@/components/page-header'
 import { MemberList } from '@/components/squads/member-list'
 import { ProjectSummary } from '@/components/squads/project-summary'
 import { SquadLog } from '@/components/squads/squad-log'
@@ -111,16 +112,18 @@ export default function Show() {
 
   return (
     <main className="squad-show" data-wide={project ? true : undefined}>
-      <header className="squad-show__header">
-        <Link to="/squads" className="squad-show__back">
-          Squads
-        </Link>
-        <div className="squad-show__title">
-          <h1 title={squad.name}>{squad.name}</h1>
-          <StateChip entity="squad" state={squad.status} />
-          {!captain && <StateChip entity="squad" state="vacancy" />}
-        </div>
-        <p className="squad-show__description">{squad.description}</p>
+      <PageHeader
+        path={[{ to: '/squads', label: 'Squads' }]}
+        kind="Página do squad"
+        title={squad.name}
+        description={squad.description}
+        status={
+          <>
+            <StateChip entity="squad" state={squad.status} />
+            {!captain && <StateChip entity="squad" state="vacancy" />}
+          </>
+        }
+      >
         {captain ? (
           <p className="squad-show__captain">
             <Avatar name={captain.name} src={captain.photoUrl} size="xs" />
@@ -129,7 +132,7 @@ export default function Show() {
         ) : (
           <p className="squad-show__muted">Este squad está sem capitão.</p>
         )}
-      </header>
+      </PageHeader>
 
       {project ? (
         <div className="squad-show__grid">

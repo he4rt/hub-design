@@ -29,7 +29,7 @@ export default function Index() {
     <div className="admin-squads-page">
       <PageHeader
         title="Squads"
-        description="Squad nunca é apagado: sem projeto ativo, ele fica inativo."
+        description="Crie squads e acompanhe o projeto de cada um."
         actions={
           <Button asChild>
             <Link to="/admin/squads/create">Novo squad</Link>

@@ -1,5 +1,6 @@
-import { Link, Navigate, useNavigate, useParams } from 'react-router'
+import { Navigate, useNavigate, useParams } from 'react-router'
 import { NotFound } from '@/components/not-found'
+import { PageHeader } from '@/components/page-header'
 import { MemberList } from '@/components/squads/member-list'
 import { ProjectSummary } from '@/components/squads/project-summary'
 import { StateChip } from '@/components/state-chip'
@@ -34,18 +35,16 @@ export default function Show() {
 
   return (
     <main className="squad-show">
-      <header className="squad-show__header">
-        <Link to={`/squads/${squad.slug}`} className="squad-show__back">
-          {squad.name}
-        </Link>
-        <div className="squad-show__title">
-          <h1 title={project.name}>{project.name}</h1>
-          <StateChip entity="project" state={project.status} />
-        </div>
-        <p className="squad-show__muted">
-          De {formatDate(project.startedAt)} a {project.endedAt ? formatDate(project.endedAt) : 'hoje'}.
-        </p>
-      </header>
+      <PageHeader
+        path={[
+          { to: '/squads', label: 'Squads' },
+          { to: `/squads/${squad.slug}`, label: squad.name },
+        ]}
+        kind="Página do projeto"
+        title={project.name}
+        description={`De ${formatDate(project.startedAt)} a ${project.endedAt ? formatDate(project.endedAt) : 'hoje'}.`}
+        status={<StateChip entity="project" state={project.status} />}
+      />
 
       <Card>
         <CardHeader>

@@ -44,9 +44,10 @@ export default function Index() {
   return (
     <div className="squad-page">
       <div className="squad-page__head">
-        <PageHeader title={squad.name} description="Confira o critério de aceite e registre o que cada pessoa fez." />
+        <PageHeader kind="Meu squad" title={squad.name} description={project ? `Projeto atual: ${project.name}.` : 'Sem projeto ativo.'} />
         <SquadTabs squad={squad} manager={manager} counts={counts} />
       </div>
+      <p className="squad-page__muted">Confira o critério de aceite e registre o que cada pessoa fez.</p>
       {pending.length === 0 ? (
         <Card>
           <p className="squad-page__muted">Nenhuma entrega esperando. Itens que chegam em Feito no board aparecem aqui.</p>

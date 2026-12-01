@@ -88,7 +88,13 @@ export default function Create() {
   if (!canCreateProject(squad.id)) {
     return (
       <div className="project-create">
-        <PageHeader title="Novo projeto" description={squad.name} />
+        <PageHeader
+        path={[
+          { to: '/admin/squads', label: 'Squads' },
+          { to: `/admin/squads/${squad.slug}`, label: squad.name },
+        ]}
+        title="Novo projeto"
+      />
         <Card>
           <p className="project-create__muted">Este squad já tem um projeto ativo. Encerre-o antes de encaminhar outro.</p>
         </Card>
@@ -98,7 +104,13 @@ export default function Create() {
 
   return (
     <div className="project-create">
-      <PageHeader title="Novo projeto" description={`Para o squad ${squad.name}.`} />
+      <PageHeader
+        path={[
+          { to: '/admin/squads', label: 'Squads' },
+          { to: `/admin/squads/${squad.slug}`, label: squad.name },
+        ]}
+        title="Novo projeto"
+      />
       <form action={submit} className="project-create__form">
         <Card>
           <CardHeader>

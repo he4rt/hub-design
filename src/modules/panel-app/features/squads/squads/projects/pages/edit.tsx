@@ -54,7 +54,12 @@ export default function Edit() {
 
   return (
     <div className="squad-page">
-      <PageHeader title={`${project.name}: perguntas e lugares`} description={`Squad ${squad.name}.`} />
+      <PageHeader
+        path={[{ to: `/app/squads/${squad.slug}`, label: 'Meu squad' }]}
+        kind="Configurar projeto"
+        title={project.name}
+        description="Lugares e perguntas do projeto."
+      />
       <Card>
         <form action={submit} className="project-settings">
           <Field id="seats" label="Lugares" hint={`${activeMemberships(state, project.id).length} membros ativos, você incluído; ${project.reservedSeats ?? reservedSeats(state, project.id)} convites reservados.`}>

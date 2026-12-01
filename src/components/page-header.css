@@ -12,8 +12,13 @@
 
   /* The page title, once per screen. */
   h1 {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
     font: var(--text-display);
     letter-spacing: -0.02em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* Says something the member uses, or does not exist. */
@@ -24,8 +29,37 @@
   }
 }
 
+.page-header__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
+/* The kind of page, above a title that is a name. Normal case, no tracking. */
+.page-header .page-header__kind {
+  margin: 0 0 var(--space-1);
+  color: var(--text-muted);
+  font: var(--text-subheading);
+}
+
+.page-header__step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+
+  a {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 .page-header__path {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   margin-bottom: var(--space-2);

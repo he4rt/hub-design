@@ -39,7 +39,7 @@ export default function Index() {
       <div className="entry-tests__head">
         <PageHeader
           title="Testes de entrada"
-          description="Qualquer pessoa da staff revisa, conversa nos comentários e faz o merge no GitHub. Nada é aprovado automaticamente."
+          description="Revise o PR, converse nos comentários e faça o merge no GitHub."
         />
         <FormMessage tone="error">{error}</FormMessage>
       </div>

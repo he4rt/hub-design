@@ -55,8 +55,17 @@ export default function Create() {
   return (
     <div className="squad-page">
       <PageHeader
-        title={`Candidatura: ${project.name}`}
-        description={`Squad ${squad.name}. Todo mundo recebe retorno antes de o projeto começar.`}
+        path={[
+          { to: '/app/squads', label: 'Squads' },
+          { to: `/squads/${squad.slug}`, label: squad.name },
+        ]}
+        kind="Candidatura ao projeto"
+        title={project.name}
+        description={
+          project.roles.length > 0
+            ? `Escolha a função e mostre a evidência de cada critério.${project.applicationWindow ? ` Até ${formatDate(project.applicationWindow.closesAt)}.` : ''}`
+            : 'Responda às perguntas do projeto.'
+        }
       />
       {blocker ? (
         <Card>
@@ -156,7 +165,6 @@ function RoleForm({ state, project, squadSlug, userId }: { state: MockDb; projec
         <section className="application-form__section">
           <CardHeader>
             <h2>1. Piso da staff</h2>
-            <span className="application-form__muted">Até {formatDate(window.closesAt)}</span>
           </CardHeader>
           <ul className="application-form__floor">
             <li>

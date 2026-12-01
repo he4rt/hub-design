@@ -78,6 +78,8 @@ export default function Show() {
     <div className="admin-squad">
       <div className="admin-squad__head">
         <PageHeader
+          path={[{ to: '/admin/squads', label: 'Squads' }]}
+          kind="Gestão do squad"
           title={squad.name}
           description={squad.description}
           actions={

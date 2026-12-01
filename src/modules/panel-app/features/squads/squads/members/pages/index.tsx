@@ -29,8 +29,9 @@ export default function Index() {
     <div className="squad-page">
       <div className="squad-page__head">
         <PageHeader
+          kind="Meu squad"
           title={squad.name}
-          description="Tirar ou realocar alguém é com o super admin, sempre com motivo no log."
+          description={project ? `Projeto atual: ${project.name}.` : 'Sem projeto ativo.'}
           actions={
             project && (
               <Button asChild variant="secondary">

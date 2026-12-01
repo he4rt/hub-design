@@ -68,8 +68,9 @@ export default function Show() {
     <div className="squad-page">
       <div className="squad-page__head">
         <PageHeader
+          kind="Meu squad"
           title={squad.name}
-          description={project ? `Projeto atual: ${project.name}.` : 'Sem projeto ativo: o squad está inativo.'}
+          description={project ? `Projeto atual: ${project.name}.` : 'Sem projeto ativo.'}
           actions={
             <Button asChild variant="secondary">
               <Link to={`/squads/${squad.slug}`}>Página pública</Link>

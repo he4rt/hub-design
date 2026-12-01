@@ -21,7 +21,7 @@ export function SquadTabs({
       <TabsList variant="line" aria-label="Seções do squad">
         <TabsTrigger value="board" asChild>
           <NavLink to={base} end>
-            Meu squad
+            Visão geral
           </NavLink>
         </TabsTrigger>
         {manager && (

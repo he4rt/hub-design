@@ -1,13 +1,11 @@
-import { ShieldCheck } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
 import { StateChip } from '@/components/state-chip'
-import { Callout } from '@/components/ui/callout'
 import { Card } from '@/components/ui/card'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { db, newId } from '@/mocks/db'
-import { formatDate, freeSeats } from '@/mocks/squads'
+import { formatDate } from '@/mocks/squads'
 import { SquadTabs } from '../../components/squad-tabs'
 import { useSquadPage } from '../../hooks/use-squad-page'
 import { ApplicationReview } from '../components/application-review'
@@ -57,18 +55,10 @@ export default function Index() {
   return (
     <div className="squad-page">
       <div className="squad-page__head">
-        <PageHeader
-          title={squad.name}
-          description={
-            project ? `${project.name}: ${freeSeats(state, project)} de ${project.seats} lugares livres. Você decide quem entra.` : 'Sem projeto ativo.'
-          }
-        />
+        <PageHeader kind="Meu squad" title={squad.name} description={project ? `Projeto atual: ${project.name}.` : 'Sem projeto ativo.'} />
         <SquadTabs squad={squad} manager={manager} counts={counts} />
       </div>
-      <Callout icon={<ShieldCheck size={16} aria-hidden />}>
-        Uma candidatura pendente por projeto. A pessoa pode desistir enquanto ela estiver pendente, e toda recusa vai com
-        retorno.
-      </Callout>
+      <p className="squad-page__muted">Você decide quem entra, pelos critérios de cada função.</p>
       {apps.length === 0 ? (
         <Card>
           <p className="squad-page__muted">Nenhuma candidatura para este projeto ainda.</p>
