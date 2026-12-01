@@ -1,12 +1,52 @@
 .ui-card.apply-call {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
   gap: var(--space-4);
+  min-width: 0;
+}
 
-  p {
-    flex: 1 1 280px;
-    font: var(--text-body);
+.apply-call__text {
+  font: var(--text-body);
+}
+
+.apply-call__action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.apply-call__muted {
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+/* How admission works: four steps, a thin line between them, no boxes. */
+.apply-call__steps {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: var(--space-4) 0 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+  counter-reset: step;
+
+  li {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    column-gap: var(--space-2);
+    padding: var(--space-2) 0;
+    counter-increment: step;
+
+    &::before {
+      grid-row: span 2;
+      color: var(--text-muted);
+      font: var(--text-caption);
+      font-variant-numeric: tabular-nums;
+      content: counter(step);
+    }
   }
+}
+
+.apply-call__step {
+  color: var(--text);
+  font: var(--text-body-strong);
 }

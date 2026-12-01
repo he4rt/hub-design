@@ -93,6 +93,14 @@ const STATES = {
     'closing-today': ['warning', 'Fecham hoje'],
     closed: ['neutral', 'Encerradas'],
   },
+  // The squad project's window: the same chips as the mural's applications, plus paused, without a reason.
+  'application-window': {
+    upcoming: ['neutral', 'Em breve'],
+    open: ['success', 'Abertas'],
+    'closing-today': ['warning', 'Fecham hoje'],
+    closed: ['neutral', 'Encerradas'],
+    paused: ['neutral', 'Pausadas'],
+  },
   'mural-publication': {
     draft: ['neutral', 'Rascunho'],
     scheduled: ['info', 'Agendado'],
@@ -116,6 +124,7 @@ type States = {
   'mural-event': 'soon' | 'today' | 'live' | 'past'
   'mural-application': 'upcoming' | 'open' | 'closing-today' | 'closed'
   'mural-publication': 'draft' | 'scheduled' | 'unpublished'
+  'application-window': 'upcoming' | 'open' | 'closing-today' | 'closed' | 'paused'
 }
 
 /** The chip of a domain state, with the family and text every screen uses for it. */

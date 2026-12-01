@@ -39,6 +39,11 @@ Mapa dos estados do domínio para a família semântica de cor. Um estado nunca 
 | abertas | candidatura do mural | success | Abertas |
 | fecham hoje | candidatura do mural | warning | Fecham hoje |
 | encerradas | candidatura do mural | neutral | Encerradas |
+| em breve | janela de candidatura do projeto | neutral | Em breve |
+| abertas | janela de candidatura do projeto | success | Abertas |
+| fecham hoje | janela de candidatura do projeto | warning | Fecham hoje |
+| encerradas | janela de candidatura do projeto | neutral | Encerradas |
+| pausadas | janela de candidatura do projeto (squad sem capitão; o motivo não aparece) | neutral | Pausadas |
 | rascunho | post do mural (só a staff vê) | neutral | Rascunho |
 | agendado | post do mural (só a staff vê) | info | Agendado |
 | despublicado | post do mural (só a staff vê) | neutral | Despublicado |

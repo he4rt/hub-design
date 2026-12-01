@@ -1,4 +1,4 @@
-import { db, newId, type MockDb, type Squad, type SquadLogEntry, type Project, type SquadApplication, type User } from './db'
+import { db, newId, type MockDb, type ProjectRole, type RoleId, type Squad, type SquadLogEntry, type Project, type SquadApplication, type User } from './db'
 import { MockError } from './mock-action'
 
 /**
@@ -41,6 +41,83 @@ export function reservedSeats(state: MockDb, projectId: string): number {
 
 export function freeSeats(state: MockDb, project: Project): number {
   return Math.max(0, project.seats - activeMemberships(state, project.id).length - (project.reservedSeats ?? reservedSeats(state, project.id)))
+}
+
+/** The roles of the v1, in the order a project lists them. */
+export const SQUAD_ROLE_LABELS: Record<RoleId, string> = {
+  'front-end': 'Front-end',
+  'back-end': 'Back-end',
+  'full-stack': 'Full-stack',
+  mobile: 'Mobile',
+}
+
+/** Apt with half of the role's criteria, rounded up. */
+export function criteriaNeeded(role: ProjectRole): number {
+  return Math.ceil(role.criteria.length / 2)
+}
+
+/** The window closes by itself with three applications per free seat, up to 15. */
+export const APPLICATIONS_PER_SEAT = 3
+export const APPLICATIONS_MAX = 15
+
+function isReserved(state: MockDb, a: SquadApplication) {
+  return a.status === 'accepted' && a.githubInvite === 'pending' &&
+    !state.memberships.some((m) => m.projectId === a.projectId && m.userId === a.userId && !m.leftAt)
+}
+
+/** What the API derives for viewers who cannot read other people's applications. */
+export function projectCounts(state: MockDb, project: Project) {
+  const reservedByRole: Partial<Record<RoleId, number>> = {}
+  for (const a of state.applications) {
+    if (a.projectId === project.id && a.roleId && isReserved(state, a)) reservedByRole[a.roleId] = (reservedByRole[a.roleId] ?? 0) + 1
+  }
+  const opensAt = project.applicationWindow?.opensAt
+  const windowApplications = opensAt
+    ? state.applications.filter((a) => a.projectId === project.id && a.roleId && a.status !== 'withdrawn' && a.createdAt >= opensAt).length
+    : 0
+  return { reservedByRole, windowApplications }
+}
+
+/** Free seats of one role: its seats, minus who holds one, minus who has one reserved. */
+export function roleFreeSeats(state: MockDb, project: Project, roleId: RoleId): number {
+  const role = project.roles.find((r) => r.id === roleId)
+  if (!role) return 0
+  const taken = activeMemberships(state, project.id).filter((m) => m.roleId === roleId).length
+  const reserved = (project.reservedByRole ?? projectCounts(state, project).reservedByRole)[roleId] ?? 0
+  return Math.max(0, role.seats - taken - reserved)
+}
+
+export type WindowState = 'upcoming' | 'open' | 'closing-today' | 'closed' | 'paused'
+
+/**
+ * Where the application window is now. A squad without a captain pauses it, and the page does not
+ * say why. Full means three applications per free seat, up to 15.
+ */
+export function applicationWindow(state: MockDb, project: Project, now: number) {
+  const window = project.applicationWindow
+  if (!window || project.status !== 'active') return null
+  const free = project.roles.reduce((sum, r) => sum + roleFreeSeats(state, project, r.id), 0)
+  const limit = Math.min(free * APPLICATIONS_PER_SEAT, APPLICATIONS_MAX)
+  const sent = project.windowApplications ?? projectCounts(state, project).windowApplications
+  const full = sent >= limit
+  const closesAt = new Date(window.closesAt).getTime()
+  const squad = state.squads.find((s) => s.id === project.squadId)
+  let status: WindowState
+  if (now < new Date(window.opensAt).getTime()) status = 'upcoming'
+  else if (now > closesAt || full) status = 'closed'
+  else if (!squad?.captainId) status = 'paused'
+  else status = new Date(now).toDateString() === new Date(closesAt).toDateString() ? 'closing-today' : 'open'
+  return { ...window, status, full, free }
+}
+
+/** The staff's floor, checked by the Hub: entry test, GitHub linked, code of conduct accepted. */
+export function floorChecks(state: MockDb, userId: string) {
+  const user = state.users.find((u) => u.id === userId)
+  return {
+    entryTest: hasApprovedEntryTest(state, userId),
+    github: !!githubHandle(user),
+    conduct: !!user?.codeOfConductAcceptedAt,
+  }
 }
 
 export function isCaptain(squad: Squad | undefined, userId: string | undefined): boolean {

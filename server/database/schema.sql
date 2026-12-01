@@ -25,6 +25,8 @@ CREATE TABLE users (
   birth_date TEXT NOT NULL,
   usage_notice_accepted_at TEXT,
   showcase_guidelines_accepted_at TEXT,
+  -- Part of the staff's floor for squads.
+  code_of_conduct_accepted_at TEXT,
   onboarding_started_at TEXT,
   onboarded_at TEXT,
   objective TEXT CHECK (objective IN ('learn', 'get-job', 'grow')),
@@ -599,6 +601,9 @@ CREATE TABLE projects (
   status TEXT NOT NULL CHECK (status IN ('provisioning', 'active', 'ended')),
   started_at TEXT,
   ended_at TEXT,
+  -- When the captain takes applications; it also closes when full (3 per free seat, up to 15).
+  window_opens_at TEXT,
+  window_closes_at TEXT,
   UNIQUE (squad_id, slug)
 );
 -- At most one project of a squad is not ended.
@@ -631,6 +636,26 @@ CREATE TABLE project_application_questions (
   PRIMARY KEY (project_id, id)
 );
 
+-- Seats by role, besides the captain's. Captain and subcaptain are responsibilities, not roles.
+CREATE TABLE project_roles (
+  project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+  role TEXT NOT NULL CHECK (role IN ('back-end', 'front-end', 'full-stack', 'mobile')),
+  seats INTEGER NOT NULL CHECK (seats > 0),
+  position INTEGER NOT NULL,
+  PRIMARY KEY (project_id, role)
+);
+
+-- Up to five per role; an applicant is apt with half of them, rounded up.
+CREATE TABLE project_role_criteria (
+  project_id TEXT NOT NULL,
+  role TEXT NOT NULL,
+  id TEXT NOT NULL,
+  text TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  PRIMARY KEY (project_id, role, id),
+  FOREIGN KEY (project_id, role) REFERENCES project_roles (project_id, role) ON DELETE CASCADE
+);
+
 CREATE TABLE project_stack (
   project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
   technology TEXT NOT NULL,
@@ -650,6 +675,8 @@ CREATE TABLE squad_memberships (
   project_id TEXT NOT NULL REFERENCES projects (id),
   user_id TEXT NOT NULL REFERENCES users (id),
   responsibilities TEXT NOT NULL,
+  -- The role of the seat; null for the captain and for participations from before roles.
+  role TEXT CHECK (role IN ('back-end', 'front-end', 'full-stack', 'mobile')),
   joined_at TEXT NOT NULL,
   left_at TEXT,
   left_reason TEXT,
@@ -677,6 +704,9 @@ CREATE TABLE squad_applications (
   project_id TEXT NOT NULL REFERENCES projects (id),
   user_id TEXT NOT NULL REFERENCES users (id),
   status TEXT NOT NULL CHECK (status IN ('pending', 'accepted', 'declined', 'withdrawn')),
+  -- Null on applications from before roles.
+  role TEXT CHECK (role IN ('back-end', 'front-end', 'full-stack', 'mobile')),
+  second_role TEXT CHECK (second_role IN ('back-end', 'front-end', 'full-stack', 'mobile')),
   -- Notes seen by the member, the captain and the staff.
   notes_strengths TEXT,
   notes_improvements TEXT,
@@ -696,6 +726,16 @@ CREATE TABLE squad_application_answers (
   question_id TEXT NOT NULL,
   answer TEXT NOT NULL,
   PRIMARY KEY (application_id, question_id)
+);
+
+-- What the applicant shows per criterion: evidence when they meet it, nothing when not yet.
+CREATE TABLE squad_application_evidence (
+  application_id TEXT NOT NULL REFERENCES squad_applications (id) ON DELETE CASCADE,
+  role TEXT NOT NULL,
+  criterion_id TEXT NOT NULL,
+  met INTEGER NOT NULL CHECK (met IN (0, 1)),
+  text TEXT NOT NULL,
+  PRIMARY KEY (application_id, role, criterion_id)
 );
 
 -- Read-only copy of the project's GitHub board.

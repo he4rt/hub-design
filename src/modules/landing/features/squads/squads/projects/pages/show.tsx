@@ -1,4 +1,4 @@
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { NotFound } from '@/components/not-found'
 import { MemberList } from '@/components/squads/member-list'
 import { ProjectSummary } from '@/components/squads/project-summary'
@@ -11,7 +11,7 @@ import '../../pages/show.css'
 
 const COLLABORATION = { individual: 'individualmente', pair: 'em dupla', group: 'em grupo' } as const
 
-/** Public page of a project: what the squad did and what each member did, kept for good. */
+/** Public page of an ended project: what the squad did and what each member did, kept for good. */
 export default function Show() {
   const { squad: squadSlug, project: projectSlug } = useParams()
   const navigate = useNavigate()
@@ -25,6 +25,8 @@ export default function Show() {
   ])
 
   if (!squad || !project) return <NotFound />
+  // The current project lives on the squad's page; this page keeps what an ended project left.
+  if (project.status !== 'ended') return <Navigate to={`/squads/${squad.slug}`} replace />
 
   const memberships = state.memberships.filter((m) => m.projectId === project.id)
   const deliveries = state.deliveries.filter((d) => d.projectId === project.id && d.status === 'accepted')

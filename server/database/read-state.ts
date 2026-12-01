@@ -74,6 +74,7 @@ export function readUsers(where = '', params: Record<string, unknown> = {}): Use
       birthDate: u.birth_date,
       usageNoticeAcceptedAt: u.usage_notice_accepted_at,
       showcaseGuidelinesAcceptedAt: u.showcase_guidelines_accepted_at,
+      codeOfConductAcceptedAt: u.code_of_conduct_accepted_at,
       onboardingStartedAt: u.onboarding_started_at,
       onboardedAt: u.onboarded_at,
       objective: u.objective,
@@ -270,6 +271,8 @@ function readProjects(): Project[] {
   const questions = byProject('project_application_questions')
   const stack = byProject('project_stack')
   const levels = byProject('project_expected_levels', 'rowid')
+  const roles = byProject('project_roles')
+  const roleCriteria = byProject('project_role_criteria')
   return all<R>('SELECT * FROM projects ORDER BY rowid').map((p) => ({
     id: p.id,
     squadId: p.squad_id,
@@ -282,6 +285,12 @@ function readProjects(): Project[] {
     expectedLevel: (levels.get(p.id) ?? []).map((l) => l.level),
     seats: p.seats,
     applicationQuestions: (questions.get(p.id) ?? []).map((q) => ({ id: q.id, text: q.text, required: bool(q.required) })),
+    roles: (roles.get(p.id) ?? []).map((r) => ({
+      id: r.role,
+      seats: r.seats,
+      criteria: (roleCriteria.get(p.id) ?? []).filter((c) => c.role === r.role).map((c) => ({ id: c.id, text: c.text })),
+    })),
+    applicationWindow: p.window_opens_at ? { opensAt: p.window_opens_at, closesAt: p.window_closes_at } : null,
     repository: p.repository_full_name ? { fullName: p.repository_full_name, url: p.repository_url } : null,
     board: p.board_number !== null ? { number: p.board_number, url: p.board_url } : null,
     status: p.status,
@@ -292,11 +301,15 @@ function readProjects(): Project[] {
 
 function readApplications(): SquadApplication[] {
   const answers = groupBy(all('SELECT * FROM squad_application_answers ORDER BY rowid'), 'application_id')
+  const evidence = groupBy(all('SELECT * FROM squad_application_evidence ORDER BY rowid'), 'application_id')
   return all<R>('SELECT * FROM squad_applications ORDER BY rowid').map((a) => ({
     id: a.id,
     projectId: a.project_id,
     userId: a.user_id,
     answers: (answers.get(a.id) ?? []).map((x) => ({ questionId: x.question_id, answer: x.answer })),
+    roleId: a.role,
+    secondRoleId: a.second_role,
+    evidence: (evidence.get(a.id) ?? []).map((e) => ({ roleId: e.role, criterionId: e.criterion_id, met: bool(e.met), text: e.text })),
     status: a.status,
     notes: a.notes_author_id
       ? { strengths: a.notes_strengths, improvements: a.notes_improvements, authorId: a.notes_author_id, updatedAt: a.notes_updated_at }
@@ -517,6 +530,7 @@ export function readState(): MockDb {
       projectId: m.project_id,
       userId: m.user_id,
       responsibilities: m.responsibilities,
+      roleId: m.role,
       joinedAt: m.joined_at,
       leftAt: m.left_at,
       leftReason: m.left_reason,

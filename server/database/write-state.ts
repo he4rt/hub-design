@@ -24,6 +24,7 @@ export function writeState(state: MockDb) {
       birth_date: user.birthDate,
       usage_notice_accepted_at: user.usageNoticeAcceptedAt,
       showcase_guidelines_accepted_at: user.showcaseGuidelinesAcceptedAt,
+      code_of_conduct_accepted_at: user.codeOfConductAcceptedAt,
       onboarding_started_at: user.onboardingStartedAt,
       onboarded_at: user.onboardedAt,
       objective: user.objective,
@@ -328,8 +329,14 @@ function writeSquads(state: MockDb) {
       status: p.status,
       started_at: p.startedAt,
       ended_at: p.endedAt,
+      window_opens_at: p.applicationWindow?.opensAt,
+      window_closes_at: p.applicationWindow?.closesAt,
     })
     const project_id = p.id
+    p.roles.forEach((r, position) => {
+      insert('project_roles', { project_id, role: r.id, seats: r.seats, position })
+      r.criteria.forEach((c, i) => insert('project_role_criteria', { project_id, role: r.id, id: c.id, text: c.text, position: i }))
+    })
     p.acceptanceCriteria.forEach((c, position) => insert('project_acceptance_criteria', { project_id, id: c.id, text: c.text, position }))
     p.evaluationCriteria.forEach((c, position) =>
       insert('project_evaluation_criteria', { project_id, id: c.id, competency: c.competency, description: c.description, position }),
@@ -347,6 +354,7 @@ function writeSquads(state: MockDb) {
       project_id: m.projectId,
       user_id: m.userId,
       responsibilities: m.responsibilities,
+      role: m.roleId,
       joined_at: m.joinedAt,
       left_at: m.leftAt,
       left_reason: m.leftReason,
@@ -372,6 +380,8 @@ function writeSquads(state: MockDb) {
       project_id: a.projectId,
       user_id: a.userId,
       status: a.status,
+      role: a.roleId,
+      second_role: a.secondRoleId,
       notes_strengths: a.notes?.strengths,
       notes_improvements: a.notes?.improvements,
       notes_author_id: a.notes?.authorId,
@@ -385,6 +395,9 @@ function writeSquads(state: MockDb) {
     })
     for (const answer of a.answers) {
       insert('squad_application_answers', { application_id: a.id, question_id: answer.questionId, answer: answer.answer })
+    }
+    for (const e of a.evidence) {
+      insert('squad_application_evidence', { application_id: a.id, role: e.roleId, criterion_id: e.criterionId, met: e.met, text: e.text })
     }
   }
   for (const b of state.boardItems) {

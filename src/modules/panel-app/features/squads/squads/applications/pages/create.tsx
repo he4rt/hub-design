@@ -1,4 +1,3 @@
-import { ShieldCheck } from 'lucide-react'
 import { useActionState, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Field } from '@/components/field'
@@ -7,38 +6,317 @@ import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
 import { ProjectSummary } from '@/components/squads/project-summary'
 import { Button } from '@/components/ui/button'
-import { Callout } from '@/components/ui/callout'
 import { Card, CardHeader } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
+import { RadioCard, RadioCards } from '@/components/ui/radio-cards'
 import { Textarea } from '@/components/ui/textarea'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDebugActions } from '@/debug/use-debug-actions'
-import { db, useDb } from '@/mocks/db'
+import { useNow } from '@/hooks/use-now'
+import { db, useDb, type MockDb, type Project, type ProjectRole, type RoleId } from '@/mocks/db'
 import { errorMessage, MockError } from '@/mocks/mock-action'
-import { applyBlocker, findSquadBySlug } from '@/mocks/squads'
+import {
+  SQUAD_ROLE_LABELS,
+  applicationWindow,
+  applyBlocker,
+  criteriaNeeded,
+  findSquadBySlug,
+  floorChecks,
+  formatDate,
+  roleFreeSeats,
+} from '@/mocks/squads'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
-import { applyToProject } from '../actions'
+import { EVIDENCE_MIN, applyToProject } from '../actions'
 import '../../components/squad-page.css'
 import './create.css'
 
 type Result = { ok: false; error: string; field?: string } | null
+/** What the applicant marked per criterion, keyed by `${role}-${criterion}`. */
+type Answers = Record<string, { met: boolean | null; text: string }>
 
-/** Application form: the captain's questions for this project. */
+const key = (roleId: RoleId, criterionId: string) => `${roleId}-${criterionId}`
+
+/**
+ * Application form. On a project with roles: the staff's floor, one role and an optional second one,
+ * and per criterion either evidence or "Ainda não tenho". Projects from before roles keep the
+ * captain's questions.
+ */
 export default function Create() {
   const { squad: squadSlug, project: projectSlug } = useParams()
-  const navigate = useNavigate()
   const account = useAccount()
   const state = useDb((s) => s)
   const squad = findSquadBySlug(state, squadSlug)
   const project = state.projects.find((p) => p.squadId === squad?.id && p.slug === projectSlug)
+
+  if (!squad || !project || !account) return <NotFound />
+  const blocker = applyBlocker(state, account.id, project)
+
+  return (
+    <div className="squad-page">
+      <PageHeader
+        title={`Candidatura: ${project.name}`}
+        description={`Squad ${squad.name}. Todo mundo recebe retorno antes de o projeto começar.`}
+      />
+      {blocker ? (
+        <Card>
+          <div className="squad-page__row">
+            <p>{blocker}</p>
+            <Button asChild variant="secondary">
+              <Link to={blocker.includes('teste') ? '/app/squads/entry-test' : '/app/squads/applications'}>
+                {blocker.includes('teste') ? 'Ir para o teste de entrada' : 'Ver minhas candidaturas'}
+              </Link>
+            </Button>
+          </div>
+        </Card>
+      ) : project.roles.length > 0 ? (
+        <RoleForm key={project.id} state={state} project={project} squadSlug={squad.slug} userId={account.id} />
+      ) : (
+        <QuestionsForm project={project} squadSlug={squad.slug} userId={account.id} />
+      )}
+    </div>
+  )
+}
+
+function RoleForm({ state, project, squadSlug, userId }: { state: MockDb; project: Project; squadSlug: string; userId: string }) {
+  const navigate = useNavigate()
+  const now = useNow()
+  const floor = floorChecks(state, userId)
+  const window = applicationWindow(state, project, now)
+  const open = window?.status === 'open' || window?.status === 'closing-today'
+  const available = project.roles.filter((r) => roleFreeSeats(state, project, r.id) > 0)
+  const [roleId, setRoleId] = useState<RoleId | null>(available.length === 1 ? available[0].id : null)
+  const [secondRoleId, setSecondRoleId] = useState<RoleId | null>(null)
+  const [conduct, setConduct] = useState(false)
+  const [answers, setAnswers] = useState<Answers>({})
+
+  const role = project.roles.find((r) => r.id === roleId)
+  const second = project.roles.find((r) => r.id === secondRoleId && r.id !== roleId)
+  const asked = [role, second].filter((r): r is ProjectRole => !!r)
+
+  const [result, submit, pending] = useActionState(async (): Promise<Result> => {
+    try {
+      await applyToProject(userId, project.id, {
+        roleId,
+        secondRoleId: second?.id ?? null,
+        acceptConduct: conduct,
+        evidence: asked.flatMap((r) =>
+          r.criteria.flatMap((c) => {
+            const a = answers[key(r.id, c.id)]
+            return a && a.met !== null ? [{ roleId: r.id, criterionId: c.id, met: a.met, text: a.met ? a.text : '' }] : []
+          }),
+        ),
+      })
+      navigate('/app/squads/applications?enviada=1')
+      return null
+    } catch (e) {
+      return { ok: false, error: errorMessage(e), field: e instanceof MockError ? e.field : undefined }
+    }
+  }, null)
+
+  const fill = (met: boolean, text: string) => {
+    const next: Answers = {}
+    for (const r of asked) for (const c of r.criteria) next[key(r.id, c.id)] = { met, text }
+    setAnswers(next)
+  }
+  useDebugActions('Candidatura', [
+    {
+      label: 'Preencher com evidências válidas',
+      run: () => {
+        setConduct(true)
+        if (!roleId && available[0]) setRoleId(available[0].id)
+        fill(true, 'PR he4rt/loja-checkout#34, com os testes do frete por CEP.')
+      },
+    },
+    { label: 'Marcar tudo como "Ainda não tenho"', run: () => fill(false, '') },
+    { label: 'Evidência curta (erro esperado)', run: () => fill(true, 'Fiz') },
+    { label: 'Sem aceitar o código de conduta', run: () => db.set((s) => ({ ...s, users: s.users.map((u) => (u.id === userId ? { ...u, codeOfConductAcceptedAt: null } : u)) })) },
+    { label: 'Entrar como Pedro (pode se candidatar)', run: () => db.set((s) => ({ ...s, session: { userId: 'u5' } })) },
+    { label: 'Entrar como Gustavo (sem teste)', run: () => db.set((s) => ({ ...s, session: { userId: 'u11' } })) },
+  ])
+
+  if (!open) {
+    return (
+      <Card>
+        <div className="squad-page__row">
+          <p>As candidaturas deste projeto não estão abertas agora.</p>
+          <Button asChild variant="secondary">
+            <Link to={`/squads/${squadSlug}`}>Ver o squad</Link>
+          </Button>
+        </div>
+      </Card>
+    )
+  }
+
+  const metCount = (r: ProjectRole) => r.criteria.filter((c) => answers[key(r.id, c.id)]?.met).length
+
+  return (
+    <form action={submit} className="application-form">
+      <Card>
+        <section className="application-form__section">
+          <CardHeader>
+            <h2>1. Piso da staff</h2>
+            <span className="application-form__muted">Até {formatDate(window.closesAt)}</span>
+          </CardHeader>
+          <ul className="application-form__floor">
+            <li>
+              <span>Teste de entrada aprovado</span>
+              <span>{floor.entryTest ? 'Ok' : 'Falta'}</span>
+            </li>
+            <li>
+              <span>GitHub vinculado</span>
+              <span>{floor.github ? 'Ok' : 'Falta'}</span>
+            </li>
+            <li>
+              <span>Código de conduta aceito</span>
+              <span>{floor.conduct ? 'Ok' : 'Falta'}</span>
+            </li>
+          </ul>
+          {!floor.conduct && (
+            <div className="application-form__check">
+              <Checkbox
+                id="conduct"
+                checked={conduct}
+                aria-invalid={result?.field === 'conduct' || undefined}
+                onCheckedChange={(v) => setConduct(v === true)}
+              />
+              <Label htmlFor="conduct">Li e aceito o código de conduta da He4rt</Label>
+            </div>
+          )}
+        </section>
+
+        <section className="application-form__section">
+          <CardHeader>
+            <h2>2. Função</h2>
+          </CardHeader>
+          <RadioCards
+            value={roleId ?? ''}
+            aria-label="Função principal"
+            aria-invalid={result?.field === 'role' || undefined}
+            onValueChange={(v) => {
+              setRoleId(v as RoleId)
+              if (secondRoleId === v) setSecondRoleId(null)
+            }}
+          >
+            {project.roles.map((r) => {
+              const free = roleFreeSeats(state, project, r.id)
+              return (
+                <RadioCard
+                  key={r.id}
+                  value={r.id}
+                  disabled={free === 0}
+                  label={SQUAD_ROLE_LABELS[r.id]}
+                  description={
+                    free === 0
+                      ? 'Sem lugar livre agora'
+                      : `${free === 1 ? '1 lugar livre' : `${free} lugares livres`}. Apta ou apto com ${criteriaNeeded(r)} de ${r.criteria.length}.`
+                  }
+                />
+              )
+            })}
+          </RadioCards>
+          {role && available.length > 1 && (
+            <div className="application-form__second">
+              <h3>Segunda opção</h3>
+              <p className="application-form__muted">Vale só se você não atender aos critérios da função principal.</p>
+              <ToggleGroup
+                type="single"
+                variant="chips"
+                value={secondRoleId ?? 'none'}
+                aria-label="Segunda opção"
+                onValueChange={(v) => v && setSecondRoleId(v === 'none' ? null : (v as RoleId))}
+              >
+                <ToggleGroupItem value="none">Nenhuma</ToggleGroupItem>
+                {available
+                  .filter((r) => r.id !== role.id)
+                  .map((r) => (
+                    <ToggleGroupItem key={r.id} value={r.id}>
+                      {SQUAD_ROLE_LABELS[r.id]}
+                    </ToggleGroupItem>
+                  ))}
+              </ToggleGroup>
+            </div>
+          )}
+        </section>
+
+        {asked.map((r, i) => (
+          <section key={r.id} className="application-form__section">
+            <CardHeader>
+              <h2>
+                {i === 0 ? '3. Critérios' : 'Critérios da segunda opção'} de {SQUAD_ROLE_LABELS[r.id]}
+              </h2>
+              <span className="application-form__muted application-form__num">
+                {metCount(r)} de {r.criteria.length} marcados
+              </span>
+            </CardHeader>
+            <p className="application-form__muted">
+              Mostre a evidência de cada critério que você atende: um link de PR, de repositório, ou o que você fez. Nos
+              outros, marque &quot;Ainda não tenho&quot;. O capitão confere com {criteriaNeeded(r)} de {r.criteria.length}.
+            </p>
+            <ul className="application-form__criteria">
+              {r.criteria.map((c) => {
+                const id = key(r.id, c.id)
+                const a = answers[id] ?? { met: null, text: '' }
+                const set = (patch: Partial<typeof a>) =>
+                  setAnswers((prev) => ({ ...prev, [id]: { ...(prev[id] ?? { met: null, text: '' }), ...patch } }))
+                return (
+                  <li key={c.id}>
+                    <div className="application-form__criterion">
+                      <span className="application-form__criterion-text">{c.text}</span>
+                      <ToggleGroup
+                        type="single"
+                        value={a.met === null ? '' : a.met ? 'met' : 'not-yet'}
+                        aria-label={c.text}
+                        onValueChange={(v) => v && set({ met: v === 'met' })}
+                      >
+                        <ToggleGroupItem value="met">Atendo</ToggleGroupItem>
+                        <ToggleGroupItem value="not-yet">Ainda não tenho</ToggleGroupItem>
+                      </ToggleGroup>
+                    </div>
+                    {a.met && (
+                      <Field id={id} label="Evidência" hint={`Link ou texto, com ao menos ${EVIDENCE_MIN} caracteres.`}>
+                        <Textarea
+                          id={id}
+                          rows={2}
+                          value={a.text}
+                          placeholder="Ex.: PR he4rt/loja#41, em que escrevi os testes da tela de cupom."
+                          aria-invalid={result?.field === id || undefined}
+                          onChange={(e) => set({ text: e.target.value })}
+                        />
+                      </Field>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        ))}
+      </Card>
+
+      <FormMessage tone="error">{result?.error}</FormMessage>
+      <div className="squad-page__actions">
+        <Button type="submit" loading={pending} disabled={!role}>
+          Enviar candidatura
+        </Button>
+        <Button asChild variant="ghost">
+          <Link to={`/squads/${squadSlug}`}>Cancelar</Link>
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+/** Projects from before roles: the captain's questions. */
+function QuestionsForm({ project, squadSlug, userId }: { project: Project; squadSlug: string; userId: string }) {
+  const navigate = useNavigate()
   const [answers, setAnswers] = useState<Record<string, string>>({})
 
   const [result, submit, pending] = useActionState(async (): Promise<Result> => {
     try {
-      await applyToProject(
-        account?.id ?? '',
-        project?.id ?? '',
-        Object.entries(answers).map(([questionId, answer]) => ({ questionId, answer })),
-      )
-      navigate('/app/squads/applications')
+      await applyToProject(userId, project.id, {
+        answers: Object.entries(answers).map(([questionId, answer]) => ({ questionId, answer })),
+      })
+      navigate('/app/squads/applications?enviada=1')
       return null
     } catch (e) {
       return { ok: false, error: errorMessage(e), field: e instanceof MockError ? e.field : undefined }
@@ -56,68 +334,43 @@ export default function Create() {
         }),
     },
     { label: 'Responder curto (erro esperado)', run: () => setAnswers({ q1: 'Testes', q2: 'Não' }) },
-    {
-      label: 'Lotar os lugares (erro esperado)',
-      run: () => db.set((s) => ({ ...s, projects: s.projects.map((p) => (p.id === project?.id ? { ...p, seats: 0 } : p)) })),
-    },
-    { label: 'Entrar como Letícia (teste aprovado)', run: () => db.set((s) => ({ ...s, session: { userId: 'u10' } })) },
-    { label: 'Entrar como Gustavo (sem teste)', run: () => db.set((s) => ({ ...s, session: { userId: 'u11' } })) },
   ])
 
-  if (!squad || !project || !account) return <NotFound />
-
-  const blocker = applyBlocker(state, account.id, project)
-
   return (
-    <div className="squad-page">
-      <PageHeader title={`Candidatura: ${project.name}`} description={`Squad ${squad.name}. O capitão responde a todas.`} />
+    <>
       <Card>
         <CardHeader>
           <h2>Objetivo e critérios</h2>
         </CardHeader>
         <ProjectSummary project={project} />
       </Card>
-      <Callout icon={<ShieldCheck size={16} aria-hidden />}>
-        Uma candidatura pendente por projeto. Você pode desistir enquanto ela estiver pendente.
-      </Callout>
       <Card>
-        {blocker && !pending ? (
-          <div className="squad-page__row">
-            <p>{blocker}</p>
-            <Button asChild variant="secondary">
-              <Link to={blocker.includes('teste') ? '/app/squads/entry-test' : '/app/squads/applications'}>
-                {blocker.includes('teste') ? 'Ir para o teste de entrada' : 'Ver minhas candidaturas'}
-              </Link>
+        <form action={submit} className="application-form">
+          <CardHeader>
+            <h2>Perguntas do capitão</h2>
+          </CardHeader>
+          {project.applicationQuestions.map((q) => (
+            <Field key={q.id} id={q.id} label={q.text} hint={q.required ? undefined : 'Opcional'}>
+              <Textarea
+                id={q.id}
+                required={q.required}
+                value={answers[q.id] ?? ''}
+                aria-invalid={result?.field === q.id || undefined}
+                onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
+              />
+            </Field>
+          ))}
+          <FormMessage tone="error">{result?.error}</FormMessage>
+          <div className="squad-page__actions">
+            <Button type="submit" loading={pending}>
+              Enviar candidatura
+            </Button>
+            <Button asChild variant="ghost">
+              <Link to={`/squads/${squadSlug}`}>Cancelar</Link>
             </Button>
           </div>
-        ) : (
-          <form action={submit} className="application-form">
-            <CardHeader>
-              <h2>Perguntas do capitão</h2>
-            </CardHeader>
-            {project.applicationQuestions.map((q) => (
-              <Field key={q.id} id={q.id} label={q.text} hint={q.required ? undefined : 'Opcional'}>
-                <Textarea
-                  id={q.id}
-                  required={q.required}
-                  value={answers[q.id] ?? ''}
-                  aria-invalid={result?.field === q.id || undefined}
-                  onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
-                />
-              </Field>
-            ))}
-            <FormMessage tone="error">{result?.error}</FormMessage>
-            <div className="squad-page__actions">
-              <Button type="submit" loading={pending}>
-                Enviar candidatura
-              </Button>
-              <Button asChild variant="ghost">
-                <Link to={`/squads/${squad.slug}`}>Cancelar</Link>
-              </Button>
-            </div>
-          </form>
-        )}
+        </form>
       </Card>
-    </div>
+    </>
   )
 }

@@ -6,6 +6,7 @@ import { canSee } from '@/lib/trajectory/visibility'
 import { itemKey, type StatePatch } from '@/mocks/api'
 import { db, makeUser, type MockDb, type Removal, type User } from '@/mocks/db'
 import { MockError } from '@/mocks/mock-action'
+import { projectCounts } from '@/mocks/squads'
 import { completePendingGithubIdentity, enqueueGithubEffects } from './github-effects'
 import { all, first, insert, now, replaceRows, sql } from './database/connection'
 import { readState } from './database/read-state'
@@ -241,7 +242,7 @@ export function viewState(context: Context): MockDb {
     passwordResets: DEBUG && isStaff(userOf(state, context.admin)) ? state.passwordResets : [],
     events: isStaff(userOf(state, context.admin)) ? state.events : [],
     profileRevisions: isStaff(userOf(state, context.admin)) ? state.profileRevisions : state.profileRevisions.filter((revision) => revision.userId === me),
-    projects: state.projects.map((p) => ({ ...p, reservedSeats: new Set(state.applications.filter((a) =>
+    projects: state.projects.map((p) => ({ ...p, ...projectCounts(state, p), reservedSeats: new Set(state.applications.filter((a) =>
       a.projectId === p.id && a.status === 'accepted' && a.githubInvite === 'pending' &&
       !state.memberships.some((m) => m.projectId === p.id && m.userId === a.userId && !m.leftAt),
     ).map((a) => a.userId)).size })),

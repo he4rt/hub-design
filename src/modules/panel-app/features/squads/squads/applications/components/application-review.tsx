@@ -6,7 +6,7 @@ import { StateChip } from '@/components/state-chip'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
-import { LEVEL_LABELS, formatDate } from '@/mocks/squads'
+import { LEVEL_LABELS, SQUAD_ROLE_LABELS, formatDate } from '@/mocks/squads'
 import type { MockDb, SquadApplication } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
 import { acceptApplication, canAccept, declineApplication, FEEDBACK_MIN, saveApplicationNotes } from '../actions'
@@ -77,15 +77,42 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
         )}
       </header>
 
-      <section className="application-review__section">
-        <h3>Respostas</h3>
-        {project?.applicationQuestions.map((q) => (
-          <div key={q.id} className="application-review__answer">
-            <p className="squad-page__muted">{q.text}</p>
-            <p className="squad-page__text">{application.answers.find((a) => a.questionId === q.id)?.answer || 'Sem resposta.'}</p>
-          </div>
-        ))}
-      </section>
+      {application.roleId ? (
+        <section className="application-review__section">
+          <h3>Evidências por critério</h3>
+          {[application.roleId, application.secondRoleId].flatMap((roleId, i) => {
+            const role = project?.roles.find((r) => r.id === roleId)
+            if (!role) return []
+            return [
+              <div key={role.id} className="application-review__answer">
+                <p className="squad-page__muted">
+                  {SQUAD_ROLE_LABELS[role.id]}
+                  {i === 0 ? ', função principal.' : ', segunda opção.'}
+                </p>
+                {role.criteria.map((c) => {
+                  const e = application.evidence.find((x) => x.roleId === role.id && x.criterionId === c.id)
+                  return (
+                    <div key={c.id}>
+                      <p className="squad-page__muted">{c.text}</p>
+                      <p className="squad-page__text">{e?.met ? e.text : 'Ainda não tem.'}</p>
+                    </div>
+                  )
+                })}
+              </div>,
+            ]
+          })}
+        </section>
+      ) : (
+        <section className="application-review__section">
+          <h3>Respostas</h3>
+          {project?.applicationQuestions.map((q) => (
+            <div key={q.id} className="application-review__answer">
+              <p className="squad-page__muted">{q.text}</p>
+              <p className="squad-page__text">{application.answers.find((a) => a.questionId === q.id)?.answer || 'Sem resposta.'}</p>
+            </div>
+          ))}
+        </section>
+      )}
 
       <section className="application-review__section">
         <h3>Trajetória no Hub</h3>

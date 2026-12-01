@@ -417,7 +417,7 @@ test('two concurrent acceptances reserve only one last seat without exposing can
   project.seats = 2
   fixture.squads.find((s) => s.id === project.squadId)!.captainId = 'u6'
   fixture.memberships = fixture.memberships.filter((m) => m.projectId !== project.id || m.userId === 'u6')
-  fixture.applications = ['u2', 'u3'].map((userId) => ({ id: `last-${userId}`, userId, projectId: project.id, answers: [], status: 'pending', notes: null, decision: null, githubInvite: 'not-needed', createdAt: new Date().toISOString() }))
+  fixture.applications = ['u2', 'u3'].map((userId) => ({ id: `last-${userId}`, userId, projectId: project.id, answers: [], roleId: null, secondRoleId: null, evidence: [], status: 'pending', notes: null, decision: null, githubInvite: 'not-needed', createdAt: new Date().toISOString() }))
   saveFixture()
   const captain = await login('u6')
   const responses = await Promise.all(['last-u2', 'last-u3'].map((id) => call('modules/panel-app/features/squads/squads/applications/actions', 'acceptApplication', ['u6', id], captain)))

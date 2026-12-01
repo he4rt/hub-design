@@ -1,4 +1,4 @@
-import type { MockDb } from './db'
+import type { MockDb, SquadMembership } from './db'
 
 /**
  * Development seed for squads and validation. Every person, company and
@@ -75,6 +75,28 @@ export const squadsSeed: Pick<
         { id: 'q2', text: 'Já escreveu testes automatizados? Conte como foi.', required: true },
         { id: 'q3', text: 'Quantas horas por semana você consegue dedicar?', required: false },
       ],
+      roles: [
+        {
+          id: 'front-end',
+          seats: 2,
+          criteria: [
+            { id: 'fe1', text: 'Monta telas em Livewire a partir do design' },
+            { id: 'fe2', text: 'Escreve teste de componente' },
+            { id: 'fe3', text: 'Explica as escolhas no PR' },
+            { id: 'fe4', text: 'Cuida de acessibilidade básica' },
+          ],
+        },
+        {
+          id: 'back-end',
+          seats: 2,
+          criteria: [
+            { id: 'be1', text: 'Modela regra de negócio com teste em Pest' },
+            { id: 'be2', text: 'Revisa o PR de outra pessoa' },
+            { id: 'be3', text: 'Escreve migration reversível' },
+          ],
+        },
+      ],
+      applicationWindow: { opensAt: '2026-11-25T12:00:00Z', closesAt: '2026-12-03T23:59:00Z' },
       repository: { fullName: 'he4rt/loja-checkout', url: 'https://github.com/he4rt/loja-checkout' },
       board: { number: 14, url: 'https://github.com/orgs/he4rt/projects/14' },
       status: 'active',
@@ -99,6 +121,8 @@ export const squadsSeed: Pick<
       expectedLevel: ['junior'],
       seats: 4,
       applicationQuestions: [{ id: 'q1', text: 'O que você quer praticar neste projeto?', required: true }],
+      roles: [],
+      applicationWindow: null,
       repository: { fullName: 'he4rt/loja-catalogo', url: 'https://github.com/he4rt/loja-catalogo' },
       board: { number: 9, url: 'https://github.com/orgs/he4rt/projects/9' },
       status: 'ended',
@@ -119,6 +143,8 @@ export const squadsSeed: Pick<
       expectedLevel: ['junior', 'mid'],
       seats: 4,
       applicationQuestions: [{ id: 'q1', text: 'O que você quer praticar neste projeto?', required: true }],
+      roles: [],
+      applicationWindow: null,
       repository: { fullName: 'he4rt/agenda', url: 'https://github.com/he4rt/agenda' },
       board: { number: 5, url: 'https://github.com/orgs/he4rt/projects/5' },
       status: 'ended',
@@ -128,8 +154,8 @@ export const squadsSeed: Pick<
   ],
   memberships: [
     { ...membership('m1', 's1', 'p1', 'u6', '2026-09-01T12:00:00Z', 'Capitão: organiza o board e revisa os PRs.'), shownOnProfile: true },
-    { ...membership('m2', 's1', 'p1', 'u2', '2026-09-05T12:00:00Z', 'Cálculo de frete e testes do checkout.'), shownOnProfile: true },
-    membership('m3', 's1', 'p1', 'u7', '2026-09-08T12:00:00Z', 'Cupons de desconto.'),
+    { ...membership('m2', 's1', 'p1', 'u2', '2026-09-05T12:00:00Z', 'Cálculo de frete e testes do checkout.'), roleId: 'back-end', shownOnProfile: true },
+    { ...membership('m3', 's1', 'p1', 'u7', '2026-09-08T12:00:00Z', 'Cupons de desconto.'), roleId: 'back-end' },
     {
       ...membership('m4', 's1', 'p0', 'u6', '2026-03-10T12:00:00Z', 'Capitão.'),
       shownOnProfile: true,
@@ -165,6 +191,9 @@ export const squadsSeed: Pick<
         { questionId: 'q2', answer: 'Escrevi alguns testes de unidade em PHPUnit no trabalho anterior.' },
         { questionId: 'q3', answer: '8 horas' },
       ],
+      roleId: null,
+      secondRoleId: null,
+      evidence: [],
       status: 'pending',
       notes: null,
       decision: null,
@@ -179,6 +208,9 @@ export const squadsSeed: Pick<
         { questionId: 'q1', answer: 'Quero praticar back-end, que nunca fiz em time.' },
         { questionId: 'q2', answer: 'Só testes de componentes no front-end.' },
       ],
+      roleId: null,
+      secondRoleId: null,
+      evidence: [],
       status: 'declined',
       notes: {
         strengths: 'Ótima comunicação no squad anterior e cuidado com acessibilidade.',
@@ -386,7 +418,7 @@ export const squadsSeed: Pick<
 }
 
 function membership(id: string, squadId: string, projectId: string, userId: string, joinedAt: string, responsibilities: string) {
-  return { id, squadId, projectId, userId, responsibilities, joinedAt, leftAt: null, leftReason: null, shownOnProfile: false }
+  return { id, squadId, projectId, userId, responsibilities, roleId: null, joinedAt, leftAt: null, leftReason: null, shownOnProfile: false } as SquadMembership
 }
 
 function entryTest(

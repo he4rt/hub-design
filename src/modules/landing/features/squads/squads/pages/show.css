@@ -159,6 +159,130 @@
   }
 }
 
+/* With a current project: the project and roles (7) beside the application call (5). */
+.squad-show[data-wide] {
+  max-width: var(--content-max);
+}
+
+.squad-show__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--space-6);
+  align-items: start;
+
+  /* On a phone the call comes first, so the next step shows without scrolling. */
+  @media (width < 900px) {
+    grid-template-columns: minmax(0, 1fr);
+
+    .squad-show__aside {
+      order: -1;
+    }
+  }
+}
+
+.squad-show__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.squad-show__aside {
+  position: sticky;
+  top: var(--space-6);
+  min-width: 0;
+
+  @media (width < 900px) {
+    position: static;
+  }
+}
+
+/* Roles: text with a line between them, no box inside the card. */
+.squad-show__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+
+  h2 {
+    margin: 0;
+    font: var(--text-subheading);
+  }
+}
+
+.squad-show__roles {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4) 0;
+    border-top: 1px solid var(--border);
+
+    &:first-child {
+      padding-top: 0;
+      border-top: none;
+    }
+  }
+}
+
+.squad-show__role-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+
+  h3 {
+    font: var(--text-subheading);
+  }
+}
+
+.squad-show__seats {
+  color: var(--text);
+  font: var(--text-body-strong);
+  font-variant-numeric: tabular-nums;
+
+  &[data-full] {
+    color: var(--text-muted);
+    font: var(--text-body);
+  }
+}
+
+.squad-show__criteria {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-5);
+  font: var(--text-body);
+}
+
+.squad-show__floor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+
+  h3 {
+    font: var(--text-body-strong);
+  }
+}
+
+.squad-show__tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
 @media (max-width: 767px) {
   .squad-show {
     padding: var(--space-6) var(--space-4) var(--space-8);

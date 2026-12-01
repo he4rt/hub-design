@@ -14,7 +14,7 @@ beforeEach(() => {
   const project = state.projects.find((p) => p.id === 'p1')!
   project.seats = 2
   for (const userId of ['u2', 'u3']) {
-    state.applications.push({ id: `app-${userId}`, userId, projectId: 'p1', status: 'pending', answers: [], notes: null, decision: null, githubInvite: 'not-needed', createdAt: new Date().toISOString() })
+    state.applications.push({ id: `app-${userId}`, userId, projectId: 'p1', status: 'pending', answers: [], roleId: null, secondRoleId: null, evidence: [], notes: null, decision: null, githubInvite: 'not-needed', createdAt: new Date().toISOString() })
   }
   db.set(() => state)
 })

@@ -70,6 +70,8 @@ export type User = {
   usageNoticeAcceptedAt: string | null
   /** When the member read and accepted the Showcase guidelines, once, before the first publication. */
   showcaseGuidelinesAcceptedAt: string | null
+  /** Part of the staff's floor for squads. */
+  codeOfConductAcceptedAt: string | null
   /** First time the member reached the Hub profile questions. */
   onboardingStartedAt: string | null
   /** When the member answered (or skipped) the last profile question. */
@@ -133,6 +135,16 @@ export type AcceptanceCriterion = { id: string; text: string }
 export type EvaluationCriterion = { id: string; competency: string; description: string }
 export type ApplicationQuestion = { id: string; text: string; required: boolean }
 
+/** The roles of the v1. A captain and a subcaptain are responsibilities, not roles. */
+export type RoleId = 'back-end' | 'front-end' | 'full-stack' | 'mobile'
+export type RoleCriterion = { id: string; text: string }
+/** A role of a project: its seats and up to five criteria; an applicant is apt with half of them, rounded up. */
+export type ProjectRole = { id: RoleId; seats: number; criteria: RoleCriterion[] }
+/** When the captain takes applications. It closes by itself when full: three per free seat, up to 15. */
+export type ApplicationWindow = { opensAt: string; closesAt: string }
+/** What the applicant shows for one criterion: evidence when they say they meet it, nothing when not yet. */
+export type CriterionEvidence = { roleId: RoleId; criterionId: string; met: boolean; text: string }
+
 /** A project is born in the Hub with its goal and criteria; the GitHub App creates the repository and board. */
 export type Project = {
   id: string
@@ -148,7 +160,15 @@ export type Project = {
   seats: number
   /** Derived by the API for viewers who cannot read other people's pending invitations. */
   reservedSeats?: number
+  /** Derived by the API, like reservedSeats: seats reserved by role. */
+  reservedByRole?: Partial<Record<RoleId, number>>
+  /** Derived by the API: applications sent while the window is open, which can close it. */
+  windowApplications?: number
+  /** Questions of the old application form; projects with roles use criteria instead. */
   applicationQuestions: ApplicationQuestion[]
+  /** Seats by role, besides the captain's. Empty on projects created before roles existed. */
+  roles: ProjectRole[]
+  applicationWindow: ApplicationWindow | null
   repository: { fullName: string; url: string } | null
   board: { number: number; url: string } | null
   status: 'provisioning' | 'active' | 'ended'
@@ -163,6 +183,8 @@ export type SquadMembership = {
   userId: string
   /** What this member answered for, as the captain registered it. */
   responsibilities: string
+  /** The role of the seat; null for the captain and for participations from before roles. */
+  roleId: RoleId | null
   joinedAt: string
   leftAt: string | null
   leftReason: string | null
@@ -191,6 +213,11 @@ export type SquadApplication = {
   projectId: string
   userId: string
   answers: { questionId: string; answer: string }[]
+  /** Null on applications from before roles. */
+  roleId: RoleId | null
+  /** Counts only when the applicant is not apt for the main role. */
+  secondRoleId: RoleId | null
+  evidence: CriterionEvidence[]
   status: 'pending' | 'accepted' | 'declined' | 'withdrawn'
   /** Seen by the member, the captain and the staff. */
   notes: ApplicationNotes | null
@@ -912,6 +939,7 @@ export function makeUser(
     linkedAccounts: [],
     usageNoticeAcceptedAt: null,
     showcaseGuidelinesAcceptedAt: null,
+    codeOfConductAcceptedAt: null,
     onboardingStartedAt: null,
     onboardedAt: null,
     objective: null,

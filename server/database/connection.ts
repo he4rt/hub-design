@@ -19,7 +19,7 @@ function open(): Database {
   migrateGithub(database)
   // Read additive domain DDL from the canonical schema; never reset existing data.
   const schema = readFileSync(SCHEMA_PATH, 'utf8')
-  for (const table of ['github_repositories', 'squad_delivery_decisions', 'board_item_pull_request_reviewers', 'profile_revisions', 'showcase_projects', 'showcase_project_tools', 'showcase_project_images', 'showcase_help_requests', 'showcase_feedbacks', 'skill_matrices', 'skill_matrix_skills']) {
+  for (const table of ['github_repositories', 'squad_delivery_decisions', 'board_item_pull_request_reviewers', 'profile_revisions', 'showcase_projects', 'showcase_project_tools', 'showcase_project_images', 'showcase_help_requests', 'showcase_feedbacks', 'skill_matrices', 'skill_matrix_skills', 'project_roles', 'project_role_criteria', 'squad_application_evidence']) {
     const ddl = schema.match(new RegExp(`CREATE TABLE ${table} \\([\\s\\S]*?\\n\\);`))?.[0]
     if (ddl) database.transaction(() => database.run(ddl.replace('CREATE TABLE ', 'CREATE TABLE IF NOT EXISTS ')))()
   }
@@ -32,6 +32,17 @@ function open(): Database {
   const users = columnsOf('users')
   if (users.length && !users.includes('showcase_guidelines_accepted_at'))
     database.run('ALTER TABLE users ADD COLUMN showcase_guidelines_accepted_at TEXT')
+  if (users.length && !users.includes('code_of_conduct_accepted_at'))
+    database.run('ALTER TABLE users ADD COLUMN code_of_conduct_accepted_at TEXT')
+  // Roles and the application window of squad projects.
+  const added: [string, string][] = [
+    ['projects', 'window_opens_at'], ['projects', 'window_closes_at'],
+    ['squad_memberships', 'role'], ['squad_applications', 'role'], ['squad_applications', 'second_role'],
+  ]
+  for (const [table, column] of added) {
+    const columns = columnsOf(table)
+    if (columns.length && !columns.includes(column)) database.run(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`)
+  }
   const projects = columnsOf('showcase_projects')
   if (projects.length && !projects.includes('commercial'))
     database.run('ALTER TABLE showcase_projects ADD COLUMN commercial INTEGER NOT NULL DEFAULT 0')

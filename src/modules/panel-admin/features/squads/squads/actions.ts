@@ -116,6 +116,8 @@ export function createProject(actorId: string, squadId: string, input: ProjectIn
           expectedLevel: input.expectedLevel,
           seats: input.seats,
           applicationQuestions: [{ id: newId(), text: 'O que você quer praticar neste projeto?', required: true }],
+          roles: [],
+          applicationWindow: null,
           repository: { fullName: repo, url: `https://github.com/${repo}` },
           board: null,
           status: 'provisioning',
@@ -154,7 +156,7 @@ export function changeCaptain(actorId: string, squadId: string, captainId: strin
         project && !s.memberships.some((m) => m.projectId === project.id && m.userId === captainId && m.leftAt === null)
           ? [
               ...s.memberships,
-              { id: newId(), squadId, projectId: project.id, userId: captainId, responsibilities: 'Capitão.', joinedAt: now, leftAt: null, leftReason: null, shownOnProfile: false },
+              { id: newId(), squadId, projectId: project.id, userId: captainId, responsibilities: 'Capitão.', roleId: null, joinedAt: now, leftAt: null, leftReason: null, shownOnProfile: false },
             ]
           : s.memberships,
     }))
@@ -197,7 +199,7 @@ export function reassignMember(actorId: string, membershipId: string, targetSqua
       squads: s.squads.map((sq) => sq.id === m.squadId && sq.captainId === m.userId ? { ...sq, captainId: null } : sq),
       memberships: [
         ...s.memberships.map((x) => (x.id === membershipId ? { ...x, leftAt: now, leftReason: text } : x)),
-        { id: newId(), squadId: targetSquadId, projectId: target.id, userId: m.userId, responsibilities: '', joinedAt: now, leftAt: null, leftReason: null, shownOnProfile: m.shownOnProfile },
+        { id: newId(), squadId: targetSquadId, projectId: target.id, userId: m.userId, responsibilities: '', roleId: null, joinedAt: now, leftAt: null, leftReason: null, shownOnProfile: m.shownOnProfile },
       ],
     }))
     appendLog({ squadId: m.squadId, projectId: m.projectId, kind: 'member-reassigned', actorId, subjectId: m.userId, detail: `para ${targetName}`, reason: text })

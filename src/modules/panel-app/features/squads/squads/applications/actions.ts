@@ -1,41 +1,89 @@
 import { track } from '@/mocks/analytics'
-import { db, newId, type MockDb } from '@/mocks/db'
+import { db, newId, type CriterionEvidence, type MockDb, type RoleId } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
-import { applyBlocker, canManageSquad, freeSeats, requireText } from '@/mocks/squads'
+import {
+  SQUAD_ROLE_LABELS,
+  applicationWindow,
+  applyBlocker,
+  canManageSquad,
+  freeSeats,
+  requireText,
+  roleFreeSeats,
+} from '@/mocks/squads'
 
 export type ApplicationAnswer = { questionId: string; answer: string }
 
-/** "Candidatar-se": the member answers the captain's questions for one project. */
-export function applyToProject(userId: string, projectId: string, answers: ApplicationAnswer[]) {
-  return mockAction('panel-app.squads.projects.applications.store', { projectId, answers }, () => {
+export type ApplicationInput = {
+  /** Projects from before roles: the captain's questions. */
+  answers?: ApplicationAnswer[]
+  roleId?: RoleId | null
+  secondRoleId?: RoleId | null
+  evidence?: CriterionEvidence[]
+  /** The code of conduct, when the member has not accepted it yet. */
+  acceptConduct?: boolean
+}
+
+/** Evidence of one criterion the applicant says they meet. */
+export const EVIDENCE_MIN = 10
+
+/**
+ * "Candidatar-se". On a project with roles: one role, an optional second one, and per criterion either
+ * evidence or "not yet". Only the applicant sends evidence; the captain judges what came.
+ */
+export function applyToProject(userId: string, projectId: string, input: ApplicationInput) {
+  return mockAction('panel-app.squads.projects.applications.store', { projectId, ...input }, () => {
     const state = db.get()
     const project = state.projects.find((p) => p.id === projectId)
     if (!project) throw new MockError('Projeto não encontrado.')
     const blocker = applyBlocker(state, userId, project)
     if (blocker) throw new MockError(blocker)
+    const user = state.users.find((u) => u.id === userId)
+    const now = new Date().toISOString()
 
-    const cleaned = project.applicationQuestions.map((question) => {
-      const answer = answers.find((a) => a.questionId === question.id)?.answer.trim() ?? ''
-      if (question.required) requireText(answer, 10, 'Responda com pelo menos 10 caracteres.', question.id)
-      return { questionId: question.id, answer }
-    })
+    let fields: { answers: ApplicationAnswer[]; roleId: RoleId | null; secondRoleId: RoleId | null; evidence: CriterionEvidence[] }
+    if (project.roles.length === 0) {
+      const answers = input.answers ?? []
+      const cleaned = project.applicationQuestions.map((question) => {
+        const answer = answers.find((a) => a.questionId === question.id)?.answer.trim() ?? ''
+        if (question.required) requireText(answer, 10, 'Responda com pelo menos 10 caracteres.', question.id)
+        return { questionId: question.id, answer }
+      })
+      fields = { answers: cleaned.filter((a) => a.answer), roleId: null, secondRoleId: null, evidence: [] }
+    } else {
+      if (!user?.codeOfConductAcceptedAt && !input.acceptConduct) {
+        throw new MockError('Aceite o código de conduta para se candidatar.', 'conduct')
+      }
+      const window = applicationWindow(state, project, Date.now())
+      if (window?.status !== 'open' && window?.status !== 'closing-today') {
+        throw new MockError('As candidaturas deste projeto não estão abertas.')
+      }
+      const role = project.roles.find((r) => r.id === input.roleId)
+      if (!role) throw new MockError('Escolha a função.', 'role')
+      if (roleFreeSeats(state, project, role.id) <= 0) throw new MockError(`${SQUAD_ROLE_LABELS[role.id]} está sem lugar livre agora.`, 'role')
+      const second = input.secondRoleId ? project.roles.find((r) => r.id === input.secondRoleId) : undefined
+      if (input.secondRoleId && (!second || second.id === role.id || roleFreeSeats(state, project, second.id) <= 0)) {
+        throw new MockError('Escolha uma segunda opção com lugar livre, diferente da principal.', 'secondRole')
+      }
+      const evidence = [role, ...(second ? [second] : [])].flatMap((r) =>
+        r.criteria.map((c) => {
+          const given = input.evidence?.find((e) => e.roleId === r.id && e.criterionId === c.id)
+          if (!given) throw new MockError('Responda a todos os critérios: com evidência, ou "Ainda não tenho".', `${r.id}-${c.id}`)
+          const text = given.met
+            ? requireText(given.text, EVIDENCE_MIN, `Mostre a evidência de "${c.text}" em ao menos ${EVIDENCE_MIN} caracteres.`, `${r.id}-${c.id}`)
+            : ''
+          return { roleId: r.id, criterionId: c.id, met: given.met, text }
+        }),
+      )
+      fields = { answers: [], roleId: role.id, secondRoleId: second?.id ?? null, evidence }
+    }
 
     const id = newId()
     db.set((s) => ({
       ...s,
+      users: s.users.map((u) => (u.id === userId && !u.codeOfConductAcceptedAt && input.acceptConduct ? { ...u, codeOfConductAcceptedAt: now } : u)),
       applications: [
         ...s.applications,
-        {
-          id,
-          projectId,
-          userId,
-          answers: cleaned.filter((a) => a.answer),
-          status: 'pending',
-          notes: null,
-          decision: null,
-          githubInvite: 'not-needed',
-          createdAt: new Date().toISOString(),
-        },
+        { id, projectId, userId, ...fields, status: 'pending', notes: null, decision: null, githubInvite: 'not-needed', createdAt: now },
       ],
     }))
     track('squad_application_submitted', { userId, projectId })

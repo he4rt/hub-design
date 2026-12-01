@@ -1,6 +1,6 @@
 import { ShieldCheck } from 'lucide-react'
 import { useState, useTransition } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { FormMessage } from '@/components/form-message'
 import { PageHeader } from '@/components/page-header'
 import { StateChip } from '@/components/state-chip'
@@ -12,7 +12,7 @@ import { GITHUB_ORG } from '@/lib/github'
 import { db, useDb } from '@/mocks/db'
 import { inviteAccepted } from '@/mocks/github'
 import { errorMessage } from '@/mocks/mock-action'
-import { formatDate } from '@/mocks/squads'
+import { SQUAD_ROLE_LABELS, formatDate } from '@/mocks/squads'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
 import { canWithdraw, withdrawApplication } from '../actions'
 import './index.css'
@@ -20,6 +20,9 @@ import './index.css'
 /** The member's applications, the captain's notes and the feedback of a decline. */
 export default function Index() {
   const account = useAccount()
+  // Right after sending: the form lands here with ?enviada=1.
+  const [params] = useSearchParams()
+  const sent = params.get('enviada') === '1'
   const state = useDb((s) => s)
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
@@ -54,7 +57,9 @@ export default function Index() {
     <div className="my-applications">
       <PageHeader title="Minhas candidaturas" description="Toda candidatura recebe resposta do capitão, e toda recusa vem com retorno." />
       <Callout icon={<ShieldCheck size={16} aria-hidden />}>
-        Uma candidatura pendente por projeto. Você pode desistir enquanto ela estiver pendente.
+        {sent
+          ? 'Candidatura enviada. O capitão confere os critérios, e todo mundo recebe retorno antes de o projeto começar.'
+          : 'Uma candidatura pendente por projeto. Você pode desistir enquanto ela estiver pendente.'}
       </Callout>
       <Card>
         {mine.length === 0 ? (
@@ -78,7 +83,7 @@ export default function Index() {
                     <StateChip entity="application" state={app.status} />
                   </div>
                   <p className="my-applications__muted">
-                    Squad {squad?.name}. Enviada em {formatDate(app.createdAt)}.
+                    Squad {squad?.name}{app.roleId && `, como ${SQUAD_ROLE_LABELS[app.roleId]}`}. Enviada em {formatDate(app.createdAt)}.
                   </p>
                   {app.status === 'accepted' && app.githubInvite === 'pending' && (
                     <div className="my-applications__feedback">
