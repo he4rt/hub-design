@@ -21,28 +21,12 @@ export default function Register() {
   const account = useAccount()
   const redirectTo = useRedirectTarget()
   const pendingSocial = useDb((state) => state.pendingSocialSignUp)
-  // Underage: the form unmounts, so nothing typed stays in memory.
-  const [blocked, setBlocked] = useState(false)
-
   if (account) return <Navigate to={!needsOnboarding(account) ? redirectTo : '/app/onboarding'} replace />
-  if (blocked) {
-    return (
-      <div className="auth-form">
-        <h1>Ainda não dá</h1>
-        <p>O He4rt Hub está disponível a partir dos 18 anos.</p>
-        <p className="auth-form__hint">Nenhum dado foi guardado.</p>
-        <Button asChild variant="secondary">
-          <Link to="/">Voltar para o início</Link>
-        </Button>
-      </div>
-    )
-  }
   return (
     <RegisterForm
       key={pendingSocial?.email ?? 'email'}
       pendingSocial={pendingSocial}
       redirectTo={redirectTo}
-      onBlocked={() => setBlocked(true)}
     />
   )
 }
@@ -58,11 +42,9 @@ const YEAR_MS = 365.25 * 24 * 60 * 60 * 1000
 function RegisterForm({
   pendingSocial,
   redirectTo,
-  onBlocked,
 }: {
   pendingSocial: PendingSocialSignUp | null
   redirectTo: string
-  onBlocked: () => void
 }) {
   const navigate = useNavigate()
   const { search } = useLocation()
@@ -82,12 +64,7 @@ function RegisterForm({
       navigate(`/app/onboarding${search}`)
       return null
     } catch (e) {
-      const field = e instanceof MockError ? e.field : undefined
-      if (field === UNDERAGE_FIELD) {
-        onBlocked()
-        return null
-      }
-      return { error: errorMessage(e), field }
+      return { error: errorMessage(e), field: e instanceof MockError ? e.field : undefined }
     }
   }, null)
 
@@ -104,7 +81,7 @@ function RegisterForm({
   useDebugActions('Criar conta', [
     { label: 'Preencher dados válidos', run: fillValid },
     {
-      label: 'Menor de 18 (bloqueio esperado)',
+      label: 'Menor de 18 (erro esperado no campo)',
       run: () => {
         fillValid()
         setBirthDate(isoDate(Date.now() - 16 * YEAR_MS))
@@ -134,6 +111,8 @@ function RegisterForm({
   ])
 
   const invalid = (field: string) => (result?.field === field ? true : undefined)
+  // The birth date's error shows under its own field; nothing else is said about the age.
+  const birthDateError = result?.field === 'birthDate' || result?.field === UNDERAGE_FIELD ? result.error : undefined
 
   return (
     <div className="auth-form">
@@ -236,13 +215,13 @@ function RegisterForm({
             autoComplete="bday"
             required
             value={birthDate}
-            aria-invalid={invalid('birthDate')}
-            aria-describedby="birth-date-hint"
+            aria-invalid={birthDateError ? true : undefined}
+            aria-describedby="birth-date-error"
             onChange={(e) => setBirthDate(e.target.value)}
           />
-          <p id="birth-date-hint" className="auth-form__hint">
-            O Hub é para maiores de 18 anos. A data nunca aparece no seu perfil.
-          </p>
+          <FormMessage id="birth-date-error" tone="error">
+            {birthDateError}
+          </FormMessage>
         </div>
         <div className="register__consent">
           <Checkbox
@@ -263,7 +242,7 @@ function RegisterForm({
             .
           </p>
         </div>
-        <FormMessage tone="error">{result?.error}</FormMessage>
+        <FormMessage tone="error">{birthDateError ? undefined : result?.error}</FormMessage>
         <Button type="submit" loading={pending}>
           Criar conta
         </Button>
