@@ -1,7 +1,7 @@
 import './runtime'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { db, seedState } from '@/mocks/db'
-import { inviteAccepted, entryTestOpened, entryTestClosed, boardItemSynced, boardItemMoved, sweep } from '@/mocks/github'
+import { inviteAccepted, entryTestOpened, entryTestClosed, boardItemSynced, boardItemMoved, pullRequestMerged, sweep } from '@/mocks/github'
 import { acceptApplication } from '@/modules/panel-app/features/squads/squads/applications/actions'
 import { acceptDelivery, returnDelivery } from '@/modules/panel-app/features/squads/squads/deliveries/actions'
 import { endProject, updateProjectSettings } from '@/modules/panel-app/features/squads/squads/projects/actions'
@@ -50,11 +50,12 @@ test('closing a different PR or a non-staff merge cannot approve an entry test',
 })
 
 test('sweeps and replay do not resubmit returned work, and accepting keeps the earlier return', async () => {
-  const criterionId = db.get().projects.find((p) => p.id === 'p1')!.acceptanceCriteria[0].id
-  const { itemId, delivery } = await boardItemSynced('p1', {
-    issue: { number: 999, title: 'Documentar a configuração', url: 'https://github.com/he4rt-stuff/agenda-real/issues/999' },
-    kind: 'non-technical', status: 'done', assigneeIds: ['u2'], criterionId,
+  const { itemId } = await boardItemSynced('p1', {
+    issue: { number: 999, title: 'Recuperar o serviço depois de uma falha', url: 'https://github.com/he4rt-stuff/agenda-real/issues/999' },
+    kind: 'technical', status: 'in-progress', assigneeIds: ['u2'],
   })
+  // No "Quem fez o quê": the merge does not accept, and the delivery waits for the captain.
+  const { delivery } = await pullRequestMerged(itemId, 'u2', [], { number: 1999, url: 'https://github.com/he4rt-stuff/agenda-real/pull/1999' })
   const reason = 'Falta explicar como recuperar o serviço depois de uma falha.'
   await returnDelivery('u6', delivery!, reason)
   await sweep()
@@ -62,7 +63,7 @@ test('sweeps and replay do not resubmit returned work, and accepting keeps the e
   expect(db.get().deliveries.find((d) => d.id === delivery)!.status).toBe('returned')
   await boardItemMoved(itemId, 'in-progress')
   await boardItemMoved(itemId, 'done')
-  await acceptDelivery('u6', delivery!, { credits: [{ userId: 'u2', part: 'Escreveu e executou o roteiro de recuperação.' }], collaboration: 'individual', context: 'O roteiro foi executado em ambiente descartável e atende ao critério.' })
+  await acceptDelivery('u6', delivery!, { credits: [{ userId: 'u2', part: 'Escreveu e executou o roteiro de recuperação.' }] })
   expect(db.get().deliveries.find((d) => d.id === delivery)!.decisions).toMatchObject([
     { decision: 'returned', actorId: 'u6', reason },
     { decision: 'accepted', actorId: 'u6' },

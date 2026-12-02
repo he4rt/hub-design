@@ -357,7 +357,7 @@ test('captain acceptance becomes a private validation, then a member-published r
   const deliveries = 'modules/panel-app/features/squads/squads/deliveries/actions'
   const requests = 'modules/panel-app/features/validation/requests/actions'
   const publications = 'modules/panel-app/features/validation/validations/actions'
-  const decision = { credits: [{ userId: 'u2', part: 'Implementou o cálculo e os testes de CEP inválido.' }], collaboration: 'individual', context: 'O cálculo cobre CEP válido e inválido com testes de regressão.' }
+  const decision = { credits: [{ userId: 'u2', part: 'Implementou o cálculo e os testes de CEP inválido.' }] }
   expect((await call(deliveries, 'acceptDelivery', ['u3', delivery.id, decision], outsider)).status).toBe(422)
   expect((await call(deliveries, 'acceptDelivery', ['u6', delivery.id, decision], captain)).status).toBe(200)
   const brief: ValidationRequestBrief = {

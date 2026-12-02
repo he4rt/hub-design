@@ -273,10 +273,12 @@ async function onPullRequest(payload: PullRequestPayload) {
     }
     cursor = remote.commits.pageInfo.hasNextPage ? remote.commits.pageInfo.endCursor : null
   } while (cursor)
-  const reviewerIds = [...new Set(reviews.filter((r) => r.state !== 'PENDING').map((r) => userIdByGithub(state, r.user)).filter((id): id is string => !!id))]
+  // Only approvals credit a review; the merge author tells whether the captain accepted it (docs/squads.md, Entregas).
+  const reviewerIds = [...new Set(reviews.filter((r) => r.state === 'APPROVED').map((r) => userIdByGithub(state, r.user)).filter((id): id is string => !!id))]
+  const mergedBy = userIdByGithub(state, pr.merged_by) ?? null
   for (const issue of linkedIssues) {
     const item = state.boardItems.find((i) => i.projectId === project.id && i.issue.number === issue)
-    if (item) await run('pullRequestMerged', [item.id, authorId, [...people], { number: pr.number, url: pr.html_url, reviewerIds }])
+    if (item) await run('pullRequestMerged', [item.id, authorId, [...people], { number: pr.number, url: pr.html_url, reviewerIds, body: pr.body ?? '', mergedBy }])
   }
 }
 

@@ -1,4 +1,4 @@
-import { Navigate, useSearchParams } from 'react-router'
+import { Link, Navigate } from 'react-router'
 import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
 import { StateChip } from '@/components/state-chip'
@@ -7,65 +7,46 @@ import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { db } from '@/mocks/db'
 import { formatDate } from '@/mocks/squads'
-import { boardItemMoved, pullRequestMerged } from '@/mocks/github'
+import { pullRequestMerged } from '@/mocks/github'
 import { FormMessage } from '@/components/form-message'
 import { SquadTabs } from '../../components/squad-tabs'
 import { useSquadPage } from '../../hooks/use-squad-page'
-import { DeliveryReview } from '../components/delivery-review'
 import '../../components/squad-page.css'
+import './index.css'
 
-/** Captain's tab: board items that reached "Feito", waiting to be accepted or returned. */
+/**
+ * Captain's tab: every delivery of the project, newest first. The captain's merge on main accepts most of
+ * them; the pending ones wait for the captain to complete, each on its own page.
+ */
 export default function Index() {
-  const { state, userId, squad, project, manager, counts } = useSquadPage()
+  const { state, squad, project, manager, counts } = useSquadPage()
   const { run, error } = useActionRunner()
-  const [params, setParams] = useSearchParams()
-  const pending = state.deliveries.filter((d) => d.projectId === project?.id && d.status === 'pending')
+  const deliveries = state.deliveries
+    .filter((d) => d.projectId === project?.id)
+    .toSorted((a, b) => lastChange(b).localeCompare(lastChange(a)))
 
-  useDebugActions('Entregas para aceitar', [
+  // Who did what, as the PR template asks.
+  const prBody = (parts: string[]) =>
+    ['## Tarefa', 'Fecha #16', '## Quem fez o quê', ...parts].join('\n')
+  const pr = { number: 41, url: 'https://github.com/he4rt/loja-checkout/pull/41' }
+
+  useDebugActions('Entregas', [
     {
-      label: 'PR merged em "Testes do cupom" e item vai para Feito',
-      run: () => run(async () => {
-        await pullRequestMerged('b3', 'u7', ['u2'])
-        await boardItemMoved('b3', 'done')
-      }),
+      label: 'Capitão faz o merge de "Testes do cupom" (aceita sozinho)',
+      description: 'Júlia abre, Ana é co-autora, Rafael aprova e faz o merge; o template diz a parte de cada uma.',
+      run: () => run(() => pullRequestMerged('b3', 'u7', ['u2'], { ...pr, reviewerIds: ['u6'], body: prBody(['- @julia-martins: testes do cupom expirado e do cupom inválido', '- @ana-souza: pareou nos testes do cálculo com cupom']) })),
     },
     {
-      label: 'PR com "Quem fez o quê" preenchido em "Testes do cupom"',
-      description: 'Júlia abre, Ana é co-autora e Rafael revisa; o crédito chega pré-preenchido.',
-      run: () =>
-        run(async () => {
-          await pullRequestMerged('b3', 'u7', ['u2'], {
-            number: 41,
-            url: 'https://github.com/he4rt/loja-checkout/pull/41',
-            reviewerIds: ['u6'],
-            body: [
-              '## Tarefa',
-              'Fecha #16',
-              '## Quem fez o quê',
-              '- @julia-martins: testes do cupom expirado e do cupom inválido',
-              '- @ana-souza: pareou nos testes do cálculo com cupom',
-              '- @rafael-costa: revisão dos casos de borda',
-            ].join('\n'),
-          })
-          await boardItemMoved('b3', 'done')
-        }),
+      label: 'Merge sem a parte da Ana (fica para completar aqui)',
+      run: () => run(() => pullRequestMerged('b3', 'u7', ['u2'], { ...pr, reviewerIds: ['u6'], body: prBody(['- @julia-martins: testes do cupom expirado e do cupom inválido']) })),
     },
     {
-      label: '"Documentar o fluxo" vai para Feito com "Quem fez o quê" na issue',
-      description: 'Tarefa não técnica, sem PR: a parte de cada pessoa vem do template da issue.',
-      run: () =>
-        run(() =>
-          boardItemMoved(
-            'b4',
-            'done',
-            ['## O que foi feito', 'Guia do checkout no README.', '## Quem fez o quê', '- @ana-souza: escreveu o guia do checkout', '- @julia-martins: revisou o texto'].join('\n'),
-          ),
-        ),
+      label: 'PR do capitão aprovado pela Ana (aceita sozinho)',
+      run: () => run(() => pullRequestMerged('b3', 'u6', [], { ...pr, reviewerIds: ['u2'], body: prBody(['- @rafael-costa: testes do cupom']) })),
     },
-    { label: '"Documentar o fluxo" vai para Feito (não técnica)', run: () => run(() => boardItemMoved('b4', 'done')) },
     {
-      label: 'Item técnico sem PR vai para Feito (não vira entrega)',
-      run: () => run(() => boardItemMoved('b5', 'done')),
+      label: 'PR do capitão sem aprovação do time (fica para completar)',
+      run: () => run(() => pullRequestMerged('b3', 'u6', [], { ...pr, body: prBody(['- @rafael-costa: testes do cupom']) })),
     },
     { label: 'Entrar como Rafael (capitão)', run: () => db.set((s) => ({ ...s, session: { userId: 'u6' } })) },
   ])
@@ -74,46 +55,46 @@ export default function Index() {
   // A captain's section: whoever cannot manage the squad goes back to Meu squad instead of a not-found page.
   if (!manager) return <Navigate to={`/app/squads/${squad.slug}`} replace />
 
-  const selected = pending.find((d) => d.id === params.get('delivery')) ?? pending[0]
-
   return (
     <div className="squad-page">
       <div className="squad-page__head">
         <PageHeader kind="Meu squad" title={squad.name} description={project ? `Projeto atual: ${project.name}.` : 'Sem projeto ativo.'} />
         <SquadTabs squad={squad} manager={manager} counts={counts} />
       </div>
-      <p className="squad-page__muted">Confira o critério de aceite e registre o que cada pessoa fez.</p>
-      {pending.length === 0 ? (
+      <p className="squad-page__muted">Cada merge seu na main aceita a entrega. As pendentes faltou completar, como a parte de alguém no "Quem fez o quê".</p>
+      {deliveries.length === 0 ? (
         <Card>
-          <p className="squad-page__muted">Nenhuma entrega esperando. Itens que chegam em Feito no board aparecem aqui.</p>
+          <p className="squad-page__muted">Nenhuma entrega ainda. Ela nasce quando o PR de uma tarefa recebe merge na main.</p>
         </Card>
       ) : (
-        <div className="squad-page__split">
-          <Card className="squad-page__picker" aria-label="Entregas para aceitar">
-            <ul>
-              {pending.map((d) => (
+        <Card className="deliveries-list">
+          <ul aria-label="Entregas, das mais recentes às mais antigas">
+            {deliveries.map((d) => {
+              const issue = state.boardItems.find((i) => i.id === d.boardItemId)?.issue
+              return (
                 <li key={d.id}>
-                  <button
-                    type="button"
-                    aria-current={d.id === selected?.id || undefined}
-                    onClick={() => setParams({ delivery: d.id }, { replace: true })}
-                  >
-                    <span className="squad-page__name" title={d.title}>
-                      {d.title}
+                  <Link viewTransition to={`/app/squads/${squad.slug}/deliveries/${d.id}`} className="deliveries-list__item">
+                    <span className="deliveries-list__main">
+                      <span className="deliveries-list__title" title={d.title}>{d.title}</span>
+                      <span className="deliveries-list__meta">
+                        {issue ? `Tarefa #${issue.number}, ` : ''}
+                        {d.status === 'accepted' ? 'aceita' : d.status === 'returned' ? 'devolvida' : 'chegou'} em {formatDate(lastChange(d))}
+                      </span>
                     </span>
-                    <span className="squad-page__row">
-                      <span className="squad-page__muted squad-page__num">Chegou em {formatDate(d.createdAt)}</span>
-                      <StateChip entity="delivery" state={d.status} />
-                    </span>
-                  </button>
+                    <StateChip entity="delivery" state={d.status} />
+                  </Link>
                 </li>
-              ))}
-            </ul>
-          </Card>
-          <Card>{selected && <DeliveryReview key={selected.id} state={state} delivery={selected} actorId={userId} />}</Card>
-        </div>
+              )
+            })}
+          </ul>
+        </Card>
       )}
       <FormMessage tone="error">{error}</FormMessage>
     </div>
   )
+}
+
+/** When the delivery last changed: decided, or arrived. */
+function lastChange(d: { decidedAt: string | null; createdAt: string }) {
+  return d.decidedAt ?? d.createdAt
 }

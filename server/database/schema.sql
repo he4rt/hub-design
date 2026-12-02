@@ -772,13 +772,6 @@ CREATE TABLE board_item_assignees (
 );
 
 -- "Quem fez o quê" in the issue template of a non-technical task, which has no PR.
-CREATE TABLE board_item_parts (
-  board_item_id TEXT NOT NULL REFERENCES board_items (id) ON DELETE CASCADE,
-  user_id TEXT NOT NULL REFERENCES users (id),
-  part TEXT NOT NULL,
-  PRIMARY KEY (board_item_id, user_id)
-);
-
 CREATE TABLE board_item_pull_requests (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   board_item_id TEXT NOT NULL REFERENCES board_items (id) ON DELETE CASCADE,

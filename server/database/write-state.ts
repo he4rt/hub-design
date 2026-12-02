@@ -422,7 +422,6 @@ function writeSquads(state: MockDb) {
       updated_at: b.updatedAt,
     })
     for (const user_id of b.assigneeIds) insert('board_item_assignees', { board_item_id: b.id, user_id })
-    for (const p of b.declaredParts ?? []) insert('board_item_parts', { board_item_id: b.id, user_id: p.userId, part: p.part })
     for (const pr of b.pullRequests) {
       insert('board_item_pull_requests', { board_item_id: b.id, number: pr.number, url: pr.url, merged: pr.merged, author_id: pr.authorId })
       const id = lastId()

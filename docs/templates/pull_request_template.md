@@ -2,8 +2,9 @@
 Template de PR dos squads da He4rt. Vai em `.github/pull_request_template.md` do `he4rt/template-squad`,
 e o GitHub App copia para cada repositório de squad.
 
-O Hub lê a seção "Quem fez o quê" quando a tarefa chega em Feito e pré-preenche o crédito da entrega.
-O capitão confere e edita antes de aceitar.
+O Hub lê "Quem fez o quê" no merge. O merge do capitão na main aceita
+a entrega quando todos no crédito têm parte; senão, ela fica pendente para o capitão completar no Hub.
+Quem aprovou o PR entra no crédito sozinho, com "Revisão do PR".
 -->
 
 ## Tarefa
@@ -22,9 +23,7 @@ Fecha #<!-- número da tarefa no board -->
 
 <!--
 Uma linha por pessoa incluída, no formato `- @usuario-do-github: o que ela fez`.
-Inclua você, quem fez em dupla com você (co-autores dos commits) e quem revisou.
-Quem não está aqui também pode ser creditado pelo capitão.
+Inclua você e quem fez em dupla com você (co-autores dos commits). Quem revisou não precisa entrar.
 -->
 
 - @seu-usuario: o que você fez
-- @quem-revisou: revisão de quê

@@ -33,6 +33,7 @@ import EntryTest from './features/squads/entry-test/pages/show'
 import ApplicationCreate from './features/squads/squads/applications/pages/create'
 import CaptainApplications from './features/squads/squads/applications/pages/index'
 import Deliveries from './features/squads/squads/deliveries/pages/index'
+import Delivery from './features/squads/squads/deliveries/pages/show'
 import Members from './features/squads/squads/members/pages/index'
 import MySquads from './features/squads/squads/pages/index'
 import MySquad from './features/squads/squads/pages/show'
@@ -147,6 +148,7 @@ export const panelAppRoutes: RouteObject = {
         { path: 'squads/:squad/board', Component: MySquadBoard },
         { path: 'squads/:squad/applications', Component: CaptainApplications },
         { path: 'squads/:squad/deliveries', Component: Deliveries },
+        { path: 'squads/:squad/deliveries/:delivery', Component: Delivery },
         { path: 'squads/:squad/members', Component: Members },
         { path: 'squads/:squad/projects/create', Component: ProjectCreate },
         { path: 'squads/:squad/projects/:project/edit', Component: ProjectEdit },

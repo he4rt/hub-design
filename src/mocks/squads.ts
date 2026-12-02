@@ -1,6 +1,7 @@
 import { GITHUB_ORG } from '@/lib/github'
 import { slugify } from '@/lib/text'
-import { db, newId, type MockDb, type ProjectRole, type RoleId, type Squad, type SquadLogEntry, type Project, type SquadApplication, type SquadMembership, type StartingPoint, type User } from './db'
+import { db, newId, type MockDb, type BoardItem, type ProjectRole, type RoleId, type Squad, type SquadLogEntry, type Project, type SquadApplication, type SquadDelivery, type SquadMembership, type StartingPoint, type User } from './db'
+import { track } from './analytics'
 import { MockError } from './mock-action'
 
 /**
@@ -28,12 +29,11 @@ export function githubHandle(user: User | null | undefined): string | null {
 }
 
 /**
- * Reads the "Quem fez o quê" section of the PR template (`- @login: what they did`), reviewers included,
- * and keeps the lines whose login is a GitHub account linked in the Hub.
+ * Reads the "Quem fez o quê" section of the PR template (`- @login: what they did`) and keeps the lines
+ * whose login is a GitHub account linked in the Hub. Reviewers come from GitHub's approvals, not from here.
  */
 export function parseDeclaredParts(body: string, users: User[]): { userId: string; part: string }[] {
-  const section = body.split(/^##\s+Quem fez o quê\s*$/im)[1]?.split(/^##\s/m)[0] ?? ''
-  return section.split('\n').flatMap((line) => {
+  return templateSection(body, 'Quem fez o quê').split('\n').flatMap((line) => {
     const match = /^\s*[-*]\s*@([\w-]+)\s*:\s*(.+?)\s*$/.exec(line)
     if (!match) return []
     const user = users.find((u) => githubHandle(u)?.toLowerCase() === match[1].toLowerCase())
@@ -160,6 +160,57 @@ export function canManageSquad(state: MockDb, squadId: string, userId: string | 
 
 export function hasApprovedEntryTest(state: MockDb, userId: string): boolean {
   return state.entryTests.some((test) => test.userId === userId && test.status === 'approved')
+}
+
+/** A section of a PR or issue written from a template: the text under `## title`, up to the next heading. */
+export function templateSection(body: string, title: string): string {
+  const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const section = body.split(new RegExp(`^##\\s+${escaped}\\s*$`, 'im'))[1]?.split(/^##\s/m)[0] ?? ''
+  // Template hints in HTML comments are not what the person wrote.
+  return section.replace(/<!--[\s\S]*?-->/g, '').trim()
+}
+
+/** Who wrote the task's merged PRs: authors, co-authors and whoever "Quem fez o quê" declares. Not the reviewers. */
+export function writersOf(item: BoardItem | undefined): string[] {
+  const merged = item?.pullRequests.filter((pr) => pr.merged) ?? []
+  return [...new Set(merged.flatMap((pr) => [pr.authorId, ...pr.coAuthorIds, ...(pr.declaredParts ?? []).map((p) => p.userId)]))]
+}
+
+/**
+ * Individual, pair or group, from how many credited people wrote the PR. A reviewer is credited but does
+ * not turn solo work into a pair.
+ */
+export function collaborationOf(credits: { userId: string }[], writerIds: string[]): SquadDelivery['collaboration'] {
+  const writers = credits.filter((c) => writerIds.includes(c.userId)).length
+  return writers > 2 ? 'group' : writers === 2 ? 'pair' : 'individual'
+}
+
+/**
+ * Records an accepted delivery: in the squad log, in each credited person's history and in the metrics.
+ * The captain's merge (github.ts) and the captain's decision in the Hub (deliveries/actions.ts) both end here.
+ */
+export function recordAcceptance(
+  deliveryId: string,
+  actorId: string,
+  input: { credits: SquadDelivery['credits']; collaboration: SquadDelivery['collaboration'] },
+) {
+  const delivery = db.get().deliveries.find((d) => d.id === deliveryId)
+  const project = db.get().projects.find((p) => p.id === delivery?.projectId)
+  if (!delivery || !project) throw new MockError('Entrega não encontrada.')
+  const now = new Date().toISOString()
+  db.set((s) => ({
+    ...s,
+    deliveries: s.deliveries.map((d) =>
+      d.id === deliveryId
+        ? { ...d, ...input, status: 'accepted' as const, decidedBy: actorId, decidedAt: now, returnedReason: null,
+          decisions: [...(d.decisions ?? []), { id: newId(), decision: 'accepted' as const, actorId, reason: '', at: now }] }
+        : d,
+    ),
+  }))
+  input.credits.forEach((c) =>
+    appendLog({ squadId: project.squadId, projectId: project.id, kind: 'delivery-accepted', actorId, subjectId: c.userId, detail: delivery.title }),
+  )
+  track('delivery_accepted', { deliveryId, credited: input.credits.length })
 }
 
 /** Who led the project, in order: every captain the log records for it. */

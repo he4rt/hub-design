@@ -12,7 +12,7 @@ export function DeliveryHistory({ delivery, users }: { delivery: SquadDelivery; 
         {delivery.decisions.map((entry) => (
           <li key={entry.id}>
             <p className="delivery-history__decision">{entry.decision === 'accepted' ? 'Aceita' : 'Devolvida'} por {users.find((u) => u.id === entry.actorId)?.name ?? 'Staff'} em {formatDate(entry.at)}.</p>
-            <p>{entry.reason}</p>
+            {entry.reason && <p>{entry.reason}</p>}
           </li>
         ))}
       </ul>

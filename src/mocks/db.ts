@@ -248,12 +248,11 @@ export type BoardItem = {
     merged: boolean
     authorId: string
     coAuthorIds: string[]
+    /** Who approved the PR on GitHub. */
     reviewerIds?: string[]
-    /** "Quem fez o quê" from the PR template: what the author declared for each person, reviewers included. */
+    /** "Quem fez o quê" from the PR template: what the author declared for each person who wrote it. */
     declaredParts?: { userId: string; part: string }[]
   }[]
-  /** "Quem fez o quê" from the issue template of a non-technical task, which has no PR. */
-  declaredParts?: { userId: string; part: string }[]
   updatedAt: string
 }
 

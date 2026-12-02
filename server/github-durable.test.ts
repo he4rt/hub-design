@@ -249,11 +249,12 @@ async function contract() {
     assert.ok(resource(`board:${project.id}`))
     assert.equal(readState().projects.find((p) => p.id === project.id)?.status, 'active')
 
-    // A lost board webhook is recovered from HTTP. Repeating the sweep preserves decisions.
+    // A lost board webhook is recovered from HTTP. Repeating the sweep keeps one item, and a task without
+    // a merged PR never becomes a delivery (only PR work counts for now).
     await sweepGithub()
     await sweepGithub()
     assert.equal(readState().boardItems.filter((i) => i.projectId === project.id && i.issue.number === 880).length, 1)
-    assert.equal(readState().deliveries.filter((d) => d.projectId === project.id && d.title === 'Contract issue 880').length, 1)
+    assert.equal(readState().deliveries.filter((d) => d.projectId === project.id && d.title === 'Contract issue 880').length, 0)
 
     // Both merge/board orders pass through the real adapter, including remote coauthor identity.
     issueKind = 'Técnica'
@@ -278,7 +279,7 @@ async function contract() {
 
     const unaccepted = readState()
     const credited = structuredClone(unaccepted)
-    const delivery = credited.deliveries.find((d) => d.title === 'Contract issue 880')!
+    const delivery = credited.deliveries.find((d) => d.title === 'Contract issue 881')!
     delivery.status = 'accepted'
     delivery.credits = [{ userId: member.id, part: 'contract credit calculation and tests' }]
     delivery.context = 'Private review context must never be exported.'

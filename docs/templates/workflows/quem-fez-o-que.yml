@@ -1,0 +1,52 @@
+# Checagem dos squads da He4rt. Vai em `.github/workflows/` do `he4rt/template-squad`, e o GitHub App
+# copia para cada repositório de squad.
+#
+# Avisa no PR quando falta "Quem fez o quê": sem a parte de cada pessoa, o merge do capitão não aceita a
+# entrega sozinho e ela fica parada esperando o capitão no Hub.
+name: Quem fez o quê
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request
+            const body = (pr.body ?? '').replace(/<!--[\s\S]*?-->/g, '')
+            const section = body.split(/^##\s+/m).find((s) => /^Quem fez o quê\s*$/m.test(s.split('\n')[0]))
+            if (!section) {
+              core.setFailed('Falta a seção "## Quem fez o quê" do template.')
+              return
+            }
+            // One line per person: "- @usuario: o que fez". The template's example line does not count.
+            const lines = [...section.matchAll(/^\s*[-*]\s*@([\w-]+)\s*:\s*(\S.*)$/gm)]
+              .map(([, login, part]) => ({ login: login.toLowerCase(), part: part.trim() }))
+              .filter((l) => l.login !== 'seu-usuario')
+            if (lines.length === 0) {
+              core.setFailed('Escreva em "Quem fez o quê" uma linha "- @usuario: o que fez" para cada pessoa.')
+              return
+            }
+            // Author and co-authors, the same people the Hub credits. GitHub links a "Co-authored-by"
+            // to an account by its e-mail; a co-author it cannot link is not checked here nor credited.
+            const { repository } = await github.graphql(`query($owner: String!, $repo: String!, $number: Int!) {
+              repository(owner: $owner, name: $repo) { pullRequest(number: $number) {
+                commits(first: 100) { nodes { commit { authors(first: 10) { nodes { user { login } } } } } }
+              } }
+            }`, { owner: context.repo.owner, repo: context.repo.repo, number: pr.number })
+            const writers = new Set([pr.user.login.toLowerCase()])
+            for (const { commit } of repository.pullRequest.commits.nodes) {
+              for (const a of commit.authors.nodes) if (a.user?.login && !a.user.login.endsWith('[bot]')) writers.add(a.user.login.toLowerCase())
+            }
+            const missing = [...writers].filter((login) => !lines.some((l) => l.login === login))
+            if (missing.length > 0) {
+              core.setFailed(`Falta a parte de ${missing.map((l) => '@' + l).join(', ')} em "Quem fez o quê": uma linha "- @usuario: o que fez" para cada uma.`)
+            }

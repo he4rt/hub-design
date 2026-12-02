@@ -1,12 +1,10 @@
 import { track } from '@/mocks/analytics'
-import { db, newId, type SquadDelivery } from '@/mocks/db'
+import { db, newId } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
-import { appendLog, canManageSquad, isStalled, isSuperAdmin, requireText } from '@/mocks/squads'
+import { canManageSquad, collaborationOf, isStalled, recordAcceptance, requireText, writersOf } from '@/mocks/squads'
 
 export type DeliveryDecision = {
   credits: { userId: string; part: string }[]
-  collaboration: SquadDelivery['collaboration']
-  context: string
 }
 
 function managed(actorId: string, deliveryId: string) {
@@ -20,13 +18,20 @@ function managed(actorId: string, deliveryId: string) {
   return { delivery, project, state }
 }
 
-/** A delivery credited only to the captain goes to the super admin, never to the captain alone. */
-export function needsSuperAdmin(captainId: string | null, credits: { userId: string }[]): boolean {
+/**
+ * A delivery credited only to the captain is accepted on GitHub, by the teammate who approves the PR,
+ * never by the captain in the Hub.
+ */
+export function onlyCaptain(captainId: string | null, credits: { userId: string }[]): boolean {
   return credits.length > 0 && credits.every((c) => c.userId === captainId)
 }
 
+/**
+ * The captain completes a delivery the merge could not accept on its own: a part missing in
+ * "Quem fez o quê", or a merge by someone else. Most deliveries are accepted by the captain's merge.
+ */
 export function acceptDelivery(actorId: string, deliveryId: string, input: DeliveryDecision) {
-  return mockAction('panel-app.squads.deliveries.update', { deliveryId, status: 'accepted', ...input }, () => {
+  return mockAction('panel-app.squads.deliveries.update', { deliveryId, status: 'accepted', credits: input.credits }, () => {
     const { delivery, project, state } = managed(actorId, deliveryId)
     if (isStalled(state, project.squadId)) throw new MockError('O projeto está parado até um capitão novo assumir.')
     const credits = input.credits
@@ -37,33 +42,14 @@ export function acceptDelivery(actorId: string, deliveryId: string, input: Deliv
       throw new MockError('Cada crédito precisa identificar uma pessoa existente, sem repetição.', 'credits')
     }
     credits.forEach((c) => requireText(c.part, 3, 'Descreva a parte de cada pessoa.', 'credits'))
-    const collaboration = credits.length === 1 ? 'individual' : credits.length === 2 ? 'pair' : 'group'
-    if (input.collaboration !== collaboration) throw new MockError('A colaboração precisa corresponder às pessoas creditadas.', 'credits')
-    if (!delivery.criterionId || !project.acceptanceCriteria.some((c) => c.id === delivery.criterionId)) throw new MockError('Ligue a entrega a um critério de aceite no board.')
-    const context = requireText(input.context, 20, 'Escreva o contexto que o validador vai ler (20 caracteres ou mais).', 'context')
     const item = state.boardItems.find((i) => i.id === delivery.boardItemId)
-    if (delivery.kind === 'technical' && !item?.pullRequests.some((pr) => pr.merged)) {
-      throw new MockError('Entrega técnica precisa de um PR merged.')
+    if (!item?.pullRequests.some((pr) => pr.merged)) throw new MockError('A entrega precisa de um PR com merge.')
+    const captainId = state.squads.find((s) => s.id === project.squadId)?.captainId ?? null
+    if (onlyCaptain(captainId, credits)) {
+      throw new MockError('A entrega só do capitão é aceita no GitHub, pela aprovação de outra pessoa do time no PR.')
     }
-    const squad = state.squads.find((s) => s.id === project.squadId)
-    const actor = state.users.find((u) => u.id === actorId)
-    if (needsSuperAdmin(squad?.captainId ?? null, credits) && !isSuperAdmin(actor)) {
-      throw new MockError('Uma entrega creditada só ao capitão é aceita pelo super admin.')
-    }
-    const now = new Date().toISOString()
-    db.set((s) => ({
-      ...s,
-      deliveries: s.deliveries.map((d) =>
-        d.id === deliveryId
-          ? { ...d, status: 'accepted' as const, credits, collaboration: input.collaboration, context, decidedBy: actorId, decidedAt: now, returnedReason: null,
-            decisions: [...(d.decisions ?? []), { id: newId(), decision: 'accepted' as const, actorId, reason: context, at: now }] }
-          : d,
-      ),
-    }))
-    credits.forEach((c) =>
-      appendLog({ squadId: project.squadId, projectId: project.id, kind: 'delivery-accepted', actorId, subjectId: c.userId, detail: delivery.title }),
-    )
-    track('delivery_accepted', { deliveryId, credited: credits.length })
+    // How it was done comes from who wrote the PR; the captain does not choose it.
+    recordAcceptance(deliveryId, actorId, { credits, collaboration: collaborationOf(credits, writersOf(item)) })
   })
 }
 

@@ -326,7 +326,6 @@ function readApplications(): SquadApplication[] {
 
 function readBoardItems(): BoardItem[] {
   const assignees = groupBy(all('SELECT * FROM board_item_assignees ORDER BY rowid'), 'board_item_id')
-  const itemParts = groupBy(all('SELECT * FROM board_item_parts ORDER BY rowid'), 'board_item_id')
   const coAuthors = groupBy(all('SELECT * FROM board_item_pull_request_co_authors ORDER BY rowid'), 'pull_request_id')
   const reviewers = groupBy(all('SELECT * FROM board_item_pull_request_reviewers ORDER BY rowid'), 'pull_request_id')
   const parts = groupBy(all('SELECT * FROM board_item_pull_request_parts ORDER BY rowid'), 'pull_request_id')
@@ -339,7 +338,6 @@ function readBoardItems(): BoardItem[] {
     kind: b.kind,
     criterionId: b.criterion_id,
     assigneeIds: (assignees.get(b.id) ?? []).map((a) => a.user_id),
-    declaredParts: (itemParts.get(b.id) ?? []).map((p) => ({ userId: p.user_id, part: p.part })),
     pullRequests: (pullRequests.get(b.id) ?? []).map((pr) => ({
       number: pr.number,
       url: pr.url,

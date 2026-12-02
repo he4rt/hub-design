@@ -2,7 +2,7 @@ import { ENTRY_TEST_REPOSITORY, GITHUB_ORG } from '@/lib/github'
 import { track } from './analytics'
 import { db, newId, type BoardItem, type BoardStatus, type EntryTest, type SquadDelivery, type Evidence } from './db'
 import { MockError, mockAction } from './mock-action'
-import { activeMemberships, appendLog, githubHandle, isStaff, parseDeclaredParts, reservedSeats } from './squads'
+import { activeMemberships, appendLog, collaborationOf, writersOf, githubHandle, isStaff, isStalled, parseDeclaredParts, recordAcceptance, reservedSeats } from './squads'
 
 /**
  * What the He4rt GitHub App does to the Hub: `POST /api/github/webhook` (server/github-sync.ts) calls
@@ -125,20 +125,16 @@ export function inviteAccepted(applicationId: string) {
 }
 
 /**
- * `projects_v2_item.edited`: an item moved on the board. Reaching "done"
- * creates a pending delivery when the item qualifies; a technical item
- * needs a merged pull request.
+ * `projects_v2_item.edited`: an item moved on the board. The delivery is born from the merged PR
+ * (`pullRequestMerged`); reaching "done" only catches up on a merge whose delivery is missing.
  */
-export function boardItemMoved(itemId: string, status: BoardStatus, issueBody?: string) {
+export function boardItemMoved(itemId: string, status: BoardStatus) {
   return mockAction('github.webhook.projects_v2_item.edited', { itemId, status }, () => {
-    const state = db.get()
-    const item = state.boardItems.find((i) => i.id === itemId)
+    const item = db.get().boardItems.find((i) => i.id === itemId)
     if (!item) throw new MockError('Item não encontrado no board.')
-    // The App reads the issue as it reaches a column; a non-technical task declares "Quem fez o quê" there.
-    const declaredParts = issueBody === undefined ? item.declaredParts : parseDeclaredParts(issueBody, state.users)
     db.set((s) => ({
       ...s,
-      boardItems: s.boardItems.map((i) => (i.id === itemId ? { ...i, status, declaredParts, updatedAt: new Date().toISOString() } : i)),
+      boardItems: s.boardItems.map((i) => (i.id === itemId ? { ...i, status, updatedAt: new Date().toISOString() } : i)),
     }))
     touchSync()
     if (status !== 'done') return { delivery: null }
@@ -146,30 +142,38 @@ export function boardItemMoved(itemId: string, status: BoardStatus, issueBody?: 
   })
 }
 
-/** Builds the pending delivery from the board item with the credit pre-filled from GitHub. */
+/**
+ * Builds the delivery of a board item from its merged PRs: who wrote it (author and co-authors), what each
+ * one declared in "Quem fez o quê" and who approved it, credited with "Revisão do PR". For now only work
+ * with a PR becomes a delivery (docs/squads.md, Entregas). It stays pending for the captain to complete in
+ * the Hub; `pullRequestMerged` accepts it at once when the captain's merge leaves nothing to complete.
+ */
 function createPendingDelivery(itemId: string, changed = false): string | null {
   const state = db.get()
   const item = state.boardItems.find((i) => i.id === itemId)
   if (!item) return null
   if (state.projects.find((p) => p.id === item.projectId)?.status !== 'active') return null
   const merged = item.pullRequests.filter((pr) => pr.merged)
-  if (item.kind === 'technical' && merged.length === 0) return null
+  if (merged.length === 0) return null
   const existing = state.deliveries.find((d) => d.boardItemId === itemId)
   if (existing?.status === 'accepted' || existing?.status === 'pending') return null
   if (existing?.status === 'returned' && !changed) return null
 
   const repo = state.projects.find((p) => p.id === item.projectId)?.repository?.fullName.split('/')[1] ?? 'repo'
-  // Declared in "Quem fez o quê": in the PRs of a technical task, in the issue of a non-technical one.
-  const declared = [...merged.flatMap((pr) => pr.declaredParts ?? []), ...(item.declaredParts ?? [])]
-  const people = [
-    ...new Set([...merged.flatMap((pr) => [pr.authorId, ...pr.coAuthorIds, ...(pr.reviewerIds ?? [])]), ...item.assigneeIds, ...declared.map((p) => p.userId)]),
-  ]
+  const declared = merged.flatMap((pr) => pr.declaredParts ?? [])
+  const reviewers = merged.flatMap((pr) => pr.reviewerIds ?? [])
+  const people = [...new Set([...merged.flatMap((pr) => [pr.authorId, ...pr.coAuthorIds]), ...declared.map((p) => p.userId), ...reviewers])]
   const evidence: Evidence[] = merged.flatMap((pr) => [{
     kind: 'pull-request',
     ref: `${repo}#${pr.number}`,
     url: pr.url,
     authorId: pr.authorId,
   } as Evidence, ...(pr.reviewerIds ?? []).map((authorId) => ({ kind: 'review' as const, ref: `${repo}#${pr.number}:review:${authorId}`, url: `${pr.url}/files`, authorId }))])
+  const credits = people.map((userId) => {
+    const part = declared.filter((p) => p.userId === userId).map((p) => p.part).join('; ')
+    // Whoever approved the PR is credited for the review without writing it in the template.
+    return { userId, part: part || (reviewers.includes(userId) ? 'Revisão do PR' : '') }
+  })
   const delivery: SquadDelivery = {
     id: existing?.id ?? newId(),
     projectId: item.projectId,
@@ -178,12 +182,8 @@ function createPendingDelivery(itemId: string, changed = false): string | null {
     kind: item.kind,
     criterionId: item.criterionId,
     status: 'pending',
-    collaboration: people.length > 2 ? 'group' : people.length === 2 ? 'pair' : 'individual',
-    // What was declared in "Quem fez o quê"; the captain checks and edits it before accepting.
-    credits: people.map((userId) => ({
-      userId,
-      part: declared.filter((p) => p.userId === userId).map((p) => p.part).join('; '),
-    })),
+    collaboration: collaborationOf(credits, writersOf(item)),
+    credits,
     context: existing?.context ?? '',
     evidence,
     returnedReason: existing?.returnedReason ?? null,
@@ -196,24 +196,35 @@ function createPendingDelivery(itemId: string, changed = false): string | null {
   return delivery.id
 }
 
-/** Merges a pull request on a board item, so it can become a delivery. */
+/**
+ * `pull_request.closed` with a merge. The PR closes its task ("Fecha #16"), which goes to "Feito", and the
+ * delivery is born. The captain's merge on main is the acceptance: when everyone in it has a part, it is
+ * accepted at once. The captain's own PR needs the approval of someone else in the team, who is then the
+ * one accepting. Anything else (a part missing, a merge by someone else) stays pending for the captain.
+ */
 export function pullRequestMerged(
   itemId: string,
   authorId: string,
   coAuthorIds: string[] = [],
-  pullRequest?: { number: number; url: string; reviewerIds?: string[]; body?: string },
+  pullRequest?: { number: number; url: string; reviewerIds?: string[]; body?: string; mergedBy?: string | null },
 ) {
   return mockAction('github.webhook.pull_request.closed', { itemId, merged: true, pullRequest }, () => {
-    const project = db.get().projects.find((p) => p.id === db.get().boardItems.find((i) => i.id === itemId)?.projectId)
+    const state = db.get()
+    const item = state.boardItems.find((i) => i.id === itemId)
+    const project = state.projects.find((p) => p.id === item?.projectId)
+    const captainId = state.squads.find((s) => s.id === project?.squadId)?.captainId ?? null
     const number = pullRequest?.number ?? 40 + Math.floor(Math.random() * 900)
     const url = pullRequest?.url ?? `${project?.repository?.url}/pull/${number}`
-    const changed = !db.get().boardItems.find((i) => i.id === itemId)?.pullRequests.some((pr) => pr.number === number && pr.merged)
+    const body = pullRequest?.body ?? ''
+    const changed = !item?.pullRequests.some((pr) => pr.number === number && pr.merged)
     db.set((s) => ({
       ...s,
       boardItems: s.boardItems.map((i) =>
         i.id === itemId
           ? {
               ...i,
+              status: 'done' as const,
+              updatedAt: new Date().toISOString(),
               pullRequests: [
                 ...i.pullRequests.filter((pr) => pr.number !== number),
                 {
@@ -221,9 +232,10 @@ export function pullRequestMerged(
                   merged: true,
                   authorId,
                   coAuthorIds,
+                  // Approvals only: a comment without approval is not a review the Hub credits.
                   reviewerIds: [...new Set(pullRequest?.reviewerIds ?? [])],
                   url,
-                  declaredParts: parseDeclaredParts(pullRequest?.body ?? '', s.users),
+                  declaredParts: parseDeclaredParts(body, s.users),
                 },
               ],
             }
@@ -231,7 +243,17 @@ export function pullRequestMerged(
       ),
     }))
     touchSync()
-    if (db.get().boardItems.find((i) => i.id === itemId)?.status === 'done') createPendingDelivery(itemId, changed)
+    const deliveryId = createPendingDelivery(itemId, changed)
+    const delivery = db.get().deliveries.find((d) => d.id === deliveryId)
+    if (!delivery || !project || isStalled(db.get(), project.squadId)) return { delivery: deliveryId, accepted: false }
+    // GitHub always says who merged; a debug merge without it is the captain's. Unknown (null) never accepts.
+    const mergedBy = pullRequest && 'mergedBy' in pullRequest ? pullRequest.mergedBy : captainId
+    const approvers = (pullRequest?.reviewerIds ?? []).filter((id) => id !== authorId)
+    // The captain accepts with the merge; on the captain's own PR, the teammate who approved it does.
+    const acceptedBy = mergedBy !== captainId ? null : authorId === captainId ? (approvers[0] ?? null) : captainId
+    if (!acceptedBy || delivery.credits.some((c) => !c.part)) return { delivery: deliveryId, accepted: false }
+    recordAcceptance(delivery.id, acceptedBy, { credits: delivery.credits, collaboration: delivery.collaboration })
+    return { delivery: deliveryId, accepted: true }
   })
 }
 
