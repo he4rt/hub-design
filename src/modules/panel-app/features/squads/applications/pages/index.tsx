@@ -13,9 +13,9 @@ import { GITHUB_ORG } from '@/lib/github'
 import { db, useDb } from '@/mocks/db'
 import { inviteAccepted } from '@/mocks/github'
 import { errorMessage } from '@/mocks/mock-action'
-import { SQUAD_ROLE_LABELS, formatDate } from '@/mocks/squads'
+import { OFFER_DAYS, SQUAD_ROLE_LABELS, formatDate, offerEndsAt, waitingList } from '@/mocks/squads'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
-import { canWithdraw, withdrawApplication } from '../actions'
+import { canWithdraw, confirmOffer, withdrawApplication } from '../actions'
 import './index.css'
 
 /** The member's applications, the captain's notes and the feedback of a decline. */
@@ -51,6 +51,14 @@ export default function Index() {
     { label: 'Entrar como Gustavo (sem candidatura)', run: () => db.set((s) => ({ ...s, session: { userId: 'u11' } })) },
     { label: 'Entrar como Letícia (recusada)', run: () => db.set((s) => ({ ...s, session: { userId: 'u10' } })) },
     {
+      label: 'Pôr minha candidatura pendente na lista de espera',
+      run: () => db.set((s) => ({ ...s, applications: s.applications.map((a) => (a.userId === account?.id && a.status === 'pending' ? { ...a, status: 'waitlisted', waitlistedAt: new Date().toISOString() } : a)) })),
+    },
+    {
+      label: 'Lugar oferecido a mim (3 dias)',
+      run: () => db.set((s) => ({ ...s, applications: s.applications.map((a) => (a.userId === account?.id && (a.status === 'pending' || a.status === 'waitlisted') ? { ...a, status: 'offered', offeredAt: new Date().toISOString() } : a)) })),
+    },
+    {
       label: 'Convite do GitHub aceito',
       run: () => {
         const app = mine.find((a) => a.githubInvite === 'pending')
@@ -69,7 +77,7 @@ export default function Index() {
       <Callout icon={<ShieldCheck size={16} aria-hidden />}>
         {sent
           ? 'Candidatura enviada. O capitão confere os critérios, e todo mundo recebe retorno antes de o projeto começar.'
-          : 'Uma candidatura pendente por projeto. Você pode desistir enquanto ela estiver pendente.'}
+          : 'Uma candidatura por projeto. Você pode desistir até confirmar o lugar.'}
       </Callout>
       <Card>
         {mine.length === 0 ? (
@@ -95,6 +103,23 @@ export default function Index() {
                   <p className="my-applications__muted">
                     Squad {squad?.name}{app.roleId && `, como ${SQUAD_ROLE_LABELS[app.roleId]}`}. Enviada em {formatDate(app.createdAt)}.
                   </p>
+                  {app.status === 'waitlisted' && (
+                    <p className="my-applications__text my-applications__num">
+                      Você é a {waitingList(state, app.projectId).findIndex((a) => a.id === app.id) + 1}ª na lista de espera. Você atende aos critérios; faltou lugar. Quando um lugar abrir, ele é oferecido a você, e você tem {OFFER_DAYS} dias para confirmar.
+                    </p>
+                  )}
+                  {app.status === 'offered' && app.offeredAt && (
+                    <div className="my-applications__feedback">
+                      <p className="my-applications__text">
+                        Um lugar abriu para você. Confirme até {formatDate(offerEndsAt(app.offeredAt))}; depois disso, você volta ao fim da lista de espera.
+                      </p>
+                      <div className="my-applications__actions">
+                        <Button size="sm" loading={pending} onClick={() => run(() => confirmOffer(account?.id ?? '', app.id))}>
+                          Confirmar o lugar
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                   {app.status === 'accepted' && app.githubInvite === 'pending' && (
                     <div className="my-applications__feedback">
                       <p className="my-applications__text">

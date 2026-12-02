@@ -224,7 +224,15 @@ export type SquadApplication = {
   /** Counts only when the applicant is not apt for the main role. */
   secondRoleId: RoleId | null
   evidence: CriterionEvidence[]
-  status: 'pending' | 'accepted' | 'declined' | 'withdrawn'
+  /**
+   * `waitlisted`: apt, but no seat left; `offered`: a seat reserved for OFFER_DAYS for the member to confirm.
+   * Confirming makes it `accepted`, which waits for the GitHub invite.
+   */
+  status: 'pending' | 'waitlisted' | 'offered' | 'accepted' | 'declined' | 'withdrawn'
+  /** When it joined the waiting list; the list is in this order. A missed offer goes back with a new date. */
+  waitlistedAt?: string | null
+  /** When the seat was offered; the member has OFFER_DAYS to confirm. */
+  offeredAt?: string | null
   /** Seen by the member, the captain and the staff. */
   notes: ApplicationNotes | null
   decision: { reason: string; nextSteps: string; decidedBy: string; decidedAt: string } | null

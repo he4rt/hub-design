@@ -12,6 +12,8 @@ Mapa dos estados do domínio para a família semântica de cor. Um estado nunca 
 | `approved` | teste de entrada | success | Teste aprovado |
 | `closed` | teste de entrada | neutral | Fechado sem merge |
 | `pending` | candidatura, entrega | warning | Pendente |
+| `waitlisted` | candidatura | neutral | Lista de espera |
+| `offered` | candidatura | info | Lugar oferecido |
 | `accepted` | candidatura | success | Aceita |
 | `declined` | candidatura | neutral | Recusada com retorno |
 | devolvida | entrega | warning | Devolvida |

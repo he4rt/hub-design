@@ -6,7 +6,7 @@ import { canSee } from '@/lib/trajectory/visibility'
 import { itemKey, type StatePatch } from '@/mocks/api'
 import { db, makeUser, type MockDb, type Removal, type User } from '@/mocks/db'
 import { MockError } from '@/mocks/mock-action'
-import { projectCounts, settleCaptainExits, settleMemberExits } from '@/mocks/squads'
+import { projectCounts, reservedSeats, settleCaptainExits, settleMemberExits, settleOffers } from '@/mocks/squads'
 import { completePendingGithubIdentity, enqueueGithubEffects } from './github-effects'
 import { all, first, insert, now, replaceRows, sql } from './database/connection'
 import { readState } from './database/read-state'
@@ -119,7 +119,8 @@ function stateFor(context: Context, args: unknown[]): { state: MockDb; matched: 
   const hashes = new Map(all<{ id: string; password: string | null }>('SELECT id, password FROM users').map((u) => [u.id, u.password]))
   // The scheduler's work: a captain whose day to leave has come leaves before anyone reads the squad.
   const afterCaptains = settleCaptainExits(state, Date.now())
-  const settled = settleMemberExits(afterCaptains ?? state, Date.now()) ?? afterCaptains
+  const afterMembers = settleMemberExits(afterCaptains ?? state, Date.now()) ?? afterCaptains
+  const settled = settleOffers(afterMembers ?? state, Date.now()) ?? afterMembers
   if (settled) {
     state = settled
     replaceRows(() => writeState({ ...settled, passwords: Object.fromEntries([...hashes].filter(([, hash]) => hash)) as Record<string, string> }))
@@ -249,10 +250,7 @@ export function viewState(context: Context): MockDb {
     passwordResets: DEBUG && isStaff(userOf(state, context.admin)) ? state.passwordResets : [],
     events: isStaff(userOf(state, context.admin)) ? state.events : [],
     profileRevisions: isStaff(userOf(state, context.admin)) ? state.profileRevisions : state.profileRevisions.filter((revision) => revision.userId === me),
-    projects: state.projects.map((p) => ({ ...p, ...projectCounts(state, p), reservedSeats: new Set(state.applications.filter((a) =>
-      a.projectId === p.id && a.status === 'accepted' && a.githubInvite === 'pending' &&
-      !state.memberships.some((m) => m.projectId === p.id && m.userId === a.userId && !m.leftAt),
-    ).map((a) => a.userId)).size })),
+    projects: state.projects.map((p) => ({ ...p, ...projectCounts(state, p), reservedSeats: reservedSeats(state, p.id) })),
     validationQueueSize: state.validationRequests.filter((r) => r.status === 'queued').length,
   }
   if (isStaff(userOf(state, context.admin))) return view

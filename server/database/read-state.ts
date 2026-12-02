@@ -320,6 +320,8 @@ function readApplications(): SquadApplication[] {
       ? { reason: a.decision_reason, nextSteps: a.decision_next_steps, decidedBy: a.decided_by, decidedAt: a.decided_at }
       : null,
     githubInvite: a.github_invite,
+    waitlistedAt: a.waitlisted_at ?? null,
+    offeredAt: a.offered_at ?? null,
     createdAt: a.created_at,
   }))
 }

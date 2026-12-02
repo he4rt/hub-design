@@ -39,6 +39,8 @@ const STATES = {
   },
   application: {
     pending: ['warning', 'Pendente'],
+    waitlisted: ['neutral', 'Lista de espera'],
+    offered: ['info', 'Lugar oferecido'],
     accepted: ['success', 'Aceita'],
     declined: ['neutral', 'Recusada com retorno'],
     withdrawn: ['neutral', 'Retirada'],

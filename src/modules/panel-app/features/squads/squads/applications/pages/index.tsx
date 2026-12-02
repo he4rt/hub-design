@@ -11,6 +11,9 @@ import { useSquadPage } from '../../hooks/use-squad-page'
 import { ApplicationReview } from '../components/application-review'
 import '../../components/squad-page.css'
 
+/** What waits for the captain first: new applications, then the waiting list and offers, then the decided. */
+const ORDER = ['pending', 'waitlisted', 'offered', 'accepted', 'declined', 'withdrawn']
+
 /** Captain's tab: pick applicants by hand, reading each one's profile and answers. */
 export default function Index() {
   const { state, userId, squad, project, manager, counts } = useSquadPage()
@@ -51,7 +54,7 @@ export default function Index() {
 
   const apps = state.applications
     .filter((a) => a.projectId === project?.id)
-    .sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending') || a.createdAt.localeCompare(b.createdAt))
+    .sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || a.createdAt.localeCompare(b.createdAt))
   const selected = apps.find((a) => a.id === params.get('application')) ?? apps.find((a) => a.status === 'pending') ?? apps[0]
 
   return (

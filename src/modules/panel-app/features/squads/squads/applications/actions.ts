@@ -9,6 +9,7 @@ import {
   freeSeats,
   requireText,
   roleFreeSeats,
+  waitingList,
 } from '@/mocks/squads'
 
 export type ApplicationAnswer = { questionId: string; answer: string }
@@ -119,10 +120,54 @@ export function saveApplicationNotes(actorId: string, applicationId: string, inp
   })
 }
 
+/** A free seat goes first to the waiting list; only the seats left over can take a new application. */
 export function canAccept(state: MockDb, applicationId: string): boolean {
   const app = state.applications.find((a) => a.id === applicationId)
   const project = state.projects.find((p) => p.id === app?.projectId)
-  return !!app && !!project && app.status === 'pending' && project.status === 'active' && freeSeats(state, project) > 0
+  return !!app && !!project && app.status === 'pending' && project.status === 'active' && freeSeats(state, project) > waitingList(state, project.id).length
+}
+
+/** Apt, but no seat left: it waits in line. Lacking a seat is not something in the person. */
+export function canWaitlist(state: MockDb, applicationId: string): boolean {
+  const app = state.applications.find((a) => a.id === applicationId)
+  const project = state.projects.find((p) => p.id === app?.projectId)
+  return !!app && !!project && app.status === 'pending' && project.status === 'active' && !canAccept(state, applicationId)
+}
+
+export function waitlistApplication(actorId: string, applicationId: string) {
+  return mockAction('panel-app.squads.applications.update', { applicationId, decision: 'waitlisted' }, () => {
+    const { state } = managedApplication(actorId, applicationId)
+    if (!canWaitlist(state, applicationId)) throw new MockError('Com lugar livre, aceite a candidatura em vez de pôr na lista de espera.')
+    const now = new Date().toISOString()
+    db.set((s) => ({
+      ...s,
+      applications: s.applications.map((a) => (a.id === applicationId ? { ...a, status: 'waitlisted' as const, waitlistedAt: now } : a)),
+    }))
+    track('squad_application_decided', { applicationId, decision: 'waitlisted' })
+  })
+}
+
+/** The first of the list, when a seat is free: the Hub points to them and the captain offers the seat. */
+export function canOffer(state: MockDb, applicationId: string): boolean {
+  const app = state.applications.find((a) => a.id === applicationId)
+  const project = state.projects.find((p) => p.id === app?.projectId)
+  if (!app || !project || app.status !== 'waitlisted' || project.status !== 'active') return false
+  const list = waitingList(state, project.id)
+  // Several seats open at once: the offers go together, one reserved seat for each in line.
+  return list.slice(0, freeSeats(state, project)).some((a) => a.id === applicationId)
+}
+
+export function offerSeat(actorId: string, applicationId: string) {
+  return mockAction('panel-app.squads.applications.update', { applicationId, decision: 'offered' }, () => {
+    const { state } = managedApplication(actorId, applicationId)
+    if (!canOffer(state, applicationId)) throw new MockError('O lugar vai para quem está antes na lista de espera, quando houver lugar livre.')
+    const now = new Date().toISOString()
+    db.set((s) => ({
+      ...s,
+      applications: s.applications.map((a) => (a.id === applicationId ? { ...a, status: 'offered' as const, offeredAt: now } : a)),
+    }))
+    track('squad_application_decided', { applicationId, decision: 'offered' })
+  })
 }
 
 /** Accepting gives access to the repository and the board through the GitHub App. */

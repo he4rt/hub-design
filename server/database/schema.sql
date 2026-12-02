@@ -718,7 +718,10 @@ CREATE TABLE squad_applications (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL REFERENCES projects (id),
   user_id TEXT NOT NULL REFERENCES users (id),
-  status TEXT NOT NULL CHECK (status IN ('pending', 'accepted', 'declined', 'withdrawn')),
+  status TEXT NOT NULL CHECK (status IN ('pending', 'waitlisted', 'offered', 'accepted', 'declined', 'withdrawn')),
+  -- The waiting list is in the order of waitlisted_at; an offer reserves the seat from offered_at.
+  waitlisted_at TEXT,
+  offered_at TEXT,
   -- Null on applications from before roles.
   role TEXT CHECK (role IN ('back-end', 'front-end', 'full-stack', 'mobile')),
   second_role TEXT CHECK (second_role IN ('back-end', 'front-end', 'full-stack', 'mobile')),

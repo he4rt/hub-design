@@ -299,6 +299,12 @@ portada. Os números são a hipótese v0 de "Regras dos squads" e ficam num luga
 
 ### Oferta de lugar e lista de espera
 
+Estado no protótipo (02/12): a candidatura ganhou `waitlisted` (com `waitlistedAt`) e `offered` (com
+`offeredAt`). Sem lugar livre, o capitão põe a candidatura na lista; quando um lugar abre, oferece à
+primeira da fila, e a pessoa confirma em 3 dias ou volta ao fim da lista. O lugar oferecido conta como
+reservado. Ainda faltam a indicação automática do Hub com os 2 dias do capitão, a segunda opção, o
+Full-stack no lugar de Front-end e a trava dos critérios.
+
 - Uma oferta por pessoa. Pela função principal só se ela atende aos critérios dela; senão, pela segunda
   opção.
 - O lugar oferecido fica reservado por 3 dias. Quem perde o prazo volta ao fim da lista de espera.

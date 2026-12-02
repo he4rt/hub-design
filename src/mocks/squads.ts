@@ -52,7 +52,39 @@ export function activeMemberships(state: MockDb, projectId: string) {
 /** Accepted invitations reserve capacity without exposing their candidates to other viewers. */
 export function reservedSeats(state: MockDb, projectId: string): number {
   const active = new Set(activeMemberships(state, projectId).map((m) => m.userId))
-  return new Set(state.applications.filter((a) => a.projectId === projectId && a.status === 'accepted' && a.githubInvite === 'pending' && !active.has(a.userId)).map((a) => a.userId)).size
+  const reserved = (a: SquadApplication) => a.status === 'offered' || (a.status === 'accepted' && a.githubInvite === 'pending')
+  return new Set(state.applications.filter((a) => a.projectId === projectId && reserved(a) && !active.has(a.userId)).map((a) => a.userId)).size
+}
+
+/** Days a member has to confirm an offered seat; then they go back to the end of the waiting list. */
+export const OFFER_DAYS = 3
+/** Days the captain has to check the first of the list when a seat opens. */
+export const OFFER_CHECK_DAYS = 2
+
+/** The project's waiting list, first in line first. */
+export function waitingList(state: MockDb, projectId: string): SquadApplication[] {
+  return state.applications
+    .filter((a) => a.projectId === projectId && a.status === 'waitlisted')
+    .sort((a, b) => (a.waitlistedAt ?? a.createdAt).localeCompare(b.waitlistedAt ?? b.createdAt) || a.createdAt.localeCompare(b.createdAt))
+}
+
+/** When the offer ends, as an instant. */
+export function offerEndsAt(offeredAt: string): string {
+  return new Date(new Date(offeredAt).getTime() + OFFER_DAYS * 24 * 60 * 60 * 1000).toISOString()
+}
+
+/**
+ * An offer not confirmed in OFFER_DAYS goes back to the end of the waiting list and frees the seat.
+ * Runs before every read and action, like `settleCaptainExits`. Returns null when nothing expired.
+ */
+export function settleOffers(state: MockDb, now: number): MockDb | null {
+  const at = new Date(now).toISOString()
+  const expired = state.applications.filter((a) => a.status === 'offered' && a.offeredAt && offerEndsAt(a.offeredAt) <= at)
+  if (expired.length === 0) return null
+  return {
+    ...state,
+    applications: state.applications.map((a) => (expired.includes(a) ? { ...a, status: 'waitlisted', waitlistedAt: at, offeredAt: null } : a)),
+  }
 }
 
 export function freeSeats(state: MockDb, project: Project): number {

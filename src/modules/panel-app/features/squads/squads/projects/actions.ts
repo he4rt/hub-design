@@ -141,7 +141,7 @@ export function endProject(actorId: string, projectId: string, options = { archi
       memberships: s.memberships.map((m) => (m.projectId === projectId && m.leftAt === null ? { ...m, leftAt: now, leftReason: 'Projeto encerrado' } : m)),
       squads: s.squads.map((sq) => (sq.id === project.squadId ? { ...sq, status: 'inactive' as const } : sq)),
       applications: s.applications.map((a) =>
-        a.projectId === projectId && (a.status === 'pending' || (a.status === 'accepted' && a.githubInvite === 'pending'))
+        a.projectId === projectId && (a.status === 'pending' || a.status === 'waitlisted' || a.status === 'offered' || (a.status === 'accepted' && a.githubInvite === 'pending'))
           ? {
               ...a,
               status: 'declined' as const,

@@ -94,3 +94,7 @@
     }
   }
 }
+
+.my-applications__num {
+  font-variant-numeric: tabular-nums;
+}

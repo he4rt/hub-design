@@ -390,6 +390,8 @@ function writeSquads(state: MockDb) {
       project_id: a.projectId,
       user_id: a.userId,
       status: a.status,
+      waitlisted_at: a.waitlistedAt ?? null,
+      offered_at: a.offeredAt ?? null,
       role: a.roleId,
       second_role: a.secondRoleId,
       notes_strengths: a.notes?.strengths,

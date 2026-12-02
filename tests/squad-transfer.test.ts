@@ -78,3 +78,34 @@ test('a member who says they leave keeps the seat for 3 days, can cancel, and on
   expect(active()).toBe(false)
   expect(db.get().squadLog.some((e) => e.squadId === 's1' && e.kind === 'member-left' && e.subjectId === 'u2')).toBe(true)
 })
+
+test('the waiting list: a free seat goes to the first in line, who confirms it in 3 days or goes back to the end', async () => {
+  const { waitlistApplication, offerSeat, acceptApplication } = await import('@/modules/panel-app/features/squads/squads/applications/actions')
+  const { confirmOffer } = await import('@/modules/panel-app/features/squads/applications/actions')
+  const { freeSeats, settleOffers } = await import('@/mocks/squads')
+  const DAY = 24 * 60 * 60 * 1000
+  const app = (id: string, userId: string, createdAt: string) => ({ id, userId, projectId: 'p1', status: 'pending' as const, answers: [], roleId: null, secondRoleId: null, evidence: [], notes: null, decision: null, githubInvite: 'not-needed' as const, createdAt })
+  db.set((s) => {
+    const taken = s.memberships.filter((m) => m.projectId === 'p1' && m.leftAt === null).length
+    return { ...s, projects: s.projects.map((x) => (x.id === 'p1' ? { ...x, seats: taken } : x)), applications: [app('w1', 'u3', '2026-11-01T00:00:00Z'), app('w2', 'u4', '2026-11-02T00:00:00Z')] }
+  })
+  // Full: neither can be accepted; both wait in line, first come first.
+  await expect(acceptApplication('u6', 'w1')).rejects.toThrow('lugares')
+  await waitlistApplication('u6', 'w2')
+  // w2 went in line a day before w1.
+  db.set((s) => ({ ...s, applications: s.applications.map((a) => (a.id === 'w2' ? { ...a, waitlistedAt: new Date(Date.now() - DAY).toISOString() } : a)) }))
+  await waitlistApplication('u6', 'w1')
+  // A seat opens: only the first in line (w2, waitlisted first) can get it.
+  db.set((s) => ({ ...s, projects: s.projects.map((x) => (x.id === 'p1' ? { ...x, seats: x.seats + 1 } : x)) }))
+  await expect(offerSeat('u6', 'w1')).rejects.toThrow('antes na lista')
+  await offerSeat('u6', 'w2')
+  const project = () => db.get().projects.find((x) => x.id === 'p1')!
+  expect(freeSeats(db.get(), project())).toBe(0)
+  // Missed the 3 days: back to the end of the line, and the seat is free for w1.
+  expect(settleOffers(db.get(), Date.now() + 2 * DAY)).toBeNull()
+  db.set((s) => settleOffers(s, Date.now() + 3 * DAY + 1000)!)
+  expect(db.get().applications.find((a) => a.id === 'w2')!.status).toBe('waitlisted')
+  await offerSeat('u6', 'w1')
+  await confirmOffer('u3', 'w1')
+  expect(db.get().applications.find((a) => a.id === 'w1')).toMatchObject({ status: 'accepted', githubInvite: 'pending' })
+})
