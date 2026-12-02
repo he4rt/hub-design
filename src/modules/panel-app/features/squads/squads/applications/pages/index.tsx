@@ -9,6 +9,7 @@ import { formatDate } from '@/mocks/squads'
 import { SquadTabs } from '../../components/squad-tabs'
 import { useSquadPage } from '../../hooks/use-squad-page'
 import { ApplicationReview } from '../components/application-review'
+import { ReopenWindow } from '../components/reopen-window'
 import '../../components/squad-page.css'
 
 /** What waits for the captain first: new applications, then the waiting list and offers, then the decided. */
@@ -44,6 +45,10 @@ export default function Index() {
           ],
         })),
     },
+    {
+      label: 'Fechar as candidaturas (janela vencida)',
+      run: () => db.set((s) => ({ ...s, projects: s.projects.map((p) => (p.id === project?.id && p.applicationWindow ? { ...p, applicationWindow: { ...p.applicationWindow, closesAt: new Date(Date.now() - 86_400_000).toISOString() } } : p)) })),
+    },
     { label: 'Entrar como Rafael (capitão)', run: () => db.set((s) => ({ ...s, session: { userId: 'u6' } })) },
     { label: 'Entrar como Ana (não é capitã)', run: () => db.set((s) => ({ ...s, session: { userId: 'u2' } })) },
   ])
@@ -64,6 +69,7 @@ export default function Index() {
         <SquadTabs squad={squad} manager={manager} counts={counts} />
       </div>
       <p className="squad-page__muted">Você decide quem entra, pelos critérios de cada função.</p>
+      {project && <ReopenWindow state={state} project={project} actorId={userId} />}
       {apps.length === 0 ? (
         <Card>
           <p className="squad-page__muted">Nenhuma candidatura para este projeto ainda.</p>

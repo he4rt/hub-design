@@ -109,3 +109,17 @@ test('the waiting list: a free seat goes to the first in line, who confirms it i
   await confirmOffer('u3', 'w1')
   expect(db.get().applications.find((a) => a.id === 'w1')).toMatchObject({ status: 'accepted', githubInvite: 'pending' })
 })
+
+test('applications reopen only with a free seat and nobody in the waiting list', async () => {
+  const { reopenApplications } = await import('@/modules/panel-app/features/squads/squads/projects/actions')
+  const { applicationWindow, dayOf } = await import('@/mocks/squads')
+  const DAY = 24 * 60 * 60 * 1000
+  const p = () => db.get().projects.find((x) => x.id === 'p1')!
+  const inLine = { id: 'w1', userId: 'u3', projectId: 'p1', status: 'waitlisted' as const, waitlistedAt: new Date().toISOString(), answers: [], roleId: null, secondRoleId: null, evidence: [], notes: null, decision: null, githubInvite: 'not-needed' as const, createdAt: new Date().toISOString() }
+  db.set((s) => ({ ...s, applications: [inLine], projects: s.projects.map((x) => (x.id === 'p1' ? { ...x, applicationWindow: { opensAt: '2026-01-01T00:00:00Z', closesAt: '2026-01-10T00:00:00Z' } } : x)) }))
+  const nextWeek = dayOf(Date.now() + 7 * DAY)
+  await expect(reopenApplications('u6', 'p1', nextWeek)).rejects.toThrow('lista de espera')
+  db.set((s) => ({ ...s, applications: [] }))
+  await reopenApplications('u6', 'p1', nextWeek)
+  expect(applicationWindow(db.get(), p(), Date.now())?.status).toBe('open')
+})

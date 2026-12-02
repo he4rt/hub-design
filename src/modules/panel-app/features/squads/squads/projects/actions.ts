@@ -9,6 +9,7 @@ import {
   isStaff,
   projectBase,
   projectRepository,
+  reopenBlocker,
   requireText,
   reservedSeats,
   SQUAD_ROLE_LABELS,
@@ -89,6 +90,23 @@ export function createSquadProject(actorId: string, squadId: string, input: NewP
     }))
     track('squad_project_created', { squadId, projectId: id, repositoryMode: input.repositoryMode })
     return { projectId: id, slug: base.slug }
+  })
+}
+
+/** The captain opens a new application window; it counts its own applications from now. */
+export function reopenApplications(actorId: string, projectId: string, closesOn: string) {
+  return mockAction('panel-app.squads.projects.application-window.store', { projectId, closesOn }, () => {
+    const { project, state } = managed(actorId, projectId)
+    const blocker = reopenBlocker(state, project, Date.now())
+    if (blocker) throw new MockError(blocker)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(closesOn)) throw new MockError('Escolha até quando as candidaturas ficam abertas.', 'window')
+    const now = new Date()
+    const closesAt = new Date(`${closesOn}T23:59:00`)
+    if (Number.isNaN(closesAt.getTime()) || closesAt <= now) throw new MockError('As candidaturas precisam fechar numa data futura.', 'window')
+    db.set((s) => ({
+      ...s,
+      projects: s.projects.map((p) => (p.id === projectId ? { ...p, applicationWindow: { opensAt: now.toISOString(), closesAt: closesAt.toISOString() } } : p)),
+    }))
   })
 }
 

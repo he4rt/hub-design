@@ -1,0 +1,18 @@
+.ui-card.reopen-window {
+  gap: var(--space-3);
+
+  h2 {
+    font: var(--text-subheading);
+  }
+}
+
+.reopen-window__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.reopen-window__day {
+  width: auto;
+}

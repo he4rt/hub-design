@@ -285,6 +285,9 @@ portada. Os números são a hipótese v0 de "Regras dos squads" e ficam num luga
 - **Critérios do capitão:** até 5 por função. A pessoa é apta com metade deles; nenhum é obrigatório.
 - A pessoa se candidata a uma função principal e, se quiser, a uma segunda opção.
 - A janela de candidaturas fecha sozinha com 3 candidaturas por lugar livre, até 15 por projeto.
+- Reabrir (decidido em 02/12): com a janela fechada, o capitão abre outra, com nova data, só quando há
+  lugar livre e ninguém na lista de espera. Primeiro se esvazia a lista; quem entra apta e sem lugar na
+  nova janela vai para o fim da fila. Os limites valem para cada janela.
 - O capitão confere critério por critério, com um clique em cada, e escreve um retorno único no fim.
   Todo mundo recebe retorno escrito, inclusive quem é escolhido.
 - Quem é apto e não cabe vai para a **lista de espera**: faltou lugar, não algo na pessoa.

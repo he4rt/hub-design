@@ -158,6 +158,20 @@ export function applicationWindow(state: MockDb, project: Project, now: number) 
   return { ...window, status, full, free }
 }
 
+/**
+ * Why the captain cannot reopen applications now, or null when they can. The waiting list comes first:
+ * a new window opens only with a free seat and nobody in line (docs/squads.md).
+ */
+export function reopenBlocker(state: MockDb, project: Project, now: number): string | null {
+  const window = applicationWindow(state, project, now)
+  if (project.status !== 'active' || project.roles.length === 0) return 'Este projeto não recebe candidaturas por função.'
+  if (window && window.status !== 'closed') return 'As candidaturas já estão abertas.'
+  if (isStalled(state, project.squadId)) return 'O projeto está parado até um capitão novo assumir.'
+  if (waitingList(state, project.id).length > 0) return 'O lugar livre vai primeiro para a lista de espera.'
+  if (freeSeats(state, project) === 0) return 'Sem lugar livre no projeto.'
+  return null
+}
+
 /** Squads taking applications now, the one that closes first on top. */
 export function openWindows(state: MockDb, now: number) {
   return state.squads
