@@ -193,6 +193,7 @@ export default function Welcome() {
               name: item.name,
               description: item.description,
               captainId: s.users[i + 1]?.id ?? null,
+              captainLeavesAt: null,
               status: 'active' as const,
               createdAt: new Date().toISOString(),
             }

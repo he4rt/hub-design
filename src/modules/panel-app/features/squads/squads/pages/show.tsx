@@ -12,10 +12,11 @@ import { Card } from '@/components/ui/card'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { db } from '@/mocks/db'
-import { formatDate, SQUAD_ROLE_LABELS } from '@/mocks/squads'
+import { dayOf, formatDate, isStalled, SQUAD_ROLE_LABELS } from '@/mocks/squads'
 import { SquadTabs } from '../components/squad-tabs'
 import { useSquadPage } from '../hooks/use-squad-page'
-import { canLeave, leaveSquad } from '../members/actions'
+import { announceCaptainExit, canLeave, leaveSquad } from '../members/actions'
+import { CaptainExitCard } from '../members/components/captain-exit-card'
 import { endProject } from '../projects/actions'
 import '../components/squad-page.css'
 import './show.css'
@@ -32,6 +33,14 @@ export default function Show() {
   useDebugActions('Meu squad', [
     { label: 'Entrar como Ana (membro)', run: () => db.set((s) => ({ ...s, session: { userId: 'u2' } })) },
     { label: 'Entrar como Rafael (capitão)', run: () => db.set((s) => ({ ...s, session: { userId: 'u6' } })) },
+    {
+      label: 'Capitão avisa a saída para amanhã',
+      run: () => squad && run(() => announceCaptainExit(userId, squad.id, dayOf(Date.now() + 24 * 60 * 60 * 1000))),
+    },
+    {
+      label: 'Chegar o dia da saída (squad fica inativo)',
+      run: () => db.set((s) => ({ ...s, squads: s.squads.map((q) => (q.id === squad?.id && q.captainId ? { ...q, captainLeavesAt: dayOf(Date.now()) } : q)) })),
+    },
     {
       label: 'Encerrar o projeto (capitão cria o próximo)',
       run: () => project && run(() => endProject(userId, project.id)),
@@ -164,6 +173,9 @@ export default function Show() {
                 </div>
               )}
             </dl>
+            {isStalled(state, squad.id) && (
+              <p className="squad-page__muted">O projeto está parado até um capitão novo assumir. Nada do que o time fez se perde.</p>
+            )}
             {/* Without a project, the captain creates the next one (ADR-0003). */}
             {manager && !project && (
               <p className="squad-page__muted">O squad está sem projeto. Crie o próximo e abra as candidaturas.</p>
@@ -185,6 +197,7 @@ export default function Show() {
               </Button>
             </div>
           </Card>
+          {captain && <CaptainExitCard squad={squad} userId={userId} captainName={captain.name} />}
           {membership && canLeave(squad.captainId, userId) && (
             <div className="my-squad__leave">
               <p className="squad-page__muted">Sair tira seu acesso ao repositório. O que você fez continua no histórico.</p>

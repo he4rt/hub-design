@@ -1,7 +1,7 @@
 import { track } from '@/mocks/analytics'
 import { db, newId } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
-import { activeMemberships, activeProject, appendLog, freeSeats, githubHandle, isStaff, isSuperAdmin, projectBase, projectRepository, requireText, RESERVED_SQUAD_SLUGS, type ProjectBaseInput } from '@/mocks/squads'
+import { activeMemberships, activeProject, appendLog, formatDate, freeSeats, githubHandle, isStaff, isSuperAdmin, projectBase, projectRepository, requireText, RESERVED_SQUAD_SLUGS, userName, type ProjectBaseInput } from '@/mocks/squads'
 import { slugify } from '@/lib/text'
 
 function staff(actorId: string) {
@@ -35,7 +35,7 @@ export function createSquad(actorId: string, input: { name: string; description:
       ...s,
       squads: [
         ...s.squads,
-        { id, slug, name, description, captainId: input.captainId || null, status: 'inactive', createdAt: new Date().toISOString() },
+        { id, slug, name, description, captainId: input.captainId || null, captainLeavesAt: null, status: 'inactive', createdAt: new Date().toISOString() },
       ],
     }))
     return { slug }
@@ -100,6 +100,10 @@ export function changeCaptain(actorId: string, squadId: string, captainId: strin
     staff(actorId)
     const squad = db.get().squads.find((s) => s.id === squadId)
     if (!squad) throw new MockError('Squad não encontrado.')
+    // Nobody takes the place of a captain on notice before the day they said they leave.
+    if (squad.captainLeavesAt) {
+      throw new MockError(`${userName(db.get(), squad.captainId)} é capitão até ${formatDate(squad.captainLeavesAt)}. Aloque o novo capitão a partir desse dia.`)
+    }
     if (squad.captainId) superAdmin(actorId)
     if (squad.captainId === captainId) throw new MockError('Esta pessoa já é a capitã.', 'captain')
     requireGithub(captainId)
@@ -111,7 +115,8 @@ export function changeCaptain(actorId: string, squadId: string, captainId: strin
     const now = new Date().toISOString()
     db.set((s) => ({
       ...s,
-      squads: s.squads.map((sq) => (sq.id === squadId ? { ...sq, captainId } : sq)),
+      // A stalled project starts again with its new captain.
+      squads: s.squads.map((sq) => (sq.id === squadId ? { ...sq, captainId, status: project ? 'active' : sq.status } : sq)),
       memberships:
         project && !s.memberships.some((m) => m.projectId === project.id && m.userId === captainId && m.leftAt === null)
           ? [
@@ -133,7 +138,7 @@ export function removeMember(actorId: string, membershipId: string, reason: stri
     db.set((s) => ({
       ...s,
       memberships: s.memberships.map((x) => (x.id === membershipId ? { ...x, leftAt: new Date().toISOString(), leftReason: text } : x)),
-      squads: s.squads.map((sq) => (sq.id === m.squadId && sq.captainId === m.userId ? { ...sq, captainId: null } : sq)),
+      squads: s.squads.map((sq) => (sq.id === m.squadId && sq.captainId === m.userId ? { ...sq, captainId: null, captainLeavesAt: null } : sq)),
     }))
     appendLog({ squadId: m.squadId, projectId: m.projectId, kind: 'member-removed', actorId, subjectId: m.userId, reason: text })
   })
@@ -156,7 +161,7 @@ export function reassignMember(actorId: string, membershipId: string, targetSqua
     const targetName = state.squads.find((s) => s.id === targetSquadId)?.name ?? ''
     db.set((s) => ({
       ...s,
-      squads: s.squads.map((sq) => sq.id === m.squadId && sq.captainId === m.userId ? { ...sq, captainId: null } : sq),
+      squads: s.squads.map((sq) => sq.id === m.squadId && sq.captainId === m.userId ? { ...sq, captainId: null, captainLeavesAt: null } : sq),
       memberships: [
         ...s.memberships.map((x) => (x.id === membershipId ? { ...x, leftAt: now, leftReason: text } : x)),
         { id: newId(), squadId: targetSquadId, projectId: target.id, userId: m.userId, responsibilities: '', roleId: null, joinedAt: now, leftAt: null, leftReason: null, shownOnProfile: m.shownOnProfile },

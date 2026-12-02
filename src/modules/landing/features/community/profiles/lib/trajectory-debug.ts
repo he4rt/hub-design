@@ -44,6 +44,7 @@ function debugSquads(base: Project, count: number): { squads: Squad[]; projects:
     name: debugSquadNames[i % debugSquadNames.length],
     description: 'Squad criado pelo debug.',
     captainId: null,
+    captainLeavesAt: null,
     status: 'active',
     createdAt: at('2024-01-01'),
   }))

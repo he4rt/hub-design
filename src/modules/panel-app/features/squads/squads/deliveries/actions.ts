@@ -1,7 +1,7 @@
 import { track } from '@/mocks/analytics'
 import { db, newId, type SquadDelivery } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
-import { appendLog, canManageSquad, isSuperAdmin, requireText } from '@/mocks/squads'
+import { appendLog, canManageSquad, isStalled, isSuperAdmin, requireText } from '@/mocks/squads'
 
 export type DeliveryDecision = {
   credits: { userId: string; part: string }[]
@@ -28,6 +28,7 @@ export function needsSuperAdmin(captainId: string | null, credits: { userId: str
 export function acceptDelivery(actorId: string, deliveryId: string, input: DeliveryDecision) {
   return mockAction('panel-app.squads.deliveries.update', { deliveryId, status: 'accepted', ...input }, () => {
     const { delivery, project, state } = managed(actorId, deliveryId)
+    if (isStalled(state, project.squadId)) throw new MockError('O projeto está parado até um capitão novo assumir.')
     const credits = input.credits
       .map((c) => ({ userId: c.userId, part: c.part.trim() }))
       .filter((c) => c.part)

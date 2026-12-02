@@ -592,6 +592,8 @@ CREATE TABLE squads (
   name TEXT NOT NULL,
   description TEXT NOT NULL,
   captain_id TEXT REFERENCES users (id),
+  -- The day the captain said they leave; on that day they leave the squad.
+  captain_leaves_at TEXT,
   status TEXT NOT NULL CHECK (status IN ('active', 'inactive')),
   created_at TEXT NOT NULL
 );
@@ -869,7 +871,7 @@ CREATE TABLE squad_log_entries (
   project_id TEXT REFERENCES projects (id),
   kind TEXT NOT NULL CHECK (kind IN (
     'project-started', 'project-ended', 'member-joined', 'member-left', 'member-removed',
-    'member-reassigned', 'captain-changed', 'delivery-accepted'
+    'member-reassigned', 'captain-changed', 'captain-leaving', 'delivery-accepted'
   )),
   actor_id TEXT NOT NULL REFERENCES users (id),
   subject_id TEXT REFERENCES users (id),

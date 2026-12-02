@@ -1,6 +1,6 @@
 import { GITHUB_ORG } from '@/lib/github'
 import { slugify } from '@/lib/text'
-import { db, newId, type MockDb, type ProjectRole, type RoleId, type Squad, type SquadLogEntry, type Project, type SquadApplication, type StartingPoint, type User } from './db'
+import { db, newId, type MockDb, type ProjectRole, type RoleId, type Squad, type SquadLogEntry, type Project, type SquadApplication, type SquadMembership, type StartingPoint, type User } from './db'
 import { MockError } from './mock-action'
 
 /**
@@ -162,13 +162,69 @@ export function hasApprovedEntryTest(state: MockDb, userId: string): boolean {
   return state.entryTests.some((test) => test.userId === userId && test.status === 'approved')
 }
 
+/** Notice the screen suggests when the captain says the day they leave; a closer day is allowed. */
+export const CAPTAIN_EXIT_NOTICE_DAYS = 7
+
+/** The calendar day of a moment, as YYYY-MM-DD in local time. */
+export function dayOf(time: number): string {
+  const d = new Date(time)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** A squad with an active project and no captain: no applications and no accepted deliveries until one takes over. */
+export function isStalled(state: MockDb, squadId: string): boolean {
+  const squad = state.squads.find((s) => s.id === squadId)
+  return !!squad && !squad.captainId && !!activeProject(state, squadId)
+}
+
+/**
+ * On the day the captain said they leave, they leave the squad. Nobody took over, so the squad goes
+ * inactive and its project stalls; nothing is ended. Returns null when no captain leaves today.
+ * Runs before every read and action, as Laravel's scheduler would.
+ */
+export function settleCaptainExits(state: MockDb, now: number): MockDb | null {
+  const today = dayOf(now)
+  const leaving = state.squads.filter((s) => s.captainId && s.captainLeavesAt && s.captainLeavesAt <= today)
+  if (leaving.length === 0) return null
+  const at = new Date(now).toISOString()
+  const left = (m: SquadMembership) => leaving.some((s) => s.id === m.squadId && s.captainId === m.userId) && m.leftAt === null
+  return {
+    ...state,
+    squads: state.squads.map((s) => (leaving.includes(s) ? { ...s, captainId: null, captainLeavesAt: null, status: 'inactive' } : s)),
+    memberships: state.memberships.map((m) => (left(m) ? { ...m, leftAt: at, leftReason: 'Saída avisada pelo capitão' } : m)),
+    squadLog: [
+      ...state.squadLog,
+      ...leaving.map((s) => ({
+        ...logEntry({ squadId: s.id, projectId: activeProject(state, s.id)?.id ?? null, kind: 'member-left', actorId: s.captainId!, subjectId: s.captainId }),
+        at,
+      })),
+    ],
+  }
+}
+
 /** Why the member cannot apply to the project now, or null when they can. */
 export function applyBlocker(state: MockDb, userId: string, project: Project): string | null {
+  // One squad at a time (docs/squads.md). A captain only moves to a squad without one, through the staff.
+  if (state.squads.some((s) => s.captainId === userId && s.id !== project.squadId)) {
+    return 'Capitão só vai para um squad sem capitão, pela staff.'
+  }
+  if (isStalled(state, project.squadId)) return 'O projeto está parado até um capitão novo assumir.'
   const user = state.users.find((u) => u.id === userId)
   if (!githubHandle(user)) return 'Vincule o GitHub para participar de squads.'
   if (!hasApprovedEntryTest(state, userId)) return 'Conclua o teste de entrada antes de se candidatar.'
   if (project.status !== 'active') return 'Este projeto não está recebendo candidaturas.'
   if (activeMemberships(state, project.id).some((m) => m.userId === userId)) return 'Você já está neste projeto.'
+  // A member of another squad moves by transfer, with one application to another squad at a time.
+  const current = activeSquadIds(state, userId)
+  if (current.some((id) => id !== project.squadId)) {
+    const transfer = state.applications.some(
+      (a) =>
+        a.userId === userId &&
+        (a.status === 'pending' || (a.status === 'accepted' && a.githubInvite === 'pending')) &&
+        !current.includes(state.projects.find((p) => p.id === a.projectId)?.squadId ?? ''),
+    )
+    if (transfer) return 'Você já tem uma transferência em andamento. Espere a resposta ou desista dela.'
+  }
   if (state.applications.some((a) => a.projectId === project.id && a.userId === userId && (a.status === 'pending' || (a.status === 'accepted' && a.githubInvite === 'pending')))) {
     return 'Você já tem uma candidatura ou convite aguardando confirmação.'
   }
@@ -240,6 +296,7 @@ export const LOG_LABELS: Record<SquadLogEntry['kind'], string> = {
   'member-removed': 'Retirado do squad',
   'member-reassigned': 'Realocado para outro squad',
   'captain-changed': 'Novo capitão',
+  'captain-leaving': 'Capitão avisou a saída',
   'delivery-accepted': 'Entrega aceita',
 }
 
@@ -252,7 +309,8 @@ export const LEVEL_LABELS: Record<string, string> = {
 
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—'
-  return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })
+  // A bare day (YYYY-MM-DD) is read at noon local time, so no timezone moves it to the day before.
+  return new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 /** The fields every project has, whoever creates it: the staff in the admin or the captain in Meu squad. */

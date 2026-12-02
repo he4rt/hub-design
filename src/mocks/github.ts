@@ -83,11 +83,17 @@ export function inviteAccepted(applicationId: string) {
     if (members.some((m) => m.userId === app.userId)) throw new MockError('Esta pessoa já participa do projeto.')
     if (members.length + reservedSeats(state, project.id) > project.seats) throw new MockError('O projeto está sem lugares livres.')
     const squad = state.squads.find((s) => s.id === project.squadId)
+    if (state.squads.some((s) => s.captainId === app.userId && s.id !== project.squadId)) {
+      throw new MockError('Capitão só vai para um squad sem capitão, pela staff.')
+    }
+    // A transfer: entering the new squad takes the member out of the one they were in.
+    const now = new Date().toISOString()
+    const left = state.memberships.filter((m) => m.userId === app.userId && m.leftAt === null && m.squadId !== project.squadId)
     db.set((s) => ({
       ...s,
       applications: s.applications.map((a) => (a.id === applicationId ? { ...a, githubInvite: 'accepted' as const } : a)),
       memberships: [
-        ...s.memberships,
+        ...s.memberships.map((m) => (left.includes(m) ? { ...m, leftAt: now, leftReason: `Transferência para ${squad?.name ?? 'outro squad'}` } : m)),
         {
           id: newId(),
           squadId: project.squadId,
@@ -95,13 +101,17 @@ export function inviteAccepted(applicationId: string) {
           userId: app.userId,
           responsibilities: '',
           roleId: app.roleId,
-          joinedAt: new Date().toISOString(),
+          joinedAt: now,
           leftAt: null,
           leftReason: null,
           shownOnProfile: false,
         },
       ],
     }))
+    for (const squadId of new Set(left.map((m) => m.squadId))) {
+      const projectId = left.find((m) => m.squadId === squadId)!.projectId
+      appendLog({ squadId, projectId, kind: 'member-left', actorId: app.userId, subjectId: app.userId, detail: `Transferência para ${squad?.name ?? 'outro squad'}` })
+    }
     appendLog({
       squadId: project.squadId,
       projectId: project.id,

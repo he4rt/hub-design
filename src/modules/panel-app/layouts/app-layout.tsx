@@ -58,7 +58,8 @@ export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
   const userId = account?.id ?? ''
   const activeIds = activeSquadIds(state, userId)
   const mySquad = state.squads.find((squad) => activeIds.includes(squad.id))
-  const captainOf = state.squads.filter((squad) => squad.captainId === userId && squad.status === 'active')
+  // One squad at a time, the captain too (docs/squads.md).
+  const captainOf = state.squads.find((squad) => squad.captainId === userId && squad.status === 'active')
   const github = githubHandle(account)
   const squadProjects = (squadId: string) => state.projects.filter((p) => p.squadId === squadId).map((p) => p.id)
   const pendingApplications = (squadId: string) =>
@@ -87,17 +88,13 @@ export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
       ],
     },
     // The captain's tasks, apart from the member's: the group says what it is for, not the title.
-    ...(captainOf.length > 0
+    ...(captainOf
       ? [{
           label: 'Gestão do squad',
-          items: captainOf.flatMap((squad) => {
-            // The squad's name only for whoever leads more than one.
-            const of = captainOf.length > 1 ? `, ${squad.name}` : ''
-            return [
-              { key: `applications-${squad.id}`, to: `/app/squads/${squad.slug}/applications`, label: `Candidaturas recebidas${of}`, icon: Inbox, count: pendingApplications(squad.id) },
-              { key: `deliveries-${squad.id}`, to: `/app/squads/${squad.slug}/deliveries`, label: `Entregas para revisar${of}`, icon: PackageCheck, count: pendingDeliveries(squad.id) },
-            ]
-          }),
+          items: [
+            { key: 'applications', to: `/app/squads/${captainOf.slug}/applications`, label: 'Candidaturas recebidas', icon: Inbox, count: pendingApplications(captainOf.id) },
+            { key: 'deliveries', to: `/app/squads/${captainOf.slug}/deliveries`, label: 'Entregas para revisar', icon: PackageCheck, count: pendingDeliveries(captainOf.id) },
+          ],
         }]
       : []),
     {

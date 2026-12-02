@@ -32,6 +32,7 @@ const LOG_TONES: Record<SquadLogEntry['kind'], 'success' | 'move' | 'past'> = {
   'member-removed': 'past',
   'member-reassigned': 'past',
   'captain-changed': 'move',
+  'captain-leaving': 'past',
   'delivery-accepted': 'success',
 }
 
@@ -68,7 +69,7 @@ export default function Show() {
   const project = activeProject(state, squad.id)
   const members = project ? activeMemberships(state, project.id) : []
   const otherSquads = state.squads.filter((s) => s.id !== squad.id && activeProject(state, s.id)?.status === 'active')
-  const canChangeCaptain = !squad.captainId || superAdmin
+  const canChangeCaptain = !squad.captainLeavesAt && (!squad.captainId || superAdmin)
 
   const captain = state.users.find((u) => u.id === squad.captainId)
   const userName = (id: string | null) => state.users.find((u) => u.id === id)?.name ?? 'Membro removido'
@@ -142,6 +143,10 @@ export default function Show() {
               </Button>
             </div>
           </div>
+        ) : squad.captainLeavesAt ? (
+          <p className="admin-squad__muted">
+            Avisou que sai em {formatDate(squad.captainLeavesAt)}. Até lá, continua capitão; aloque o novo capitão a partir desse dia.
+          </p>
         ) : (
           <p className="admin-squad__muted">Trocar o capitão é com o super admin.</p>
         )}

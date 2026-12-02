@@ -6,7 +6,7 @@ import { canSee } from '@/lib/trajectory/visibility'
 import { itemKey, type StatePatch } from '@/mocks/api'
 import { db, makeUser, type MockDb, type Removal, type User } from '@/mocks/db'
 import { MockError } from '@/mocks/mock-action'
-import { projectCounts } from '@/mocks/squads'
+import { projectCounts, settleCaptainExits } from '@/mocks/squads'
 import { completePendingGithubIdentity, enqueueGithubEffects } from './github-effects'
 import { all, first, insert, now, replaceRows, sql } from './database/connection'
 import { readState } from './database/read-state'
@@ -115,8 +115,14 @@ function strings(value: unknown, key = ''): { key: string; value: string }[] {
  * matches; `restorePasswords` puts the hash back afterwards.
  */
 function stateFor(context: Context, args: unknown[]): { state: MockDb; matched: Map<string, string> } {
-  const state = readState()
+  let state = readState()
   const hashes = new Map(all<{ id: string; password: string | null }>('SELECT id, password FROM users').map((u) => [u.id, u.password]))
+  // The scheduler's work: a captain whose day to leave has come leaves before anyone reads the squad.
+  const settled = settleCaptainExits(state, Date.now())
+  if (settled) {
+    state = settled
+    replaceRows(() => writeState({ ...settled, passwords: Object.fromEntries([...hashes].filter(([, hash]) => hash)) as Record<string, string> }))
+  }
   const sent = strings(args)
   const candidates = sent.filter((s) => /password|confirmation/i.test(s.key)).map((s) => s.value)
   const matched = new Map<string, string>()

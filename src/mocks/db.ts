@@ -129,6 +129,8 @@ export type Squad = {
   description: string
   /** Null is a vacancy: a squad without a captain. */
   captainId: string | null
+  /** The day the captain said they leave (docs/squads.md, Subcapitão e sucessão). Null when they stay. */
+  captainLeavesAt: string | null
   status: 'active' | 'inactive'
   createdAt: string
 }
@@ -287,6 +289,7 @@ export type SquadLogKind =
   | 'member-removed'
   | 'member-reassigned'
   | 'captain-changed'
+  | 'captain-leaving'
   | 'delivery-accepted'
 
 /** Permanent record of what the squad did, project by project. */

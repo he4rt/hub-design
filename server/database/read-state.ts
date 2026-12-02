@@ -545,6 +545,7 @@ export function readState(): MockDb {
       name: s.name,
       description: s.description,
       captainId: s.captain_id,
+      captainLeavesAt: s.captain_leaves_at ?? null,
       status: s.status,
       createdAt: s.created_at,
     })),
