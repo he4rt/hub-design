@@ -693,6 +693,8 @@ CREATE TABLE squad_memberships (
   joined_at TEXT NOT NULL,
   left_at TEXT,
   left_reason TEXT,
+  -- The day the member said they leave; they can cancel until then.
+  leaves_at TEXT,
   -- Off when it starts: nothing private is published by itself.
   shown_on_profile INTEGER NOT NULL DEFAULT 0 CHECK (shown_on_profile IN (0, 1))
 );
@@ -864,7 +866,7 @@ CREATE TABLE squad_log_entries (
   project_id TEXT REFERENCES projects (id),
   kind TEXT NOT NULL CHECK (kind IN (
     'project-started', 'project-ended', 'member-joined', 'member-left', 'member-removed',
-    'member-reassigned', 'captain-changed', 'captain-leaving', 'delivery-accepted'
+    'member-reassigned', 'captain-changed', 'captain-leaving', 'member-leaving', 'delivery-accepted'
   )),
   actor_id TEXT NOT NULL REFERENCES users (id),
   subject_id TEXT REFERENCES users (id),

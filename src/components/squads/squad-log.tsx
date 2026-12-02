@@ -15,6 +15,7 @@ const TONES: Record<SquadLogEntry['kind'], 'success' | 'move' | 'warning' | 'pas
   'member-reassigned': 'past',
   'captain-changed': 'past',
   'captain-leaving': 'warning',
+  'member-leaving': 'past',
   'delivery-accepted': 'success',
 }
 

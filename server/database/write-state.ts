@@ -367,6 +367,7 @@ function writeSquads(state: MockDb) {
       joined_at: m.joinedAt,
       left_at: m.leftAt,
       left_reason: m.leftReason,
+      leaves_at: m.leavesAt,
       shown_on_profile: m.shownOnProfile,
     })
   }

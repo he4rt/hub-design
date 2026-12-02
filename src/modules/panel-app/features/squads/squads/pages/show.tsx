@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router'
+import { Link, Navigate } from 'react-router'
 import { FormMessage } from '@/components/form-message'
 import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
@@ -14,10 +14,10 @@ import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { db } from '@/mocks/db'
-import { dayOf, formatDate, isStalled, SQUAD_ROLE_LABELS } from '@/mocks/squads'
+import { dayOf, formatDate, isStalled, MEMBER_EXIT_NOTICE_DAYS, SQUAD_ROLE_LABELS } from '@/mocks/squads'
 import { SquadTabs } from '../components/squad-tabs'
 import { useSquadPage } from '../hooks/use-squad-page'
-import { announceCaptainExit, canLeave, leaveSquad } from '../members/actions'
+import { announceCaptainExit, canLeave, cancelLeaveSquad, leaveSquad } from '../members/actions'
 import { CaptainExitCard } from '../members/components/captain-exit-card'
 import { endProject } from '../projects/actions'
 import '../components/squad-page.css'
@@ -28,7 +28,6 @@ import './show.css'
  * history on the left; the project and its actions on the right. The board and my deliveries have their own tab.
  */
 export default function Show() {
-  const navigate = useNavigate()
   const { state, userId, squad, project, manager, member, counts } = useSquadPage()
   const { run, pending, error } = useActionRunner()
   const [confirmingLeave, setConfirmingLeave] = useState(false)
@@ -45,6 +44,14 @@ export default function Show() {
       run: () => db.set((s) => ({ ...s, squads: s.squads.map((q) => (q.id === squad?.id && q.captainId ? { ...q, captainLeavesAt: dayOf(Date.now()) } : q)) })),
     },
     {
+      label: 'Membro avisa a saída (3 dias para repensar)',
+      run: () => squad && run(() => leaveSquad(userId, squad.id)),
+    },
+    {
+      label: 'Chegar o dia da saída do membro (lugar fica livre)',
+      run: () => db.set((s) => ({ ...s, memberships: s.memberships.map((m) => (m.squadId === squad?.id && m.userId === userId && m.leftAt === null ? { ...m, leavesAt: dayOf(Date.now()) } : m)) })),
+    },
+    {
       label: 'Encerrar o projeto (capitão cria o próximo)',
       run: () => project && run(() => endProject(userId, project.id)),
     },
@@ -59,6 +66,10 @@ export default function Show() {
   const log = state.squadLog.filter((e) => e.squadId === squad.id)
   const membership = state.memberships.find((m) => m.squadId === squad.id && m.userId === userId && m.leftAt === null)
   const captain = state.users.find((u) => u.id === squad.captainId)
+  // Members on notice: the captain sees them first, because the seat frees on that day.
+  const leaving = manager
+    ? state.memberships.filter((m) => m.squadId === squad.id && m.leftAt === null && m.leavesAt && m.userId !== userId)
+    : []
   const canAskValidation = myDeliveries.some((d) => d.status === 'accepted')
   const pastProjects = state.projects
     .filter((p) => p.squadId === squad.id && p.status === 'ended')
@@ -130,6 +141,24 @@ export default function Show() {
 
         {/* The project at a glance and the actions on it, fixed beside the reading column. */}
         <aside className="my-squad__side" aria-label="Projeto">
+          {leaving.length > 0 && (
+            <Card className="my-squad__notice" aria-label="Saídas avisadas">
+              <h2>{leaving.length === 1 ? 'Saída avisada' : 'Saídas avisadas'}</h2>
+              <ul>
+                {leaving.map((m) => (
+                  <li key={m.id}>
+                    <strong>{state.users.find((u) => u.id === m.userId)?.name}</strong> sai em {formatDate(m.leavesAt)}.
+                  </li>
+                ))}
+              </ul>
+              <p className="squad-page__muted">
+                Até lá, o lugar continua ocupado e a pessoa pode cancelar. Nesse dia, o lugar fica livre.
+              </p>
+              <Button asChild variant="secondary" size="sm">
+                <Link to={`/app/squads/${squad.slug}/applications`}>Ver candidaturas</Link>
+              </Button>
+            </Card>
+          )}
           <Card className="my-squad__card">
             <h2>{project ? project.name : 'Sem projeto ativo'}</h2>
             {project && <p className="squad-page__muted">{project.goal}</p>}
@@ -192,21 +221,26 @@ export default function Show() {
             </div>
           </Card>
           {captain && <CaptainExitCard squad={squad} userId={userId} captainName={captain.name} />}
-          {membership && canLeave(squad.captainId, userId) && (
+          {membership && canLeave(squad.captainId, userId) && membership.leavesAt && (
             <div className="my-squad__leave">
-              <p className="squad-page__muted">Sair tira seu acesso ao repositório. O que você fez continua no histórico.</p>
-              <Button
-                variant="danger"
-                size="sm"
-                disabled={pending}
-                onClick={() => setConfirmingLeave(true)}
-              >
+              <p className="squad-page__muted">
+                Você sai em {formatDate(membership.leavesAt)}. Até lá, continua no squad e com acesso ao repositório. Depois, o lugar fica livre.
+              </p>
+              <Button variant="secondary" size="sm" loading={pending} onClick={() => run(() => cancelLeaveSquad(userId, squad.id))}>
+                Cancelar saída
+              </Button>
+            </div>
+          )}
+          {membership && canLeave(squad.captainId, userId) && !membership.leavesAt && (
+            <div className="my-squad__leave">
+              <p className="squad-page__muted">Ao sair, você tem {MEMBER_EXIT_NOTICE_DAYS} dias para repensar. O que você fez continua no histórico.</p>
+              <Button variant="danger" size="sm" disabled={pending} onClick={() => setConfirmingLeave(true)}>
                 Sair do squad
               </Button>
               <Dialog open={confirmingLeave} onOpenChange={(open) => !pending && setConfirmingLeave(open)}>
                 <DialogContent
                   title={`Sair de ${squad.name}?`}
-                  description="Você perde o acesso ao repositório e o seu lugar no projeto. O que você fez continua no histórico. Para voltar, você se candidata de novo."
+                  description={`Você tem ${MEMBER_EXIT_NOTICE_DAYS} dias para repensar e cancelar. Até lá, continua no squad e com acesso ao repositório. Depois, perde o acesso e o lugar no projeto fica livre. O que você fez continua no histórico.`}
                   footer={
                     <>
                       <DialogClose asChild>
@@ -218,7 +252,7 @@ export default function Show() {
                         variant="danger"
                         loading={pending}
                         // The dialog closes either way, so an error shows in the FormMessage below.
-                        onClick={() => run(() => leaveSquad(userId, squad.id).finally(() => setConfirmingLeave(false)), () => navigate('/app/squads'))}
+                        onClick={() => run(() => leaveSquad(userId, squad.id).finally(() => setConfirmingLeave(false)))}
                       >
                         Sair do squad
                       </Button>

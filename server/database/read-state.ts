@@ -558,6 +558,7 @@ export function readState(): MockDb {
       joinedAt: m.joined_at,
       leftAt: m.left_at,
       leftReason: m.left_reason,
+      leavesAt: m.leaves_at ?? null,
       shownOnProfile: bool(m.shown_on_profile),
     })),
     entryTests: all<R>('SELECT * FROM entry_tests ORDER BY rowid').map((t) => ({

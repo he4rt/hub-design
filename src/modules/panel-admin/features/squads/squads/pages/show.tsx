@@ -33,6 +33,7 @@ const LOG_TONES: Record<SquadLogEntry['kind'], 'success' | 'move' | 'past'> = {
   'member-reassigned': 'past',
   'captain-changed': 'move',
   'captain-leaving': 'past',
+  'member-leaving': 'past',
   'delivery-accepted': 'success',
 }
 

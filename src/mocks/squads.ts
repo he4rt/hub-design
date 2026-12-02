@@ -224,6 +224,8 @@ export function projectCaptainIds(log: SquadLogEntry[], projectId: string): stri
 
 /** Notice the screen suggests when the captain says the day they leave; a closer day is allowed. */
 export const CAPTAIN_EXIT_NOTICE_DAYS = 7
+/** Days a member has to rethink after saying they leave; then the seat is free. */
+export const MEMBER_EXIT_NOTICE_DAYS = 3
 
 /** The calendar day of a moment, as YYYY-MM-DD in local time. */
 export function dayOf(time: number): string {
@@ -258,6 +260,25 @@ export function settleCaptainExits(state: MockDb, now: number): MockDb | null {
         ...logEntry({ squadId: s.id, projectId: activeProject(state, s.id)?.id ?? null, kind: 'member-left', actorId: s.captainId!, subjectId: s.captainId }),
         at,
       })),
+    ],
+  }
+}
+
+/**
+ * On the day a member said they leave, they leave the squad and the seat is free. Returns null when
+ * nobody leaves today. Runs before every read and action, like `settleCaptainExits`.
+ */
+export function settleMemberExits(state: MockDb, now: number): MockDb | null {
+  const today = dayOf(now)
+  const leaving = state.memberships.filter((m) => m.leftAt === null && m.leavesAt && m.leavesAt <= today)
+  if (leaving.length === 0) return null
+  const at = new Date(now).toISOString()
+  return {
+    ...state,
+    memberships: state.memberships.map((m) => (leaving.includes(m) ? { ...m, leftAt: at, leavesAt: null, leftReason: 'Saiu por conta própria' } : m)),
+    squadLog: [
+      ...state.squadLog,
+      ...leaving.map((m) => ({ ...logEntry({ squadId: m.squadId, projectId: m.projectId, kind: 'member-left', actorId: m.userId, subjectId: m.userId }), at })),
     ],
   }
 }
@@ -357,6 +378,7 @@ export const LOG_LABELS: Record<SquadLogEntry['kind'], string> = {
   'member-reassigned': 'Realocado para outro squad',
   'captain-changed': 'Novo capitão',
   'captain-leaving': 'Capitão avisou a saída',
+  'member-leaving': 'Avisou a saída',
   'delivery-accepted': 'Entrega aceita',
 }
 

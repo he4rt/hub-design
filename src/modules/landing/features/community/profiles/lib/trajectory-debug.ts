@@ -18,6 +18,7 @@ function membership(userId: string, project: Pick<Project, 'id' | 'squadId'>, jo
     joinedAt: at(joinedAt),
     leftAt: leftAt && at(leftAt),
     leftReason: leftAt ? 'Fim do ciclo.' : null,
+    leavesAt: null,
     shownOnProfile: true,
   }
 }

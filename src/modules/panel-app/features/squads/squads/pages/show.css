@@ -193,3 +193,26 @@
   color: var(--text-muted);
   font: var(--text-caption);
 }
+
+/* The captain's notice of a member leaving: on top of the side column, with the warning border. */
+.ui-card.my-squad__notice {
+  gap: var(--space-3);
+  border-color: var(--warning-text);
+
+  h2 {
+    font: var(--text-subheading);
+  }
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ui-button {
+    align-self: flex-start;
+  }
+}

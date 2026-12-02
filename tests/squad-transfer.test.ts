@@ -3,9 +3,9 @@ import { beforeEach, expect, test } from 'bun:test'
 // Run the public action handlers against an in-memory store only, never the API/database.
 Object.assign(globalThis, { __HUB_SERVER__: true, window: { matchMedia: () => ({ matches: false }) } })
 const { db, seedState } = await import('@/mocks/db')
-const { applyBlocker, dayOf, settleCaptainExits } = await import('@/mocks/squads')
+const { applyBlocker, dayOf, settleCaptainExits, settleMemberExits } = await import('@/mocks/squads')
 const { inviteAccepted } = await import('@/mocks/github')
-const { announceCaptainExit } = await import('@/modules/panel-app/features/squads/squads/members/actions')
+const { announceCaptainExit, cancelLeaveSquad, leaveSquad } = await import('@/modules/panel-app/features/squads/squads/members/actions')
 const { changeCaptain } = await import('@/modules/panel-admin/features/squads/squads/actions')
 
 // Ana (u2) is in Loja Comunitária (s1), led by Rafael (u6). Agenda (s2) and Bot (s3) get an open project.
@@ -62,4 +62,19 @@ test('the captain leaves on the day they chose; with nobody in their place the p
   expect(applyBlocker(db.get(), 'u3', project('p1'))).toBe('O projeto está parado até um capitão novo assumir.')
   await changeCaptain('u1', 's1', 'u2', '')
   expect(db.get().squads.find((q) => q.id === 's1')!.status).toBe('active')
+})
+
+test('a member who says they leave keeps the seat for 3 days, can cancel, and on the day the seat is free', async () => {
+  const DAY = 24 * 60 * 60 * 1000
+  const active = () => db.get().memberships.some((m) => m.squadId === 's1' && m.userId === 'u2' && m.leftAt === null)
+  await leaveSquad('u2', 's1')
+  await cancelLeaveSquad('u2', 's1')
+  expect(settleMemberExits(db.get(), Date.now() + 3 * DAY)).toBeNull()
+  await leaveSquad('u2', 's1')
+  // Two days later nothing moves; on the third day Ana leaves.
+  expect(settleMemberExits(db.get(), Date.now() + 2 * DAY)).toBeNull()
+  expect(active()).toBe(true)
+  db.set((s) => settleMemberExits(s, Date.now() + 3 * DAY)!)
+  expect(active()).toBe(false)
+  expect(db.get().squadLog.some((e) => e.squadId === 's1' && e.kind === 'member-left' && e.subjectId === 'u2')).toBe(true)
 })

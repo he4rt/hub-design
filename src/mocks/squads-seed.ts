@@ -426,7 +426,7 @@ export const squadsSeed: Pick<
 }
 
 function membership(id: string, squadId: string, projectId: string, userId: string, joinedAt: string, responsibilities: string) {
-  return { id, squadId, projectId, userId, responsibilities, roleId: null, joinedAt, leftAt: null, leftReason: null, shownOnProfile: false } as SquadMembership
+  return { id, squadId, projectId, userId, responsibilities, roleId: null, joinedAt, leftAt: null, leftReason: null, leavesAt: null, shownOnProfile: false } as SquadMembership
 }
 
 function entryTest(

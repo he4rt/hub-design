@@ -192,6 +192,8 @@ export type SquadMembership = {
   joinedAt: string
   leftAt: string | null
   leftReason: string | null
+  /** The day the member said they leave (3 days after the notice); they can cancel until then. Null when they stay. */
+  leavesAt: string | null
   /**
    * The member chose to show this participation on their public profile. Off when it starts:
    * the squad log keeps it either way, but nothing private is published by itself.
@@ -289,6 +291,7 @@ export type SquadLogKind =
   | 'member-reassigned'
   | 'captain-changed'
   | 'captain-leaving'
+  | 'member-leaving'
   | 'delivery-accepted'
 
 /** Permanent record of what the squad did, project by project. */
