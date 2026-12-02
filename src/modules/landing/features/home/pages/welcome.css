@@ -439,18 +439,20 @@
 .welcome__squads {
   display: flex;
   flex-direction: column;
-  gap: var(--space-10);
+  gap: var(--space-8);
   padding: var(--welcome-gap) var(--welcome-pad);
   scroll-margin-top: var(--topbar-h);
 }
 
+/* The title and one line of what a squad is, side by side; stacked on a narrow screen. */
 .welcome__squads-head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: var(--space-4) var(--space-10);
 
-  .welcome__title {
-    margin-bottom: var(--space-2);
+  @media (width < 1024px) {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -460,146 +462,247 @@
   font: 400 var(--size-subheading) / 1.55 var(--font-sans);
 }
 
-.welcome__featured {
-  display: grid;
-  padding-top: var(--space-10);
-  border-top: 1px solid var(--border);
-  grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
-  gap: 96px;
-}
-
-.welcome__featured-story {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-4);
-  min-width: 0;
-
-  h3 {
-    max-width: 100%;
-    font-family: var(--font-display);
-    font-size: clamp(32px, 3.6vw, 48px);
-    font-weight: 700;
-    line-height: 1.05;
-    letter-spacing: -0.035em;
-    overflow-wrap: anywhere;
-    text-wrap: balance;
-  }
-
-}
-
-/* The squad is the headline; the project under it says plainly that it is the project. */
-.welcome__project {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  max-width: 560px;
-  margin: var(--space-2) 0 0;
-
-  dt {
-    color: var(--text-muted);
-    font: var(--text-caption);
-  }
-
-  dd {
-    margin: 0;
-    color: var(--text);
-    font: var(--text-body);
-  }
-}
-
-.welcome__featured-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-4);
-
-  ul {
-    align-self: stretch;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  li {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--space-3) 0;
-    border-bottom: 1px solid var(--border);
-    font: var(--text-body-strong);
-
-    &:first-child {
-      border-top: 1px solid var(--border);
-    }
-
-    .welcome__num {
-      color: var(--text-muted);
-      font: var(--text-body);
-    }
-  }
-}
-
-.welcome__rows {
+/* Squads: one bordered list, a row per squad that opens its page. */
+.welcome__squad-list {
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--border);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
   list-style: none;
-}
 
-/* More squads on /squads: the last rows fade into the "Ver todos os squads" button. */
-.welcome__rows[data-more] {
-  -webkit-mask-image: var(--fade-continuation);
-  mask-image: var(--fade-continuation);
+  li + li {
+    border-top: 1px solid var(--border);
+  }
 }
 
 .welcome__more {
   align-self: center;
 }
 
-.welcome__row {
+/* Name and line, then the call (seats and deadline, or the project), then the chip in a fixed column. */
+.welcome__squad {
   display: grid;
-  /* The chip column keeps its width on rows without a chip, so the descriptions line up. */
-  grid-template-columns: minmax(0, 3fr) minmax(0, 6fr) 96px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 280px) 96px 18px;
   align-items: center;
-  justify-items: start;
-
-  > :last-child:not(.welcome__row-text) {
-    justify-self: end;
-  }
   gap: var(--space-6);
-  padding: var(--space-5) 0;
-  border-bottom: 1px solid var(--border);
+  padding: var(--space-5) var(--space-6);
   color: var(--text);
   text-decoration: none;
-  transition:
-    padding var(--dur-medium) var(--ease-out),
-    background var(--dur-fast) var(--ease-out);
+  transition: background var(--dur-fast) var(--ease-out);
 
   &:hover {
-    padding-inline: var(--space-3);
     background: var(--surface-2);
+  }
+
+  &:hover .welcome__squad-name {
+    color: var(--brand-text);
+  }
+
+  &:hover .welcome__squad-go {
+    color: var(--text);
+    translate: 3px 0;
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset var(--focus-ring);
+  }
+
+  /* On a phone: name and line, then the call with its chip beside it. */
+  @media (width < 768px) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: var(--space-3);
+    padding: var(--space-4);
+
+    .welcome__squad-main {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+.welcome__squad-main,
+.welcome__squad-call {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.welcome__squad-name {
+  overflow: hidden;
+  font: var(--text-subheading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.welcome__squad-text {
+  overflow: hidden;
+  color: var(--text-muted);
+  font: var(--text-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.welcome__squad-seats {
+  color: var(--success-text);
+  font: var(--text-body-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.welcome__squad-chip {
+  justify-self: end;
+}
+
+.welcome__squad-project {
+  overflow: hidden;
+  font: var(--text-body-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The row opens the squad's page: a quiet chevron that leans in on hover. */
+.welcome__squad-go {
+  color: var(--text-faint);
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    translate var(--dur-fast) var(--ease-out);
+}
+
+/* The squads with free seats: large cards, two per row. */
+.welcome__cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &[data-count='1'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* One squad open: the card in two columns, the squad on the left and its call beside it. */
+  @media (width >= 768px) {
+    &[data-count='1'] .welcome__card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+      grid-template-rows: auto auto 1fr;
+      column-gap: var(--space-10);
+
+      > :not(.welcome__card-foot) {
+        grid-column: 1;
+      }
+
+      .welcome__card-foot {
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        grid-column: 2;
+        grid-row: 1 / -1;
+        margin-top: 0;
+        padding: 0 0 0 var(--space-8);
+        border-top: none;
+        border-left: 1px solid var(--border);
+      }
+    }
+  }
+
+  @media (width < 768px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  li {
+    display: flex;
+    min-width: 0;
+  }
+}
+
+.welcome__card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color var(--dur-fast) var(--ease-out);
+
+  &:hover {
+    border-color: var(--border-strong);
+  }
+
+  &:hover .welcome__card-name {
+    color: var(--brand-text);
   }
 
   &:focus-visible {
     outline: none;
     box-shadow: var(--focus-ring);
   }
+
+  @media (width < 768px) {
+    padding: var(--space-6);
+  }
 }
 
-.welcome__row-name {
+.welcome__card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.welcome__card-name {
   overflow: hidden;
-  font: var(--text-subheading);
+  font: var(--text-heading);
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: color var(--dur-fast) var(--ease-out);
 }
 
-.welcome__row-text {
-  overflow: hidden;
+.welcome__card-text {
   color: var(--text-muted);
   font: var(--text-body);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.welcome__card-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The call and the captain at the card's foot, under a line, always at the bottom. */
+.welcome__card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-top: auto;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.welcome__card-call {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.welcome__card-captain {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
 }
 
 /* Mural: the community's official notices, open to visitors. */
@@ -765,7 +868,6 @@
 }
 
 @media (max-width: 1023px) {
-  .welcome__featured,
   .welcome__community {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-8);
@@ -830,15 +932,8 @@
     display: block;
   }
 
-  .welcome__row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-1) var(--space-3);
-
-    .welcome__row-text {
-      grid-row: 2;
-      grid-column: 1 / -1;
-      white-space: normal;
-    }
+  .welcome__squad-text {
+    white-space: normal;
   }
 
   .welcome__date {

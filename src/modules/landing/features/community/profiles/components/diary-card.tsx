@@ -51,6 +51,8 @@ export function DiaryCard({
     // The tab names the section, so the trilhas and the posts start right under it.
     <section className="public-profile-page__section diary-card" aria-label="Publicações">
       {trilhas.length > 0 && (
+        // The Trajetória's filter: chips in a bar with a line under it.
+        <div className="diary-card__toolbar">
         <ToggleGroup
           type="single"
           variant="chips"
@@ -72,26 +74,29 @@ export function DiaryCard({
           }
         >
           <ToggleGroupItem value="all">
-            Tudo <span className="diary-card__count">({posts.length})</span>
+            Tudo
           </ToggleGroupItem>
           {trilhas.map((c) => (
             <ToggleGroupItem key={c.id} value={c.id} title={c.name}>
-              {c.name} <span className="diary-card__count">({c.count})</span>
+              {c.name}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
+        </div>
       )}
       {shown.length === 0 ? (
         <p className="diary-card__muted">{empty}</p>
       ) : (
         <ol className="diary-card__posts" data-more={hasMore || undefined}>
           {shown.slice(0, limit).map((post) => (
-            <li key={post.id}>
+            // A changelog: the date in its own column, the publication beside it.
+            <li key={post.id} className="diary-card__post">
+              <time dateTime={post.createdAt} className="diary-card__date" title={post.editedAt ? `Editada em ${formatPostDate(post.editedAt)}` : undefined}>
+                {formatPostDate(post.createdAt)}
+              </time>
+              <div className="diary-card__body">
               <div className="diary-card__meta">
-                <time dateTime={post.createdAt}>
-                  {formatPostDate(post.createdAt)}
-                  {post.editedAt && `, editada em ${formatPostDate(post.editedAt)}`}
-                </time>
+                <span className="diary-card__kind">{post.projectId ? 'Projeto' : 'Aprendizado'}</span>
                 {ownerView && !post.shownOnProfile && (
                   <Badge>
                     {post.sharedOnFeed ? 'Só no Feed' : 'Privada'}
@@ -112,12 +117,16 @@ export function DiaryCard({
                   </DropdownMenu>
                 )}
               </div>
-              {post.projectId ? projects.filter((p) => p.id === post.projectId).map((p) => <div key={p.id}><p className="diary-card__learned">{p.pitch}</p><MemberProjectPreview project={p} /></div>) : <>
+              {post.projectId ? projects.filter((p) => p.id === post.projectId).map((p) => <div key={p.id} className="diary-card__project"><p className="diary-card__learned">{p.pitch}</p><MemberProjectPreview project={p} /></div>) : <>
                 <p className="diary-card__learned">{post.learned}</p>
-                <p className="diary-card__muted">Como aplicou: {post.applied}</p>
+                <p className="diary-card__applied">
+                  <span>Como aplicou</span>
+                  {post.applied}
+                </p>
                 {/* The author's own reading of the objective: only they see it. */}
                 {ownerView && <p className="diary-card__muted">{labelOf(OBJECTIVE_PROGRESS, post.objectiveProgress)} do objetivo</p>}
               </>}
+              </div>
             </li>
           ))}
         </ol>

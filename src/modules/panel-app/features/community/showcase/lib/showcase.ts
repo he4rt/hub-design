@@ -2,13 +2,9 @@ import type { ShowcaseArea, ShowcaseFeedback, ShowcaseHelpRequest, ShowcaseProje
 import { parseRepository } from '@/mocks/repositories'
 import { githubHandle } from '@/mocks/squads'
 
-export const AREA_LABELS: Record<ShowcaseArea, string> = {
-  development: 'Desenvolvimento',
-  design: 'Design',
-  content: 'Conteúdo',
-  data: 'Dados',
-  other: 'Outras áreas',
-}
+import { AREA_LABELS } from '@/lib/showcase-areas'
+
+export { AREA_LABELS }
 export const AREAS = Object.keys(AREA_LABELS) as ShowcaseArea[]
 
 export const AREA_DESCRIPTIONS: Record<ShowcaseArea, string> = {

@@ -37,12 +37,6 @@
   }
 }
 
-/* Above the two columns: no hairline, the tabs already separate it. */
-.my-squad__board-section {
-  padding-top: 0;
-  border-top: none;
-}
-
 .my-squad__heading {
   display: flex;
   flex-wrap: wrap;
@@ -170,92 +164,110 @@
   padding: 0 var(--space-5);
 }
 
-/* Wide board: the columns scroll inside their own box, never the page. */
-.my-squad__board {
-  display: grid;
-  grid-auto-columns: minmax(160px, 1fr);
-  align-items: start;
-  grid-auto-flow: column;
-  gap: var(--space-3);
-  overflow-x: auto;
-  padding-bottom: var(--space-1);
-}
 
-.my-squad__column {
+
+/* The board as a list: one group per column, each task one row that opens its issue. */
+.my-squad__board {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--surface-2);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
 
+.my-squad__group {
   h3 {
     display: flex;
-    justify-content: space-between;
-    font: var(--text-body-strong);
-    font-variant-numeric: tabular-nums;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+    font: var(--text-caption);
+    font-weight: 600;
+  }
 
-    span {
-      color: var(--text-muted);
-      font-weight: 400;
-    }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li + li {
+    border-top: 1px solid var(--border);
+  }
+
+  & + & h3 {
+    border-top: 1px solid var(--border);
   }
 }
 
-.my-squad__empty {
+.my-squad__count {
   color: var(--text-muted);
-  font: var(--text-caption);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
-.my-squad__item {
+/* The column's dot, in the state families of the design system: moving, waiting, done. */
+.my-squad__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--text-faint);
+
+  &[data-status='in-progress'] {
+    background: var(--info-text);
+  }
+
+  &[data-status='in-review'] {
+    background: var(--warning-text);
+  }
+
+  &[data-status='done'] {
+    background: var(--success-text);
+  }
+}
+
+.my-squad__task {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
+  align-items: center;
+  gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
+  min-height: 48px;
+  padding: var(--space-2) var(--space-4);
   color: var(--text);
   text-decoration: none;
+  transition: background var(--dur-fast) var(--ease-out);
 
   &:hover {
-    border-color: var(--brand-soft-border);
+    background: var(--surface-2);
   }
 
   &:focus-visible {
     outline: none;
-    box-shadow: var(--focus-ring);
+    box-shadow: inset var(--focus-ring);
   }
 }
 
-.my-squad__item-ref {
+.my-squad__task-ref {
+  flex: none;
+  width: 3.5ch;
   color: var(--text-muted);
   font: var(--text-mono);
 }
 
-.my-squad__item-title {
-  display: -webkit-box;
+.my-squad__task-title {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
-  font: var(--text-body-strong);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.my-squad__item-who {
-  max-width: 100%;
-  overflow: hidden;
-  color: var(--text-muted);
-  font: var(--text-caption);
+  font: var(--text-body);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-
-/* Below the board, the two columns start after a hairline, like every other section. */
-.my-squad__board-section + .my-squad {
-  padding-top: var(--space-8);
-  border-top: 1px solid var(--border);
+.my-squad__task-people {
+  display: flex;
+  flex: none;
+  gap: 2px;
 }

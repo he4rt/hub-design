@@ -6,11 +6,24 @@
   max-width: 1200px;
   margin: 0 auto;
   padding: var(--space-8) var(--space-8) var(--space-10);
+  /* The identity card's inner edge (padding plus border): tabs and content start on it too. */
+  --profile-inset: calc(var(--space-5) + 1px);
+}
+
+/* Tabs on the card's inner edge, each line as wide as its label, like the content below. */
+.public-profile-page__tabs.ui-tabs__list {
+  gap: var(--space-6);
+  padding-inline: var(--profile-inset);
+
+  .ui-tabs__trigger {
+    height: 46px;
+    padding: 0;
+  }
 }
 
 .public-profile-page__grid {
   display: grid;
-  padding-top: var(--space-6);
+  padding: var(--space-6) var(--profile-inset) 0;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: var(--space-10);
@@ -83,6 +96,7 @@
 
 @media (max-width: 767px) {
   .public-profile-page {
+    --profile-inset: calc(var(--space-4) + 1px);
     padding: var(--space-4) var(--space-4) var(--space-8);
   }
 }

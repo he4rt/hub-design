@@ -1,4 +1,4 @@
-import { Link, Navigate, useNavigate } from 'react-router'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { FormMessage } from '@/components/form-message'
 import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Avatar } from '@/components/ui/avatar'
 import { Card } from '@/components/ui/card'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { db, type BoardStatus } from '@/mocks/db'
@@ -21,22 +22,24 @@ import { canLeave, leaveSquad } from '../members/actions'
 import '../components/squad-page.css'
 import './show.css'
 
-const COLUMNS: { status: BoardStatus; label: string }[] = [
-  { status: 'backlog', label: 'Backlog' },
-  { status: 'ready', label: 'Pronto' },
+/** The board's columns as groups, what is moving first; Feito last. */
+const GROUPS: { status: BoardStatus; label: string }[] = [
   { status: 'in-progress', label: 'Em andamento' },
   { status: 'in-review', label: 'Em revisão' },
+  { status: 'ready', label: 'Pronto' },
+  { status: 'backlog', label: 'Backlog' },
   { status: 'done', label: 'Feito' },
 ]
 
 /**
- * "Meu squad", in the shape of the squad's public page: the board mirrored from GitHub, my deliveries,
- * what the project delivers and the history on the left; the project and its actions fixed on the right.
+ * "Meu squad", in the shape of the squad's public page: the board mirrored from GitHub as a list, my
+ * deliveries, what the project delivers and the history on the left; the project and its actions on the right.
  */
 export default function Show() {
   const navigate = useNavigate()
   const { state, userId, squad, project, manager, member, counts } = useSquadPage()
   const { run, pending, error } = useActionRunner()
+  const [params, setParams] = useSearchParams()
 
   useDebugActions('Meu squad', [
     {
@@ -61,12 +64,13 @@ export default function Show() {
   if (!member && !manager) return <Navigate to={`/squads/${squad.slug}`} replace />
 
   const board = state.boardItems.filter((i) => i.projectId === project?.id)
+  const onlyMine = params.get('board') === 'minhas'
+  const shownBoard = onlyMine ? board.filter((i) => i.assigneeIds.includes(userId)) : board
   const projectIds = new Set(state.projects.filter((p) => p.squadId === squad.id).map((p) => p.id))
   const myDeliveries = state.deliveries.filter((d) => projectIds.has(d.projectId) && d.credits.some((c) => c.userId === userId))
   const log = state.squadLog.filter((e) => e.squadId === squad.id)
   const membership = state.memberships.find((m) => m.squadId === squad.id && m.userId === userId && m.leftAt === null)
   const captain = state.users.find((u) => u.id === squad.captainId)
-  const name = (id: string) => state.users.find((u) => u.id === id)?.name ?? '?'
   const canAskValidation = myDeliveries.some((d) => d.status === 'accepted')
 
   return (
@@ -81,47 +85,70 @@ export default function Show() {
         <SquadTabs squad={squad} manager={manager} counts={counts} />
       </div>
 
-      {/* The board needs the full width: five columns side by side, like on GitHub. */}
-      {project && (
-        <section className="my-squad__section my-squad__board-section" aria-labelledby="board-title">
-          <div className="my-squad__heading">
-            <h2 id="board-title">Board</h2>
-            <p className="squad-page__muted">Cópia do GitHub, atualizada em {formatDate(state.githubSync.lastWebhookAt)}.</p>
-          </div>
-          <div className="my-squad__board">
-            {COLUMNS.map((col) => {
-              const items = board.filter((i) => i.status === col.status)
-              return (
-                <section key={col.status} className="my-squad__column" aria-label={col.label}>
-                  <h3>
-                    {col.label} <span>{items.length}</span>
-                  </h3>
-                  {items.length === 0 && <p className="my-squad__empty">Nada aqui.</p>}
-                  {items.map((item) => {
-                    const who = item.assigneeIds.map(name).join(', ') || 'Sem responsável'
-                    return (
-                      <a key={item.id} href={item.issue.url} target="_blank" rel="noreferrer" className="my-squad__item" title={item.issue.title}>
-                        <span className="my-squad__item-ref">#{item.issue.number}</span>
-                        <span className="my-squad__item-title">{item.issue.title}</span>
-                        <span className="my-squad__item-who" title={who}>
-                          {who}
-                        </span>
-                        <Badge variant={item.kind === 'technical' ? 'comp' : 'neutral'}>
-                          {item.kind === 'technical' ? 'Técnica' : 'Não técnica'}
-                        </Badge>
-                      </a>
-                    )
-                  })}
-                </section>
-              )
-            })}
-          </div>
-        </section>
-      )}
-
       <div className="my-squad">
         {/* The reading column: sections apart by a hairline, the same as the squad's public page. */}
         <main className="my-squad__main">
+          {project && (
+            <section className="my-squad__section" aria-labelledby="board-title">
+              <div className="my-squad__heading">
+                <h2 id="board-title">Board</h2>
+                <ToggleGroup
+                  type="single"
+                  aria-label="Tarefas do board"
+                  value={onlyMine ? 'mine' : 'all'}
+                  onValueChange={(value) => value && setParams((p) => { if (value === 'mine') p.set('board', 'minhas'); else p.delete('board'); return p }, { replace: true, preventScrollReset: true })}
+                >
+                  <ToggleGroupItem value="all">Todas</ToggleGroupItem>
+                  <ToggleGroupItem value="mine">Minhas</ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+              {/* A list view of the GitHub board: what is moving first, each task one row that opens its issue. */}
+              {shownBoard.length === 0 ? (
+                <p className="squad-page__muted">Nenhuma tarefa sua no board agora.</p>
+              ) : (
+                <div className="my-squad__board">
+                  {GROUPS.map((group) => {
+                    const items = shownBoard.filter((i) => i.status === group.status)
+                    if (items.length === 0) return null
+                    return (
+                      <section key={group.status} className="my-squad__group" aria-label={group.label}>
+                        <h3>
+                          <span className="my-squad__dot" data-status={group.status} aria-hidden />
+                          {group.label}
+                          <span className="my-squad__count">{items.length}</span>
+                        </h3>
+                        <ul>
+                          {items.map((item) => {
+                            const people = item.assigneeIds.map((id) => state.users.find((u) => u.id === id)).filter((u) => !!u)
+                            return (
+                              <li key={item.id}>
+                                <a href={item.issue.url} target="_blank" rel="noreferrer" className="my-squad__task" title={item.issue.title}>
+                                  <span className="my-squad__task-ref">#{item.issue.number}</span>
+                                  <span className="my-squad__task-title">{item.issue.title}</span>
+                                  {item.kind === 'non-technical' && <Badge variant="neutral">Não técnica</Badge>}
+                                  <span className="my-squad__task-people" title={people.map((u) => u.name).join(', ') || 'Sem responsável'}>
+                                    {people.length === 0 ? (
+                                      <span className="squad-page__muted">Sem responsável</span>
+                                    ) : (
+                                      people.map((u) => <Avatar key={u.id} name={u.name} src={u.photoUrl} size="xs" />)
+                                    )}
+                                  </span>
+                                </a>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </section>
+                    )
+                  })}
+                </div>
+              )}
+              <p className="squad-page__muted">
+                Cópia do board do GitHub, atualizada em {formatDate(state.githubSync.lastWebhookAt)}. As tarefas mudam de coluna lá.
+              </p>
+            </section>
+          )}
+
           <section className="my-squad__section" aria-labelledby="deliveries-title">
             <h2 id="deliveries-title">Minhas entregas</h2>
             {myDeliveries.length === 0 ? (

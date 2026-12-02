@@ -210,7 +210,7 @@ export default function PublicProfile() {
             return next
           })
         }>
-        <TabsList aria-label="Seções do perfil">
+        <TabsList aria-label="Seções do perfil" className="public-profile-page__tabs">
           {tabs.map((value) => (
             <TabsTrigger key={value} value={value}>
               {TABS[value]}

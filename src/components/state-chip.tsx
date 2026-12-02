@@ -1,4 +1,5 @@
 import { Badge } from '@/components/ui/badge'
+import './state-chip.css'
 import type {
   Contestation,
   EntryTest,
@@ -130,5 +131,12 @@ type States = {
 /** The chip of a domain state, with the family and text every screen uses for it. */
 export function StateChip<E extends keyof States>({ entity, state }: { entity: E; state: States[E] }) {
   const [family, label] = (STATES[entity] as Record<string, readonly [Family, string]>)[state]
-  return <Badge variant={family}>{label}</Badge>
+  // An event happening now: a dot that pulses beside "Ao vivo", like a live broadcast.
+  const live = entity === 'mural-event' && state === 'live'
+  return (
+    <Badge variant={family}>
+      {live && <span className="state-chip__live" aria-hidden />}
+      {label}
+    </Badge>
+  )
 }

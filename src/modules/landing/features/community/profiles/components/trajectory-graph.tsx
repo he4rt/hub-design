@@ -16,10 +16,13 @@ import './trajectory-graph.css'
 const PAGE = 8
 const ROW = 48
 const MID = ROW / 2
-/** Lanes sit close together, so many squads at once still leave the text its room. */
-const laneX = (lane: number) => 8 + lane * 10
+/**
+ * Lanes sit close together, so many squads at once still leave the text its room. The half pixel puts the
+ * 3px lines on whole pixels, so a curve's stroke lands exactly on the line it joins.
+ */
+const laneX = (lane: number) => 8.5 + lane * 10
 /** Between two years: a title row the lanes run through, so the line never breaks. */
-function YearRow({ year, next, width, blendOf }: { year: string; next: TrajectoryEntry; width: number; blendOf: (lane: number) => Blend | undefined }) {
+function YearRow({ year, next, width }: { year: string; next: TrajectoryEntry; width: number }) {
   return (
     <li className="trajectory-graph__year" aria-hidden>
       <span className="trajectory-graph__year-label">{year}</span>
@@ -27,7 +30,7 @@ function YearRow({ year, next, width, blendOf }: { year: string; next: Trajector
         {next.lines
           .filter((line) => line.part !== 'bottom')
           .map((line) => (
-            <i key={line.lane} className="trajectory-graph__line" data-part="full" style={{ ...laneStyle(line.color, line.tone), ...blendStyle(blendOf(line.lane)), left: laneX(line.lane) - 1.5 }} />
+            <i key={line.lane} className="trajectory-graph__line" data-part="full" style={{ ...laneStyle(line.color, line.tone), left: laneX(line.lane) - 1.5 }} />
           ))}
       </span>
       <span />
@@ -45,70 +48,13 @@ const laneColor = (color: number, tone: BranchTone) =>
   tone === 'validation' ? 'var(--success-text)' : color === 0 ? 'var(--brand)' : SQUAD_LANES[(color - 1) % SQUAD_LANES.length]
 const laneStyle = (color: number, tone: BranchTone) => ({ '--lane': laneColor(color, tone) }) as CSSProperties
 
-/**
- * Where a branch leaves or joins the member's line, its color fades from the member's purple into its
- * own, from the main line to the branch's nearest point. 0 is the member's color, 1 the branch's.
- */
-type Blend = { bottom: number; top: number; half?: 'bottom' | 'top' }
-const blendColor = (t: number) => `color-mix(in srgb, var(--lane), var(--brand) ${Math.round((1 - t) * 100)}%)`
-/** On the row of the branch's nearest point the fade covers only the half that reaches its marker. */
-const blendStyle = (blend: Blend | undefined, part: string = 'full'): CSSProperties => {
-  if (!blend) return {}
-  const [from, to] = [blendColor(blend.bottom), blendColor(blend.top)]
-  if (part === 'full' && blend.half === 'bottom') return { background: `linear-gradient(to top, ${from}, ${to} 50%)` }
-  if (part === 'full' && blend.half === 'top') return { background: `linear-gradient(to top, ${from} 50%, ${to})` }
-  return { background: `linear-gradient(to top, ${from}, ${to})` }
-}
-
-/**
- * The blended pieces of every fork and merge in the visible rows, keyed by row (`e:i`, or `y:i` for the
- * year title above row i) and lane, plus where each curve ends (`c:i`). Rows are newest first: a fork
- * walks up to the branch's next point, a merge walks down to its previous one. Heights count in half rows.
- */
-function blendsOf(rows: TrajectoryEntry[], newYear: (i: number) => boolean): Map<string, Blend> {
-  const blends = new Map<string, Blend>()
-  rows.forEach((entry, at) => {
-    if (entry.fork === entry.merge) return
-    const up = entry.fork
-    const step = up ? -1 : 1
-    let end = at + step
-    while (end >= 0 && end < rows.length && !(rows[end].lane === entry.lane && rows[end].branch === entry.branch)) end += step
-    if (end < 0 || end >= rows.length) return
-    // From the main line: the curve, the rest of this row, the rows between with their year titles, half the last row.
-    // A year title sits above its row, so going up it follows the row it belongs to, and going down it precedes it.
-    const pieces: { key: string; size: number; half?: Blend['half'] }[] = [{ key: 'curve', size: 1 }, { key: `e:${at}`, size: 1 }]
-    if (up) {
-      for (let i = at; i > end; i--) {
-        if (newYear(i)) pieces.push({ key: `y:${i}`, size: 1 })
-        pieces.push({ key: `e:${i - 1}`, size: i - 1 === end ? 1 : 2, half: i - 1 === end ? 'bottom' : undefined })
-      }
-    } else {
-      for (let i = at + 1; i <= end; i++) {
-        if (newYear(i)) pieces.push({ key: `y:${i}`, size: 1 })
-        pieces.push({ key: `e:${i}`, size: i === end ? 1 : 2, half: i === end ? 'top' : undefined })
-      }
-    }
-    const total = pieces.reduce((sum, piece) => sum + piece.size, 0)
-    let done = 0
-    for (const piece of pieces) {
-      const from = done / total
-      const to = (done + piece.size) / total
-      done += piece.size
-      if (piece.key === 'curve') blends.set(`c:${at}`, { bottom: from, top: to })
-      else blends.set(`${piece.key}:${entry.lane}`, { ...(up ? { bottom: from, top: to } : { bottom: to, top: from }), half: piece.half })
-    }
-  })
-  return blends
-}
 
 /** The marker's shape tells the kind of record: dashed, hollow, filled, filled with a ring. */
-function Marker({ type, x, y, color, tone, blend }: { type: RecordType | null; x: number; y: number; color: number; tone: BranchTone; blend?: number }) {
-  // On a fork or merge the marker takes the fade's color at that point, between the two lines.
-  const style = { ...laneStyle(color, tone), ...(blend !== undefined && blend < 1 ? { '--lane': `color-mix(in srgb, ${laneColor(color, tone)}, var(--brand) ${Math.round((1 - blend) * 100)}%)` } : {}) } as CSSProperties
+function Marker({ type, x, y, color, tone }: { type: RecordType | null; x: number; y: number; color: number; tone: BranchTone }) {
   return (
     <>
       {type === 'validated' && <circle className="trajectory-graph__ring" cx={x} cy={y} r={7.5} style={laneStyle(color, 'validation')} />}
-      <circle className="trajectory-graph__marker" data-type={type ?? 'branch'} cx={x} cy={y} r={4.5} style={style} />
+      <circle className="trajectory-graph__marker" data-type={type ?? 'branch'} cx={x} cy={y} r={4.5} style={laneStyle(color, tone)} />
     </>
   )
 }
@@ -230,7 +176,7 @@ function Toolbar({
   )
 }
 
-function Rail({ entry, width, curveEnd, blendOf }: { entry: TrajectoryEntry; width: number; curveEnd: number; blendOf: (lane: number) => Blend | undefined }) {
+function Rail({ entry, width }: { entry: TrajectoryEntry; width: number }) {
   const x = laneX(entry.lane)
   const main = laneX(0)
   const id = useId()
@@ -239,7 +185,7 @@ function Rail({ entry, width, curveEnd, blendOf }: { entry: TrajectoryEntry; wid
   const blend = (fromY: number) => (
     <linearGradient id={`${id}-${fromY}`} gradientUnits="userSpaceOnUse" x1={main} y1={fromY} x2={x} y2={MID}>
       <stop offset="0" style={{ stopColor: 'var(--brand)' }} />
-      <stop offset="1" style={{ ...laneStyle(entry.color, entry.tone), stopColor: blendColor(curveEnd) }} />
+      <stop offset="0.85" style={{ stopColor: laneColor(entry.color, entry.tone) }} />
     </linearGradient>
   )
   return (
@@ -249,7 +195,7 @@ function Rail({ entry, width, curveEnd, blendOf }: { entry: TrajectoryEntry; wid
           key={line.lane}
           className="trajectory-graph__line"
           data-part={line.part}
-          style={{ ...laneStyle(line.color, line.tone), ...blendStyle(blendOf(line.lane), line.part), left: laneX(line.lane) - 1.5 }}
+          style={{ ...laneStyle(line.color, line.tone), left: laneX(line.lane) - 1.5 }}
         />
       ))}
       <svg width={width} height={ROW} className="trajectory-graph__svg">
@@ -258,12 +204,12 @@ function Rail({ entry, width, curveEnd, blendOf }: { entry: TrajectoryEntry; wid
           {entry.merge && blend(0)}
         </defs>
         {entry.fork && (
-          <path className="trajectory-graph__curve" stroke={`url(#${id}-${ROW})`} d={`M${x} ${MID} C${x} ${MID + 12} ${main} ${MID + 8} ${main} ${ROW}`} />
+          <path className="trajectory-graph__curve" stroke={`url(#${id}-${ROW})`} d={`M${x} ${MID} C${x} ${MID + 14} ${main} ${ROW - 12} ${main} ${ROW}`} />
         )}
         {entry.merge && (
-          <path className="trajectory-graph__curve" stroke={`url(#${id}-0)`} d={`M${x} ${MID} C${x} ${MID - 12} ${main} ${MID - 8} ${main} 0`} />
+          <path className="trajectory-graph__curve" stroke={`url(#${id}-0)`} d={`M${x} ${MID} C${x} ${MID - 14} ${main} 12 ${main} 0`} />
         )}
-        <Marker type={entry.type} x={x} y={MID} color={entry.color} tone={entry.tone} blend={entry.fork || entry.merge ? curveEnd : undefined} />
+        <Marker type={entry.type} x={x} y={MID} color={entry.color} tone={entry.tone} />
       </svg>
     </span>
   )
@@ -356,8 +302,6 @@ export function TrajectoryGraph({ graph, editorId, action }: { graph: Graph; edi
   const visible = entries.slice(0, limit)
   const hasMore = entries.length > visible.length
   const width = laneX(graph.laneCount) + 10
-  const startsYear = (i: number) => i === 0 || visible[i - 1].date.slice(0, 4) !== visible[i].date.slice(0, 4)
-  const blends = blendsOf(visible, startsYear)
 
   return (
     <div className="trajectory-graph">
@@ -408,17 +352,12 @@ export function TrajectoryGraph({ graph, editorId, action }: { graph: Graph; edi
           const newYear = i === 0 || visible[i - 1].date.slice(0, 4) !== year
           return (
             <Fragment key={entry.id}>
-            {newYear && <YearRow year={year} next={entry} width={width} blendOf={(lane) => blends.get(`y:${i}:${lane}`)} />}
+            {newYear && <YearRow year={year} next={entry} width={width} />}
             <li className="trajectory-graph__row" data-type={entry.type ?? undefined}>
               <time dateTime={entry.date} className="trajectory-graph__date" title={entry.dateLabel}>
                 {entry.dateLabel.split(' ')[0]}
               </time>
-              <Rail
-                entry={entry}
-                width={width}
-                curveEnd={blends.get(`c:${i}`)?.top ?? 1}
-                blendOf={(lane) => blends.get(`e:${i}:${lane}`)}
-              />
+              <Rail entry={entry} width={width} />
               <Collapsible className="trajectory-graph__body">
                 <CollapsibleTrigger className="trajectory-graph__trigger">
                   <span className="trajectory-graph__text">

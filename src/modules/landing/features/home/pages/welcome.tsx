@@ -1,12 +1,15 @@
+import { ChevronRight } from 'lucide-react'
 import { useEffect, useId, useRef, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { StateChip } from '@/components/state-chip'
+import { Avatar } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useNow } from '@/hooks/use-now'
 import { eventWhen, formatHour, kindLabels, labEvents, placeLabel,  } from '@/lib/events'
-import { db, useDb, type MockDb, type MuralPostKind, type Project } from '@/mocks/db'
-import { activeProject, applicationWindow, formatDate, openWindows, roleFreeSeats, SQUAD_ROLE_LABELS } from '@/mocks/squads'
+import { db, useDb, type MuralPostKind, type Project, type ProjectRole, type Squad, type User } from '@/mocks/db'
+import { activeProject, applicationWindow, formatDate, roleFreeSeats, SQUAD_ROLE_LABELS } from '@/mocks/squads'
 import { ScatterGrid } from '@/modules/landing/components/scatter-grid'
 import './welcome.css'
 
@@ -27,8 +30,8 @@ const STEPS = [
 ]
 
 const OPEN = ['open', 'closing-today']
-/** Squads listed below the featured one; the others are on /squads, with the inactive ones. */
-const SQUADS_SHOWN = 3
+/** Squads at work listed on the home when none has free seats; all of them are on /squads, with the inactive ones. */
+const SQUADS_SHOWN = 4
 const MURAL_KINDS: Record<MuralPostKind, string> = { news: 'Novidade', notice: 'Comunicado', application: 'Candidaturas', event: 'Evento' }
 const monthLabel = new Intl.DateTimeFormat('pt-BR', { month: 'short' })
 const weekdayLabel = new Intl.DateTimeFormat('pt-BR', { weekday: 'long' })
@@ -38,13 +41,68 @@ const weekdayLabel = new Intl.DateTimeFormat('pt-BR', { weekday: 'long' })
  * heart made of squares opens and closes the page. Sections fade in as they reach the screen. Every
  * fact shown comes from the store; the grids and the graph are decoration.
  */
+/** A squad on the home: its project, the window when seats are open, and the roles with a free seat. */
+type HomeSquad = {
+  squad: Squad
+  project: Project
+  window: ReturnType<typeof applicationWindow>
+  open: { role: ProjectRole; free: number }[]
+}
+
+const seatsLabel = (seats: number) => (seats === 1 ? '1 lugar livre' : `${seats} lugares livres`)
+
+/** A squad with free seats: its line, the project's stack, the seats with the deadline, and the captain. */
+function SquadCard({ item, captain }: { item: HomeSquad; captain: User | null }) {
+  const { squad, project, window, open } = item
+  const seats = open.reduce((sum, { free }) => sum + free, 0)
+  return (
+    <Link to={`/squads/${squad.slug}`} className="welcome__card">
+      <span className="welcome__card-top">
+        <span className="welcome__card-name" title={squad.name}>{squad.name}</span>
+        {window && <StateChip entity="application-window" state={window.status} />}
+      </span>
+      <span className="welcome__card-text">{squad.description}</span>
+      {project.stack.length > 0 && (
+        <span className="welcome__card-stack">
+          {project.stack.slice(0, 4).map((tech) => (
+            <Badge key={tech}>{tech}</Badge>
+          ))}
+        </span>
+      )}
+      <span className="welcome__card-foot">
+        {window ? (
+          <span className="welcome__card-call">
+            <span className="welcome__squad-seats">{seatsLabel(seats)}</span>
+            <span className="welcome__muted">
+              {open.map(({ role }) => SQUAD_ROLE_LABELS[role.id]).join(', ')}, até {formatDate(window.closesAt)}
+            </span>
+          </span>
+        ) : (
+          <span className="welcome__card-call">
+            <span className="welcome__squad-project">{project.name}</span>
+            <span className="welcome__muted">Projeto atual</span>
+          </span>
+        )}
+        {captain && (
+          <span className="welcome__card-captain">
+            <Avatar src={captain.photoUrl} name={captain.name} size="sm" />
+            <span className="welcome__card-call">
+              <span className="welcome__squad-project">{captain.name}</span>
+              <span className="welcome__muted">Capitão</span>
+            </span>
+          </span>
+        )}
+      </span>
+    </Link>
+  )
+}
+
 export default function Welcome() {
   const navigate = useNavigate()
   const page = useRef<HTMLElement>(null)
   const state = useDb((s) => s)
   const now = useNow()
   const signedIn = state.session !== null
-  const featured = openWindows(state, now)[0]
   const events = labEvents(now)
     .filter((e) => eventWhen(e, now) !== 'past')
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
@@ -53,16 +111,28 @@ export default function Welcome() {
     .filter((p) => p.kind !== 'event' && p.publishAt && Date.parse(p.publishAt) <= now && !p.unpublishedAt)
     .sort((a, b) => (b.publishAt ?? '').localeCompare(a.publishAt ?? ''))
     .slice(0, 3)
-  const others = state.squads
+  const squads = state.squads
     // Visitors only see squads at work: an inactive one says nothing to someone arriving.
-    .filter((squad) => squad.id !== featured?.squad.id && squad.status === 'active')
+    .filter((squad) => squad.status === 'active')
     .flatMap((squad) => {
       const project = activeProject(state, squad.id)
       if (!project) return []
       const window = applicationWindow(state, project, now)
-      return [{ squad, project, window, rank: window && OPEN.includes(window.status) ? 0 : 1 }]
+      // The home announces seats, not their absence: a full role stays on the squad's own page.
+      const open = window && OPEN.includes(window.status)
+        ? project.roles.map((role) => ({ role, free: roleFreeSeats(state, project, role.id) })).filter(({ free }) => free > 0)
+        : []
+      return [{ squad, project, window: open.length > 0 ? window : null, open }]
     })
-    .sort((a, b) => a.rank - b.rank)
+    // Squads with free seats first, the deadline nearest first; then the others.
+    .sort((a, b) => (a.window ? 0 : 1) - (b.window ? 0 : 1) || (a.window?.closesAt ?? '').localeCompare(b.window?.closesAt ?? ''))
+
+  // Up to two squads with free seats, as large cards; the others are on /squads. Without free seats
+  // anywhere, the squads at work are listed instead.
+  const featured = squads.filter((s) => s.window).slice(0, 2)
+  const listed = featured.length > 0 ? [] : squads.slice(0, SQUADS_SHOWN)
+  // The captain shows by name only when their profile is published, as on the squad's page.
+  const captainOf = (squad: Squad) => state.users.find((u) => u.id === squad.captainId && u.published) ?? null
 
   // Each part of the page shows itself once it scrolls into view; it writes an attribute instead of
   // state, so scrolling never renders the page.
@@ -80,7 +150,7 @@ export default function Welcome() {
     )
     parts.forEach((part) => observer.observe(part))
     return () => observer.disconnect()
-  }, [featured?.squad.id, others.length, events.length])
+  }, [squads.length, events.length])
 
   useDebugActions('Página inicial', [
     { label: 'Abrir um perfil publicado', run: () => navigate('/members/ana-souza') },
@@ -226,33 +296,62 @@ export default function Welcome() {
             Conheça os squads
           </h2>
           <p className="welcome__lead">
-            Um squad é um grupo da comunidade que desenvolve um projeto por vez, nos repositórios da He4rt no GitHub. Um
-            capitão conduz o grupo e revisa o que cada pessoa entrega.
-          </p>
-          <p className="welcome__lead">
-            Para entrar, você faz o teste de entrada e se candidata a uma função quando as candidaturas abrem. Quem não
-            entra desta vez recebe retorno do que fortalecer.
+            Cada squad desenvolve um projeto da He4rt, com um capitão que revisa cada entrega. Faça o teste de entrada e
+            candidate-se quando as candidaturas abrirem.
           </p>
         </div>
-        {featured && <Featured state={state} {...featured} />}
-        {others.length > 0 && (
-          <ul className="welcome__rows" data-more={others.length > SQUADS_SHOWN || undefined}>
-            {others.slice(0, SQUADS_SHOWN).map(({ squad, window }) => (
-              <li key={squad.id}>
-                <Link to={`/squads/${squad.slug}`} className="welcome__row">
-                  <span className="welcome__row-name" title={squad.name}>
-                    {squad.name}
-                  </span>
-                  <span className="welcome__row-text" title={squad.description}>
-                    {squad.description}
-                  </span>
-                  {window && <StateChip entity="application-window" state={window.status} />}
-                </Link>
+        {/* The squads with free seats as large cards; the others in the compact list below. */}
+        {featured.length > 0 && (
+          <ul className="welcome__cards" data-count={featured.length}>
+            {featured.map((item) => (
+              <li key={item.squad.id}>
+                <SquadCard item={item} captain={captainOf(item.squad)} />
               </li>
             ))}
           </ul>
         )}
-        {others.length > SQUADS_SHOWN && (
+        {/* One list, one row per squad: name and line on the left; free seats and the deadline on the right. */}
+        {listed.length > 0 && (
+          <ul className="welcome__squad-list">
+            {listed.map(({ squad, project, window, open }) => {
+              const seats = open.reduce((sum, { free }) => sum + free, 0)
+              return (
+                <li key={squad.id}>
+                  <Link to={`/squads/${squad.slug}`} className="welcome__squad">
+                    <span className="welcome__squad-main">
+                      <span className="welcome__squad-name" title={squad.name}>
+                        {squad.name}
+                      </span>
+                      <span className="welcome__squad-text" title={squad.description}>
+                        {squad.description}
+                      </span>
+                    </span>
+                    {window ? (
+                      <span className="welcome__squad-call">
+                        <span className="welcome__squad-seats">
+                          {seats === 1 ? '1 lugar livre' : `${seats} lugares livres`}
+                        </span>
+                        <span className="welcome__muted">
+                          {open.map(({ role }) => SQUAD_ROLE_LABELS[role.id]).join(', ')}, até {formatDate(window.closesAt)}
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="welcome__squad-call">
+                        <span className="welcome__squad-project" title={project.name}>{project.name}</span>
+                        <span className="welcome__muted">Projeto atual</span>
+                      </span>
+                    )}
+                    <span className="welcome__squad-chip">
+                      {window && <StateChip entity="application-window" state={window.status} />}
+                    </span>
+                    <ChevronRight size={18} className="welcome__squad-go" aria-hidden />
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        {squads.length > featured.length + listed.length && (
           <Button asChild variant="secondary" className="welcome__more">
             <Link to="/squads">Ver todos os squads</Link>
           </Button>
@@ -347,51 +446,6 @@ export default function Welcome() {
 }
 
 /** The squad open to applications that closes first: the squad, its captain and project, free seats, one action. */
-function Featured({ state, squad, project, window }: { state: MockDb } & ReturnType<typeof openWindows>[number]) {
-  // The home announces seats, not their absence: a full role stays on the squad's own page.
-  const open = project.roles
-    .map((role) => ({ role, free: roleFreeSeats(state, project, role.id) }))
-    .filter(({ free }) => free > 0)
-  const captain = state.users.find((u) => u.id === squad.captainId)
-  return (
-    <article className="welcome__featured">
-      <div className="welcome__featured-story">
-        <StateChip entity="application-window" state={window.status} />
-        <h3>{squad.name}</h3>
-        <p className="welcome__lead">{squad.description}</p>
-        <dl className="welcome__project">
-          {captain && (
-            <div>
-              <dt>Capitão</dt>
-              <dd>{captain.name}</dd>
-            </div>
-          )}
-          <div>
-            <dt>Projeto atual</dt>
-            <dd>
-              {project.name}: {project.goal}
-            </dd>
-          </div>
-        </dl>
-      </div>
-      <div className="welcome__featured-side">
-        <ul aria-label="Funções com lugar livre">
-          {open.map(({ role, free }) => (
-            <li key={role.id}>
-              <span>{SQUAD_ROLE_LABELS[role.id]}</span>
-              <span className="welcome__num">{free === 1 ? '1 lugar livre' : `${free} lugares livres`}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="welcome__muted">Candidaturas até {formatDate(window.closesAt)}.</p>
-        <Button asChild variant="secondary">
-          <Link to={`/squads/${squad.slug}`}>Ver o squad</Link>
-        </Button>
-      </div>
-    </article>
-  )
-}
-
 /*
  * Grids in the language of a contribution graph: small squares in five shades of purple. They are
  * decoration, with shades from a fixed hash so the art never changes.

@@ -15,36 +15,92 @@
   padding: 0;
   list-style: none;
 
-  li {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    min-width: 0;
-    padding: var(--space-4) 0;
-    border-top: 1px solid var(--border);
-    overflow-wrap: anywhere;
+}
 
-    &:first-child {
-      padding-top: 0;
-      border-top: none;
-    }
+/* Date column, then the publication; on a phone the date goes on top. */
+.diary-card__post {
+  display: grid;
+  grid-template-columns: 136px minmax(0, 1fr);
+  gap: var(--space-6);
+  min-width: 0;
+  padding: var(--space-6) 0;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
 
-    &:last-child {
-      padding-bottom: 0;
-    }
+  &:first-child {
+    padding-top: var(--space-2);
+    border-top: none;
   }
 
-  time {
-    color: var(--text-muted);
-    font: var(--text-caption);
-    font-variant-numeric: tabular-nums;
+  &:last-child {
+    padding-bottom: 0;
+  }
+
+  /* On a phone: the date and the kind share the first line, the publication takes the full width below. */
+  @media (width < 640px) {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-2) var(--space-3);
+
+    .diary-card__body {
+      display: contents;
+    }
+
+    .diary-card__body > * {
+      grid-column: 1 / -1;
+    }
+
+    .diary-card__body > .diary-card__meta {
+      grid-column: 2;
+      grid-row: 1;
+    }
   }
 }
 
+.diary-card__date {
+  padding-top: 2px;
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.diary-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 760px;
+}
+
+.diary-card__kind {
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+/* "Como aplicou" as the quiet label of a recessed block, so the applied part reads apart from the lesson. */
+.diary-card__applied {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text);
+  font: var(--text-body);
+
+  span {
+    color: var(--text-muted);
+    font: var(--text-caption);
+  }
+}
+
+.diary-card__project {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
 .diary-card__learned {
-  max-width: 720px;
-  font: var(--text-body-strong);
-  font-weight: 500;
+  font: var(--text-subheading);
 }
 
 .diary-card__muted {
@@ -53,17 +109,11 @@
   font: var(--text-body);
 }
 
-.diary-card__count {
-  margin-left: var(--space-1);
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
 .diary-card__meta {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 32px;
+  min-height: 24px;
 }
 
 .diary-card__menu {
@@ -72,4 +122,10 @@
 
 .diary-card__more {
   align-self: center;
+}
+
+/* The Trajetória's bar: the filter, then a line. */
+.diary-card__toolbar {
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border);
 }

@@ -3,6 +3,7 @@ import { Megaphone, Pin } from 'lucide-react'
 import { StateChip } from '@/components/state-chip'
 import { Card } from '@/components/ui/card'
 import { useNow } from '@/hooks/use-now'
+import { startOfDay } from '@/lib/events'
 import { formatFullDate } from '@/lib/feed-post'
 import type { MuralPost } from '@/mocks/db'
 import { applicationState, eventState, formatDeadline, formatEventHour, formatPlace, KIND_LABELS } from '@/modules/panel-app/lib/mural'
@@ -28,7 +29,7 @@ export function MuralHighlightList({ posts }: { posts: MuralPost[] }) {
           const date = dateOf(p)
           return (
             <li key={p.id}>
-              <Link to={`/app/mural/${p.id}`} className="mural-highlight-list__item">
+              <Link to={`/app/mural/${p.id}`} className="mural-highlight-list__item" data-today={startOfDay(Date.parse(date)) === startOfDay(now) || undefined}>
                 <time className="mural-highlight-list__date" dateTime={date} title={formatFullDate(date)}>
                   <span className="mural-highlight-list__day">{dayNumber.format(new Date(date))}</span>
                   <span>{monthShort.format(new Date(date)).replace('.', '')}</span>
