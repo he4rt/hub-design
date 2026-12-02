@@ -261,7 +261,7 @@ export default function Show() {
                         </dt>
                         <dd>
                           {group.members.length > 0 ? (
-                            <MemberList memberships={group.members} users={state.users} captainId={null} responsibilities={false} />
+                            <MemberList memberships={group.members} users={state.users} captainIds={[]} roles={false} />
                           ) : (
                             <p className="squad-show__muted">Ninguém nesta função ainda.</p>
                           )}
@@ -281,7 +281,7 @@ export default function Show() {
           {pastProjects.length > 0 && (
             <section className="squad-show__section" aria-labelledby="past-title">
               <h2 id="past-title">Projetos anteriores</h2>
-              <PastProjects squadSlug={squad.slug} projects={pastProjects} memberships={state.memberships} users={state.users} />
+              <PastProjects squadSlug={squad.slug} projects={pastProjects} memberships={state.memberships} users={state.users} log={state.squadLog} />
             </section>
           )}
           {/* Who built the squad and when, open to everyone: each name leads to a published profile. */}

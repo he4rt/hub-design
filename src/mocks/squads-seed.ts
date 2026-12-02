@@ -166,6 +166,7 @@ export const squadsSeed: Pick<
     },
     {
       ...membership('m5', 's1', 'p0', 'u10', '2026-03-12T12:00:00Z', 'Filtros e acessibilidade do catálogo.'),
+      roleId: 'front-end',
       leftAt: '2026-07-30T12:00:00Z',
     },
     {
@@ -287,9 +288,11 @@ export const squadsSeed: Pick<
   ],
   squadLog: [
     log('l1', 's2', 'p2', 'project-started', 'u8', null, 'Calendário', '2025-11-15T12:00:00Z'),
+    log('l11', 's2', 'p2', 'captain-changed', 'u8', 'u1', null, '2025-11-15T12:00:00Z'),
     log('l2', 's2', 'p2', 'member-joined', 'u1', 'u10', null, '2025-11-20T12:00:00Z'),
     log('l3', 's2', 'p2', 'project-ended', 'u1', null, 'Calendário', '2026-02-28T12:00:00Z'),
     log('l4', 's1', 'p0', 'project-started', 'u8', null, 'Catálogo', '2026-03-10T12:00:00Z'),
+    log('l12', 's1', 'p0', 'captain-changed', 'u8', 'u6', null, '2026-03-10T12:00:00Z'),
     log('l5', 's1', 'p0', 'member-joined', 'u6', 'u10', null, '2026-03-12T12:00:00Z'),
     log('l6', 's1', 'p0', 'project-ended', 'u6', null, 'Catálogo', '2026-07-30T12:00:00Z'),
     log('l7', 's1', 'p1', 'project-started', 'u8', null, 'Checkout', '2026-09-01T12:00:00Z'),
@@ -484,6 +487,7 @@ function log(
     | 'project-started'
     | 'project-ended'
     | 'member-joined'
+    | 'captain-changed'
     | 'delivery-accepted',
   actorId: string,
   subjectId: string | null,

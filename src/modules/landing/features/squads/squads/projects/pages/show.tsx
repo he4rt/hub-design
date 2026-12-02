@@ -7,7 +7,7 @@ import { StateChip } from '@/components/state-chip'
 import { Card, CardHeader } from '@/components/ui/card'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useDb } from '@/mocks/db'
-import { findSquadBySlug, formatDate } from '@/mocks/squads'
+import { findSquadBySlug, formatDate, projectCaptainIds } from '@/mocks/squads'
 import '../../pages/show.css'
 
 const COLLABORATION = { individual: 'individualmente', pair: 'em dupla', group: 'em grupo' } as const
@@ -55,9 +55,9 @@ export default function Show() {
 
       <Card>
         <CardHeader>
-          <h2>Quem fez</h2>
+          <h2>Pessoas</h2>
         </CardHeader>
-        <MemberList memberships={memberships} users={state.users} captainId={squad.captainId} />
+        <MemberList memberships={memberships} users={state.users} captainIds={projectCaptainIds(state.squadLog, project.id)} />
       </Card>
 
       <Card>

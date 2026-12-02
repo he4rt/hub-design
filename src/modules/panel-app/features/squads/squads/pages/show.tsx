@@ -115,7 +115,7 @@ export default function Show() {
           {pastProjects.length > 0 && (
             <section className="my-squad__section" aria-labelledby="past-title">
               <h2 id="past-title">Projetos anteriores</h2>
-              <PastProjects squadSlug={squad.slug} projects={pastProjects} memberships={state.memberships} users={state.users} />
+              <PastProjects squadSlug={squad.slug} projects={pastProjects} memberships={state.memberships} users={state.users} log={state.squadLog} />
             </section>
           )}
 
@@ -135,15 +135,6 @@ export default function Show() {
                 <div>
                   <dt>Sua função</dt>
                   <dd>{SQUAD_ROLE_LABELS[membership.roleId]}</dd>
-                </div>
-              )}
-              {captain && (
-                <div>
-                  <dt>Capitão</dt>
-                  <dd>
-                    <Avatar name={captain.name} src={captain.photoUrl} size="xs" />
-                    <span title={captain.name}>{captain.name}</span>
-                  </dd>
                 </div>
               )}
               {project?.repository && (

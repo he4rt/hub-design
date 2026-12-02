@@ -1,32 +1,33 @@
 import { Link } from 'react-router'
 import { Avatar } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
 import type { SquadMembership, User } from '@/mocks/db'
+import { SQUAD_ROLE_LABELS } from '@/mocks/squads'
 import './member-list.css'
 
 /**
- * Members of a project with what each one answered for. The captain comes first. `visitor` lists only
- * people who published their profile, without what they answer for, and counts the others.
+ * The people of a project, each with their role (Capitão, Front-end, Back-end…). The captains come
+ * first. `visitor` lists only people who published their profile and counts the others.
  */
 export function MemberList({
   memberships,
   users,
-  captainId,
+  captainIds,
   visitor = false,
-  responsibilities = !visitor,
+  roles = true,
 }: {
   memberships: SquadMembership[]
   users: User[]
-  captainId: string | null
+  /** Who led the project: the current captain, or every captain an ended project had. */
+  captainIds: string[]
   visitor?: boolean
-  /** What each one answers for; the squad's public page leaves it to Meu squad. */
-  responsibilities?: boolean
+  /** The role under each name; a list already grouped by role leaves it out. */
+  roles?: boolean
 }) {
   if (memberships.length === 0) return <p className="member-list__empty">Ninguém neste projeto ainda.</p>
 
   const listed = visitor ? memberships.filter((m) => users.find((u) => u.id === m.userId)?.published) : memberships
   const hidden = memberships.length - listed.length
-  const sorted = [...listed].sort((a, b) => Number(b.userId === captainId) - Number(a.userId === captainId))
+  const sorted = [...listed].sort((a, b) => Number(captainIds.includes(b.userId)) - Number(captainIds.includes(a.userId)))
 
   return (
     <ul className="member-list">
@@ -44,10 +45,9 @@ export function MemberList({
                 ) : (
                   <span title={user?.name}>{user?.name ?? 'Membro removido'}</span>
                 )}
-                {m.userId === captainId && <Badge>Capitão</Badge>}
               </p>
-              {responsibilities && (
-                <p className="member-list__role">{m.responsibilities || 'Responsabilidades a definir pelo capitão.'}</p>
+              {roles && (captainIds.includes(m.userId) || m.roleId) && (
+                <p className="member-list__role">{captainIds.includes(m.userId) ? 'Capitão' : SQUAD_ROLE_LABELS[m.roleId!]}</p>
               )}
             </div>
           </li>

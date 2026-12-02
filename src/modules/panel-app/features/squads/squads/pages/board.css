@@ -115,12 +115,16 @@
   gap: var(--space-3);
   align-items: start;
 
-  /* Below a laptop, the columns keep their width and the row scrolls inside its own box. */
+  /*
+   * Below a laptop, the columns keep their width and the row scrolls inside its own box. The right
+   * edge fades to say there is more; at the end of the row only the empty last track (36px plus the gap, the fade width) sits under it.
+   */
   @media (width < 1100px) {
-    grid-template-columns: repeat(5, minmax(220px, 1fr));
+    grid-template-columns: repeat(5, minmax(220px, 1fr)) 36px;
     overflow-x: auto;
     padding-bottom: var(--space-2);
     scroll-snap-type: x proximity;
+    mask-image: var(--fade-continuation-x);
   }
 }
 

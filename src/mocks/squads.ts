@@ -162,6 +162,15 @@ export function hasApprovedEntryTest(state: MockDb, userId: string): boolean {
   return state.entryTests.some((test) => test.userId === userId && test.status === 'approved')
 }
 
+/** Who led the project, in order: every captain the log records for it. */
+export function projectCaptainIds(log: SquadLogEntry[], projectId: string): string[] {
+  const ids = log
+    .filter((e) => e.projectId === projectId && e.kind === 'captain-changed' && e.subjectId)
+    .sort((a, b) => a.at.localeCompare(b.at))
+    .map((e) => e.subjectId as string)
+  return [...new Set(ids)]
+}
+
 /** Notice the screen suggests when the captain says the day they leave; a closer day is allowed. */
 export const CAPTAIN_EXIT_NOTICE_DAYS = 7
 
