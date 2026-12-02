@@ -75,7 +75,7 @@ async function state(session = cookie): Promise<MockDb> {
 }
 
 test('AC-27: actual registration without MemberProfile can save and reload a trajectory record', async () => {
-  const registration = await call(AUTH, 'register', [{ name: 'Pessoa Nova', email: 'trajectory@example.test', username: 'trajectory-new', password: 'password', birthDate: '2000-01-01', acceptedUsageNotice: true }])
+  const registration = await call(AUTH, 'register', [{ name: 'Pessoa Nova', email: 'trajectory@example.test', username: 'trajectory-new', password: 'password', birthDate: '2000-01-01', acceptedTerms: true }])
   expect(registration.status).toBe(200)
   const session = registration.headers.get('set-cookie')!.split(';')[0]
   const initial = await state(session)
@@ -133,7 +133,7 @@ for (const [collection, fields] of Object.entries(inputs)) {
 
 test('the public profile editor refuses unknown visibility/collections', async () => {
   const landing = 'modules/landing/features/community/profiles/actions'
-  const registration = await call(AUTH, 'register', [{ name: 'Pessoa Nova', email: 'visibility@example.test', username: 'visibility-new', password: 'password', birthDate: '2000-01-01', acceptedUsageNotice: true }])
+  const registration = await call(AUTH, 'register', [{ name: 'Pessoa Nova', email: 'visibility@example.test', username: 'visibility-new', password: 'password', birthDate: '2000-01-01', acceptedTerms: true }])
   expect(registration.status).toBe(200)
   const session = registration.headers.get('set-cookie')!.split(';')[0]
   const userId = (await state(session)).session!.userId

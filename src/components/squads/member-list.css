@@ -59,3 +59,8 @@
   color: var(--text-muted);
   font: var(--text-body);
 }
+
+.member-list__more {
+  color: var(--text-muted);
+  font: var(--text-body);
+}

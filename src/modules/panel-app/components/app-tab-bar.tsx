@@ -38,7 +38,7 @@ export function AppTabBar({ groups }: { groups: NavGroup[] }) {
           className={({ isActive }) => cn('app-tab-bar__item', (isActive || item.alsoActive) && !moreActive && 'active')}
         >
           <item.icon size={22} aria-hidden />
-          <span>{item.label}</span>
+          <span>{item.tabLabel ?? item.label}</span>
         </NavLink>
       ))}
       <Dialog open={open} onOpenChange={setOpen}>

@@ -210,14 +210,8 @@
 }
 
 .squad-show__seats {
-  color: var(--text);
-  font: var(--text-body-strong);
+  flex-shrink: 0;
   font-variant-numeric: tabular-nums;
-
-  &[data-full] {
-    color: var(--text-muted);
-    font: var(--text-body);
-  }
 }
 
 .squad-show__criteria {

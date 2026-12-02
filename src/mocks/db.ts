@@ -68,6 +68,8 @@ export type User = {
   /** YYYY-MM-DD, required at sign-up; nobody under 18 has an account. Never public. */
   birthDate: string
   usageNoticeAcceptedAt: string | null
+  /** When the member accepted the terms of use, at sign-up, in the same checkbox as the usage notice. */
+  termsAcceptedAt: string | null
   /** When the member read and accepted the Showcase guidelines, once, before the first publication. */
   showcaseGuidelinesAcceptedAt: string | null
   /** Part of the staff's floor for squads. */
@@ -972,6 +974,7 @@ export function makeUser(
     origin: 'hub',
     linkedAccounts: [],
     usageNoticeAcceptedAt: null,
+    termsAcceptedAt: null,
     showcaseGuidelinesAcceptedAt: null,
     codeOfConductAcceptedAt: null,
     onboardingStartedAt: null,
@@ -1001,6 +1004,7 @@ export function makeUser(
 const joined = (date: string) => ({
   emailVerifiedAt: date,
   usageNoticeAcceptedAt: date,
+  termsAcceptedAt: date,
   onboardingStartedAt: date,
   onboardedAt: date,
   createdAt: date,
@@ -1105,7 +1109,7 @@ const seed: MockDb = {
       city: { name: 'Recife', uf: 'PE' },
       portfolioUrl: 'https://ana-souza.dev',
       bio:
-        'Passei quatro anos no suporte técnico de um provedor de internet e foi lá que comecei a automatizar tarefas com scripts em Bash.\n\nHoje estudo PHP e Laravel e faço sistemas pequenos para comércios do bairro. Quero trabalhar com back-end em um time que revise código junto.\n\nGosto de entender por que algo quebrou antes de corrigir. É o que mais aparece nas minhas notas do diário.',
+        'Passei quatro anos no suporte técnico de um provedor de internet e foi lá que comecei a automatizar tarefas com scripts em Bash.\n\nHoje estudo PHP e Laravel e faço sistemas pequenos para comércios do bairro. Quero trabalhar com back-end em um time que revise código junto.\n\nGosto de entender por que algo quebrou antes de corrigir. É o que mais aparece nas minhas publicações.',
       published: true,
     }),
     makeUser({
@@ -1384,7 +1388,7 @@ const seed: MockDb = {
       id: 'an1',
       kind: 'notice',
       title: 'O Feed agora é a página inicial do Hub',
-      body: 'Compartilhe aprendizados e divulgue seus projetos. Para tirar dúvidas ou pedir uma opinião sobre o código, abra uma discussão no Fórum e vincule seu projeto.',
+      body: 'Compartilhe aprendizados e divulgue seus projetos. Para receber retorno sobre um projeto, publique no Showcase.',
       createdAt: '2026-11-18T12:00:00Z',
       pinnedAt: '2026-11-18T12:00:00Z',
     }),
@@ -1392,7 +1396,7 @@ const seed: MockDb = {
       id: 'mp1',
       kind: 'news',
       title: 'Projetos pessoais agora aparecem no Feed',
-      body: 'Divulgue um repositório seu do GitHub com uma prévia curta. Dúvidas sobre ele viram discussões no Fórum, vinculadas à publicação.',
+      body: 'Divulgue um repositório seu do GitHub com uma prévia curta. Para receber retorno da comunidade sobre ele, publique no Showcase.',
       linkUrl: '/app?kind=project',
       createdAt: '2026-11-16T15:00:00Z',
     }),

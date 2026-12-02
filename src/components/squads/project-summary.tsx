@@ -4,8 +4,11 @@ import type { Project } from '@/mocks/db'
 import { LEVEL_LABELS } from '@/mocks/squads'
 import './project-summary.css'
 
-/** What every project carries from its creation: goal, acceptance and evaluation criteria, stack and level. */
-export function ProjectSummary({ project }: { project: Project }) {
+/**
+ * What every project carries from its creation: goal, acceptance and evaluation criteria, stack and level.
+ * `brief` keeps only the goal, stack and level, for visitors.
+ */
+export function ProjectSummary({ project, brief = false }: { project: Project; brief?: boolean }) {
   return (
     <div className="project-summary">
       <p className="project-summary__goal">{project.goal}</p>
@@ -21,28 +24,30 @@ export function ProjectSummary({ project }: { project: Project }) {
           </li>
         ))}
       </ul>
-      <div className="project-summary__criteria">
-        <section>
-          <h3>Critérios de aceite</h3>
-          <ul className="project-summary__acceptance">
-            {project.acceptanceCriteria.map((c) => (
-              <li key={c.id}>{c.text}</li>
-            ))}
-          </ul>
-        </section>
-        <section>
-          <h3>Critérios de avaliação</h3>
-          <ul className="project-summary__evaluation">
-            {project.evaluationCriteria.map((c) => (
-              <li key={c.id}>
-                <Badge variant="comp">{c.competency}</Badge>
-                <p>{c.description}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
-      {project.repository && (
+      {!brief && (
+        <div className="project-summary__criteria">
+          <section>
+            <h3>Critérios de aceite</h3>
+            <ul className="project-summary__acceptance">
+              {project.acceptanceCriteria.map((c) => (
+                <li key={c.id}>{c.text}</li>
+              ))}
+            </ul>
+          </section>
+          <section>
+            <h3>Critérios de avaliação</h3>
+            <ul className="project-summary__evaluation">
+              {project.evaluationCriteria.map((c) => (
+                <li key={c.id}>
+                  <Badge variant="comp">{c.competency}</Badge>
+                  <p>{c.description}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      )}
+      {!brief && project.repository && (
         <Card variant="inset" className="project-summary__github">
           <p className="project-summary__ref" title={project.repository.fullName}>
             {project.repository.fullName}

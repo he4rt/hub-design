@@ -195,10 +195,10 @@
   min-height: 48px;
 }
 
+/* Square ends: each row draws its own piece, and rounded ends would pinch the line where pieces meet. */
 .trajectory-graph__line {
   position: absolute;
   width: 3px;
-  border-radius: var(--radius-pill);
   background: var(--lane);
 
   &[data-part='full'] {

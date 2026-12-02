@@ -78,7 +78,7 @@ function RegisterForm({
 
   const [result, submit, pending] = useActionState(async (): Promise<Result> => {
     try {
-      await register({ name, email, username, password, birthDate, acceptedUsageNotice: accepted })
+      await register({ name, email, username, password, birthDate, acceptedTerms: accepted })
       navigate(`/app/onboarding${search}`)
       return null
     } catch (e) {
@@ -111,7 +111,7 @@ function RegisterForm({
       },
     },
     {
-      label: 'Sem aceitar o aviso (erro esperado)',
+      label: 'Sem aceitar os termos (erro esperado)',
       run: () => {
         fillValid()
         setAccepted(false)
@@ -138,7 +138,6 @@ function RegisterForm({
   return (
     <div className="auth-form">
       <h1>Criar conta</h1>
-      <p className="auth-form__hint">Uma conta só para o Hub, a Basement e o Job Finder.</p>
 
       {pendingSocial ? (
         <Callout
@@ -249,11 +248,15 @@ function RegisterForm({
           <Checkbox
             id="usage-notice"
             checked={accepted}
-            aria-invalid={invalid('acceptedUsageNotice')}
+            aria-invalid={invalid('acceptedTerms')}
             onCheckedChange={(checked) => setAccepted(checked === true)}
           />
           <p>
-            <Label htmlFor="usage-notice">Li e aceito</Label> o{' '}
+            <Label htmlFor="usage-notice">Li e aceito</Label> os{' '}
+            <Link to="/app/terms" target="_blank" rel="noopener">
+              termos de uso
+            </Link>{' '}
+            e o{' '}
             <Link to="/app/usage-data" target="_blank" rel="noopener">
               aviso de coleta de dados de uso
             </Link>

@@ -23,6 +23,7 @@ export function writeState(state: MockDb) {
       username: user.username,
       birth_date: user.birthDate,
       usage_notice_accepted_at: user.usageNoticeAcceptedAt,
+      terms_accepted_at: user.termsAcceptedAt,
       showcase_guidelines_accepted_at: user.showcaseGuidelinesAcceptedAt,
       code_of_conduct_accepted_at: user.codeOfConductAcceptedAt,
       onboarding_started_at: user.onboardingStartedAt,

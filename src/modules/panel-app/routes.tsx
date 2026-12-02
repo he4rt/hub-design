@@ -12,6 +12,7 @@ import Onboarding from './features/auth/pages/onboarding'
 import Register from './features/auth/pages/register'
 import ResetPassword from './features/auth/pages/reset-password'
 import UsageData from './features/auth/pages/usage-data'
+import Terms from './features/auth/pages/terms'
 import DiscussionCreate from './features/community/discussions/pages/create'
 import DiscussionsIndex from './features/community/discussions/pages/index'
 import DiscussionShow from './features/community/discussions/pages/show'
@@ -65,6 +66,7 @@ export const panelAppRoutes: RouteObject = {
       children: [
         { path: 'onboarding', Component: Onboarding },
         { path: 'usage-data', Component: UsageData },
+        { path: 'terms', Component: Terms },
       ],
     },
     {

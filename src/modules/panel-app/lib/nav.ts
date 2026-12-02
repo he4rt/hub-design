@@ -4,6 +4,8 @@ export type NavItem = {
   key: string
   to: string
   label: string
+  /** Shorter label for the phone's tab bar, when the sidebar's one is long. */
+  tabLabel?: string
   icon: LucideIcon
   end?: boolean
   /** Active on another page too, such as Início on Salvos. */

@@ -80,21 +80,10 @@ export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
       ],
     },
     {
-      label: 'Desenvolvimento',
+      label: 'Squads',
       items: [
-        { key: 'squads', to: '/app/squads', end: true, label: 'Squads', icon: UsersRound },
+        { key: 'squads', to: '/app/squads', end: true, label: 'Explorar squads', tabLabel: 'Squads', icon: UsersRound },
         ...(mySquad ? [{ key: 'my-squad', to: `/app/squads/${mySquad.slug}`, end: true, label: 'Meu squad', icon: Flag }] : []),
-        // Every page of "Validações" lights the item; the validator's queue has its own.
-        {
-          key: 'validations',
-          to: '/app/validation',
-          end: true,
-          label: 'Validações',
-          icon: BadgeCheck,
-          alsoActive: pathname.startsWith('/app/validation/') && !pathname.startsWith('/app/validation/queue'),
-        },
-        // Matriz is a temporary name for a feature still being defined.
-        { key: 'matriz', to: '/app/matriz', label: 'Matriz', icon: Grid3x3, tag: 'teste' },
       ],
     },
     // The captain's tasks, apart from the member's: the group says what it is for, not the title.
@@ -111,6 +100,22 @@ export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
           }),
         }]
       : []),
+    {
+      label: 'Desenvolvimento',
+      items: [
+        // Every page of "Validações" lights the item; the validator's queue has its own.
+        {
+          key: 'validations',
+          to: '/app/validation',
+          end: true,
+          label: 'Validações',
+          icon: BadgeCheck,
+          alsoActive: pathname.startsWith('/app/validation/') && !pathname.startsWith('/app/validation/queue'),
+        },
+        // Matriz is a temporary name for a feature still being defined.
+        { key: 'matriz', to: '/app/matriz', label: 'Matriz', icon: Grid3x3, tag: 'teste' },
+      ],
+    },
     ...(validator
       ? [{ label: 'Validador', items: [{ key: 'queue', to: '/app/validation/queue', label: 'Fila de validação', icon: ListChecks }] }]
       : []),

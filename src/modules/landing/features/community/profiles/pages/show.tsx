@@ -236,7 +236,7 @@ export default function PublicProfile() {
               <DiaryCard
                 posts={shownPosts}
                 collections={collections.filter((c) => c.userId === user.id)}
-                empty={asOwner ? 'Publique no Feed o que aprendeu; aqui ficam todas as suas publicações.' : `${firstName} ainda não mostrou publicações do diário.`}
+                empty={asOwner ? 'Publique no Feed o que aprendeu; aqui ficam todas as suas publicações.' : `${firstName} ainda não mostrou publicações do Feed.`}
                 ownerView={asOwner}
               />
             </TabsContent>

@@ -98,15 +98,15 @@ export const achievementCatalog: AchievementDefinition[] = [
   def(23, 'release-tag', 'trajectory', 'tag', 'Tag de release', 'Marcou um ponto da trajetória como marco.', { event: 'trajectory_milestone_tagged', stage: 'later' }),
 
   // 3. Diary
-  def(24, 'dear-diary', 'diary', '✎', 'Querido diário', 'Fez a primeira publicação no diário.', { event: 'feed_post_created' }),
+  def(24, 'dear-diary', 'diary', '✎', 'Primeira publicação', 'Fez a primeira publicação no Feed.', { event: 'feed_post_created' }),
   def(25, 'shared-learning', 'diary', '↗', 'Compartilhou o que aprendeu', 'Compartilhou uma publicação no Feed.', { event: 'feed_post_created' }),
   def(26, 'on-display', 'diary', '◰', 'Na vitrine', 'Mostrou uma publicação no perfil público.', { event: 'feed_post_visibility_changed' }),
   def(27, 'linked-to-trajectory', 'diary', '⛓', 'Ligado à trajetória', 'Ligou uma publicação a um registro de aprendizagem.', { event: 'feed_post_created' }),
   def(28, 'after-class', 'diary', 'aula', 'Depois da aula', 'Escreveu sobre um curso da Basement.', { event: 'feed_post_created' }),
   def(29, 'applied-in-squad', 'diary', 'sq✎', 'Aplicado no squad', 'Escreveu sobre uma entrega aceita no squad.', { event: 'feed_post_created', ...squads }),
-  def(30, 'seven-posts', 'diary', '7', 'Sete publicações', 'Fez sete publicações no diário.', { event: 'feed_post_created' }),
-  def(31, 'seven-weeks-diary', 'diary', '7s', 'Sete semanas de diário', 'Publicou no diário em sete semanas diferentes.'),
-  def(32, 'six-months-diary', 'diary', '6m', 'Seis meses de diário', 'Publicou no diário em seis meses diferentes.'),
+  def(30, 'seven-posts', 'diary', '7', 'Sete publicações', 'Fez sete publicações no Feed.', { event: 'feed_post_created' }),
+  def(31, 'seven-weeks-diary', 'diary', '7s', 'Sete semanas publicando', 'Publicou no Feed em sete semanas diferentes.'),
+  def(32, 'six-months-diary', 'diary', '6m', 'Seis meses publicando', 'Publicou no Feed em seis meses diferentes.'),
   def(33, 'what-i-dont-know', 'diary', '?', 'O que ainda não sei', 'Registrou o que ainda não sabe numa publicação.', { event: 'feed_post_created', stage: 'later' }),
 
   // 4. Preparation and entry test

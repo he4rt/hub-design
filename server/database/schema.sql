@@ -24,6 +24,7 @@ CREATE TABLE users (
   -- Required at sign-up; nobody under 18 has an account. Never public.
   birth_date TEXT NOT NULL,
   usage_notice_accepted_at TEXT,
+  terms_accepted_at TEXT,
   showcase_guidelines_accepted_at TEXT,
   -- Part of the staff's floor for squads.
   code_of_conduct_accepted_at TEXT,

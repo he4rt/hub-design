@@ -93,15 +93,15 @@ Nenhuma conta para o acesso: publicar é participação, não competência.
 
 | # | Chave | Conquista | Como desbloqueia | Evento | Etapa | Acesso | Privada |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 24 | `dear-diary` | Querido diário | Primeira publicação | `feed_post_created` | F | Não |  |
+| 24 | `dear-diary` | Primeira publicação | Primeira publicação | `feed_post_created` | F | Não |  |
 | 25 | `shared-learning` | Compartilhou o que aprendeu | Primeira publicação compartilhada no Feed | `feed_post_created` | F | Não |  |
 | 26 | `on-display` | Na vitrine | Primeira publicação mostrada no perfil público | `feed_post_visibility_changed` | F | Não |  |
 | 27 | `linked-to-trajectory` | Ligado à trajetória | Publicação ligada a um registro de aprendizagem | `feed_post_created` | F | Não |  |
 | 28 | `after-class` | Depois da aula | Publicação ligada a um curso da Basement | `feed_post_created` | F | Não |  |
 | 29 | `applied-in-squad` | Aplicado no squad | Publicação ligada a uma entrega aceita | `feed_post_created` | 2 | Não |  |
 | 30 | `seven-posts` | Sete publicações | 7 publicações (exemplo do Daniel) | `feed_post_created` | F | Não |  |
-| 31 | `seven-weeks-diary` | Sete semanas de diário | Publicou em 7 semanas diferentes | Derivado | F | Não |  |
-| 32 | `six-months-diary` | Seis meses de diário | Publicou em 6 meses diferentes | Derivado | F | Não |  |
+| 31 | `seven-weeks-diary` | Sete semanas publicando | Publicou em 7 semanas diferentes | Derivado | F | Não |  |
+| 32 | `six-months-diary` | Seis meses publicando | Publicou em 6 meses diferentes | Derivado | F | Não |  |
 | 33 | `what-i-dont-know` | O que ainda não sei | Publicação com o campo "o que ainda não sei" | `feed_post_created` | D | Não |  |
 
 A 30 premia volume. Ela entra, mas o perfil nunca mostra quantas publicações o membro tem.

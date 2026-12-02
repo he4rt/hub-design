@@ -11,7 +11,7 @@ export type ShownAchievement = {
 export const groupLabels: Record<AchievementGroup, string> = {
   arrival: 'Chegada e identidade',
   trajectory: 'Trajetória',
-  diary: 'Diário',
+  diary: 'Publicações',
   'entry-test': 'Teste de entrada',
   squads: 'Squads',
   validation: 'Validação',

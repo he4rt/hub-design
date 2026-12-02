@@ -188,7 +188,12 @@ function RoleForm({ state, project, squadSlug, userId }: { state: MockDb; projec
                 aria-invalid={result?.field === 'conduct' || undefined}
                 onCheckedChange={(v) => setConduct(v === true)}
               />
-              <Label htmlFor="conduct">Li e aceito o código de conduta da He4rt</Label>
+              <Label htmlFor="conduct">
+                Li e aceito o{' '}
+                <a href="https://github.com/he4rt/.github/blob/main/CODE_OF_CONDUCT.md" target="_blank" rel="noreferrer">
+                  código de conduta da He4rt
+                </a>
+              </Label>
             </div>
           )}
         </section>

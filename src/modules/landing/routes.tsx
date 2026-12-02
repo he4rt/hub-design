@@ -1,8 +1,8 @@
 import type { RouteObject } from 'react-router'
 import Profile from './features/community/profiles/pages/show'
 import Welcome from './features/home/pages/welcome'
-import SquadProject from './features/squads/squads/projects/pages/show'
 import Squads from './features/squads/squads/pages/index'
+import SquadProject from './features/squads/squads/projects/pages/show'
 import Squad from './features/squads/squads/pages/show'
 import { LandingLayout } from './layouts/landing-layout'
 

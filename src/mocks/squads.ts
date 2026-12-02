@@ -110,6 +110,17 @@ export function applicationWindow(state: MockDb, project: Project, now: number) 
   return { ...window, status, full, free }
 }
 
+/** Squads taking applications now, the one that closes first on top. */
+export function openWindows(state: MockDb, now: number) {
+  return state.squads
+    .flatMap((squad) => {
+      const project = activeProject(state, squad.id)
+      const window = project ? applicationWindow(state, project, now) : null
+      return project && window && (window.status === 'open' || window.status === 'closing-today') ? [{ squad, project, window }] : []
+    })
+    .sort((a, b) => a.window.closesAt.localeCompare(b.window.closesAt))
+}
+
 /** The staff's floor, checked by the Hub: entry test, GitHub linked, code of conduct accepted. */
 export function floorChecks(state: MockDb, userId: string) {
   const user = state.users.find((u) => u.id === userId)

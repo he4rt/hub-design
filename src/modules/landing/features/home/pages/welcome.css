@@ -1,92 +1,26 @@
+/*
+ * The public home: minimal and editorial, drawn in the language of a contribution graph. Dark
+ * sections open and close the page; light ones show what happens in between.
+ *
+ * Test before any design-system change: the oversized titles, the ink tinted with purple and the
+ * 3px squares live here only. The tint keeps the dark sections apart from the page in the dark theme.
+ */
 .welcome {
-  display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  gap: var(--space-6) var(--space-8);
-  align-items: start;
-  max-width: 1040px;
-  margin: 0 auto;
-  padding: var(--space-8) var(--space-8) var(--space-10);
-}
+  --welcome-pad: max(var(--space-8), calc((100vw - 1240px) / 2));
+  --welcome-ink: color-mix(in srgb, var(--gray-900), var(--brand) 14%);
+  --welcome-gap: 144px;
 
-/* The design system's Cover: the name on the left, the color blocks bleeding off the right. */
-.welcome__cover {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  min-height: 300px;
-  overflow: hidden;
-}
-
-.welcome__name {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  padding-bottom: var(--space-8);
-
-  h1 {
-    font-family: var(--font-display);
-    font-size: clamp(64px, 11vw, 120px);
-    font-weight: 700;
-    line-height: 0.92;
-    letter-spacing: -0.03em;
-  }
-
-  p {
-    color: var(--text-muted);
-    font: var(--text-body);
-  }
 }
 
-.welcome__art {
-  display: block;
-  width: 480px;
-  height: 300px;
-
-  rect {
-    rx: var(--radius-lg);
-  }
+.welcome__muted {
+  color: var(--text-muted);
+  font: var(--text-caption);
 }
 
-.welcome__art-ink {
-  fill: var(--ink-3);
-}
-
-.welcome__art-brand {
-  fill: var(--brand);
-}
-
-.welcome__art-bright {
-  fill: var(--brand-bright);
-}
-
-.welcome__art-soft {
-  fill: var(--brand-soft);
-}
-
-.welcome__art-dot {
-  fill: var(--on-ink);
-}
-
-.welcome__art-success {
-  fill: var(--success-text);
-}
-
-.welcome__art-rail {
-  stroke: var(--on-ink);
-  stroke-width: 2;
-}
-
-.welcome__intro {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-
-  > p:first-child {
-    max-width: 720px;
-    color: var(--text);
-    font: 400 var(--size-heading) / 1.5 var(--font-sans);
-  }
+.welcome__num {
+  font-variant-numeric: tabular-nums;
 }
 
 .welcome__cta {
@@ -95,52 +29,852 @@
   gap: var(--space-3);
 }
 
-.welcome__note {
+.welcome__title {
+  max-width: 720px;
+  font-family: var(--font-display);
+  font-size: clamp(30px, 3.6vw, 48px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+/* Contribution-graph squares, five shades of purple. */
+.welcome__grid {
+  display: block;
+
+  rect {
+    rx: 3px;
+  }
+
+  [data-level='0'] {
+    fill: color-mix(in srgb, var(--text), transparent 93%);
+  }
+
+  [data-level='1'] {
+    fill: color-mix(in srgb, var(--brand), transparent 78%);
+  }
+
+  [data-level='2'] {
+    fill: color-mix(in srgb, var(--brand), transparent 55%);
+  }
+
+  [data-level='3'] {
+    fill: color-mix(in srgb, var(--brand), transparent 25%);
+  }
+
+  [data-level='4'] {
+    fill: var(--brand);
+  }
+}
+
+/*
+ * Motion while the page scrolls: each part rises into place when it reaches the screen, and its
+ * squares light up in a wave. With reduced motion everything is simply there.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .welcome [data-reveal] > *:not(.welcome__grid) {
+    opacity: 0;
+    transform: translateY(24px);
+    transition:
+      opacity 700ms var(--ease-out),
+      transform 700ms var(--ease-out);
+  }
+
+  .welcome [data-reveal] > *:nth-child(2) {
+    transition-delay: 80ms;
+  }
+
+  .welcome [data-reveal] > *:nth-child(3) {
+    transition-delay: 160ms;
+  }
+
+  .welcome [data-reveal][data-shown] > * {
+    opacity: 1;
+    transform: none;
+  }
+
+  .welcome__grid rect {
+    opacity: 0;
+  }
+
+  .welcome [data-shown] .welcome__grid rect {
+    animation: welcome-light 600ms var(--ease-out) forwards;
+    animation-delay: calc(var(--wave) * 22ms);
+  }
+}
+
+/* The heart never stops: its squares breathe in a slow diagonal wave and the loose ones come and go. */
+@media (prefers-reduced-motion: no-preference) {
+  .welcome [data-shown] .welcome__hero-art rect {
+    animation:
+      welcome-light 600ms var(--ease-out) forwards,
+      welcome-breathe 4.8s ease-in-out infinite;
+    animation-delay:
+      calc(var(--wave) * 22ms),
+      calc(600ms + var(--wave) * 90ms);
+  }
+
+  .welcome [data-shown] .welcome__hero-art rect:not([data-level='4']),
+  .welcome [data-shown] .welcome__scatter rect {
+    animation:
+      welcome-light 600ms var(--ease-out) forwards,
+      welcome-twinkle 6s ease-in-out infinite;
+    animation-delay:
+      calc(var(--wave) * 22ms),
+      calc(var(--wave) * -370ms);
+  }
+}
+
+@keyframes welcome-breathe {
+  0%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+
+  50% {
+    opacity: 0.6;
+    transform: scale(0.86);
+  }
+}
+
+@keyframes welcome-twinkle {
+  0%,
+  100% {
+    opacity: 0;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes welcome-light {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.welcome__grid rect {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Hero: the text on the left, the He4rt heart in squares on the right. */
+.welcome__hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  align-items: center;
+  gap: 64px;
+  min-height: min(760px, 100svh);
+  margin-top: calc(-1 * var(--topbar-h));
+  padding: calc(var(--topbar-h) + 64px) var(--welcome-pad) 96px;
+  overflow: hidden;
+  background: var(--welcome-ink);
+  color: var(--on-ink-text);
+  color-scheme: dark;
+}
+
+.welcome__scatter {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+
+  [data-level='1'] {
+    fill: color-mix(in srgb, var(--brand), transparent 86%);
+  }
+
+  [data-level='2'] {
+    fill: color-mix(in srgb, var(--brand), transparent 72%);
+  }
+}
+
+/* Around the heart the loose squares clear away, so they frame it instead of crossing it. */
+.welcome__hero .welcome__scatter {
+  -webkit-mask-image: radial-gradient(ellipse 26% 40% at 78% 50%, transparent 75%, black 100%);
+  mask-image: radial-gradient(ellipse 26% 40% at 78% 50%, transparent 75%, black 100%);
+}
+
+.welcome__hero-text,
+.welcome__hero-art,
+.welcome__invite-text {
+  position: relative;
+}
+
+.welcome__hero-art {
+  order: 2;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  justify-self: end;
+}
+
+.welcome__hero-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+
+  h1 {
+    color: var(--on-ink);
+    font-family: var(--font-display);
+    font-size: clamp(40px, 4.6vw, 64px);
+    font-weight: 700;
+    line-height: 0.98;
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+  }
+}
+
+.welcome__hero-lead {
+  max-width: 440px;
+  color: var(--on-ink-muted);
+  font: 400 var(--size-subheading) / 1.5 var(--font-sans);
+}
+
+/* The heart stays in the background: dimmer than the title, never competing with it. */
+.welcome__hero-art {
+  [data-level='4'] {
+    fill: color-mix(in srgb, var(--brand), transparent 62%);
+  }
+
+  [data-level='1'],
+  [data-level='2'] {
+    fill: color-mix(in srgb, var(--brand), transparent 80%);
+  }
+}
+
+/* Manifesto */
+.welcome__manifesto {
+  padding: var(--welcome-gap) var(--welcome-pad);
+}
+
+.welcome__manifesto-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+}
+
+.welcome__points {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-8) var(--space-10);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+    color: var(--text-muted);
+    font: var(--text-body);
+  }
+
+  strong {
+    display: block;
+    margin-bottom: var(--space-1);
+    color: var(--text);
+    font: var(--text-subheading);
+  }
+}
+
+/* How it works: the steps drawn like the profile's trajectory, the three steps under it. */
+.welcome__how {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  padding: var(--welcome-gap) var(--welcome-pad);
+  border-block: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.welcome__line {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* Every mark in the brand's purples: the member's line strong, the squad lighter. */
+.welcome__graph {
+  --graph-squad: color-mix(in srgb, var(--brand), var(--bg) 50%);
+}
+
+.welcome__graph-line {
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 3;
+  stroke-linecap: round;
+
+  &[data-lane='squad'] {
+    stroke: var(--graph-squad);
+  }
+}
+
+.welcome__graph-dot {
+  fill: var(--brand);
+  stroke: var(--brand);
+  stroke-width: 3;
+
+  &[data-kind='declared'] {
+    fill: var(--bg);
+    stroke-dasharray: 3 3;
+  }
+
+  &[data-kind='learning'] {
+    fill: var(--bg);
+  }
+
+  &[data-kind='joined'] {
+    fill: var(--bg);
+    stroke: var(--graph-squad);
+  }
+
+  &[data-kind='delivered'] {
+    fill: var(--graph-squad);
+    stroke: var(--graph-squad);
+  }
+}
+
+.welcome__graph-ring {
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 2;
+}
+
+/* The walker glows softly as it goes; with reduced motion it is not drawn at all. */
+.welcome__graph-walker {
+  display: none;
+  fill: var(--brand-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .welcome [data-shown] .welcome__graph-walker {
+    display: block;
+    animation: welcome-glow 1.4s ease-in-out infinite;
+    animation-delay: 2s;
+  }
+}
+
+@keyframes welcome-glow {
+  50% {
+    r: 7px;
+    opacity: 0.6;
+  }
+}
+
+/* The line draws itself as the section arrives; the markers follow it. */
+@media (prefers-reduced-motion: no-preference) {
+  .welcome__graph-line {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    transition: stroke-dashoffset 1600ms var(--ease-out);
+
+    &[data-lane='squad'] {
+      transition-delay: 500ms;
+    }
+  }
+
+  .welcome [data-shown] .welcome__graph-line {
+    stroke-dashoffset: 0;
+  }
+
+  .welcome__graph-dot,
+  .welcome__graph-ring {
+    opacity: 0;
+    transform: scale(0.4);
+    transform-box: fill-box;
+    transform-origin: center;
+    transition:
+      opacity 400ms var(--ease-out),
+      transform 400ms var(--ease-spring);
+  }
+
+  .welcome [data-shown] .welcome__graph-dot,
+  .welcome [data-shown] .welcome__graph-ring {
+    opacity: 1;
+    transform: none;
+  }
+
+  .welcome__graph circle:nth-of-type(2) { transition-delay: 300ms; }
+  .welcome__graph circle:nth-of-type(3) { transition-delay: 500ms; }
+  .welcome__graph circle:nth-of-type(4) { transition-delay: 800ms; }
+  .welcome__graph circle:nth-of-type(5) { transition-delay: 1000ms; }
+  .welcome__graph circle:nth-of-type(6) { transition-delay: 1200ms; }
+  .welcome__graph circle:nth-of-type(7),
+  .welcome__graph circle:nth-of-type(8) { transition-delay: 1500ms; }
+  .welcome__graph circle:nth-of-type(9) { transition-delay: 1700ms; }
+}
+
+.welcome__line--short {
+  display: none;
+}
+
+.welcome__steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-10);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    counter-increment: step;
+  }
+
+  h3 {
+    font: var(--text-subheading);
+
+    &::before {
+      content: counter(step) '  ';
+      color: var(--brand-text);
+      font-variant-numeric: tabular-nums;
+      white-space: pre;
+    }
+  }
+
+  p {
+    color: var(--text-muted);
+    font: var(--text-body);
+  }
+}
+
+/* Squads: the open one as a cover story, the others as plain rows. */
+.welcome__squads {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  padding: var(--welcome-gap) var(--welcome-pad);
+  scroll-margin-top: var(--topbar-h);
+}
+
+.welcome__squads-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  .welcome__title {
+    margin-bottom: var(--space-2);
+  }
+}
+
+.welcome__lead {
+  max-width: 640px;
+  color: var(--text-muted);
+  font: 400 var(--size-subheading) / 1.55 var(--font-sans);
+}
+
+.welcome__featured {
+  display: grid;
+  padding-top: var(--space-10);
+  border-top: 1px solid var(--border);
+  grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+  gap: 96px;
+}
+
+.welcome__featured-story {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  min-width: 0;
+
+  h3 {
+    max-width: 100%;
+    font-family: var(--font-display);
+    font-size: clamp(32px, 3.6vw, 48px);
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+
+}
+
+/* The squad is the headline; the project under it says plainly that it is the project. */
+.welcome__project {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 560px;
+  margin: var(--space-2) 0 0;
+
+  dt {
+    color: var(--text-muted);
+    font: var(--text-caption);
+  }
+
+  dd {
+    margin: 0;
+    color: var(--text);
+    font: var(--text-body);
+  }
+}
+
+.welcome__featured-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+
+  ul {
+    align-self: stretch;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--border);
+    font: var(--text-body-strong);
+
+    &:first-child {
+      border-top: 1px solid var(--border);
+    }
+
+    .welcome__num {
+      color: var(--text-muted);
+      font: var(--text-body);
+    }
+  }
+}
+
+.welcome__rows {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+}
+
+/* More squads on /squads: the last rows fade into the "Ver todos os squads" button. */
+.welcome__rows[data-more] {
+  -webkit-mask-image: var(--fade-continuation);
+  mask-image: var(--fade-continuation);
+}
+
+.welcome__more {
+  align-self: center;
+}
+
+.welcome__row {
+  display: grid;
+  /* The chip column keeps its width on rows without a chip, so the descriptions line up. */
+  grid-template-columns: minmax(0, 3fr) minmax(0, 6fr) 96px;
+  align-items: center;
+  justify-items: start;
+
+  > :last-child:not(.welcome__row-text) {
+    justify-self: end;
+  }
+  gap: var(--space-6);
+  padding: var(--space-5) 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  text-decoration: none;
+  transition:
+    padding var(--dur-medium) var(--ease-out),
+    background var(--dur-fast) var(--ease-out);
+
+  &:hover {
+    padding-inline: var(--space-3);
+    background: var(--surface-2);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+.welcome__row-name {
+  overflow: hidden;
+  font: var(--text-subheading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.welcome__row-text {
+  overflow: hidden;
+  color: var(--text-muted);
+  font: var(--text-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Mural: the community's official notices, open to visitors. */
+.welcome__mural {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--welcome-gap) var(--welcome-pad);
+  border-block: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.welcome__mural-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+
+  .welcome__community-head {
+    flex: 0 1 640px;
+  }
+}
+
+.welcome__mural-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.welcome .welcome__mural-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: 100%;
+  padding-top: var(--space-4);
+  border-top: 2px solid var(--border);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color var(--dur-fast) var(--ease-out);
+
+  &:hover {
+    border-top-color: var(--brand);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+.welcome__mural-title {
+  font: var(--text-subheading);
+}
+
+.welcome__mural-body {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-muted);
+  font: var(--text-body);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.welcome__mural-meta {
+  margin-top: auto;
+  padding-top: var(--space-2);
+  color: var(--brand-text);
+  font: var(--text-caption);
+}
+
+/* Community: the title beside the next three events, each with its date on a card. */
+.welcome__community {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  align-items: start;
+  gap: 96px;
+  padding: var(--welcome-gap) var(--welcome-pad);
+}
+
+.welcome__community-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.welcome__agenda {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+  }
+}
+
+.welcome__date {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 80px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
   color: var(--text-muted);
   font: var(--text-caption);
 }
 
-.welcome__steps h2 {
-  font: var(--text-subheading);
+.welcome__date-day {
+  color: var(--brand-text);
+  font: 700 30px / 1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
 }
 
-@media (max-width: 899px) {
-  .welcome {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.welcome__agenda-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
 
-  .welcome__art {
-    width: 360px;
-    height: 225px;
-  }
+.welcome__agenda-title {
+  font: var(--text-title);
+}
 
-  .welcome__cover {
-    min-height: 225px;
+/* Invite: one sentence and one action, over the hero's loose squares. */
+.welcome__invite {
+  position: relative;
+  overflow: hidden;
+  padding: 112px var(--welcome-pad);
+  background: var(--welcome-ink);
+  color-scheme: dark;
+}
+
+.welcome__invite-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-8);
+
+  h2 {
+    max-width: 760px;
+    color: var(--on-ink);
+    font-family: var(--font-display);
+    font-size: clamp(32px, 4vw, 56px);
+    font-weight: 700;
+    line-height: 1.02;
+    letter-spacing: -0.04em;
+    text-wrap: balance;
   }
 }
 
-/* On a phone the art shrinks to a band above the name. */
-@media (max-width: 599px) {
+@media (max-width: 1023px) {
+  .welcome__featured,
+  .welcome__community {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+}
+
+/* On a phone the heart stands at the top of the hero and the text below it; every grid stacks. */
+@media (max-width: 767px) {
   .welcome {
-    padding: var(--space-6) var(--space-4) var(--space-8);
+    --welcome-pad: var(--space-4);
+    --welcome-gap: 80px;
   }
 
-  .welcome__cover {
+  .welcome__hero {
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
     min-height: 0;
+    padding-top: calc(var(--topbar-h) + var(--space-8));
+    padding-bottom: 56px;
   }
 
-  .welcome__art {
+  .welcome__hero .welcome__scatter {
+    -webkit-mask-image: radial-gradient(ellipse 45% 22% at 50% 24%, transparent 75%, black 100%);
+    mask-image: radial-gradient(ellipse 45% 22% at 50% 24%, transparent 75%, black 100%);
+  }
+
+  .welcome__hero-art {
     order: -1;
-    width: 100%;
-    height: 150px;
+    max-width: 240px;
+    justify-self: center;
   }
 
-  .welcome__name {
-    padding: var(--space-5) 0 0;
+  .welcome__hero-text {
+    gap: var(--space-5);
 
     h1 {
-      font-size: clamp(56px, 17vw, 80px);
+      font-size: clamp(38px, 10.5vw, 48px);
     }
+  }
+
+  .welcome__hero-lead,
+  .welcome__lead {
+    font: var(--text-body);
+  }
+
+  .welcome__cta .ui-button {
+    flex: 1 1 auto;
+  }
+
+  .welcome__points,
+  .welcome__steps,
+  .welcome__mural-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+
+  .welcome__line--wide {
+    display: none;
+  }
+
+  .welcome__line--short {
+    display: block;
+  }
+
+  .welcome__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-3);
+
+    .welcome__row-text {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      white-space: normal;
+    }
+  }
+
+  .welcome__date {
+    width: 64px;
+    height: 64px;
+  }
+
+  .welcome__date-day {
+    font-size: 24px;
+  }
+
+  .welcome__agenda-title {
+    font: var(--text-subheading);
+  }
+
+  .welcome__invite {
+    padding-block: 72px;
+  }
+
+  .welcome__invite-text .ui-button {
+    align-self: stretch;
   }
 }

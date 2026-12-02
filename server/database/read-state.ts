@@ -73,6 +73,7 @@ export function readUsers(where = '', params: Record<string, unknown> = {}): Use
       username: u.username,
       birthDate: u.birth_date,
       usageNoticeAcceptedAt: u.usage_notice_accepted_at,
+      termsAcceptedAt: u.terms_accepted_at,
       showcaseGuidelinesAcceptedAt: u.showcase_guidelines_accepted_at,
       codeOfConductAcceptedAt: u.code_of_conduct_accepted_at,
       onboardingStartedAt: u.onboarding_started_at,

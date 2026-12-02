@@ -99,7 +99,8 @@ export type RegisterInput = {
   username: string
   password: string
   birthDate: string
-  acceptedUsageNotice: boolean
+  /** One checkbox: the terms of use and the usage-data notice. */
+  acceptedTerms: boolean
 }
 
 /** Expected refusal of a sign-up under the minimum age. The page drops everything it typed. */
@@ -113,7 +114,7 @@ export const UNDERAGE_FIELD = 'underage'
  */
 export function register(input: RegisterInput) {
   // Only what is safe to log: no name, e-mail, password or birth date.
-  return mockAction('panel-app.registration.store', { acceptedUsageNotice: input.acceptedUsageNotice }, () => {
+  return mockAction('panel-app.registration.store', { acceptedTerms: input.acceptedTerms }, () => {
     const pending = db.get().pendingSocialSignUp
     const now = Date.now()
 
@@ -141,8 +142,8 @@ export function register(input: RegisterInput) {
     if (!pending && input.password.length < PASSWORD_MIN_LENGTH) {
       throw new MockError(`A senha precisa ter ao menos ${PASSWORD_MIN_LENGTH} caracteres.`, 'password')
     }
-    if (!input.acceptedUsageNotice) {
-      throw new MockError('Para criar a conta, leia e aceite o aviso de coleta de dados.', 'acceptedUsageNotice')
+    if (!input.acceptedTerms) {
+      throw new MockError('Para criar a conta, leia e aceite os termos de uso e o aviso de coleta de dados.', 'acceptedTerms')
     }
 
     const at = new Date(now).toISOString()
@@ -154,6 +155,7 @@ export function register(input: RegisterInput) {
       birthDate: input.birthDate,
       emailVerifiedAt: pending?.emailVerified ? at : null,
       usageNoticeAcceptedAt: at,
+      termsAcceptedAt: at,
       createdAt: at,
     })
     db.set((state) => ({

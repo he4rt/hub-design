@@ -77,14 +77,16 @@ export function ApplyCall({ squad, project }: { squad: Squad; project: Project }
           </Button>
         </div>
       )}
-      <ol className="apply-call__steps" aria-label="Como a admissão funciona">
-        {STEPS.map(([title, detail]) => (
-          <li key={title}>
-            <span className="apply-call__step">{title}</span>
-            <span className="apply-call__muted">{detail}</span>
-          </li>
-        ))}
-      </ol>
+      {userId && (
+        <ol className="apply-call__steps" aria-label="Como a admissão funciona">
+          {STEPS.map(([title, detail]) => (
+            <li key={title}>
+              <span className="apply-call__step">{title}</span>
+              <span className="apply-call__muted">{detail}</span>
+            </li>
+          ))}
+        </ol>
+      )}
     </Card>
   )
 }

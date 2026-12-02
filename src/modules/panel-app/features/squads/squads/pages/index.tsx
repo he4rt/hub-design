@@ -1,9 +1,8 @@
 import { Link } from 'react-router'
 import { FormMessage } from '@/components/form-message'
 import { PageHeader } from '@/components/page-header'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { SquadCatalog } from '@/components/squads/squad-catalog'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { db, useDb } from '@/mocks/db'
@@ -13,23 +12,20 @@ import { EntryJourney } from '../components/entry-journey'
 import '../components/squad-page.css'
 
 /**
- * The member's squads, current and past. While the member is not in a squad, or has an application
- * on the way, the page shows where they are in the entry and what to do next.
+ * The catalog of squads, inside the Hub. While the member is not in a squad, or has an application
+ * on the way, the page first shows where they are in the entry and what to do next.
  */
 export default function Index() {
   const state = useDb((s) => s)
   const userId = state.session?.userId ?? ''
   const active = activeSquadIds(state, userId)
-  const squadIds = [...new Set(state.memberships.filter((m) => m.userId === userId).map((m) => m.squadId))]
-  const captainOf = state.squads.filter((s) => s.captainId === userId && !squadIds.includes(s.id))
-  const squads = state.squads.filter((s) => squadIds.includes(s.id) || captainOf.includes(s))
   const app = currentApplication(state, userId)
   const onTheWay = app?.status === 'pending' || (app?.status === 'accepted' && app.githubInvite === 'pending')
   const showJourney = active.length === 0 || onTheWay
   const { run, error } = useActionRunner()
   const signIn = (id: string) => db.set((s) => ({ ...s, session: { userId: id } }))
 
-  useDebugActions('Meus squads', [
+  useDebugActions('Squads', [
     { label: 'Entrar como Ana (no squad)', run: () => signIn('u2') },
     { label: 'Entrar como Rafael (capitão)', run: () => signIn('u6') },
     { label: 'Entrar como Gustavo (PR aberto)', run: () => signIn('u11') },
@@ -58,37 +54,18 @@ export default function Index() {
   return (
     <div className="squad-page">
       <PageHeader
-        title="Meus squads"
+        title="Squads"
+        description="Veja os squads da comunidade e onde há candidaturas abertas."
         actions={
           <Button asChild variant="secondary">
             <Link to="/app/squads/applications">Minhas candidaturas</Link>
           </Button>
         }
       />
-      <FormMessage tone="error">{error}</FormMessage>
       {showJourney && <EntryJourney state={state} userId={userId} />}
-      {squads.length > 0 && (
-        <Card>
-          <ul className="squad-page__list">
-            {squads.map((squad) => (
-              <li key={squad.id}>
-                <div className="squad-page__row">
-                  <Link to={`/app/squads/${squad.slug}`} className="squad-page__name" title={squad.name}>
-                    {squad.name}
-                  </Link>
-                  <span className="squad-page__chips">
-                    {squad.captainId === userId && <Badge>Capitão</Badge>}
-                    <Badge variant={active.includes(squad.id) ? 'success' : 'neutral'}>
-                      {active.includes(squad.id) ? 'Participando' : 'Participou'}
-                    </Badge>
-                  </span>
-                </div>
-                <p className="squad-page__muted">{squad.description}</p>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
+      <SquadCatalog state={state} />
+      {/* Only the debug shortcuts below fail here. */}
+      <FormMessage tone="error">{error}</FormMessage>
     </div>
   )
 }

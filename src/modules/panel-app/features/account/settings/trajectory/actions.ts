@@ -137,7 +137,7 @@ export function deleteTrajectoryRecord(userId: string, collection: TrajectoryCol
     if (!record) throw new MockError('Este registro não existe mais.')
     if (!editable(collection, record)) throw new MockError('Registros da origem não podem ser removidos aqui. Altere a visibilidade.')
     if (collection === 'learnings' && db.get().feedPosts.some((post) => post.userId === userId && post.learningId === recordId)) {
-      throw new MockError('Esta aprendizagem está ligada ao diário e não pode ser removida. Altere a visibilidade.')
+      throw new MockError('Esta aprendizagem está ligada a uma publicação do Feed e não pode ser removida. Altere a visibilidade.')
     }
     preserveProfileRevision(userId, collection, recordId, 'delete', record)
     persist({ ...profile, [collection]: profile[collection].filter((item) => item.id !== recordId) })
