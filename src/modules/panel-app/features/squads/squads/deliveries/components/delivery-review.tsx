@@ -41,9 +41,8 @@ export function DeliveryReview({ state, delivery, actorId }: { state: MockDb; de
     <form action={submit} className="delivery-review">
       <header className="delivery-review__head">
         <h2 className="delivery-review__title">{delivery.title}</h2>
-        <Badge variant={delivery.kind === 'technical' ? 'comp' : 'neutral'}>
-          {delivery.kind === 'technical' ? 'Técnica' : 'Não técnica'}
-        </Badge>
+        {/* Like the board: technical is the default, only the exception is tagged, in neutral (purple is for competencies). */}
+        {delivery.kind === 'non-technical' && <Badge variant="neutral">Não técnica</Badge>}
       </header>
 
       <Card variant="inset">

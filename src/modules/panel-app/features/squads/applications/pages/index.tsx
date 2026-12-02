@@ -7,6 +7,7 @@ import { StateChip } from '@/components/state-chip'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { Card } from '@/components/ui/card'
+import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { GITHUB_ORG } from '@/lib/github'
 import { db, useDb } from '@/mocks/db'
@@ -26,6 +27,8 @@ export default function Index() {
   const state = useDb((s) => s)
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
+  // The application the member is about to withdraw, confirmed in a dialog: withdrawing is final.
+  const [withdrawing, setWithdrawing] = useState<string | null>(null)
   const mine = state.applications
     .filter((a) => a.userId === account?.id)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -37,9 +40,12 @@ export default function Index() {
         await action()
       } catch (e) {
         setError(errorMessage(e))
+      } finally {
+        setWithdrawing(null)
       }
     })
   }
+  const withdrawingProject = state.projects.find((p) => p.id === mine.find((a) => a.id === withdrawing)?.projectId)
 
   useDebugActions('Minhas candidaturas', [
     { label: 'Entrar como Gustavo (sem candidatura)', run: () => db.set((s) => ({ ...s, session: { userId: 'u11' } })) },
@@ -136,7 +142,7 @@ export default function Index() {
                         variant="secondary"
                         size="sm"
                         disabled={pending}
-                        onClick={() => run(() => withdrawApplication(account?.id ?? '', app.id))}
+                        onClick={() => setWithdrawing(app.id)}
                       >
                         Desistir
                       </Button>
@@ -149,6 +155,24 @@ export default function Index() {
         )}
       </Card>
       <FormMessage tone="error">{error}</FormMessage>
+      <Dialog open={!!withdrawing} onOpenChange={(open) => !pending && !open && setWithdrawing(null)}>
+        <DialogContent
+          title={`Desistir da candidatura a ${withdrawingProject?.name ?? 'este projeto'}?`}
+          description="A candidatura sai da conferência do capitão. Para voltar, você se candidata de novo enquanto houver lugar."
+          footer={
+            <>
+              <DialogClose asChild>
+                <Button variant="secondary" disabled={pending}>
+                  Cancelar
+                </Button>
+              </DialogClose>
+              <Button variant="danger" loading={pending} onClick={() => withdrawing && run(() => withdrawApplication(account?.id ?? '', withdrawing))}>
+                Desistir
+              </Button>
+            </>
+          }
+        />
+      </Dialog>
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { useActionState, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { Navigate, useNavigate, useParams } from 'react-router'
 import { Field } from '@/components/field'
 import { FormMessage } from '@/components/form-message'
 import { NotFound } from '@/components/not-found'
@@ -50,7 +50,9 @@ export default function Edit() {
     { label: 'Entrar como Rafael (capitão)', run: () => db.set((s) => ({ ...s, session: { userId: 'u6' } })) },
   ])
 
-  if (!squad || !project || !manager) return <NotFound />
+  if (!squad || !project) return <NotFound />
+  // A captain's section: whoever cannot manage the squad goes back to Meu squad instead of a not-found page.
+  if (!manager) return <Navigate to={`/app/squads/${squad.slug}`} replace />
 
   return (
     <div className="squad-page">

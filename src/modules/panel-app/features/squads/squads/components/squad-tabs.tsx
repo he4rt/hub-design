@@ -1,9 +1,13 @@
 import { NavLink, useLocation } from 'react-router'
+import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { Squad } from '@/mocks/db'
 import './squad-tabs.css'
 
-/** Sections of "Meu squad"; the captain's ones show only to whoever can manage the squad. */
+/**
+ * Sections of "Meu squad"; the captain's ones show only to whoever can manage the squad. Candidaturas and
+ * Entregas carry the menu's count pill with what waits for a decision, not the size of the list.
+ */
 export function SquadTabs({
   squad,
   manager,
@@ -11,7 +15,7 @@ export function SquadTabs({
 }: {
   squad: Squad
   manager: boolean
-  counts: { applications: number; deliveries: number; members: number }
+  counts: { applications: number; deliveries: number }
 }) {
   const { pathname } = useLocation()
   const base = `/app/squads/${squad.slug}`
@@ -31,13 +35,27 @@ export function SquadTabs({
         {manager && (
           <>
             <TabsTrigger value="applications" asChild>
-              <NavLink to={`${base}/applications`}>Candidaturas ({counts.applications})</NavLink>
+              <NavLink to={`${base}/applications`}>
+                Candidaturas
+                {counts.applications > 0 && (
+                  <Badge variant="count" aria-label={`${counts.applications} para decidir`}>
+                    {counts.applications}
+                  </Badge>
+                )}
+              </NavLink>
             </TabsTrigger>
             <TabsTrigger value="deliveries" asChild>
-              <NavLink to={`${base}/deliveries`}>Entregas ({counts.deliveries})</NavLink>
+              <NavLink to={`${base}/deliveries`}>
+                Entregas
+                {counts.deliveries > 0 && (
+                  <Badge variant="count" aria-label={`${counts.deliveries} para revisar`}>
+                    {counts.deliveries}
+                  </Badge>
+                )}
+              </NavLink>
             </TabsTrigger>
             <TabsTrigger value="members" asChild>
-              <NavLink to={`${base}/members`}>Membros ({counts.members})</NavLink>
+              <NavLink to={`${base}/members`}>Membros</NavLink>
             </TabsTrigger>
           </>
         )}

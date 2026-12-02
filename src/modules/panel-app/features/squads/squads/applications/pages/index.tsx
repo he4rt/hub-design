@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router'
+import { Navigate, useSearchParams } from 'react-router'
 import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
 import { StateChip } from '@/components/state-chip'
@@ -45,7 +45,9 @@ export default function Index() {
     { label: 'Entrar como Ana (não é capitã)', run: () => db.set((s) => ({ ...s, session: { userId: 'u2' } })) },
   ])
 
-  if (!squad || !manager) return <NotFound />
+  if (!squad) return <NotFound />
+  // A captain's section: whoever cannot manage the squad goes back to Meu squad instead of a not-found page.
+  if (!manager) return <Navigate to={`/app/squads/${squad.slug}`} replace />
 
   const apps = state.applications
     .filter((a) => a.projectId === project?.id)

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { FormMessage } from '@/components/form-message'
 import { NotFound } from '@/components/not-found'
@@ -9,6 +10,7 @@ import { StateChip } from '@/components/state-chip'
 import { Button } from '@/components/ui/button'
 import { Avatar } from '@/components/ui/avatar'
 import { Card } from '@/components/ui/card'
+import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { db } from '@/mocks/db'
@@ -29,6 +31,7 @@ export default function Show() {
   const navigate = useNavigate()
   const { state, userId, squad, project, manager, member, counts } = useSquadPage()
   const { run, pending, error } = useActionRunner()
+  const [confirmingLeave, setConfirmingLeave] = useState(false)
   
   useDebugActions('Meu squad', [
     { label: 'Entrar como Ana (membro)', run: () => db.set((s) => ({ ...s, session: { userId: 'u2' } })) },
@@ -195,11 +198,34 @@ export default function Show() {
               <Button
                 variant="danger"
                 size="sm"
-                loading={pending}
-                onClick={() => run(() => leaveSquad(userId, squad.id), () => navigate('/app/squads'))}
+                disabled={pending}
+                onClick={() => setConfirmingLeave(true)}
               >
                 Sair do squad
               </Button>
+              <Dialog open={confirmingLeave} onOpenChange={(open) => !pending && setConfirmingLeave(open)}>
+                <DialogContent
+                  title={`Sair de ${squad.name}?`}
+                  description="Você perde o acesso ao repositório e o seu lugar no projeto. O que você fez continua no histórico. Para voltar, você se candidata de novo."
+                  footer={
+                    <>
+                      <DialogClose asChild>
+                        <Button variant="secondary" disabled={pending}>
+                          Cancelar
+                        </Button>
+                      </DialogClose>
+                      <Button
+                        variant="danger"
+                        loading={pending}
+                        // The dialog closes either way, so an error shows in the FormMessage below.
+                        onClick={() => run(() => leaveSquad(userId, squad.id).finally(() => setConfirmingLeave(false)), () => navigate('/app/squads'))}
+                      >
+                        Sair do squad
+                      </Button>
+                    </>
+                  }
+                />
+              </Dialog>
             </div>
           )}
           <FormMessage tone="error">{error}</FormMessage>

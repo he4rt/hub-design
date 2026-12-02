@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { Link, Navigate } from 'react-router'
 import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
 import { Badge } from '@/components/ui/badge'
@@ -22,7 +22,9 @@ export default function Index() {
     { label: 'Entrar como Rafael (capitão)', run: () => db.set((s) => ({ ...s, session: { userId: 'u6' } })) },
   ])
 
-  if (!squad || !manager) return <NotFound />
+  if (!squad) return <NotFound />
+  // A captain's section: whoever cannot manage the squad goes back to Meu squad instead of a not-found page.
+  if (!manager) return <Navigate to={`/app/squads/${squad.slug}`} replace />
   const members = project ? activeMemberships(state, project.id) : []
 
   return (
