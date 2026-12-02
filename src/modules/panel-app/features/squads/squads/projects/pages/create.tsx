@@ -1,0 +1,361 @@
+import { Plus, X } from 'lucide-react'
+import { useActionState, useState } from 'react'
+import { Navigate, useNavigate } from 'react-router'
+import { FormMessage } from '@/components/form-message'
+import { NotFound } from '@/components/not-found'
+import { PageHeader } from '@/components/page-header'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { useDebugActions } from '@/debug/use-debug-actions'
+import { GITHUB_ORG } from '@/lib/github'
+import { db, type RoleId, type StartingPoint } from '@/mocks/db'
+import { errorMessage } from '@/mocks/mock-action'
+import { activeProject, LEVEL_LABELS, SQUAD_ROLE_LABELS } from '@/mocks/squads'
+import { Count, FlowField, FlowSection } from '@/modules/panel-app/components/flow-field'
+import { useSquadPage } from '../../hooks/use-squad-page'
+import { createSquadProject, endProject, ROLE_CRITERIA_MAX, SQUAD_MAX_PEOPLE } from '../actions'
+import '../../components/squad-page.css'
+import './create.css'
+
+type Text = { rowId: string; text: string }
+type Evaluation = { rowId: string; competency: string; description: string }
+
+const row = () => crypto.randomUUID()
+const blank = (): Text[] => [{ rowId: row(), text: '' }]
+const ROLE_IDS: RoleId[] = ['back-end', 'front-end', 'full-stack', 'mobile']
+const NO_SEATS: Record<RoleId, number> = { 'back-end': 0, 'front-end': 0, 'full-stack': 0, mobile: 0 }
+
+/** Project sizes: the size counts everyone, the captain included, and fills the open seats by role. */
+const SIZES: { id: string; label: string; text: string; seats: Partial<Record<RoleId, number>> }[] = [
+  { id: 'dupla', label: 'Dupla', text: 'Uma correção, uma lib pequena ou um estudo em par.', seats: { 'full-stack': 1 } },
+  { id: 'trio', label: 'Trio', text: 'Uma feature de ponta a ponta.', seats: { 'back-end': 1, 'front-end': 1 } },
+  { id: 'quinteto', label: 'Quinteto', text: 'Um produto pequeno.', seats: { 'back-end': 2, 'front-end': 2 } },
+  { id: 'grande', label: 'Grande', text: 'Frentes em paralelo. Exige mais de você para acompanhar todo mundo.', seats: { 'back-end': 3, 'front-end': 2, 'full-stack': 1 } },
+]
+const sizeOf = (seats: Record<RoleId, number>) => SIZES.find((s) => ROLE_IDS.every((r) => (s.seats[r] ?? 0) === seats[r]))?.id ?? ''
+
+/** A week from today, as the date input reads it. */
+function inAWeek() {
+  const d = new Date(Date.now() + 7 * 86_400_000)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/**
+ * "Novo projeto" in Meu squad: the captain creates the squad's next project (ADR-0003), with no staff
+ * review in between. The same standard fields as the admin's, plus the open seats by role, what the captain
+ * checks in each and when applications close.
+ */
+export default function Create() {
+  const navigate = useNavigate()
+  const { state, userId, squad, manager } = useSquadPage()
+  const [name, setName] = useState('')
+  const [goal, setGoal] = useState('')
+  const [acceptance, setAcceptance] = useState<Text[]>(blank)
+  const [evaluation, setEvaluation] = useState<Evaluation[]>([{ rowId: row(), competency: '', description: '' }])
+  const [stack, setStack] = useState('')
+  const [levels, setLevels] = useState<StartingPoint[]>(['junior'])
+  const [seats, setSeats] = useState<Record<RoleId, number>>({ ...NO_SEATS, 'back-end': 2, 'front-end': 2 })
+  const [criteria, setCriteria] = useState<Record<RoleId, Text[]>>(() => ({ 'back-end': blank(), 'front-end': blank(), 'full-stack': blank(), mobile: blank() }))
+  const [closesOn, setClosesOn] = useState(inAWeek)
+  const [repositoryMode, setRepositoryMode] = useState<'create' | 'link'>('create')
+  const [repository, setRepository] = useState(`${GITHUB_ORG}/`)
+
+  const open = ROLE_IDS.filter((r) => seats[r] > 0)
+  const people = 1 + open.reduce((sum, r) => sum + seats[r], 0)
+
+  const [result, submit, pending] = useActionState(async () => {
+    try {
+      await createSquadProject(userId, squad?.id ?? '', {
+        name,
+        goal,
+        acceptanceCriteria: acceptance.map((a) => a.text),
+        evaluationCriteria: evaluation.map(({ competency, description }) => ({ competency, description })),
+        stack,
+        expectedLevel: levels,
+        roles: open.map((id) => ({ id, seats: seats[id], criteria: criteria[id].map((c) => c.text) })),
+        closesOn,
+        repositoryMode,
+        repository,
+      })
+      navigate(`/app/squads/${squad?.slug}`)
+      return null
+    } catch (e) {
+      return errorMessage(e)
+    }
+  }, null)
+
+  const project = squad ? activeProject(state, squad.id) : undefined
+
+  useDebugActions('Novo projeto (capitão)', [
+    { label: 'Entrar como Rafael (capitão)', run: () => db.set((s) => ({ ...s, session: { userId: 'u6' } })) },
+    {
+      label: 'Encerrar o projeto atual',
+      description: 'Sem projeto ativo, o capitão pode criar o próximo.',
+      run: () => project && endProject(userId, project.id),
+    },
+    {
+      label: 'Preencher válido',
+      run: () => {
+        setName('Avaliações')
+        setGoal('Avaliações de produto com nota, comentário e moderação antes de publicar.')
+        setAcceptance([{ rowId: row(), text: 'Avaliação só de quem comprou o produto' }, { rowId: row(), text: 'Comentário passa pela moderação antes de aparecer' }])
+        setEvaluation([{ rowId: row(), competency: 'Testes automatizados', description: 'Cobre a regra de quem pode avaliar.' }])
+        setStack('Laravel, Livewire, Pest')
+        setSeats({ ...NO_SEATS, 'back-end': 2, 'front-end': 1 })
+        setCriteria({
+          'back-end': [{ rowId: row(), text: 'Modela regra de negócio com teste em Pest' }, { rowId: row(), text: 'Revisa o PR de outra pessoa' }],
+          'front-end': [{ rowId: row(), text: 'Monta telas em Livewire a partir do design' }],
+          'full-stack': blank(),
+          mobile: blank(),
+        })
+        setRepositoryMode('create')
+        setRepository(`${GITHUB_ORG}/loja-avaliacoes`)
+      },
+    },
+    { label: 'Nove pessoas (erro esperado)', run: () => setSeats({ ...NO_SEATS, 'back-end': 4, 'front-end': 4 }) },
+    { label: 'Função aberta sem critério (erro esperado)', run: () => setCriteria((c) => ({ ...c, 'back-end': blank() })) },
+  ])
+
+  if (!squad) return <NotFound />
+  if (!manager) return <Navigate to={`/app/squads/${squad.slug}`} replace />
+
+  const header = (
+    <PageHeader
+      path={[{ to: `/app/squads/${squad.slug}`, label: 'Meu squad' }]}
+      kind="Novo projeto"
+      title={squad.name}
+      description="O próximo projeto do squad. Ele abre as candidaturas assim que o GitHub cria o repositório."
+    />
+  )
+
+  if (project) {
+    return (
+      <div className="squad-page">
+        {header}
+        <p className="squad-page__muted">
+          O squad está com o projeto {project.name}. Encerre-o antes de criar o próximo.
+        </p>
+      </div>
+    )
+  }
+
+  const updateList = <T extends { rowId: string }>(list: T[], rowId: string, patch: Partial<T>) =>
+    list.map((x) => (x.rowId === rowId ? { ...x, ...patch } : x))
+
+  return (
+    <div className="squad-page">
+      {header}
+      <form action={submit} className="project-new">
+        <div className="project-new__main">
+          <FlowSection id="project-title" title="Projeto" note="obrigatório">
+            <FlowField id="name" label="Nome" count={<Count value={name} max={40} />}>
+              <Input id="name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+            </FlowField>
+            <FlowField id="goal" label="Objetivo final" hint="O que existe quando o projeto termina.">
+              <Textarea id="goal" value={goal} onChange={(e) => setGoal(e.target.value)} />
+            </FlowField>
+            <FlowField id="stack" label="Stack" hint="Separe por vírgula.">
+              <Input id="stack" value={stack} onChange={(e) => setStack(e.target.value)} />
+            </FlowField>
+            <FlowField id="levels" label="Nível esperado" group>
+              <ToggleGroup type="multiple" variant="chips" value={levels} onValueChange={(v) => setLevels(v as StartingPoint[])}>
+                {(['beginner', 'junior', 'mid', 'senior'] as const).map((l) => (
+                  <ToggleGroupItem key={l} value={l}>
+                    {LEVEL_LABELS[l]}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </FlowField>
+          </FlowSection>
+
+          <FlowSection id="acceptance-title" title="Critérios de aceite" hint="Você aceita as entregas contra estes critérios.">
+            <ul className="project-new__list">
+              {acceptance.map((a, i) => (
+                <li key={a.rowId}>
+                  <Input aria-label={`Critério de aceite ${i + 1}`} value={a.text} onChange={(e) => setAcceptance(updateList(acceptance, a.rowId, { text: e.target.value }))} />
+                  {acceptance.length > 1 && (
+                    <Button type="button" variant="ghost" size="sm" aria-label="Remover" onClick={() => setAcceptance(acceptance.filter((x) => x.rowId !== a.rowId))}>
+                      <X size={16} aria-hidden />
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <Button type="button" variant="secondary" size="sm" className="project-new__add" onClick={() => setAcceptance([...acceptance, ...blank()])}>
+              <Plus size={14} aria-hidden />
+              Adicionar critério
+            </Button>
+          </FlowSection>
+
+          <FlowSection id="evaluation-title" title="Critérios de avaliação" hint="As competências que o validador avalia. O membro escolhe uma ao pedir validação.">
+            <ul className="project-new__list">
+              {evaluation.map((c, i) => (
+                <li key={c.rowId} data-pair>
+                  <Input aria-label={`Competência ${i + 1}`} placeholder="Competência" value={c.competency} onChange={(e) => setEvaluation(updateList(evaluation, c.rowId, { competency: e.target.value }))} />
+                  <Input aria-label={`O que se espera ver, competência ${i + 1}`} placeholder="O que se espera ver" value={c.description} onChange={(e) => setEvaluation(updateList(evaluation, c.rowId, { description: e.target.value }))} />
+                  {evaluation.length > 1 && (
+                    <Button type="button" variant="ghost" size="sm" aria-label="Remover" onClick={() => setEvaluation(evaluation.filter((x) => x.rowId !== c.rowId))}>
+                      <X size={16} aria-hidden />
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="project-new__add"
+              onClick={() => setEvaluation([...evaluation, { rowId: row(), competency: '', description: '' }])}
+            >
+              <Plus size={14} aria-hidden />
+              Adicionar competência
+            </Button>
+          </FlowSection>
+
+          <FlowSection
+            id="seats-title"
+            title="Lugares"
+            note={<span className="project-new__num">{people} de {SQUAD_MAX_PEOPLE} pessoas, com você</span>}
+            hint="Escolha um tamanho e ajuste os lugares de cada função."
+          >
+            <ToggleGroup
+              type="single"
+              variant="chips"
+              aria-label="Tamanho"
+              value={sizeOf(seats)}
+              onValueChange={(id) => {
+                const size = SIZES.find((s) => s.id === id)
+                if (size) setSeats({ ...NO_SEATS, ...size.seats })
+              }}
+            >
+              {SIZES.map((s) => (
+                <ToggleGroupItem key={s.id} value={s.id} title={s.text}>
+                  {s.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            <ul className="project-new__roles">
+              {ROLE_IDS.map((r) => (
+                <li key={r}>
+                  <label htmlFor={`seats-${r}`}>{SQUAD_ROLE_LABELS[r]}</label>
+                  <Input
+                    id={`seats-${r}`}
+                    type="number"
+                    min={0}
+                    max={SQUAD_MAX_PEOPLE - 1}
+                    value={seats[r]}
+                    className="project-new__seats"
+                    onChange={(e) => setSeats({ ...seats, [r]: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
+                  />
+                </li>
+              ))}
+            </ul>
+          </FlowSection>
+
+          <FlowSection
+            id="criteria-title"
+            title="O que você confere em cada função"
+            hint={`Até ${ROLE_CRITERIA_MAX} por função, que dê para conferir num PR ou numa resposta. A pessoa é apta com metade deles. O piso da staff (teste de entrada, GitHub e código de conduta) o Hub confere sozinho.`}
+          >
+            {open.length === 0 && <p className="squad-page__muted">Abra um lugar para escrever os critérios da função.</p>}
+            {open.map((r) => (
+              <div key={r} className="project-new__role">
+                <h3>
+                  {SQUAD_ROLE_LABELS[r]}
+                  <span className="project-new__num">{criteria[r].length}/{ROLE_CRITERIA_MAX}</span>
+                </h3>
+                <ul className="project-new__list">
+                  {criteria[r].map((c, i) => (
+                    <li key={c.rowId}>
+                      <Input
+                        aria-label={`Critério ${i + 1} de ${SQUAD_ROLE_LABELS[r]}`}
+                        value={c.text}
+                        onChange={(e) => setCriteria({ ...criteria, [r]: updateList(criteria[r], c.rowId, { text: e.target.value }) })}
+                      />
+                      {criteria[r].length > 1 && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          aria-label="Remover"
+                          onClick={() => setCriteria({ ...criteria, [r]: criteria[r].filter((x) => x.rowId !== c.rowId) })}
+                        >
+                          <X size={16} aria-hidden />
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="project-new__add"
+                  disabled={criteria[r].length >= ROLE_CRITERIA_MAX}
+                  onClick={() => setCriteria({ ...criteria, [r]: [...criteria[r], ...blank()] })}
+                >
+                  <Plus size={14} aria-hidden />
+                  Adicionar critério
+                </Button>
+              </div>
+            ))}
+          </FlowSection>
+
+          <FlowSection id="window-title" title="Candidaturas e repositório">
+            <FlowField
+              id="closes-on"
+              label="Candidaturas abertas até"
+              hint="Abrem quando o projeto é criado. Fecham antes se chegarem a 3 por lugar livre, até 15."
+            >
+              <Input id="closes-on" type="date" value={closesOn} onChange={(e) => setClosesOn(e.target.value)} className="project-new__date" />
+            </FlowField>
+            <FlowField id="repository" label="Repositório na organização" hint={repositoryMode === 'create' ? `Criado a partir de ${GITHUB_ORG}/template-squad, com o objetivo e os critérios no README.` : 'Um repositório que a He4rt já tem.'}>
+              <ToggleGroup type="single" value={repositoryMode} aria-label="Repositório" onValueChange={(v) => v && setRepositoryMode(v as 'create' | 'link')}>
+                <ToggleGroupItem value="create">Criar do template</ToggleGroupItem>
+                <ToggleGroupItem value="link">Vincular existente</ToggleGroupItem>
+              </ToggleGroup>
+              <Input id="repository" list="org-repositories" value={repository} onChange={(e) => setRepository(e.target.value)} className="project-new__repository" />
+            </FlowField>
+            <datalist id="org-repositories">
+              {state.githubSync.repositories.map((r) => (
+                <option key={r} value={r} />
+              ))}
+            </datalist>
+          </FlowSection>
+        </div>
+
+        {/* Beside the form: the project as candidates will see it, and the one action. */}
+        <aside className="project-new__side" aria-label="Resumo">
+          <Card className="project-new__card">
+            <h2 title={name || undefined}>{name.trim() || 'Projeto sem nome'}</h2>
+            <dl className="project-new__facts">
+              <div>
+                <dt>Pessoas</dt>
+                <dd className="project-new__num" data-over={people > SQUAD_MAX_PEOPLE || undefined}>
+                  {people} de {SQUAD_MAX_PEOPLE}
+                </dd>
+              </div>
+              <div>
+                <dt>Lugares livres</dt>
+                <dd>{open.length ? open.map((r) => `${seats[r]} ${SQUAD_ROLE_LABELS[r]}`).join(', ') : 'Nenhum'}</dd>
+              </div>
+              <div>
+                <dt>Candidaturas até</dt>
+                <dd className="project-new__num">{closesOn ? closesOn.split('-').reverse().join('/') : 'Sem data'}</dd>
+              </div>
+            </dl>
+            <FormMessage tone="error">{result}</FormMessage>
+            <Button type="submit" loading={pending} className="project-new__submit">
+              Criar projeto
+            </Button>
+            <p className="squad-page__muted">Não passa pela staff. O log do squad registra o início quando o GitHub cria o repositório.</p>
+          </Card>
+        </aside>
+      </form>
+    </div>
+  )
+}

@@ -1,6 +1,96 @@
-import { db, newId, type ApplicationQuestion } from '@/mocks/db'
+import { track } from '@/mocks/analytics'
+import { db, newId, type ApplicationQuestion, type RoleId } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
-import { activeMemberships, appendLog, canManageSquad, isStaff, requireText, reservedSeats } from '@/mocks/squads'
+import {
+  activeMemberships,
+  appendLog,
+  canManageSquad,
+  githubHandle,
+  isStaff,
+  projectBase,
+  projectRepository,
+  requireText,
+  reservedSeats,
+  SQUAD_ROLE_LABELS,
+  type ProjectBaseInput,
+} from '@/mocks/squads'
+
+/** At most 8 people in a squad, the captain included (Regras dos squads). */
+export const SQUAD_MAX_PEOPLE = 8
+/** The captain's criteria per role (Regras dos squads). */
+export const ROLE_CRITERIA_MAX = 5
+
+export type NewProjectInput = ProjectBaseInput & {
+  /** The open seats by role, each with the criteria the captain checks. */
+  roles: { id: RoleId; seats: number; criteria: string[] }[]
+  /** The last day of the application window, `YYYY-MM-DD`; it opens when the project is created. */
+  closesOn: string
+}
+
+/**
+ * The captain creates the squad's next project (ADR-0003), with no staff review in between: the standard
+ * fields, the open seats by role with their criteria, and the application window. Only the staff picks
+ * the captain, so the project keeps the squad's.
+ */
+export function createSquadProject(actorId: string, squadId: string, input: NewProjectInput) {
+  return mockAction('panel-app.squads.projects.store', input, () => {
+    const state = db.get()
+    const squad = state.squads.find((s) => s.id === squadId)
+    if (!squad) throw new MockError('Squad não encontrado.')
+    if (!canManageSquad(state, squadId, actorId)) throw new MockError('Só o capitão do squad cria o projeto.')
+    const captain = state.users.find((u) => u.id === squad.captainId)
+    if (!captain) throw new MockError('O squad está sem capitão. A staff aloca um antes do próximo projeto.')
+    if (!githubHandle(captain)) throw new MockError('O capitão precisa ter o GitHub vinculado.')
+    const base = projectBase(state, squadId, input)
+
+    const roles = input.roles.filter((r) => r.seats > 0)
+    if (roles.length === 0) throw new MockError('Abra ao menos um lugar.', 'roles')
+    if (new Set(roles.map((r) => r.id)).size !== roles.length) throw new MockError('Cada função aparece uma vez.', 'roles')
+    if (roles.some((r) => !Number.isInteger(r.seats))) throw new MockError('Os lugares são números inteiros.', 'roles')
+    const people = 1 + roles.reduce((sum, r) => sum + r.seats, 0)
+    if (people > SQUAD_MAX_PEOPLE) {
+      const over = people - SQUAD_MAX_PEOPLE
+      throw new MockError(`Um squad tem até ${SQUAD_MAX_PEOPLE} pessoas com você. Feche ${over === 1 ? '1 lugar' : `${over} lugares`}.`, 'roles')
+    }
+    const withCriteria = roles.map((r) => {
+      const label = SQUAD_ROLE_LABELS[r.id]
+      const criteria = r.criteria.map((c) => c.trim()).filter(Boolean)
+      if (criteria.length === 0) throw new MockError(`Inclua ao menos um critério de ${label}.`, 'criteria')
+      if (criteria.length > ROLE_CRITERIA_MAX) throw new MockError(`Até ${ROLE_CRITERIA_MAX} critérios em ${label}.`, 'criteria')
+      return {
+        id: r.id,
+        seats: r.seats,
+        criteria: criteria.map((text) => ({ id: newId(), text: requireText(text, 10, `Cada critério de ${label} precisa de ao menos 10 caracteres.`, 'criteria') })),
+      }
+    })
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.closesOn)) throw new MockError('Escolha até quando as candidaturas ficam abertas.', 'window')
+    const now = new Date()
+    const closesAt = new Date(`${input.closesOn}T23:59:00`)
+    if (Number.isNaN(closesAt.getTime()) || closesAt <= now) throw new MockError('As candidaturas precisam fechar numa data futura.', 'window')
+    const repository = projectRepository(state, input)
+
+    const id = newId()
+    db.set((s) => ({
+      ...s,
+      projects: [
+        ...s.projects,
+        {
+          ...base,
+          id,
+          repository,
+          seats: people,
+          // Projects with roles take criteria instead of questions.
+          applicationQuestions: [],
+          roles: withCriteria,
+          applicationWindow: { opensAt: now.toISOString(), closesAt: closesAt.toISOString() },
+        },
+      ],
+    }))
+    track('squad_project_created', { squadId, projectId: id, repositoryMode: input.repositoryMode })
+    return { projectId: id, slug: base.slug }
+  })
+}
 
 export type ProjectSettings = { seats: number; questions: (ApplicationQuestion & { rowId?: string })[] }
 

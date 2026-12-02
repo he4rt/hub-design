@@ -1,8 +1,7 @@
 import { track } from '@/mocks/analytics'
-import { GITHUB_ORG } from '@/lib/github'
-import { db, newId, type StartingPoint } from '@/mocks/db'
+import { db, newId } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
-import { activeMemberships, activeProject, appendLog, freeSeats, githubHandle, isStaff, isSuperAdmin, requireText, RESERVED_SQUAD_SLUGS } from '@/mocks/squads'
+import { activeMemberships, activeProject, appendLog, freeSeats, githubHandle, isStaff, isSuperAdmin, projectBase, projectRepository, requireText, RESERVED_SQUAD_SLUGS, type ProjectBaseInput } from '@/mocks/squads'
 import { slugify } from '@/lib/text'
 
 function staff(actorId: string) {
@@ -43,17 +42,9 @@ export function createSquad(actorId: string, input: { name: string; description:
   })
 }
 
-export type ProjectInput = {
-  name: string
-  goal: string
-  acceptanceCriteria: string[]
-  evaluationCriteria: { competency: string; description: string }[]
-  stack: string
-  expectedLevel: StartingPoint[]
+export type ProjectInput = ProjectBaseInput & {
   seats: number
   captainId: string
-  repositoryMode: 'create' | 'link'
-  repository: string
 }
 
 /** Existing He4rt repositories the App can link; a real install lists them from GitHub. */
@@ -69,34 +60,14 @@ export function createProject(actorId: string, squadId: string, input: ProjectIn
     const state = db.get()
     const squad = state.squads.find((s) => s.id === squadId)
     if (!squad) throw new MockError('Squad não encontrado.')
-    if (!canCreateProject(squadId)) throw new MockError('Este squad já tem um projeto ativo.')
-    const name = requireText(input.name, 3, 'Dê um nome ao projeto.', 'name')
-    const goal = requireText(input.goal, 20, 'Descreva o objetivo final em ao menos 20 caracteres.', 'goal')
-    const acceptance = input.acceptanceCriteria.map((c) => c.trim()).filter(Boolean)
-    if (acceptance.length === 0) throw new MockError('Inclua ao menos um critério de aceite.', 'acceptance')
-    const evaluation = input.evaluationCriteria.filter((c) => c.competency.trim())
-    if (evaluation.length === 0) throw new MockError('Inclua ao menos um critério de avaliação.', 'evaluation')
-    if (evaluation.some((c) => !c.description.trim())) throw new MockError('Descreva cada critério de avaliação.', 'evaluation')
-    const stack = input.stack.split(',').map((t) => t.trim()).filter(Boolean)
-    if (stack.length === 0) throw new MockError('Informe a stack.', 'stack')
-    if (input.expectedLevel.length === 0) throw new MockError('Escolha ao menos um nível.', 'level')
+    const base = projectBase(state, squadId, input)
     if (!Number.isInteger(input.seats) || input.seats < 2 || input.seats > 12) throw new MockError('Entre 2 e 12 lugares.', 'seats')
     const captainId = input.captainId || squad.captainId || ''
     requireGithub(captainId)
     if (squad.captainId && captainId !== squad.captainId) {
       throw new MockError('Troque o capitão na gestão do squad, com motivo, antes de criar o projeto.', 'captain')
     }
-
-    const repo = input.repository.trim().toLowerCase()
-    if (!new RegExp(`^${GITHUB_ORG}/[a-z0-9-]+$`, 'i').test(repo)) {
-      throw new MockError(`O repositório fica na organização: ${GITHUB_ORG}/nome-do-projeto.`, 'repository')
-    }
-    const exists = state.githubSync.repositories.some((r) => r.toLowerCase() === repo) || state.projects.some((p) => p.repository?.fullName === repo)
-    if (input.repositoryMode === 'create' && exists) throw new MockError('Este repositório já existe. Use "Vincular existente".', 'repository')
-    if (input.repositoryMode === 'link' && !exists) throw new MockError('Este repositório não existe na organização.', 'repository')
-    if (state.projects.some((p) => p.repository?.fullName === repo && p.status !== 'ended')) {
-      throw new MockError('Este repositório já está num projeto ativo.', 'repository')
-    }
+    const repository = projectRepository(state, input)
 
     const id = newId()
     db.set((s) => ({
@@ -105,24 +76,13 @@ export function createProject(actorId: string, squadId: string, input: ProjectIn
       projects: [
         ...s.projects,
         {
+          ...base,
           id,
-          squadId,
-          slug: slugify(name, 40),
-          name,
-          goal,
-          acceptanceCriteria: acceptance.map((text) => ({ id: newId(), text })),
-          evaluationCriteria: evaluation.map((c) => ({ id: newId(), competency: c.competency.trim(), description: c.description.trim() })),
-          stack,
-          expectedLevel: input.expectedLevel,
+          repository,
           seats: input.seats,
           applicationQuestions: [{ id: newId(), text: 'O que você quer praticar neste projeto?', required: true }],
           roles: [],
           applicationWindow: null,
-          repository: { fullName: repo, url: `https://github.com/${repo}` },
-          board: null,
-          status: 'provisioning',
-          startedAt: null,
-          endedAt: null,
         },
       ],
     }))

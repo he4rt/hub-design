@@ -19,6 +19,7 @@ import { formatDate, SQUAD_ROLE_LABELS } from '@/mocks/squads'
 import { SquadTabs } from '../components/squad-tabs'
 import { useSquadPage } from '../hooks/use-squad-page'
 import { canLeave, leaveSquad } from '../members/actions'
+import { endProject } from '../projects/actions'
 import '../components/squad-page.css'
 import './show.css'
 
@@ -57,6 +58,10 @@ export default function Show() {
     },
     { label: 'Entrar como Ana (membro)', run: () => db.set((s) => ({ ...s, session: { userId: 'u2' } })) },
     { label: 'Entrar como Rafael (capitão)', run: () => db.set((s) => ({ ...s, session: { userId: 'u6' } })) },
+    {
+      label: 'Encerrar o projeto (capitão cria o próximo)',
+      run: () => project && run(() => endProject(userId, project.id)),
+    },
   ])
 
   if (!squad) return <NotFound />
@@ -237,9 +242,19 @@ export default function Show() {
                 </div>
               )}
             </dl>
+            {/* Without a project, the captain creates the next one (ADR-0003). */}
+            {manager && !project && (
+              <p className="squad-page__muted">O squad está sem projeto. Crie o próximo e abra as candidaturas.</p>
+            )}
             <div className="my-squad__actions">
-              {canAskValidation && (
+              {manager && !project && (
                 <Button asChild>
+                  <Link to={`/app/squads/${squad.slug}/projects/create`}>Novo projeto</Link>
+                </Button>
+              )}
+              {canAskValidation && (
+                // One purple action per screen: without a project, it is the captain's "Novo projeto".
+                <Button asChild variant={manager && !project ? 'secondary' : undefined}>
                   <Link to={`/app/validation/requests/create?squad=${squad.slug}`}>Pedir validação</Link>
                 </Button>
               )}

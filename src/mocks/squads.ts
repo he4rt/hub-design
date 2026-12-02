@@ -1,4 +1,6 @@
-import { db, newId, type MockDb, type ProjectRole, type RoleId, type Squad, type SquadLogEntry, type Project, type SquadApplication, type User } from './db'
+import { GITHUB_ORG } from '@/lib/github'
+import { slugify } from '@/lib/text'
+import { db, newId, type MockDb, type ProjectRole, type RoleId, type Squad, type SquadLogEntry, type Project, type SquadApplication, type StartingPoint, type User } from './db'
 import { MockError } from './mock-action'
 
 /**
@@ -237,4 +239,69 @@ export const LEVEL_LABELS: Record<string, string> = {
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—'
   return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
+/** The fields every project has, whoever creates it: the staff in the admin or the captain in Meu squad. */
+export type ProjectBaseInput = {
+  name: string
+  goal: string
+  acceptanceCriteria: string[]
+  evaluationCriteria: { competency: string; description: string }[]
+  stack: string
+  expectedLevel: StartingPoint[]
+  repositoryMode: 'create' | 'link'
+  repository: string
+}
+
+/**
+ * Checks the standard fields of a new project and returns them as stored. The same rules for the staff
+ * and the captain, so every project shares one yardstick.
+ */
+export function projectBase(state: MockDb, squadId: string, input: ProjectBaseInput) {
+  if (activeProject(state, squadId)) throw new MockError('Este squad já tem um projeto ativo.')
+  const name = requireText(input.name, 3, 'Dê um nome ao projeto.', 'name')
+  // Each project keeps its address in the squad, ended ones included.
+  if (state.projects.some((p) => p.squadId === squadId && p.slug === slugify(name, 40))) {
+    throw new MockError('O squad já teve um projeto com este nome. Escolha outro.', 'name')
+  }
+  const goal = requireText(input.goal, 20, 'Descreva o objetivo final em ao menos 20 caracteres.', 'goal')
+  const acceptance = input.acceptanceCriteria.map((c) => c.trim()).filter(Boolean)
+  if (acceptance.length === 0) throw new MockError('Inclua ao menos um critério de aceite.', 'acceptance')
+  const evaluation = input.evaluationCriteria.filter((c) => c.competency.trim())
+  if (evaluation.length === 0) throw new MockError('Inclua ao menos um critério de avaliação.', 'evaluation')
+  if (evaluation.some((c) => !c.description.trim())) throw new MockError('Descreva cada critério de avaliação.', 'evaluation')
+  const stack = input.stack.split(',').map((t) => t.trim()).filter(Boolean)
+  if (stack.length === 0) throw new MockError('Informe a stack.', 'stack')
+  if (input.expectedLevel.length === 0) throw new MockError('Escolha ao menos um nível.', 'level')
+
+  return {
+    squadId,
+    slug: slugify(name, 40),
+    name,
+    goal,
+    acceptanceCriteria: acceptance.map((text) => ({ id: newId(), text })),
+    evaluationCriteria: evaluation.map((c) => ({ id: newId(), competency: c.competency.trim(), description: c.description.trim() })),
+    stack,
+    expectedLevel: input.expectedLevel,
+    board: null,
+    status: 'provisioning' as const,
+    startedAt: null,
+    endedAt: null,
+  }
+}
+
+/** The new project's repository in the He4rt organization: created from the template or linked. */
+export function projectRepository(state: MockDb, input: Pick<ProjectBaseInput, 'repositoryMode' | 'repository'>) {
+  const repo = input.repository.trim().toLowerCase()
+  if (!new RegExp(`^${GITHUB_ORG}/[a-z0-9-]+$`, 'i').test(repo)) {
+    throw new MockError(`O repositório fica na organização: ${GITHUB_ORG}/nome-do-projeto.`, 'repository')
+  }
+  const exists = state.githubSync.repositories.some((r) => r.toLowerCase() === repo) || state.projects.some((p) => p.repository?.fullName === repo)
+  if (input.repositoryMode === 'create' && exists) throw new MockError('Este repositório já existe. Use "Vincular existente".', 'repository')
+  if (input.repositoryMode === 'link' && !exists) throw new MockError('Este repositório não existe na organização.', 'repository')
+  if (state.projects.some((p) => p.repository?.fullName === repo && p.status !== 'ended')) {
+    throw new MockError('Este repositório já está num projeto ativo.', 'repository')
+  }
+
+  return { fullName: repo, url: `https://github.com/${repo}` }
 }
