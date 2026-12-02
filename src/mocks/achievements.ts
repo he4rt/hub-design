@@ -270,7 +270,13 @@ const rules: Record<string, (f: Facts, state: MockDb, userId: string) => { at: s
   'code-review': (_, state, userId) => ({
     at: first(
       state.deliveries
-        .filter((d) => d.status === 'accepted' && d.evidence.some((e) => e.kind === 'review' && e.authorId === userId))
+        // Reviewed on GitHub and kept in the credit by the captain, the same as the squad log and the trajectory.
+        .filter(
+          (d) =>
+            d.status === 'accepted' &&
+            d.credits.some((c) => c.userId === userId) &&
+            d.evidence.some((e) => e.kind === 'review' && e.authorId === userId),
+        )
         .map((d) => d.decidedAt),
     ),
   }),

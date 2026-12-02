@@ -15,14 +15,18 @@ export function SquadTabs({
 }) {
   const { pathname } = useLocation()
   const base = `/app/squads/${squad.slug}`
-  const section = pathname.slice(base.length + 1).split('/')[0] || 'board'
+  const section = pathname.slice(base.length + 1).split('/')[0] || 'overview'
   return (
     <Tabs value={section} activationMode="manual" className="squad-tabs">
       <TabsList variant="line" aria-label="Seções do squad">
-        <TabsTrigger value="board" asChild>
+        <TabsTrigger value="overview" asChild>
           <NavLink to={base} end>
             Visão geral
           </NavLink>
+        </TabsTrigger>
+        {/* Everyone in the squad: the kanban and their own deliveries. */}
+        <TabsTrigger value="board" asChild>
+          <NavLink to={`${base}/board`}>Board</NavLink>
         </TabsTrigger>
         {manager && (
           <>

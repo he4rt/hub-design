@@ -65,7 +65,7 @@ export function DeliveryReview({ state, delivery, actorId }: { state: MockDb; de
 
       <fieldset className="delivery-review__credits">
         <legend>Quem fez o quê</legend>
-        <p className="squad-page__muted">Pré-preenchido pelo GitHub (autor, co-autores e responsáveis). Deixe em branco quem não participou.</p>
+        <p className="squad-page__muted">Pré-preenchido com o "Quem fez o quê" do PR, ou da issue numa tarefa não técnica, incluindo quem revisou. Confira e edite. Deixe em branco quem não participou.</p>
         {credits.map((c, i) => (
           <Field key={c.userId} id={`credit-${delivery.id}-${c.userId}`} label={name(c.userId)}>
             <Input

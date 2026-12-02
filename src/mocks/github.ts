@@ -2,7 +2,7 @@ import { ENTRY_TEST_REPOSITORY, GITHUB_ORG } from '@/lib/github'
 import { track } from './analytics'
 import { db, newId, type BoardItem, type BoardStatus, type EntryTest, type SquadDelivery, type Evidence } from './db'
 import { MockError, mockAction } from './mock-action'
-import { activeMemberships, appendLog, githubHandle, isStaff, reservedSeats } from './squads'
+import { activeMemberships, appendLog, githubHandle, isStaff, parseDeclaredParts, reservedSeats } from './squads'
 
 /**
  * What the He4rt GitHub App does to the Hub: `POST /api/github/webhook` (server/github-sync.ts) calls
@@ -119,14 +119,16 @@ export function inviteAccepted(applicationId: string) {
  * creates a pending delivery when the item qualifies; a technical item
  * needs a merged pull request.
  */
-export function boardItemMoved(itemId: string, status: BoardStatus) {
+export function boardItemMoved(itemId: string, status: BoardStatus, issueBody?: string) {
   return mockAction('github.webhook.projects_v2_item.edited', { itemId, status }, () => {
     const state = db.get()
     const item = state.boardItems.find((i) => i.id === itemId)
     if (!item) throw new MockError('Item não encontrado no board.')
+    // The App reads the issue as it reaches a column; a non-technical task declares "Quem fez o quê" there.
+    const declaredParts = issueBody === undefined ? item.declaredParts : parseDeclaredParts(issueBody, state.users)
     db.set((s) => ({
       ...s,
-      boardItems: s.boardItems.map((i) => (i.id === itemId ? { ...i, status, updatedAt: new Date().toISOString() } : i)),
+      boardItems: s.boardItems.map((i) => (i.id === itemId ? { ...i, status, declaredParts, updatedAt: new Date().toISOString() } : i)),
     }))
     touchSync()
     if (status !== 'done') return { delivery: null }
@@ -147,7 +149,11 @@ function createPendingDelivery(itemId: string, changed = false): string | null {
   if (existing?.status === 'returned' && !changed) return null
 
   const repo = state.projects.find((p) => p.id === item.projectId)?.repository?.fullName.split('/')[1] ?? 'repo'
-  const people = [...new Set([...merged.flatMap((pr) => [pr.authorId, ...pr.coAuthorIds, ...(pr.reviewerIds ?? [])]), ...item.assigneeIds])]
+  // Declared in "Quem fez o quê": in the PRs of a technical task, in the issue of a non-technical one.
+  const declared = [...merged.flatMap((pr) => pr.declaredParts ?? []), ...(item.declaredParts ?? [])]
+  const people = [
+    ...new Set([...merged.flatMap((pr) => [pr.authorId, ...pr.coAuthorIds, ...(pr.reviewerIds ?? [])]), ...item.assigneeIds, ...declared.map((p) => p.userId)]),
+  ]
   const evidence: Evidence[] = merged.flatMap((pr) => [{
     kind: 'pull-request',
     ref: `${repo}#${pr.number}`,
@@ -163,7 +169,11 @@ function createPendingDelivery(itemId: string, changed = false): string | null {
     criterionId: item.criterionId,
     status: 'pending',
     collaboration: people.length > 2 ? 'group' : people.length === 2 ? 'pair' : 'individual',
-    credits: people.map((userId) => ({ userId, part: '' })),
+    // What was declared in "Quem fez o quê"; the captain checks and edits it before accepting.
+    credits: people.map((userId) => ({
+      userId,
+      part: declared.filter((p) => p.userId === userId).map((p) => p.part).join('; '),
+    })),
     context: existing?.context ?? '',
     evidence,
     returnedReason: existing?.returnedReason ?? null,
@@ -181,7 +191,7 @@ export function pullRequestMerged(
   itemId: string,
   authorId: string,
   coAuthorIds: string[] = [],
-  pullRequest?: { number: number; url: string; reviewerIds?: string[] },
+  pullRequest?: { number: number; url: string; reviewerIds?: string[]; body?: string },
 ) {
   return mockAction('github.webhook.pull_request.closed', { itemId, merged: true, pullRequest }, () => {
     const project = db.get().projects.find((p) => p.id === db.get().boardItems.find((i) => i.id === itemId)?.projectId)
@@ -196,7 +206,15 @@ export function pullRequestMerged(
               ...i,
               pullRequests: [
                 ...i.pullRequests.filter((pr) => pr.number !== number),
-                { number, merged: true, authorId, coAuthorIds, reviewerIds: [...new Set(pullRequest?.reviewerIds ?? [])], url },
+                {
+                  number,
+                  merged: true,
+                  authorId,
+                  coAuthorIds,
+                  reviewerIds: [...new Set(pullRequest?.reviewerIds ?? [])],
+                  url,
+                  declaredParts: parseDeclaredParts(pullRequest?.body ?? '', s.users),
+                },
               ],
             }
           : i,

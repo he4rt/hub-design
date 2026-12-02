@@ -240,7 +240,18 @@ export type BoardItem = {
   kind: WorkKind
   criterionId: string | null
   assigneeIds: string[]
-  pullRequests: { number: number; url: string; merged: boolean; authorId: string; coAuthorIds: string[]; reviewerIds?: string[] }[]
+  pullRequests: {
+    number: number
+    url: string
+    merged: boolean
+    authorId: string
+    coAuthorIds: string[]
+    reviewerIds?: string[]
+    /** "Quem fez o quê" from the PR template: what the author declared for each person, reviewers included. */
+    declaredParts?: { userId: string; part: string }[]
+  }[]
+  /** "Quem fez o quê" from the issue template of a non-technical task, which has no PR. */
+  declaredParts?: { userId: string; part: string }[]
   updatedAt: string
 }
 

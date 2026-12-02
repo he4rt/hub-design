@@ -1,8 +1,9 @@
 import { BadgeCheck, Route, UsersRound } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
 import { MemberList } from '@/components/squads/member-list'
+import { PastProjects } from '@/components/squads/past-projects'
 import { ProjectSummary } from '@/components/squads/project-summary'
 import { SquadLog } from '@/components/squads/squad-log'
 import { StateChip } from '@/components/state-chip'
@@ -280,16 +281,7 @@ export default function Show() {
           {pastProjects.length > 0 && (
             <section className="squad-show__section" aria-labelledby="past-title">
               <h2 id="past-title">Projetos anteriores</h2>
-              <ul className="squad-show__projects">
-                {pastProjects.map((p) => (
-                  <li key={p.id}>
-                    <Link to={`/squads/${squad.slug}/projects/${p.slug}`}>{p.name}</Link>
-                    <span className="squad-show__dates">
-                      {formatDate(p.startedAt)} a {formatDate(p.endedAt)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <PastProjects squadSlug={squad.slug} projects={pastProjects} memberships={state.memberships} users={state.users} />
             </section>
           )}
           {/* Who built the squad and when, open to everyone: each name leads to a published profile. */}

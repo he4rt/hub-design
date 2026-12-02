@@ -29,6 +29,39 @@ export default function Index() {
         await boardItemMoved('b3', 'done')
       }),
     },
+    {
+      label: 'PR com "Quem fez o quê" preenchido em "Testes do cupom"',
+      description: 'Júlia abre, Ana é co-autora e Rafael revisa; o crédito chega pré-preenchido.',
+      run: () =>
+        run(async () => {
+          await pullRequestMerged('b3', 'u7', ['u2'], {
+            number: 41,
+            url: 'https://github.com/he4rt/loja-checkout/pull/41',
+            reviewerIds: ['u6'],
+            body: [
+              '## Tarefa',
+              'Fecha #16',
+              '## Quem fez o quê',
+              '- @julia-martins: testes do cupom expirado e do cupom inválido',
+              '- @ana-souza: pareou nos testes do cálculo com cupom',
+              '- @rafael-costa: revisão dos casos de borda',
+            ].join('\n'),
+          })
+          await boardItemMoved('b3', 'done')
+        }),
+    },
+    {
+      label: '"Documentar o fluxo" vai para Feito com "Quem fez o quê" na issue',
+      description: 'Tarefa não técnica, sem PR: a parte de cada pessoa vem do template da issue.',
+      run: () =>
+        run(() =>
+          boardItemMoved(
+            'b4',
+            'done',
+            ['## O que foi feito', 'Guia do checkout no README.', '## Quem fez o quê', '- @ana-souza: escreveu o guia do checkout', '- @julia-martins: revisou o texto'].join('\n'),
+          ),
+        ),
+    },
     { label: '"Documentar o fluxo" vai para Feito (não técnica)', run: () => run(() => boardItemMoved('b4', 'done')) },
     {
       label: 'Item técnico sem PR vai para Feito (não vira entrega)',

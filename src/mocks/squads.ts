@@ -27,6 +27,20 @@ export function githubHandle(user: User | null | undefined): string | null {
   return user?.linkedAccounts.find((account) => account.provider === 'github')?.handle ?? null
 }
 
+/**
+ * Reads the "Quem fez o quê" section of the PR template (`- @login: what they did`), reviewers included,
+ * and keeps the lines whose login is a GitHub account linked in the Hub.
+ */
+export function parseDeclaredParts(body: string, users: User[]): { userId: string; part: string }[] {
+  const section = body.split(/^##\s+Quem fez o quê\s*$/im)[1]?.split(/^##\s/m)[0] ?? ''
+  return section.split('\n').flatMap((line) => {
+    const match = /^\s*[-*]\s*@([\w-]+)\s*:\s*(.+?)\s*$/.exec(line)
+    if (!match) return []
+    const user = users.find((u) => githubHandle(u)?.toLowerCase() === match[1].toLowerCase())
+    return user ? [{ userId: user.id, part: match[2] }] : []
+  })
+}
+
 export function activeProject(state: MockDb, squadId: string): Project | undefined {
   return state.projects.find((project) => project.squadId === squadId && project.status !== 'ended')
 }

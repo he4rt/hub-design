@@ -33,7 +33,7 @@ export function ProjectSummary({ project, part }: { project: Project; part?: 'in
         <div className="project-summary__criteria">
           <section>
             <h3>Critérios de aceite</h3>
-            <p className="project-summary__hint">O capitão aceita cada entrega por eles.</p>
+            <p className="project-summary__hint">O que o projeto precisa cumprir até o fim.</p>
             <ul className="project-summary__list">
               {project.acceptanceCriteria.map((c) => (
                 <li key={c.id}>

@@ -769,6 +769,14 @@ CREATE TABLE board_item_assignees (
   PRIMARY KEY (board_item_id, user_id)
 );
 
+-- "Quem fez o quê" in the issue template of a non-technical task, which has no PR.
+CREATE TABLE board_item_parts (
+  board_item_id TEXT NOT NULL REFERENCES board_items (id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users (id),
+  part TEXT NOT NULL,
+  PRIMARY KEY (board_item_id, user_id)
+);
+
 CREATE TABLE board_item_pull_requests (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   board_item_id TEXT NOT NULL REFERENCES board_items (id) ON DELETE CASCADE,
@@ -798,6 +806,14 @@ CREATE TABLE profile_revisions (
 CREATE TABLE board_item_pull_request_reviewers (
   pull_request_id INTEGER NOT NULL REFERENCES board_item_pull_requests (id) ON DELETE CASCADE,
   user_id TEXT NOT NULL REFERENCES users (id),
+  PRIMARY KEY (pull_request_id, user_id)
+);
+
+-- "Quem fez o quê" in the PR template: what the PR author declared for each person, reviewers included.
+CREATE TABLE board_item_pull_request_parts (
+  pull_request_id INTEGER NOT NULL REFERENCES board_item_pull_requests (id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users (id),
+  part TEXT NOT NULL,
   PRIMARY KEY (pull_request_id, user_id)
 );
 
