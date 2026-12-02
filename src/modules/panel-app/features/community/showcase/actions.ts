@@ -99,6 +99,7 @@ export function startShowcaseDraft(userId: string, area: ShowcaseArea) {
       github: null,
       helpRequests: [],
       commercial: false,
+      sharedOnFeed: false,
       createdAt: now,
       updatedAt: now,
       publishedAt: null,
@@ -175,9 +176,12 @@ export function updateShowcaseDraft(userId: string, draftId: string, changes: Sh
   })
 }
 
-/** Publishes the member's draft once every required item is there; it gets its slug and enters the gallery. */
-export function publishShowcaseProject(userId: string, draftId: string) {
-  return mockAction('panel-app.showcase.publication.store', { userId, draftId }, () => {
+/**
+ * Publishes the member's draft once every required item is there; it gets its slug and enters the
+ * gallery. When the author asks, it is shared in the Feed too.
+ */
+export function publishShowcaseProject(userId: string, draftId: string, sharedOnFeed: boolean) {
+  return mockAction('panel-app.showcase.publication.store', { userId, draftId, sharedOnFeed }, () => {
     const draft = ownDraft(userId, draftId)
     const [missing] = missingRequirements(draft)
     if (missing) throw new MockError(missing.message, missing.key)
@@ -186,8 +190,8 @@ export function publishShowcaseProject(userId: string, draftId: string) {
     let slug = base
     for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`
     const now = new Date().toISOString()
-    saveProject({ ...draft, slug, publishedAt: now, updatedAt: now })
-    track('showcase_project_published', { area: draft.area, helpRequests: draft.helpRequests.length })
+    saveProject({ ...draft, slug, sharedOnFeed, publishedAt: now, updatedAt: now })
+    track('showcase_project_published', { area: draft.area, helpRequests: draft.helpRequests.length, sharedOnFeed })
     return { slug }
   })
 }

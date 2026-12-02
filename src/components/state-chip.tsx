@@ -85,7 +85,7 @@ const STATES = {
     soon: ['neutral', 'Em breve'],
     today: ['info', 'Hoje'],
     live: ['success', 'Ao vivo'],
-    past: ['neutral', 'Aconteceu'],
+    past: ['neutral', 'Encerrado'],
   },
   'mural-application': {
     upcoming: ['neutral', 'Em breve'],

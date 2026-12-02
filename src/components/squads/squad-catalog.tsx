@@ -5,17 +5,25 @@ import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useNow } from '@/hooks/use-now'
-import type { MockDb, Squad } from '@/mocks/db'
+import type { MockDb, Project, Squad } from '@/mocks/db'
 import { activeMemberships, activeProject, applicationWindow, formatDate, freeSeats, roleFreeSeats, SQUAD_ROLE_LABELS } from '@/mocks/squads'
 import './squad-catalog.css'
 
 const OPEN = ['open', 'closing-today']
 
+/** The roles that still take people; a full role is left out of the card. */
+function freeRoles(state: MockDb, project: Project) {
+  return project.roles
+    .map((role) => ({ role, free: roleFreeSeats(state, project, role.id) }))
+    .filter(({ free }) => free > 0)
+}
+
 /**
  * The squads of the community, for a visitor on the landing and for a member in the Hub. Squads open
  * to applications come first, then the other active ones, then the inactive ones in their own group.
  */
-export function SquadCatalog({ state }: { state: MockDb }) {
+/** `publicPage` leaves out what only the community needs to know, such as a squad without a captain. */
+export function SquadCatalog({ state, publicPage = false }: { state: MockDb; publicPage?: boolean }) {
   const [params, setParams] = useSearchParams()
   const onlyOpen = params.get('filtro') === 'abertas'
   const now = useNow()
@@ -58,7 +66,7 @@ export function SquadCatalog({ state }: { state: MockDb }) {
             <ul className="squad-catalog__list">
               {active.map((r) => (
                 <li key={r.squad.id}>
-                  <SquadCard state={state} {...r} />
+                  <SquadCard state={state} publicPage={publicPage} {...r} />
                 </li>
               ))}
             </ul>
@@ -69,7 +77,7 @@ export function SquadCatalog({ state }: { state: MockDb }) {
               <ul className="squad-catalog__list">
                 {inactive.map((r) => (
                   <li key={r.squad.id}>
-                    <SquadCard state={state} {...r} />
+                    <SquadCard state={state} publicPage={publicPage} {...r} />
                   </li>
                 ))}
               </ul>
@@ -86,8 +94,10 @@ function SquadCard({
   squad,
   project,
   window,
+  publicPage,
 }: {
   state: MockDb
+  publicPage: boolean
   squad: Squad
   project: ReturnType<typeof activeProject>
   window: ReturnType<typeof applicationWindow>
@@ -107,7 +117,7 @@ function SquadCard({
         ) : (
           <StateChip entity="squad" state={squad.status} />
         )}
-        {!captain && !window && <StateChip entity="squad" state="vacancy" />}
+        {!captain && !window && !publicPage && <StateChip entity="squad" state="vacancy" />}
       </div>
 
       {project ? (
@@ -117,19 +127,18 @@ function SquadCard({
             <p className="squad-catalog__goal">{project.goal}</p>
           </div>
           {project.roles.length > 0 ? (
-            <ul className="squad-catalog__roles">
-              {project.roles.map((role) => {
-                const free = roleFreeSeats(state, project, role.id)
-                return (
+            freeRoles(state, project).length > 0 ? (
+              <ul className="squad-catalog__roles" aria-label="Funções com lugar livre">
+                {freeRoles(state, project).map(({ role, free }) => (
                   <li key={role.id}>
                     <span>{SQUAD_ROLE_LABELS[role.id]}</span>
-                    <Badge variant={free === 0 ? 'neutral' : 'success'} className="squad-catalog__num">
-                      {free === 0 ? 'Sem lugar livre' : free === 1 ? '1 lugar livre' : `${free} lugares livres`}
-                    </Badge>
+                    <span className="squad-catalog__seats">{free === 1 ? '1 lugar livre' : `${free} lugares livres`}</span>
                   </li>
-                )
-              })}
-            </ul>
+                ))}
+              </ul>
+            ) : (
+              <p className="squad-catalog__muted">Sem lugar livre agora.</p>
+            )
           ) : (
             <p className="squad-catalog__muted squad-catalog__num">
               {freeSeats(state, project) === 1 ? '1 lugar livre' : `${freeSeats(state, project)} lugares livres`}

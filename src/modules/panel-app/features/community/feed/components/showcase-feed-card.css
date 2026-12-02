@@ -1,0 +1,50 @@
+/* The project as one block: its cover on top, then its title and sentence. */
+.showcase-feed-card__project {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color var(--dur-fast) var(--ease-out);
+
+  &:hover {
+    border-color: var(--border-strong);
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 7;
+    object-fit: cover;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+    padding: var(--space-4);
+  }
+
+  h3 {
+    overflow: hidden;
+    font: var(--text-subheading);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  p {
+    color: var(--text-muted);
+    font: var(--text-body);
+  }
+}
+
+.showcase-feed-card__footer {
+  display: flex;
+  padding-bottom: var(--space-5);
+}

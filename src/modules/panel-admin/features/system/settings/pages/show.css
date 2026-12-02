@@ -1,0 +1,24 @@
+.admin-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+
+  .page-header {
+    margin-bottom: 0;
+  }
+
+  > .ui-card {
+    max-width: 720px;
+  }
+}
+
+.admin-settings__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.admin-settings__muted {
+  color: var(--text-muted);
+  font: var(--text-caption);
+}

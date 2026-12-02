@@ -13,3 +13,13 @@
   color: var(--text-muted);
   font: var(--text-body);
 }
+
+/* A published profile: a link in the brand text color, like every reference in the Hub. */
+.squad-log__person {
+  color: var(--brand-text);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}

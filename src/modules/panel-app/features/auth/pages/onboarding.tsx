@@ -6,7 +6,7 @@ import { Callout } from '@/components/ui/callout'
 import { GitBranch, Info } from 'lucide-react'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { ORIGIN_IN } from '@/lib/member-profile'
-import { updateUser, type User } from '@/mocks/db'
+import { updateUser, useDb, type User } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
 import {
   AreasField,
@@ -64,6 +64,8 @@ function Questions({ account }: { account: User }) {
     languages: account.languages,
   })
   const step = ONBOARDING_STEPS[stepIndex]
+  const last = stepIndex === ONBOARDING_STEPS.length - 1
+  const whatsapp = useDb((s) => s.communitySettings.whatsappInviteUrl)
 
   function update(patch: Partial<DevProfileInput>) {
     setAnswers((current) => ({ ...current, ...patch }))
@@ -152,6 +154,17 @@ function Questions({ account }: { account: User }) {
 
       <FormMessage tone="error">{error}</FormMessage>
 
+      {/* Once, at the end of sign-up: the invite to the official community, quiet and optional. */}
+      {last && whatsapp && (
+        <p className="onboarding__invite">
+          Quer acompanhar a comunidade no dia a dia?{' '}
+          <a href={whatsapp} target="_blank" rel="noreferrer">
+            Entre no grupo do WhatsApp
+          </a>
+          .
+        </p>
+      )}
+
       <div className="onboarding__actions">
         <Button
           type="button"
@@ -173,7 +186,7 @@ function Questions({ account }: { account: User }) {
             </Button>
           ) : (
             <Button type="submit" name="intent" value="answer" loading={pending}>
-              {stepIndex === ONBOARDING_STEPS.length - 1 ? 'Concluir' : 'Continuar'}
+              {last ? 'Concluir' : 'Continuar'}
             </Button>
           )}
         </div>

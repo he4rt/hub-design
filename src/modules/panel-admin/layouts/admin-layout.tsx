@@ -10,6 +10,7 @@ import {
   ScanSearch,
   ShieldAlert,
   Settings2,
+  Cog,
   SlidersHorizontal,
   UserRound,
   UsersRound,
@@ -100,6 +101,10 @@ export function AdminLayout() {
             <NavLink to="/admin/system/github" className="sidebar-nav__item">
               <Settings2 size={18} aria-hidden />
               <span>Integração GitHub</span>
+            </NavLink>
+            <NavLink to="/admin/system/settings" className="sidebar-nav__item">
+              <Cog size={18} aria-hidden />
+              <span>Configurações</span>
             </NavLink>
           </SidebarGroup>
         </SidebarGroups>

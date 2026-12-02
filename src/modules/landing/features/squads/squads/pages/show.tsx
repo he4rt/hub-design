@@ -1,3 +1,4 @@
+import { BadgeCheck, Route, UsersRound } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
@@ -8,11 +9,10 @@ import { StateChip } from '@/components/state-chip'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Callout } from '@/components/ui/callout'
-import { Card, CardHeader } from '@/components/ui/card'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useDebugActions } from '@/debug/use-debug-actions'
-import { db, useDb, type MockDb, type Project, type SquadApplication } from '@/mocks/db'
+import { db, useDb, type Project, type SquadApplication, type SquadMembership } from '@/mocks/db'
 import {
+  LEVEL_LABELS,
   SQUAD_ROLE_LABELS,
   activeMemberships,
   activeProject,
@@ -21,10 +21,18 @@ import {
   formatDate,
   roleFreeSeats,
 } from '@/mocks/squads'
-import { ApplyCall } from '../components/apply-call'
+import { ScatterGrid } from '@/modules/landing/components/scatter-grid'
+import { AdmissionSteps, ApplyCall } from '../components/apply-call'
 import './show.css'
 
 const day = 86_400_000
+
+/** What taking part gives, as PRODUCT.md promises it; nothing here is a number or a new rule. */
+const WHY = [
+  { icon: UsersRound, title: 'Trabalho em time', text: 'Board, revisão de código e prazo, como num time de verdade.' },
+  { icon: Route, title: 'Entra no seu perfil', text: 'Cada entrega aceita fica na sua trajetória.' },
+  { icon: BadgeCheck, title: 'Validado por pessoas', text: 'Gente da comunidade pode validar o seu trabalho.' },
+]
 
 /** Debug: moves the current project's window of Loja Comunitária. */
 function setWindow(opensIn: number, closesIn: number) {
@@ -65,8 +73,8 @@ function addApplications(userIds: string[], patch: Pick<SquadApplication, 'statu
 
 /**
  * Page of a squad. A visitor sees the squad, the current project's goal and stack, the window with the
- * roles that have free seats, the people who published their profile and the past projects. Criteria,
- * the staff's floor, the admission steps, what each person answers for and the log need a sign-in.
+ * roles that have free seats, the past projects and the log, where each published profile is a link.
+ * Criteria, the staff's floor, the admission steps and what each person answers for need a sign-in.
  */
 export default function Show() {
   const { squad: slug } = useParams()
@@ -76,7 +84,7 @@ export default function Show() {
 
   useDebugActions('Detalhe do squad', [
     { label: 'Abrir squad inativo', run: () => navigate('/squads/agenda-he4rt') },
-    { label: 'Abrir vacancy', run: () => navigate('/squads/bot-do-discord') },
+    { label: 'Abrir squad sem capitão', run: () => navigate('/squads/bot-do-discord') },
     { label: 'Ver como visitante', run: () => db.set((s) => ({ ...s, session: null })) },
     { label: 'Entrar como Pedro (pode se candidatar)', run: () => db.set((s) => ({ ...s, session: { userId: 'u5' } })) },
     { label: 'Entrar como Letícia (teste aprovado)', run: () => db.set((s) => ({ ...s, session: { userId: 'u10' } })) },
@@ -116,155 +124,244 @@ export default function Show() {
     .sort((a, b) => (b.endedAt ?? '').localeCompare(a.endedAt ?? ''))
   const log = state.squadLog.filter((e) => e.squadId === squad.id)
   const visitor = state.session === null
-  const tab = project ? 'people' : pastProjects.length > 0 ? 'past' : visitor ? null : 'log'
 
+  const userId = state.session?.userId
+  const openRoles = project
+    ? project.roles.map((role) => ({ role, free: roleFreeSeats(state, project, role.id) })).filter(({ free }) => free > 0)
+    : []
+  const memberships = project ? activeMemberships(state, project.id) : []
+  const participant = !!userId && memberships.some((m) => m.userId === userId)
+  // Who can still apply: signed in, outside the project, and not already waiting on an application.
+  const pending = !!userId && state.applications.some((a) => a.projectId === project?.id && a.userId === userId && a.status === 'pending')
+  const canApply = !visitor && !participant && !pending && !!project && project.roles.length > 0
   return (
-    <main className="squad-show" data-wide={project ? true : undefined}>
-      <PageHeader
-        path={[{ to: '/squads', label: 'Squads' }]}
-        kind="Página do squad"
-        title={squad.name}
-        description={squad.description}
-        status={
-          <>
-            <StateChip entity="squad" state={squad.status} />
-            {!captain && <StateChip entity="squad" state="vacancy" />}
-          </>
-        }
-      >
-        {captain ? (
-          <p className="squad-show__captain">
-            <Avatar name={captain.name} src={captain.photoUrl} size="xs" />
-            <span>Capitão: {captain.name}</span>
-          </p>
-        ) : (
-          <p className="squad-show__muted">Este squad está sem capitão.</p>
-        )}
-      </PageHeader>
-
-      {project ? (
-        <div className="squad-show__grid">
-          <div className="squad-show__main">
-            <Card>
-              <CardHeader>
-                <h2>{project.name}</h2>
-                <StateChip entity="project" state={project.status} />
-              </CardHeader>
-              <p className="squad-show__muted">Projeto atual, desde {formatDate(project.startedAt)}.</p>
-              <ProjectSummary project={project} brief={visitor} />
-              {project.roles.length > 0 && <Roles state={state} project={project} visitor={visitor} />}
-            </Card>
-          </div>
-          <aside className="squad-show__aside">
-            <ApplyCall squad={squad} project={project} />
-          </aside>
-        </div>
-      ) : (
-        <Callout>
-          Este squad está inativo: não há projeto encaminhado agora. Um squad nunca é encerrado, e o log e o histórico
-          dos membros continuam aqui.
-        </Callout>
-      )}
-
-      {tab && (
-        <Tabs defaultValue={tab} className="squad-show__tabs">
-          <TabsList aria-label="Sobre o squad">
-            {project && <TabsTrigger value="people">Pessoas</TabsTrigger>}
-            {pastProjects.length > 0 && <TabsTrigger value="past">Projetos anteriores ({pastProjects.length})</TabsTrigger>}
-            {!visitor && <TabsTrigger value="log">Histórico</TabsTrigger>}
-          </TabsList>
+    <div className="squad-show-page">
+      {/* The opening: who the squad is, its captain and the people in it. The call sits in the side column. */}
+      <section className="squad-hero" data-band="ink">
+        <ScatterGrid />
+        <div className="squad-hero__inner">
+          <PageHeader
+            path={[{ to: '/squads', label: 'Squads' }]}
+            kind="Página do squad"
+            title={squad.name}
+            description={squad.description}
+            status={<StateChip entity="squad" state={squad.status} />}
+          />
+          {/* The squad at a glance, like the side facts of a repository: a label over each value. */}
           {project && (
-            <TabsContent value="people">
-              <Card>
-                <MemberList
-                  memberships={activeMemberships(state, project.id)}
-                  users={state.users}
-                  captainId={squad.captainId}
-                  visitor={visitor}
-                />
-              </Card>
-            </TabsContent>
+            <dl className="squad-hero__facts">
+              {/* A public page: a squad between captains says nothing about it. */}
+              {captain && (
+                <div>
+                  <dt>Capitão</dt>
+                  <dd>
+                    <Avatar name={captain.name} src={captain.photoUrl} size="xs" />
+                    <span title={captain.name}>{captain.name}</span>
+                  </dd>
+                </div>
+              )}
+              <div>
+                <dt>Pessoas</dt>
+                <dd>
+                  <span>{memberships.length === 1 ? '1 no projeto' : `${memberships.length} no projeto`}</span>
+                </dd>
+              </div>
+              <div>
+                <dt>Em andamento desde</dt>
+                <dd>{formatDate(project.startedAt)}</dd>
+              </div>
+            </dl>
           )}
-          {pastProjects.length > 0 && (
-            <TabsContent value="past">
-              <Card>
-                <ul className="squad-show__projects">
-                  {pastProjects.map((p) => (
-                    <li key={p.id}>
-                      <Link to={`/squads/${squad.slug}/projects/${p.slug}`}>{p.name}</Link>
-                      <span className="squad-show__dates">
-                        {formatDate(p.startedAt)} a {formatDate(p.endedAt)}
-                      </span>
+        </div>
+      </section>
+
+      <div className="squad-show" data-side={project?.status === 'active' || undefined}>
+        <main className="squad-show__main">
+          {project ? (
+            <>
+              <section className="squad-show__section" aria-labelledby="why-title">
+                <h2 id="why-title">Por que participar</h2>
+                <ul className="squad-show__why">
+                  {WHY.map(({ icon: Icon, title, text }) => (
+                    <li key={title}>
+                      <Icon size={20} aria-hidden />
+                      <h3>{title}</h3>
+                      <p>{text}</p>
                     </li>
                   ))}
                 </ul>
-              </Card>
-            </TabsContent>
+              </section>
+              <section className="squad-show__section" aria-labelledby="project-title">
+                <h2 id="project-title">Projeto atual: {project.name}</h2>
+                {/* The project at a glance, a label beside each value, like the facts of a repository. */}
+                <dl className="squad-show__facts">
+                  <div>
+                    <dt>Objetivo</dt>
+                    <dd>{project.goal}</dd>
+                  </div>
+                  {/* Only roles that still take people: a full role shows on no screen. */}
+                  {openRoles.length > 0 && (
+                    <div>
+                      <dt>Funções abertas</dt>
+                      <dd>
+                        <ul className="squad-show__open-roles">
+                          {openRoles.map(({ role, free }) => (
+                            <li key={role.id}>
+                              <span>{SQUAD_ROLE_LABELS[role.id]}</span>
+                              <span className="squad-show__seats">{free === 1 ? '1 lugar livre' : `${free} lugares livres`}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>Stack</dt>
+                    <dd className="squad-show__tags">
+                      {project.stack.map((tech) => (
+                        <Badge key={tech}>{tech}</Badge>
+                      ))}
+                    </dd>
+                  </div>
+                  {project.expectedLevel.length > 0 && (
+                    <div>
+                      <dt>Nível esperado</dt>
+                      <dd className="squad-show__tags">
+                        {project.expectedLevel.map((level) => (
+                          <Badge key={level}>{LEVEL_LABELS[level]}</Badge>
+                        ))}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              </section>
+              {canApply && <Roles project={project} />}
+              {canApply && <AdmissionSteps />}
+              {!visitor && (
+                <section className="squad-show__section" aria-labelledby="delivers-title">
+                  <h2 id="delivers-title">O que o projeto entrega</h2>
+                  <ProjectSummary project={project} part="criteria" />
+                </section>
+              )}
+              {participant && (
+                <section className="squad-show__section" aria-labelledby="people-title">
+                  <h2 id="people-title">Pessoas</h2>
+                  {/* By role, the captain first: who answers for what in the team. */}
+                  <dl className="squad-show__facts squad-show__people">
+                    {peopleByRole(project, memberships, squad.captainId).map((group) => (
+                      <div key={group.key}>
+                        <dt>
+                          <span className="squad-show__people-role">{group.label}</span>
+                          {group.seats !== null && (
+                            <span className="squad-show__people-seats">
+                              {group.members.length} de {group.seats} {group.seats === 1 ? 'lugar' : 'lugares'}
+                            </span>
+                          )}
+                        </dt>
+                        <dd>
+                          {group.members.length > 0 ? (
+                            <MemberList memberships={group.members} users={state.users} captainId={null} responsibilities={false} />
+                          ) : (
+                            <p className="squad-show__muted">Ninguém nesta função ainda.</p>
+                          )}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              )}
+            </>
+          ) : (
+            <Callout>
+              Este squad está inativo: não há projeto encaminhado agora. Um squad nunca é encerrado, e o log e o histórico
+              dos membros continuam aqui.
+            </Callout>
           )}
-          {!visitor && (
-            <TabsContent value="log">
-              <Card>
-                <SquadLog entries={log} projects={state.projects} users={state.users} />
-              </Card>
-            </TabsContent>
+          {pastProjects.length > 0 && (
+            <section className="squad-show__section" aria-labelledby="past-title">
+              <h2 id="past-title">Projetos anteriores</h2>
+              <ul className="squad-show__projects">
+                {pastProjects.map((p) => (
+                  <li key={p.id}>
+                    <Link to={`/squads/${squad.slug}/projects/${p.slug}`}>{p.name}</Link>
+                    <span className="squad-show__dates">
+                      {formatDate(p.startedAt)} a {formatDate(p.endedAt)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
-        </Tabs>
-      )}
-    </main>
+          {/* Who built the squad and when, open to everyone: each name leads to a published profile. */}
+          {log.length > 0 && (
+            <section className="squad-show__section" aria-labelledby="log-title">
+              <h2 id="log-title">Histórico</h2>
+              <SquadLog entries={log} projects={state.projects} users={state.users} visitor={visitor} />
+            </section>
+          )}
+        </main>
+        {project?.status === 'active' && (
+          <aside className="squad-show__side" aria-label="Candidaturas">
+            <ApplyCall squad={squad} project={project} />
+          </aside>
+        )}
+      </div>
+    </div>
   )
 }
 
+/** The project's people grouped by role: the captain, each role of the project, then seats without one. */
+function peopleByRole(project: Project, memberships: SquadMembership[], captainId: string | null) {
+  const captain = memberships.filter((m) => m.userId === captainId)
+  const rest = memberships.filter((m) => m.userId !== captainId)
+  const roleIds = [...new Set([...project.roles.map((r) => r.id), ...rest.flatMap((m) => (m.roleId ? [m.roleId] : []))])]
+  return [
+    ...(captain.length > 0 ? [{ key: 'captain', label: 'Capitão', seats: null, members: captain }] : []),
+    ...roleIds.map((id) => ({
+      key: id,
+      label: SQUAD_ROLE_LABELS[id],
+      seats: project.roles.find((r) => r.id === id)?.seats ?? null,
+      members: rest.filter((m) => m.roleId === id),
+    })),
+    ...(rest.some((m) => !m.roleId) ? [{ key: 'none', label: 'Sem função definida', seats: null, members: rest.filter((m) => !m.roleId) }] : []),
+  ]
+}
+
 /**
- * Second section of the project card: each role with its free seats and entry criteria, then the staff's
- * floor. A full role takes no application. A visitor sees only the roles with free seats.
+ * What the captain checks in each role that still has a free seat; the seats themselves are in the side
+ * card. A full role takes no application, so it is not listed.
  */
-function Roles({ state, project, visitor }: { state: MockDb; project: Project; visitor: boolean }) {
-  const roles = project.roles
-    .map((role) => ({ role, free: roleFreeSeats(state, project, role.id) }))
-    .filter(({ free }) => !visitor || free > 0)
+function Roles({ project }: { project: Project }) {
+  const state = useDb((s) => s)
+  const roles = project.roles.filter((role) => roleFreeSeats(state, project, role.id) > 0)
   if (roles.length === 0) return null
   const roleIds = project.roles.map((r) => r.id)
   const fullStackNote = !roleIds.includes('full-stack') && (roleIds.includes('front-end') || roleIds.includes('back-end'))
   return (
-    <section className="squad-show__section">
-      <h2>{visitor ? 'Funções com lugar livre' : 'Funções e critérios de entrada'}</h2>
+    <section className="squad-show__section" aria-labelledby="roles-title">
+      <h2 id="roles-title">O que o capitão confere</h2>
       <ul className="squad-show__roles">
-        {roles.map(({ role, free }) => {
-          return (
-            <li key={role.id}>
-              <div className="squad-show__role-head">
-                <h3>{SQUAD_ROLE_LABELS[role.id]}</h3>
-                <Badge variant={free === 0 ? 'neutral' : 'success'} className="squad-show__seats">
-                  {free === 0 ? 'Sem lugar livre agora' : free === 1 ? '1 lugar livre' : `${free} lugares livres`}
-                </Badge>
-              </div>
-              {!visitor && (
-                <>
-                  <p className="squad-show__muted">
-                    Você está apta ou apto com {criteriaNeeded(role)} de {role.criteria.length} critérios.
-                  </p>
-                  <ul className="squad-show__criteria">
-                    {role.criteria.map((c) => (
-                      <li key={c.id}>{c.text}</li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </li>
-          )
-        })}
+        {roles.map((role) => (
+          <li key={role.id}>
+            <div className="squad-show__role-head">
+              <h3>{SQUAD_ROLE_LABELS[role.id]}</h3>
+              <p className="squad-show__muted">
+                Apta ou apto com {criteriaNeeded(role)} de {role.criteria.length} critérios
+              </p>
+            </div>
+            <ul className="squad-show__criteria">
+              {role.criteria.map((c) => (
+                <li key={c.id}>{c.text}</li>
+              ))}
+            </ul>
+          </li>
+        ))}
       </ul>
-      {!visitor && fullStackNote && (
+      {fullStackNote && (
         <p className="squad-show__muted">
           Full-stack pode ocupar um lugar de Back-end ou Front-end quando a fila dessa função está vazia, conferido pelos
           critérios do lugar.
         </p>
-      )}
-      {!visitor && (
-        <div className="squad-show__floor">
-          <h3>Piso da staff, para todos os squads</h3>
-          <p className="squad-show__muted">Teste de entrada aprovado, GitHub vinculado e código de conduta aceito. O Hub confere sozinho.</p>
-        </div>
       )}
     </section>
   )

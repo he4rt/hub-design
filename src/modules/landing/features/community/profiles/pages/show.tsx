@@ -9,7 +9,6 @@ import { useNow } from '@/hooks/use-now'
 import { memberAchievements, memberJourney } from '@/mocks/achievements'
 import { db, useDb } from '@/mocks/db'
 import { AchievementsBox } from '../components/achievements-box'
-import { ForumActivity } from '../components/forum-activity'
 import { DiaryCard } from '../components/diary-card'
 import { NewRecordDialog } from '../components/new-record-dialog'
 import { OwnerNotice } from '../components/owner-notice'
@@ -17,18 +16,18 @@ import { ProfileFacts } from '../components/profile-facts'
 import { ProfileHeader } from '../components/profile-header'
 import { ProfileJourney } from '../components/profile-journey'
 import { ReadmeCard } from '../components/readme-card'
+import { ShowcaseList } from '../components/showcase-list'
 import { TrajectoryGraph } from '../components/trajectory-graph'
 import { ValidationsCard } from '../components/validations-card'
 import { shownAchievements } from '../lib/achievements'
-import { memberForum } from '../lib/activity'
 import { missingProfileItems } from '../lib/completeness'
 import { backToTheSameSquad, longHistory, onlyMainLine, projectsInOneSquad, publishValidations, squadsAtTheSameTime, squadsInSequence } from '../lib/trajectory-debug'
 import { emptyProfile, trajectoryGraph } from '@/lib/trajectory/graph'
 import { viewerOptions, type Viewer } from '@/lib/trajectory/visibility'
 import './show.css'
 
-/** Squad work, deliveries and learning live in Trajetória; validations and publications get their own tabs; Fórum adds what only the forum knows. */
-const TABS = { 'visao-geral': 'Visão geral', trajetoria: 'Trajetória', validacoes: 'Validações', publicacoes: 'Publicações', forum: 'Fórum' } as const
+/** Squad work, deliveries and learning live in Trajetória; validations, publications and Showcase projects get their own tabs. */
+const TABS = { 'visao-geral': 'Visão geral', trajetoria: 'Trajetória', validacoes: 'Validações', publicacoes: 'Publicações', showcase: 'Showcase' } as const
 type Tab = keyof typeof TABS
 
 /**
@@ -52,13 +51,13 @@ export default function PublicProfile() {
   const deliveries = useDb((db) => db.deliveries)
   const posts = useDb((db) => db.feedPosts)
   const validations = useDb((db) => db.validations)
-  const discussions = useDb((db) => db.discussions)
+  const showcaseProjects = useDb((db) => db.showcaseProjects)
   // Achievements and the journey are computed from the facts, like the backend would.
   const state = useDb((s) => s)
   const now = useNow()
 
-  // Old links: Atividade became Fórum; the saved publications moved to /app/saved.
-  const aba = params.get('aba') === 'atividade' ? 'forum' : params.get('aba')
+  // Old links: Atividade and Fórum became Showcase; the saved publications moved to /app/saved.
+  const aba = ['atividade', 'forum'].includes(params.get('aba') ?? '') ? 'showcase' : params.get('aba')
   const tab: Tab = aba && aba in TABS ? (aba as Tab) : 'visao-geral'
 
   useDebugActions('Perfil público', [
@@ -66,7 +65,8 @@ export default function PublicProfile() {
     { label: 'Abrir Trajetória', run: () => setParams({ aba: 'trajetoria' }) },
     { label: 'Abrir Validações', run: () => setParams({ aba: 'validacoes' }) },
     { label: 'Abrir Publicações', run: () => setParams({ aba: 'publicacoes' }) },
-    { label: 'Abrir Fórum (só para quem entrou)', run: () => setParams({ aba: 'forum' }) },
+    { label: 'Abrir Showcase', run: () => setParams({ aba: 'showcase' }) },
+    { label: 'Abrir link antigo do Fórum', description: 'Leva à aba Showcase.', run: () => setParams({ aba: 'forum' }) },
     { label: 'Abrir link antigo de Salvos', description: 'Leva o dono para /app/saved.', run: () => setParams({ aba: 'salvos' }) },
     { label: 'Ver perfil completo', run: () => navigate('/members/ana-souza') },
     { label: 'Ver perfil sem trajetória', run: () => navigate('/members/leticia-prado') },
@@ -126,7 +126,9 @@ export default function PublicProfile() {
 
   const graph = trajectoryGraph(profile, { squads, projects, memberships, deliveries, validations, viewer })
   const entries = graph.entries
-  const forum = memberForum(profile, discussions, viewer !== 'visitor')
+  const showcase = showcaseProjects
+    .filter((p) => p.authorId === user.id && p.publishedAt)
+    .toSorted((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))
   const github = user.linkedAccounts.find((account) => account.provider === 'github')
   const linkedin = user.linkedAccounts.find((account) => account.provider === 'linkedin')
   const links = [
@@ -140,9 +142,9 @@ export default function PublicProfile() {
         company: validatorRecord.showEmployer ? validatorRecord.company : null,
       }
     : null
-  // Others read what the member chose to show here; the owner reads all of theirs, marked.
+  // Everyone, the owner included, reads only what the member chose to show here: the profile reads the same in and out of the Hub.
   const shownPosts = posts
-    .filter((p) => p.userId === user.id && p.deletedAt === null && (asOwner || p.shownOnProfile))
+    .filter((p) => p.userId === user.id && p.deletedAt === null && p.shownOnProfile)
     .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
   const publishedValidations = validations
     .filter((v) => v.memberId === user.id && v.status === 'recorded' && v.published)
@@ -155,10 +157,8 @@ export default function PublicProfile() {
   const achievements = shownAchievements(memberAchievements(state, user.id, now), asOwner)
   // Others see the stage the member published; the owner, the one they reached.
   const journey = memberJourney(state, user.id)
-  // The forum is for the community: visitors do not get the tab. Without a published validation, no empty tab.
-  const tabs = (Object.keys(TABS) as Tab[]).filter(
-    (value) => (value !== 'forum' || viewer !== 'visitor') && (value !== 'validacoes' || publishedValidations.length > 0),
-  )
+  // Without a published validation, no empty tab.
+  const tabs = (Object.keys(TABS) as Tab[]).filter((value) => value !== 'validacoes' || publishedValidations.length > 0)
   const activeTab = tabs.includes(tab) ? tab : 'visao-geral'
 
   const trajectory =
@@ -236,7 +236,7 @@ export default function PublicProfile() {
               <DiaryCard
                 posts={shownPosts}
                 collections={collections.filter((c) => c.userId === user.id)}
-                empty={asOwner ? 'Publique no Feed o que aprendeu; aqui ficam todas as suas publicações.' : `${firstName} ainda não mostrou publicações do Feed.`}
+                empty={asOwner ? 'Ao publicar no Feed, marque "Mostrar no perfil" para a publicação aparecer aqui.' : `${firstName} ainda não mostrou publicações do Feed.`}
                 ownerView={asOwner}
               />
             </TabsContent>
@@ -246,14 +246,12 @@ export default function PublicProfile() {
                 {trajectory}
               </section>
             </TabsContent>
-            {viewer !== 'visitor' && (
-              <TabsContent value="forum" className="public-profile-page__tab">
-                <section className="public-profile-page__section" aria-labelledby="profile-forum-title">
-                  <h2 id="profile-forum-title">Fórum</h2>
-                  <ForumActivity items={forum} firstName={firstName} isOwner={asOwner} />
-                </section>
-              </TabsContent>
-            )}
+            <TabsContent value="showcase" className="public-profile-page__tab">
+              <ShowcaseList
+                projects={showcase}
+                empty={asOwner ? 'Os projetos que você publicar no Showcase aparecem aqui.' : `${firstName} ainda não publicou projetos no Showcase.`}
+              />
+            </TabsContent>
           </div>
 
           {activeTab === 'visao-geral' && (

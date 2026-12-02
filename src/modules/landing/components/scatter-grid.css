@@ -1,0 +1,40 @@
+/* Fills its band, which sets position: relative and overflow: hidden. */
+.scatter-grid {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+
+  rect {
+    rx: 3px;
+  }
+
+  [data-level='1'] {
+    fill: color-mix(in srgb, var(--brand), transparent 86%);
+  }
+
+  [data-level='2'] {
+    fill: color-mix(in srgb, var(--brand), transparent 72%);
+  }
+}
+
+/* The squares come and go, each at its own point of a slow cycle. With reduced motion they stay. */
+@media (prefers-reduced-motion: no-preference) {
+  .scatter-grid rect {
+    animation: scatter-grid-twinkle 6s ease-in-out infinite;
+    animation-delay: calc(var(--wave) * -370ms);
+  }
+}
+
+@keyframes scatter-grid-twinkle {
+  0%,
+  100% {
+    opacity: 0;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}

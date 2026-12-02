@@ -19,6 +19,7 @@ import { createComment, createPost, FEED_PAGE_SIZE, loadMorePosts } from '../act
 import { FeedAside } from '../components/feed-aside'
 import { PostForm } from '../components/post-form'
 import { RemovedNotice } from '../components/removed-notice'
+import { ShowcaseFeedCard } from '../components/showcase-feed-card'
 import { PostCard, type Notice } from '../components/post-card'
 import { ProjectForm } from '../components/project-form'
 import './index.css'
@@ -71,6 +72,7 @@ export default function FeedIndex() {
   const users = useDb((state) => state.users)
   const projects = useDb((state) => state.memberProjects)
   const muralPosts = useDb((state) => state.muralPosts)
+  const showcaseProjects = useDb((state) => state.showcaseProjects)
   const now = useNow()
   // A notice set here belongs to the navigation it happened in; a new navigation shows its own.
   const [localNotice, setLocalNotice] = useState<{ key: string; notice: Notice | null } | null>(null)
@@ -291,6 +293,11 @@ export default function FeedIndex() {
     ...feedPosts
       .filter(matches)
       .map((p) => ({ kind: 'post' as const, id: p.id, at: p.createdAt, post: p })),
+    // Showcase projects their authors chose to share here, dated by their publication; they are projects.
+    ...showcaseProjects
+      .filter((p) => p.sharedOnFeed && p.publishedAt && kind !== 'learning')
+      .filter((p) => terms.every((term) => fold(`${p.title} ${p.summary}`).includes(term)))
+      .map((p) => ({ kind: 'showcase' as const, id: p.id, at: p.publishedAt!, project: p })),
     // Only its author sees a publication the moderation removed, with the reason, where it was.
     ...posts
       .filter((p) => p.removal && p.userId === account?.id && !filtering)
@@ -394,7 +401,9 @@ export default function FeedIndex() {
         <ol className="feed__list" data-more={hasMore || undefined}>
           {page.map((item) => (
             <li key={item.id}>
-              {item.kind === 'removed' ? (
+              {item.kind === 'showcase' ? (
+                <ShowcaseFeedCard project={item.project} author={users.find((u) => u.id === item.project.authorId)} />
+              ) : item.kind === 'removed' ? (
                 <RemovedNotice what="Sua publicação" createdAt={item.post.createdAt} reason={item.post.removal?.reason ?? ''} />
               ) : (
                 <PostCard

@@ -74,10 +74,11 @@ export function MuralPostCard({
     })
   }
 
-  const date = post.kind === 'event' ? post.startsAt! : null
+  // Every post carries its date block, closed ones too: the event's day, the application's deadline, or the day it went out.
+  const date = post.kind === 'event' ? post.startsAt! : post.kind === 'application' ? post.closesAt! : (post.publishAt ?? post.createdAt)
 
   return (
-    <Card className="mural-post" data-kind={post.kind} data-pinned={post.pinnedAt ? true : undefined} data-past={(post.kind === 'event' && eventState(post, now) === 'past') || (post.kind === 'application' && applicationState(post, now) === 'closed') || undefined}>
+    <Card className="mural-post" data-kind={post.kind} data-pinned={post.pinnedAt ? true : undefined}>
       <div className="mural-post__layout">
         <div className="mural-post__main">
           <header className="mural-post__header">
@@ -216,7 +217,7 @@ function PostAction({
   if (post.kind === 'news' && post.linkUrl) {
     const external = /^https?:/.test(post.linkUrl)
     return (
-      <Button asChild variant="ghost" size="sm">
+      <Button asChild variant="secondary" size="sm">
         {external ? (
           <a href={post.linkUrl} target="_blank" rel="noreferrer">
             Ver o que mudou
@@ -230,7 +231,7 @@ function PostAction({
   if (post.kind === 'application' && squadSlug && projectSlug) {
     const closed = applicationState(post, now) === 'closed'
     return (
-      <Button asChild variant={closed ? 'ghost' : 'secondary'} size="sm">
+      <Button asChild variant="secondary" size="sm">
         <Link to={`/squads/${squadSlug}/projects/${projectSlug}`}>{closed ? 'Ver o projeto' : 'Ver vagas e se candidatar'}</Link>
       </Button>
     )
@@ -254,7 +255,8 @@ function PostAction({
           </a>
         </Button>
       )}
-      <CalendarMenu post={post} viewerId={viewerId} />
+      {/* Once the event is over there is nothing left to schedule. */}
+      {state !== 'past' && <CalendarMenu post={post} viewerId={viewerId} />}
     </>
   }
   return null

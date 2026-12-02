@@ -46,6 +46,7 @@ Toda URL, ação e evento abaixo é proposta para o protótipo mockado e para o 
 | Autoria | Autodeclarada a cada publicação; sem verificação pelo GitHub | Política, P3 |
 | Diretrizes | Aceite uma vez, antes da primeira publicação | Política, P8 |
 | Restrição de publicar | Duração escolhida pela staff caso a caso, sem prazo fixo de 30 ou 90 dias | Política, M2 |
+| Divulgar no Feed | Caixa opcional, desmarcada, na revisão antes de publicar. Marcada, o Feed mostra um card com link para o projeto, sem reações nem comentários; os retornos ficam no Showcase | Dandan, 02/12 |
 
 ### Suposições que o Daniel pode vetar
 

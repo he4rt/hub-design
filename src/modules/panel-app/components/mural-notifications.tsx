@@ -29,7 +29,6 @@ export function MuralNotifications({ userId }: { userId: string }) {
         <Switch name={kind} checked={preferences[kind]} onCheckedChange={(checked) => setPreferences((p) => ({ ...p, [kind]: checked }))} disabled={pending} aria-label={kind === 'event' ? 'Eventos' : 'Candidaturas'} />
       </Label>)}
       <p>Novidades e comunicados aparecem no mural, sem notificação.</p>
-      <p>Simulação da POC: as preferências são salvas, mas nenhum aviso é enviado.</p>
       <Button type="submit" variant="secondary" loading={pending}>Salvar preferências</Button>
       <FormMessage tone={result?.error ? 'error' : 'success'}>{result?.error ?? (result?.ok ? 'Preferências salvas.' : null)}</FormMessage>
     </form>

@@ -28,6 +28,7 @@ function generateProjects(count: number): ShowcaseProject[] {
     areaName: null,
     tools: [],
     images: [],
+    sharedOnFeed: false,
     article: null,
     about: '',
     aboutSource: 'written',

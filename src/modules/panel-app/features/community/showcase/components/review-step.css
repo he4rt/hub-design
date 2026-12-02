@@ -139,7 +139,8 @@
 }
 
 /* P3: right above Publicar, on every publication; brand once it is confirmed. */
-.review-step__authorship {
+.review-step__authorship,
+.review-step__share {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
@@ -167,5 +168,17 @@
   &[data-checked] {
     border-color: color-mix(in srgb, var(--brand), transparent 50%);
     background: var(--brand-tint);
+  }
+}
+
+/* The Feed option: its title, then one line of what it does. */
+.review-step__share > span {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+
+  small {
+    color: var(--text-muted);
+    font: var(--text-caption);
   }
 }

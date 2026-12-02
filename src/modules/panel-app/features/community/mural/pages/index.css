@@ -23,11 +23,11 @@
 .mural__bottom { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-4); }
 .mural__header nav { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
 .mural__header nav span { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-muted); font: var(--text-caption); }
+.mural__header nav a { display: inline-flex; align-items: center; gap: var(--space-2); }
 .mural__controls { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-left: auto; }
 .mural__admin-note { padding: var(--space-3) var(--space-6); border-top: 1px solid var(--border); color: var(--text-muted); font: var(--text-caption); }
 .mural__notifications { width: min(360px, calc(100vw - 2 * var(--space-4))); }
-.mural__section { display: flex; flex-direction: column; gap: var(--space-3); margin-bottom: var(--space-6); }
-.mural__section > h2 { font: var(--text-subheading); }
+.mural__timeline { display: flex; flex-direction: column; gap: var(--space-3); }
 .mural__tabs { max-width: 100%; overflow-x: auto; }
 
 /* While the row scrolls sideways, the edge that hides more fades out, so the cut item reads as
@@ -59,3 +59,9 @@
   .mural__tabs.ui-tabs__list > .ui-tabs__trigger { height: var(--control-h); }
   .mural__header nav a { display: inline-flex; align-items: center; min-height: var(--control-h); }
 }
+/* The channels sit with the links, a little to the left of the controls. */
+.mural__channels { margin-inline: calc(-1 * var(--space-2)); }
+.mural__actions { position: absolute; top: var(--space-3); right: var(--space-6); display: flex; gap: var(--space-2); }
+.mural__icon-button.ui-button { width: var(--control-h-sm); padding: 0; justify-content: center; color: var(--text-muted); }
+.mural__icon-button.ui-button:hover, .mural__icon-button.ui-button[data-state='open'] { color: var(--text); }
+@media (max-width: 767px) { .mural__actions { right: var(--space-4); } }

@@ -21,6 +21,9 @@ aqui depende de backend real: no protótipo, o GitHub é simulado pelo banco fak
   o contexto que o validador lê.
 - O admin inicia o projeto e aloca o capitão. O super admin pode tudo, e cada ação dele sobre pessoas
   entra no log do squad com autor e motivo.
+- O log é público na página do squad: cada nome com perfil publicado leva ao perfil, e o visitante vê
+  "um membro" no lugar de quem não publicou. O motivo de uma saída ou realocação fica com o squad e
+  com quem ele cita.
 
 ## Decisões
 

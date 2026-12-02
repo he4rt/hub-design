@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from 'react'
+import { useEffect, useId, useRef, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { StateChip } from '@/components/state-chip'
 import { Button } from '@/components/ui/button'
@@ -7,6 +7,7 @@ import { useNow } from '@/hooks/use-now'
 import { eventWhen, formatHour, kindLabels, labEvents, placeLabel,  } from '@/lib/events'
 import { db, useDb, type MockDb, type MuralPostKind, type Project } from '@/mocks/db'
 import { activeProject, applicationWindow, formatDate, openWindows, roleFreeSeats, SQUAD_ROLE_LABELS } from '@/mocks/squads'
+import { ScatterGrid } from '@/modules/landing/components/scatter-grid'
 import './welcome.css'
 
 const MANIFESTO = [
@@ -472,41 +473,6 @@ function HeartGrid({ className, mask }: { className: string; mask: string[] }) {
   return <Grid className={className} cols={cols} rows={rows} cells={cells} />
 }
 
-/** Loose squares across the whole hero, faint and slow, so the graph seems to go on past the heart. */
-function ScatterGrid() {
-  // Sized so each square matches the heart's at the hero's width.
-  const cols = 115
-  const rows = 64
-  const cells: Cell[] = []
-  for (let col = 0; col < cols; col++) {
-    for (let row = 0; row < rows; row++) {
-      const r = shade(col, row, 11)
-      if (r < 0.93) continue
-      cells.push({ col, row, level: r < 0.97 ? 1 : 2, wave: col + row })
-    }
-  }
-  return (
-    <svg
-      className="welcome__grid welcome__scatter"
-      viewBox={`0 0 ${cols * STEP - 4} ${rows * STEP - 4}`}
-      preserveAspectRatio="xMidYMid slice"
-      aria-hidden
-    >
-      {cells.map((c) => (
-        <rect
-          key={`${c.col}-${c.row}`}
-          x={c.col * STEP}
-          y={c.row * STEP}
-          width={CELL}
-          height={CELL}
-          data-level={c.level}
-          style={{ '--wave': c.wave } as CSSProperties}
-        />
-      ))}
-    </svg>
-  )
-}
-
 /**
  * The three steps drawn like the trajectory on the public profile: the member's line, a squad
  * branching off and merging back, and a validation with its ring, all in the brand's purples. A dot
@@ -526,15 +492,27 @@ function StepsGraph({ className, width }: { className: string; width: number }) 
   const squad = `M${forkFrom} ${main} ${branch}`
   // The path a member walks: along the line, through the squad and back.
   const walk = `M8 ${main} H${forkFrom} ${branch} H${width - 8}`
+  const blend = `${useId()}-squad`
+  const span = mergeTo - forkFrom
   return (
     <svg className={`welcome__graph ${className}`} viewBox={`0 0 ${width} 120`} aria-hidden>
+      {/* The squad grows out of the member's line and fades back into it, never cut against it. */}
+      <defs>
+        <linearGradient id={blend} gradientUnits="userSpaceOnUse" x1={forkFrom} y1={0} x2={mergeTo} y2={0}>
+          <stop offset="0" style={{ stopColor: 'var(--brand)' }} />
+          <stop offset={(forkTo - forkFrom) / span} style={{ stopColor: 'var(--graph-squad)' }} />
+          <stop offset={(mergeFrom - forkFrom) / span} style={{ stopColor: 'var(--graph-squad)' }} />
+          <stop offset="1" style={{ stopColor: 'var(--brand)' }} />
+        </linearGradient>
+      </defs>
       <path className="welcome__graph-line" pathLength={1} d={`M8 ${main} H${width - 8}`} />
-      <path className="welcome__graph-line" data-lane="squad" pathLength={1} d={squad} />
+      <path className="welcome__graph-line" data-lane="squad" pathLength={1} d={squad} style={{ stroke: `url(#${blend})` }} />
       <circle className="welcome__graph-dot" data-kind="declared" cx={at(0, 0.2)} cy={main} r={7} />
       <circle className="welcome__graph-dot" data-kind="learning" cx={at(0, 0.5)} cy={main} r={7} />
       <circle className="welcome__graph-dot" data-kind="learning" cx={at(0, 0.8)} cy={main} r={7} />
-      <circle className="welcome__graph-dot" data-kind="joined" cx={forkTo} cy={lane} r={7} />
-      <circle className="welcome__graph-dot" data-kind="delivered" cx={at(1, 0.45)} cy={lane} r={7} />
+      {/* Centered on the squad's stretch, the same distance from the climb and the descent. */}
+      <circle className="welcome__graph-dot" data-kind="joined" cx={at(1, 0.3)} cy={lane} r={7} />
+      <circle className="welcome__graph-dot" data-kind="delivered" cx={at(1, 0.5)} cy={lane} r={7} />
       <circle className="welcome__graph-dot" data-kind="delivered" cx={at(1, 0.7)} cy={lane} r={7} />
       <circle className="welcome__graph-ring" cx={at(2, 0.4)} cy={main} r={12} />
       <circle className="welcome__graph-dot" data-kind="validated" cx={at(2, 0.4)} cy={main} r={7} />

@@ -636,6 +636,11 @@ export type ShowcaseProject = {
   helpRequests: ShowcaseHelpRequest[]
   /** Declared by the author: a paid product, a SaaS, work for a company. Transparency, never a limit. */
   commercial: boolean
+  /**
+   * The author chose, when publishing, to share it in the Feed too: members see a card linking to it,
+   * dated by its publication. Its feedback stays in the Showcase. Off by default.
+   */
+  sharedOnFeed: boolean
 }
 
 /** The repository behind a Desenvolvimento project, as read when the member picked it. */
@@ -789,6 +794,17 @@ export type MuralNotifiedKind = 'event' | 'application'
  * Strip at the top of the home: a notice of the community or a partner's announcement,
  * always labeled as one or the other. The newest active one shows.
  */
+/**
+ * Settings of the community the staff changes in /admin. The WhatsApp group is the official community
+ * (PRODUCT.md); its invite link changes over time, so the staff keeps it current here.
+ */
+export type CommunitySettings = {
+  whatsappInviteUrl: string | null
+  whatsappInviteUpdatedAt: string | null
+  /** Staff member who last changed the link; only the staff reads it. */
+  whatsappInviteUpdatedBy: string | null
+}
+
 export type HomeBanner = {
   id: string
   kind: 'notice' | 'partner'
@@ -932,6 +948,7 @@ export type MockDb = {
   muralNotificationOptOuts: { userId: string; kind: MuralNotifiedKind }[]
   memberProjects: MemberProject[]
   homeBanners: HomeBanner[]
+  communitySettings: CommunitySettings
   /** What PostHog would receive, newest first. */
   events: AnalyticsEvent[]
   profiles: MemberProfile[]
@@ -1483,6 +1500,7 @@ const seed: MockDb = {
   ],
   muralReads: [],
   muralNotificationOptOuts: [],
+  communitySettings: { whatsappInviteUrl: null, whatsappInviteUpdatedAt: null, whatsappInviteUpdatedBy: null },
   homeBanners: [
     {
       id: 'b1',

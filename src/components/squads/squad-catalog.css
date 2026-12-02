@@ -154,3 +154,9 @@
 .squad-catalog__num {
   font-variant-numeric: tabular-nums;
 }
+
+.squad-catalog__seats {
+  color: var(--success-text);
+  font: var(--text-body-strong);
+  font-variant-numeric: tabular-nums;
+}

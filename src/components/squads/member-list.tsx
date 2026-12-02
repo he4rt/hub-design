@@ -13,11 +13,14 @@ export function MemberList({
   users,
   captainId,
   visitor = false,
+  responsibilities = !visitor,
 }: {
   memberships: SquadMembership[]
   users: User[]
   captainId: string | null
   visitor?: boolean
+  /** What each one answers for; the squad's public page leaves it to Meu squad. */
+  responsibilities?: boolean
 }) {
   if (memberships.length === 0) return <p className="member-list__empty">Ninguém neste projeto ainda.</p>
 
@@ -43,7 +46,7 @@ export function MemberList({
                 )}
                 {m.userId === captainId && <Badge>Capitão</Badge>}
               </p>
-              {!visitor && (
+              {responsibilities && (
                 <p className="member-list__role">{m.responsibilities || 'Responsabilidades a definir pelo capitão.'}</p>
               )}
             </div>

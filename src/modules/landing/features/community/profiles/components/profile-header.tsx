@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { CalendarDays, Check, Eye, Globe, LayoutGrid, MapPin, Pencil, BadgeCheck } from 'lucide-react'
+import { CalendarDays, Check, Eye, Globe, Link2, MapPin, Pencil, BadgeCheck } from 'lucide-react'
 import { siDevdotto, siGithub, siGitlab, siX } from 'simple-icons'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -146,7 +146,7 @@ export function ProfileHeader({
             ))}
             {portfolioUrl && (
               <a href={portfolioUrl} target="_blank" rel="noreferrer" title={`Portfólio: ${portfolioUrl}`} aria-label="Portfólio" className="profile-header__link">
-                <LayoutGrid size={16} aria-hidden />
+                <Link2 size={16} aria-hidden />
               </a>
             )}
           </span>

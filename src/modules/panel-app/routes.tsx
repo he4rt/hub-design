@@ -92,11 +92,6 @@ export const panelAppRoutes: RouteObject = {
       children: [
         { path: 'mural', Component: Mural },
         { path: 'mural/:postId', Component: Mural },
-        { path: 'discussions', Component: DiscussionsIndex },
-        // Visitors see the form and a sign-in prompt; publishing needs a session.
-        { path: 'discussions/new', Component: DiscussionCreate },
-        { path: 'discussions/:discussionId', Component: DiscussionShow },
-        { path: 'discussions/:discussionId/feedback', Component: DiscussionFeedback },
       ],
     },
     {
@@ -104,6 +99,11 @@ export const panelAppRoutes: RouteObject = {
       element: <AppLayout fullWidth />,
       children: [
         { index: true, Component: FeedIndex },
+        // The Fórum is for the community: a visitor goes to sign in and comes back to the discussion.
+        { path: 'discussions', Component: DiscussionsIndex },
+        { path: 'discussions/new', Component: DiscussionCreate },
+        { path: 'discussions/:discussionId', Component: DiscussionShow },
+        { path: 'discussions/:discussionId/feedback', Component: DiscussionFeedback },
         // The Showcase grid takes the width a wide screen gives it.
         { path: 'showcase', Component: ShowcaseIndex },
         // Its own bar, stepper and two columns.

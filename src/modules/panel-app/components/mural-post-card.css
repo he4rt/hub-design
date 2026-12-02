@@ -7,10 +7,7 @@
     border-color: var(--brand-soft-border);
   }
 
-  /* What already happened stays as memory, quieter than what is worth now. */
-  &[data-past] {
-    background: var(--surface-2);
-  }
+  /* A post that already happened looks like the others; its state chip says it is over. */
 }
 
 .mural-post__layout {

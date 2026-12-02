@@ -34,7 +34,7 @@ Mapa dos estados do domínio para a família semântica de cor. Um estado nunca 
 | em breve | evento do mural | neutral | Em breve |
 | hoje | evento do mural | info | Hoje |
 | ao vivo | evento do mural | success | Ao vivo |
-| aconteceu | evento do mural | neutral | Aconteceu |
+| encerrado | evento do mural | neutral | Encerrado |
 | em breve | candidatura do mural | neutral | Em breve |
 | abertas | candidatura do mural | success | Abertas |
 | fecham hoje | candidatura do mural | warning | Fecham hoje |

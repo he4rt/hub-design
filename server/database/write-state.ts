@@ -212,6 +212,12 @@ export function writeState(state: MockDb) {
       removal_reason: c.removal?.reason ?? null, removed_by: c.removal?.removedBy ?? null, removed_at: c.removal?.removedAt ?? null,
     })
   }
+  insert('community_settings', {
+    id: 1,
+    whatsapp_invite_url: state.communitySettings.whatsappInviteUrl,
+    whatsapp_invite_updated_at: state.communitySettings.whatsappInviteUpdatedAt,
+    whatsapp_invite_updated_by: state.communitySettings.whatsappInviteUpdatedBy,
+  })
   for (const b of state.homeBanners) {
     insert('home_banners', {
       id: b.id,
@@ -259,6 +265,7 @@ export function writeState(state: MockDb) {
       article_file_name: p.article?.fileName,
       article_markdown: p.article?.markdown,
       commercial: p.commercial,
+      shared_on_feed: p.sharedOnFeed,
       created_at: p.createdAt,
       updated_at: p.updatedAt,
       published_at: p.publishedAt,

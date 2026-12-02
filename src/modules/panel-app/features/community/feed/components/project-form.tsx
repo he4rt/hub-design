@@ -182,7 +182,7 @@ export function ProjectForm({
                   </span>
                 </div>
                 <p className="project-form__hint">
-                  Quer ajuda com o projeto? Abra uma discussão no Fórum e vincule esta publicação.
+                  Quer retorno da comunidade sobre o projeto? Publique também no Showcase.
                 </p>
                 <div className="project-form__check">
                   <Checkbox

@@ -233,6 +233,7 @@ function readShowcaseProjects(): ShowcaseProject[] {
     about: p.about,
     aboutSource: p.about_source,
     commercial: bool(p.commercial),
+    sharedOnFeed: bool(p.shared_on_feed),
     github: repository
       ? {
           fullName: repository.full_name,
@@ -499,6 +500,14 @@ export function readState(): MockDb {
     muralPosts: readMuralPosts(),
     muralReads: all<R>('SELECT * FROM mural_reads ORDER BY rowid').map((r) => ({ userId: r.user_id, seenAt: r.seen_at })),
     muralNotificationOptOuts: all<R>('SELECT * FROM mural_notification_opt_outs ORDER BY rowid').map((o) => ({ userId: o.user_id, kind: o.kind })),
+    communitySettings: (() => {
+      const row = first<R>('SELECT * FROM community_settings WHERE id = 1')
+      return {
+        whatsappInviteUrl: row?.whatsapp_invite_url ?? null,
+        whatsappInviteUpdatedAt: row?.whatsapp_invite_updated_at ?? null,
+        whatsappInviteUpdatedBy: row?.whatsapp_invite_updated_by ?? null,
+      }
+    })(),
     homeBanners: all<R>('SELECT * FROM home_banners ORDER BY rowid').map((b) => ({
       id: b.id,
       kind: b.kind,

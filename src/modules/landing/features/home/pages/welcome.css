@@ -115,8 +115,7 @@
       calc(600ms + var(--wave) * 90ms);
   }
 
-  .welcome [data-shown] .welcome__hero-art rect:not([data-level='4']),
-  .welcome [data-shown] .welcome__scatter rect {
+  .welcome [data-shown] .welcome__hero-art rect:not([data-level='4']) {
     animation:
       welcome-light 600ms var(--ease-out) forwards,
       welcome-twinkle 6s ease-in-out infinite;
@@ -183,24 +182,8 @@
   color-scheme: dark;
 }
 
-.welcome__scatter {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-
-  [data-level='1'] {
-    fill: color-mix(in srgb, var(--brand), transparent 86%);
-  }
-
-  [data-level='2'] {
-    fill: color-mix(in srgb, var(--brand), transparent 72%);
-  }
-}
-
 /* Around the heart the loose squares clear away, so they frame it instead of crossing it. */
-.welcome__hero .welcome__scatter {
+.welcome__hero .scatter-grid {
   -webkit-mask-image: radial-gradient(ellipse 26% 40% at 78% 50%, transparent 75%, black 100%);
   mask-image: radial-gradient(ellipse 26% 40% at 78% 50%, transparent 75%, black 100%);
 }
@@ -314,8 +297,9 @@
   stroke-width: 3;
   stroke-linecap: round;
 
+  /* The stroke is the gradient set on the path; butt ends leave no stub on the member's line. */
   &[data-lane='squad'] {
-    stroke: var(--graph-squad);
+    stroke-linecap: butt;
   }
 }
 
@@ -803,7 +787,7 @@
     padding-bottom: 56px;
   }
 
-  .welcome__hero .welcome__scatter {
+  .welcome__hero .scatter-grid {
     -webkit-mask-image: radial-gradient(ellipse 45% 22% at 50% 24%, transparent 75%, black 100%);
     mask-image: radial-gradient(ellipse 45% 22% at 50% 24%, transparent 75%, black 100%);
   }

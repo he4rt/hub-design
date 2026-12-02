@@ -3,15 +3,56 @@
   min-width: 0;
 }
 
-.apply-call__text {
-  font: var(--text-body);
+/* The title and the window's state on one line. */
+.apply-call__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+
+  h2 {
+    font: var(--text-heading);
+  }
 }
 
-.apply-call__action {
+/* One row per role with a free seat, a hairline between rows. */
+.apply-call__seats {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
+  margin: 0;
+  border-block: 1px solid var(--border);
+}
+
+.apply-call__seat {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+
+  & + & {
+    border-top: 1px solid var(--border);
+  }
+
+  dt {
+    min-width: 0;
+    overflow: hidden;
+    font: var(--text-body-strong);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  dd {
+    margin: 0;
+    flex: none;
+    color: var(--success-text);
+    font: var(--text-body-strong);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.apply-call__text {
+  font: var(--text-body);
 }
 
 .apply-call__muted {
@@ -19,10 +60,11 @@
   font: var(--text-caption);
 }
 
-/* How admission works: four steps, a thin line between them, no boxes. */
+/* How admission works: four steps side by side, a thin line above them, no boxes. */
 .apply-call__steps {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-4);
   margin: 0;
   padding: var(--space-4) 0 0;
   border-top: 1px solid var(--border);
@@ -33,7 +75,7 @@
     display: grid;
     grid-template-columns: 20px minmax(0, 1fr);
     column-gap: var(--space-2);
-    padding: var(--space-2) 0;
+    align-content: start;
     counter-increment: step;
 
     &::before {
@@ -49,4 +91,103 @@
 .apply-call__step {
   color: var(--text);
   font: var(--text-body-strong);
+}
+
+.apply-call__deadline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.apply-call__deadline-main {
+  font: var(--text-body-strong);
+}
+
+/* How to take part: three numbered steps; a step already done shows a check instead of its number. */
+.apply-call__how {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+
+  h3 {
+    font: var(--text-body-strong);
+  }
+}
+
+.apply-call__checklist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: start;
+    font: var(--text-body);
+  }
+
+  li[data-done] {
+    color: var(--text-muted);
+  }
+}
+
+.apply-call__mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+
+  [data-done] > & {
+    border-color: var(--success-text);
+    color: var(--success-text);
+  }
+}
+
+.apply-call__button.ui-button {
+  width: 100%;
+}
+
+.apply-call__ref a {
+  display: block;
+  max-width: 180px;
+  overflow: hidden;
+  color: var(--brand-text);
+  font: var(--text-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apply-call__link a {
+  color: var(--brand-text);
+  font: var(--text-body);
+}
+
+/* Read by screen readers only. */
+.apply-call__hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.apply-call__signin {
+  margin-top: calc(-1 * var(--space-2));
+  text-align: center;
+
+  a {
+    color: var(--brand-text);
+  }
 }

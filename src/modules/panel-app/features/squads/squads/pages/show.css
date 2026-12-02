@@ -1,7 +1,180 @@
+/* The reading column on the left, the project fixed on the right, like the squad's public page. */
+.my-squad {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+  gap: var(--space-10);
+
+  @media (width < 1100px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+}
+
+.my-squad__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+
+  > .my-squad__section:first-child {
+    padding-top: 0;
+    border-top: none;
+  }
+}
+
+/* A section: its title, then its content, a hairline above it. One style for every title. */
+.my-squad__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--border);
+
+  h2 {
+    font: var(--text-heading);
+  }
+}
+
+/* Above the two columns: no hairline, the tabs already separate it. */
+.my-squad__board-section {
+  padding-top: 0;
+  border-top: none;
+}
+
+.my-squad__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+
+/* My deliveries: text with a hairline between them, no boxes. */
+.my-squad__deliveries {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4) 0;
+    border-top: 1px solid var(--border);
+
+    &:first-child {
+      padding-top: 0;
+      border-top: none;
+    }
+  }
+}
+
+.my-squad__side {
+  position: sticky;
+  top: calc(var(--topbar-h) + var(--space-6));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+
+  /* On a narrow screen the project comes first, right under the tabs. */
+  @media (width < 1100px) {
+    position: static;
+    order: -1;
+  }
+}
+
+.ui-card.my-squad__card {
+  gap: var(--space-4);
+
+  h2 {
+    font: var(--text-heading);
+  }
+}
+
+/* The project at a glance: label over value, a hairline between rows. */
+.my-squad__facts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border-block: 1px solid var(--border);
+
+  > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3) 0;
+
+    & + div {
+      border-top: 1px solid var(--border);
+    }
+  }
+
+  dt {
+    flex-shrink: 0;
+    color: var(--text-muted);
+    font: var(--text-caption);
+  }
+
+  dd {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    margin: 0;
+    font: var(--text-body-strong);
+    font-variant-numeric: tabular-nums;
+
+    > span,
+    > a {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}
+
+/* GitHub references, in mono and in the link color. */
+.my-squad__mono {
+  color: var(--brand-text);
+  font: var(--text-mono);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.my-squad__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  > * {
+    width: 100%;
+  }
+}
+
+/* Leaving is quiet and apart from the card: a line of context and a text action. */
+.my-squad__leave {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: 0 var(--space-5);
+}
+
 /* Wide board: the columns scroll inside their own box, never the page. */
 .my-squad__board {
   display: grid;
-  grid-auto-columns: minmax(200px, 1fr);
+  grid-auto-columns: minmax(160px, 1fr);
+  align-items: start;
   grid-auto-flow: column;
   gap: var(--space-3);
   overflow-x: auto;
@@ -18,8 +191,15 @@
   background: var(--surface-2);
 
   h3 {
+    display: flex;
+    justify-content: space-between;
     font: var(--text-body-strong);
     font-variant-numeric: tabular-nums;
+
+    span {
+      color: var(--text-muted);
+      font-weight: 400;
+    }
   }
 }
 
@@ -73,8 +253,9 @@
   white-space: nowrap;
 }
 
-.my-squad__history {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: var(--space-5);
+
+/* Below the board, the two columns start after a hairline, like every other section. */
+.my-squad__board-section + .my-squad {
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--border);
 }

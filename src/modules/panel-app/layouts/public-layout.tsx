@@ -19,7 +19,6 @@ export function PublicLayout() {
         <BrandMark to="/" />
         <nav className="public-layout__nav" aria-label="Seções">
           <NavLink to="/app/mural">Mural</NavLink>
-          <NavLink to="/app/discussions">Fórum</NavLink>
         </nav>
         <nav className="public-layout__actions" aria-label="Conta">
           <ThemeToggle />

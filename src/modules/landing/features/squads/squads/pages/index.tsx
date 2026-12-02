@@ -20,7 +20,7 @@ export default function Index() {
   return (
     <main className="squad-show">
       <PageHeader title="Squads" description="Escolha um squad e veja onde há candidaturas abertas." />
-      <SquadCatalog state={state} />
+      <SquadCatalog state={state} publicPage />
     </main>
   )
 }

@@ -250,10 +250,13 @@ export function PostCard({
               <dd>{post.applied}</dd>
             </div>
           </dl>
-          <p className="post-card__progress">
-            <Target size={14} aria-hidden />
-            {labelOf(OBJECTIVE_PROGRESS, post.objectiveProgress)} do objetivo
-          </p>
+          {/* How close it got to the objective is the author's own reading: nobody else sees it. */}
+          {own && (
+            <p className="post-card__progress" title="Só você vê esta linha.">
+              <Target size={14} aria-hidden />
+              {labelOf(OBJECTIVE_PROGRESS, post.objectiveProgress)} do objetivo
+            </p>
+          )}
         </>
       )}
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { Bell, CalendarDays, Plus } from 'lucide-react'
+import { Bell, CalendarDays, LayoutGrid, Plus, ScrollText } from 'lucide-react'
+import { CommunityChannels } from '@/components/community-channels'
 import { BrandMark } from '@/components/brand-mark'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -11,11 +12,10 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { FormMessage } from '@/components/form-message'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useNow } from '@/hooks/use-now'
-import { startOfDay } from '@/lib/events'
 import { db, seedState, type MuralPost, useDb } from '@/mocks/db'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
 import { MuralNotifications } from '@/modules/panel-app/components/mural-notifications'
-import { canPublishMural, eventState, isActive, isPublished, muralNow } from '@/modules/panel-app/lib/mural'
+import { canPublishMural, isPublished, muralNow } from '@/modules/panel-app/lib/mural'
 import { markMuralSeen } from '../actions'
 import { MuralHighlightList } from '../components/mural-highlight-list'
 import { MuralPostCard } from '@/modules/panel-app/components/mural-post-card'
@@ -27,9 +27,11 @@ const TABS = { all: 'Tudo', news: 'Novidades', notice: 'Comunicados', applicatio
 type Tab = keyof typeof TABS
 type Notice = { tone: 'success' | 'error'; text: string }
 
-/** Public official page: today's highlights on top, then every post together in the history. */
+/** Public official page: today's highlights, the filters, then the posts in one timeline, newest first; a pinned post leads it. */
 export default function Mural() {
   const posts = useDb((s) => s.muralPosts)
+  // The WhatsApp group is the official community: its invite shows to everyone who reads the Mural.
+  const whatsapp = useDb((s) => s.communitySettings.whatsappInviteUrl)
   const account = useAccount()
   const userId = account?.id ?? null
   const staff = canPublishMural(account)
@@ -89,47 +91,32 @@ export default function Mural() {
     setNotice({ tone: 'success', text })
   }
   const card = (post: MuralPost) => <MuralPostCard key={post.id} post={post} viewerId={userId} staff={staff} onEdit={setEditing} onHistory={setHistory} onPublish={setPublishing} onNotice={setNotice} />
-  const remaining = (tab === 'drafts' ? posts.filter((p) => !isPublished(p, now)) : published.filter((p) => tab === 'all' || p.kind === tab))
-  const groups: { label: string; posts: MuralPost[] }[] = []
-  if (tab === 'drafts') {
-    groups.push({ label: 'Rascunhos e agendados', posts: remaining.filter((p) => !p.unpublishedAt) }, { label: 'Despublicados', posts: remaining.filter((p) => p.unpublishedAt) })
-  } else {
-    const events = remaining.filter((p) => p.kind === 'event').toSorted((a, b) => a.startsAt!.localeCompare(b.startsAt!))
-    const day = startOfDay(now)
-    const weekEnd = new Date(day)
-    weekEnd.setDate(weekEnd.getDate() + (7 - (weekEnd.getDay() || 7)) + 1)
-    const future = events.filter((p) => eventState(p, now) !== 'past')
-    groups.push(
-      { label: 'Hoje', posts: future.filter((p) => eventState(p, now) === 'today' || eventState(p, now) === 'live') },
-      { label: 'Esta semana', posts: future.filter((p) => eventState(p, now) === 'soon' && Date.parse(p.startsAt!) < weekEnd.getTime()) },
-      { label: 'Próximos eventos', posts: future.filter((p) => eventState(p, now) === 'soon' && Date.parse(p.startsAt!) >= weekEnd.getTime()) },
-      { label: 'Candidaturas', posts: remaining.filter((p) => p.kind === 'application' && isActive(p, now)).toSorted((a, b) => a.closesAt!.localeCompare(b.closesAt!)) },
-      { label: tab === 'news' ? 'Novidades' : tab === 'notice' ? 'Comunicados' : 'Novidades e comunicados', posts: remaining.filter((p) => p.kind === 'news' || p.kind === 'notice').toSorted((a, b) => b.publishAt!.localeCompare(a.publishAt!)) },
-      { label: 'Já aconteceram', posts: events.filter((p) => eventState(p, now) === 'past').toReversed() },
-      { label: 'Candidaturas encerradas', posts: remaining.filter((p) => p.kind === 'application' && !isActive(p, now)).toSorted((a, b) => b.closesAt!.localeCompare(a.closesAt!)) },
-    )
-  }
+  // One timeline, newest first. Drafts and schedules sort by when they were written.
+  const timeline = tab === 'drafts'
+    ? posts.filter((p) => !isPublished(p, now)).toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
+    : published
+        .filter((p) => tab === 'all' || p.kind === tab)
+        .toSorted((a, b) => Number(!!b.pinnedAt) - Number(!!a.pinnedAt) || (b.publishAt ?? b.createdAt).localeCompare(a.publishAt ?? a.createdAt))
 
   return <TooltipProvider delayDuration={300}><div className="mural">
     <Card className="mural__header">
       <svg className="mural__cover" aria-hidden><defs><pattern id="mural-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="currentColor" /></pattern></defs><rect width="100%" height="100%" fill="url(#mural-grid)" /></svg>
       <div className="mural__profile">
+        {/* Top right, like the share button of the public profile: the bell alone, its name in the tooltip. */}
+        {account && <div className="mural__actions"><Popover><PopoverTrigger asChild><Button variant="ghost" size="sm" className="mural__icon-button" aria-label="Notificações" title="Notificações"><Bell size={16} aria-hidden /></Button></PopoverTrigger>
+          <PopoverContent align="end" className="mural__notifications" aria-label="Preferências de notificações"><MuralNotifications userId={account.id} /></PopoverContent>
+        </Popover></div>}
         <div className="mural__mark"><BrandMark to="/app/mural" name="He4rt Developers" iconOnly /></div>
         <div className="mural__heading"><h1>He4rt Developers</h1><Badge variant="neutral">Perfil oficial</Badge></div>
         <p className="mural__description">Mural da comunidade: novidades, comunicados, candidaturas e eventos.</p>
         <div className="mural__bottom">
           <nav aria-label="Links da comunidade">
             <span><CalendarDays size={14} aria-hidden /> Comunidade desde 2018</span>
-            <a href="https://github.com/he4rt/.github/blob/main/CODE_OF_CONDUCT.md" target="_blank" rel="noreferrer">Regras da comunidade</a>
-            <a href="https://discord.gg/he4rt" target="_blank" rel="noreferrer">Discord</a>
-            <Link to="/app/showcase">Showcase</Link>
+            <a href="https://github.com/he4rt/.github/blob/main/CODE_OF_CONDUCT.md" target="_blank" rel="noreferrer"><ScrollText size={14} aria-hidden />Regras da comunidade</a>
+            <Link to="/app/showcase"><LayoutGrid size={14} aria-hidden />Showcase</Link>
           </nav>
-          <div className="mural__controls">
-            {account && <Popover><PopoverTrigger asChild><Button variant="secondary"><Bell size={16} aria-hidden />Notificações</Button></PopoverTrigger>
-              <PopoverContent align="end" className="mural__notifications" aria-label="Preferências de notificações"><MuralNotifications userId={account.id} /></PopoverContent>
-            </Popover>}
-            {staff && <Button onClick={() => setEditing('new')}><Plus size={16} aria-hidden />Publicar no mural</Button>}
-          </div>
+          <CommunityChannels whatsapp={whatsapp} className="mural__channels" />
+          {staff && <div className="mural__controls"><Button onClick={() => setEditing('new')}><Plus size={16} aria-hidden />Publicar no mural</Button></div>}
         </div>
       </div>
       {staff && <p className="mural__admin-note">Você faz parte da staff: o que publicar aqui sai como <strong>He4rt Developers.</strong></p>}
@@ -140,7 +127,7 @@ export default function Mural() {
       <Tabs value={tab} onValueChange={(value) => setParam('tipo', value === 'all' ? null : value)}>
         <TabsList variant="segmented" aria-label="Histórico do mural" className="mural__tabs">{(Object.keys(TABS) as Tab[]).filter((t) => t !== 'drafts' || staff).map((t) => <TabsTrigger key={t} value={t}>{TABS[t]}</TabsTrigger>)}</TabsList>
         <TabsContent value={tab}>
-          {remaining.length === 0 ? <Card className="mural__empty">Nenhum post por aqui ainda.</Card> : groups.filter((g) => g.posts.length).map((g) => <section key={g.label} className="mural__section"><h2>{g.label}</h2>{g.posts.map((p) => card(p))}</section>)}
+          {timeline.length === 0 ? <Card className="mural__empty">Nenhum post por aqui ainda.</Card> : <div className="mural__timeline">{timeline.map((p) => card(p))}</div>}
         </TabsContent>
       </Tabs>
     </>}
@@ -149,3 +136,4 @@ export default function Mural() {
     {publishing && account && <MuralPublish post={publishing} userId={account.id} onClose={() => setPublishing(null)} onDone={done} />}
   </div></TooltipProvider>
 }
+

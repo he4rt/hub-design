@@ -124,55 +124,100 @@
   }
 }
 
-/* With a current project: the project and roles (7) beside the application call (5). */
-.squad-show[data-wide] {
-  max-width: var(--content-max);
-}
+/* A section of the page: its title, then its content, a hairline above it. One style for every title. */
+.squad-show__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--border);
 
-.squad-show__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  gap: var(--space-6);
-  align-items: start;
-
-  /* On a phone the call comes first, so the next step shows without scrolling. */
-  @media (width < 900px) {
-    grid-template-columns: minmax(0, 1fr);
-
-    .squad-show__aside {
-      order: -1;
-    }
+  h2 {
+    margin: 0;
+    font: var(--text-heading);
   }
 }
 
 .squad-show__main {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
-  min-width: 0;
-}
-
-.squad-show__aside {
-  position: sticky;
-  top: var(--space-6);
+  gap: var(--space-8);
   min-width: 0;
 
-  @media (width < 900px) {
-    position: static;
+  > .squad-show__section:first-child {
+    padding-top: 0;
+    border-top: none;
   }
 }
 
-/* Roles: text with a line between them, no box inside the card. */
-.squad-show__section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--border);
+/* With a current project: the reading column on the left, the call fixed on the right. */
+.squad-show[data-side] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: var(--space-10);
+  /* The same content edge as the opening above it. */
+  max-width: calc(1240px + 2 * var(--space-8));
 
-  h2 {
-    margin: 0;
-    font: var(--text-subheading);
+  @media (width < 900px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+}
+
+.squad-show__side {
+  position: sticky;
+  top: calc(var(--topbar-h) + var(--space-6));
+  min-width: 0;
+
+  /* On a phone the call comes first, right after the opening. */
+  @media (width < 900px) {
+    position: static;
+    order: -1;
+  }
+}
+
+.squad-show__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+
+  p {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Why take part: three columns, an icon in the brand text color over a short title and one line. */
+.squad-show__why {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  svg {
+    margin-bottom: var(--space-1);
+    color: var(--brand-text);
+  }
+
+  h3 {
+    font: var(--text-body-strong);
+  }
+
+  p {
+    color: var(--text-muted);
+    font: var(--text-body);
   }
 }
 
@@ -183,6 +228,7 @@
   padding: 0;
   list-style: none;
 
+  /* One row per role with free seats: the name, the seats, then its criteria. */
   > li {
     display: flex;
     flex-direction: column;
@@ -211,6 +257,8 @@
 
 .squad-show__seats {
   flex-shrink: 0;
+  color: var(--success-text);
+  font: var(--text-body-strong);
   font-variant-numeric: tabular-nums;
 }
 
@@ -219,20 +267,9 @@
   flex-direction: column;
   gap: var(--space-1);
   margin: 0;
-  padding-left: var(--space-5);
+  padding: 0;
+  list-style: none;
   font: var(--text-body);
-}
-
-.squad-show__floor {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--border);
-
-  h3 {
-    font: var(--text-body-strong);
-  }
 }
 
 .squad-show__tabs {
@@ -246,4 +283,200 @@
   .squad-show {
     padding: var(--space-6) var(--space-4) var(--space-8);
   }
+}
+
+/* The squad page opens on a dark band, like the home: the squad on the left, the call on the right. */
+.squad-hero {
+  position: relative;
+  overflow: hidden;
+  margin-top: calc(-1 * var(--topbar-h));
+  padding: calc(var(--topbar-h) + var(--space-8)) var(--space-8) var(--space-8);
+  background: color-mix(in srgb, var(--gray-900), var(--brand) 14%);
+  color: var(--text);
+  color-scheme: dark;
+
+  @media (width < 768px) {
+    padding-inline: var(--space-4);
+  }
+}
+
+/* The home's loose squares, cleared behind the title and the facts so they never compete with them. */
+.squad-hero .scatter-grid {
+  -webkit-mask-image: linear-gradient(to right, transparent 30%, black 75%);
+  mask-image: linear-gradient(to right, transparent 30%, black 75%);
+}
+
+.squad-hero__inner {
+  position: relative;
+  display: grid;
+  max-width: 1240px;
+  margin: 0 auto;
+
+  .page-header {
+    margin-bottom: 0;
+  }
+
+  .page-header h1 {
+    font-family: var(--font-display);
+    font-size: clamp(36px, 4.4vw, 56px);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.035em;
+  }
+}
+
+/* The squad at a glance: label over value, a hairline between the groups, no separators in the text. */
+.squad-hero__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) 0;
+  margin: var(--space-6) 0 0;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: 0 var(--space-6);
+    border-left: 1px solid color-mix(in srgb, var(--gray-500), var(--brand) 25%);
+
+    &:first-child {
+      padding-left: 0;
+      border-left: none;
+    }
+  }
+
+  dt {
+    color: var(--text-muted);
+    font: var(--text-caption);
+  }
+
+  dd {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    margin: 0;
+    font: var(--text-body-strong);
+    font-variant-numeric: tabular-nums;
+
+    > span:last-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  /* On a phone: a grid of two, no vertical lines, so a wrapped fact starts at the same edge. */
+  @media (width < 768px) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+
+    > div {
+      padding: 0;
+      border-left: none;
+    }
+  }
+}
+
+
+/* The project at a glance: a label column beside each value, a hairline between rows. */
+.squad-show__facts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+
+  > div {
+    display: grid;
+    grid-template-columns: 160px minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: baseline;
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--border);
+
+    &:first-child {
+      padding-top: 0;
+      border-top: none;
+    }
+
+    @media (width < 600px) {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-1);
+    }
+  }
+
+  dt {
+    color: var(--text-muted);
+    font: var(--text-caption);
+  }
+
+  dd {
+    min-width: 0;
+    margin: 0;
+    font: var(--text-body);
+  }
+}
+
+.squad-show__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Open roles: the name on the left, its free seats on the right, a hairline between roles. */
+.squad-show__open-roles {
+  display: flex;
+  flex-direction: column;
+  max-width: 420px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-2) 0;
+    border-top: 1px solid var(--border);
+    font: var(--text-body-strong);
+
+    &:first-child {
+      padding-top: 0;
+      border-top: none;
+    }
+
+    &:last-child {
+      padding-bottom: 0;
+    }
+  }
+}
+
+/* People by role, in the same label column as the project: the role and its seats, then its people. */
+.squad-show__people {
+  > div {
+    align-items: start;
+    padding: var(--space-4) 0;
+  }
+
+  dt {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+}
+
+.squad-show__people-role {
+  color: var(--text);
+  font: var(--text-body-strong);
+}
+
+.squad-show__people-seats {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Without responsibilities each row is one line: the name centered on the face. */
+.squad-show__people .member-list__item {
+  align-items: center;
 }

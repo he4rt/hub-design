@@ -300,9 +300,9 @@ export function viewState(context: Context): MockDb {
     muralPosts: muralFor(state, userOf(state, context.web)),
     muralReads: state.muralReads.filter((r) => r.userId === me),
     muralNotificationOptOuts: state.muralNotificationOptOuts.filter((o) => o.userId === me),
-    // The Showcase is between members: a visitor reads none of it.
-    // A draft is its author's until it is published.
-    showcaseProjects: me ? state.showcaseProjects.filter((p) => p.publishedAt || p.authorId === me) : [],
+    // A draft is its author's until it is published. A visitor reads only the published projects
+    // of a published profile, as the profile's Showcase tab; feedback stays between members.
+    showcaseProjects: state.showcaseProjects.filter((p) => (me && (p.publishedAt || p.authorId === me)) || (!me && p.publishedAt && published.has(p.authorId))),
     showcaseFeedbacks: me ? state.showcaseFeedbacks : [],
     showcaseFeedbackVotes: me ? state.showcaseFeedbackVotes : [],
     // What a member saved is theirs alone.
@@ -319,6 +319,16 @@ export function viewState(context: Context): MockDb {
       return d.status === 'accepted' ? [{ ...d, context: '', returnedReason: null, decisions: [] }] : []
     }),
     githubSync: { ...state.githubSync, repositories: [], divergences: [] },
+    // The squad log is public, so the page shows who built the squad and leads to their profiles. The
+    // reason of a removal or a reassignment stays with the squad's own people and whoever it is about.
+    squadLog: state.squadLog.map((e) => {
+      const insider = !!me && (e.subjectId === me ||
+        state.squads.some((q) => q.id === e.squadId && q.captainId === me) ||
+        state.memberships.some((m) => m.squadId === e.squadId && m.userId === me && !m.leftAt))
+      return insider ? e : { ...e, reason: null }
+    }),
+    // The WhatsApp invite is public, like the Mural that shows it; who changed it is for the staff.
+    communitySettings: { ...state.communitySettings, whatsappInviteUpdatedBy: null },
     validatorApplications: state.validatorApplications.filter((a) => a.userId === me),
     validators: state.validators.filter((v) => v.userId === me || (published.has(v.userId) && !v.suspension && !v.exit?.decidedAt)).map((v) => v.userId === me ? v : {
       ...v, jobTitle: v.showEmployer ? v.jobTitle : '', company: v.showEmployer ? v.company : '', lastAssignedAt: null, pause: null, exit: null, areaChange: null,

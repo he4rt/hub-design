@@ -115,7 +115,8 @@ export function DiaryCard({
               {post.projectId ? projects.filter((p) => p.id === post.projectId).map((p) => <div key={p.id}><p className="diary-card__learned">{p.pitch}</p><MemberProjectPreview project={p} /></div>) : <>
                 <p className="diary-card__learned">{post.learned}</p>
                 <p className="diary-card__muted">Como aplicou: {post.applied}</p>
-                <p className="diary-card__muted">{labelOf(OBJECTIVE_PROGRESS, post.objectiveProgress)} do objetivo</p>
+                {/* The author's own reading of the objective: only they see it. */}
+                {ownerView && <p className="diary-card__muted">{labelOf(OBJECTIVE_PROGRESS, post.objectiveProgress)} do objetivo</p>}
               </>}
             </li>
           ))}

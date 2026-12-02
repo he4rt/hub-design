@@ -6,7 +6,7 @@
   font: var(--text-body);
 
   h3 {
-    margin-bottom: var(--space-2);
+    margin-bottom: var(--space-1);
     font: var(--text-body-strong);
   }
 
@@ -31,45 +31,95 @@
 .project-summary__criteria {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-  gap: var(--space-5);
+  gap: var(--space-8);
   min-width: 0;
 }
 
-.project-summary__acceptance {
+/* Acceptance and evaluation read alike: an icon, the text, a hairline between rows, no bullets. */
+.project-summary__list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  padding-left: var(--space-5);
-}
-
-.project-summary__evaluation {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
   padding: 0;
   list-style: none;
 
   li {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: start;
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--border);
+    font: var(--text-body);
+
+    &:first-child {
+      padding-top: 0;
+      border-top: none;
+    }
+  }
+
+  strong {
+    display: block;
+    font: var(--text-body-strong);
+  }
+}
+
+/* Optically on the first line of text. */
+.project-summary__icon {
+  margin-top: 3px;
+  color: var(--text-muted);
+}
+
+.project-summary__muted {
+  display: block;
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+.project-summary__hint {
+  margin: 0 0 var(--space-4);
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+/* Repository and board as labeled rows, so each link says what it opens. */
+.project-summary__github {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+
+  dl {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-1);
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  div {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: baseline;
+  }
+
+  dt {
+    color: var(--text-muted);
+    font: var(--text-caption);
+  }
+
+  dd {
     min-width: 0;
+    margin: 0;
+  }
+
+  a {
+    color: var(--brand-text);
   }
 }
 
 .project-summary__ref {
+  display: block;
   min-width: 0;
   overflow: hidden;
-  color: var(--text);
   font: var(--text-mono);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.project-summary__links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  font: var(--text-caption);
 }

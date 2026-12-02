@@ -8,12 +8,13 @@ import { SquadLog } from '@/components/squads/squad-log'
 import { StateChip } from '@/components/state-chip'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardHeader } from '@/components/ui/card'
+import { Avatar } from '@/components/ui/avatar'
+import { Card } from '@/components/ui/card'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { db, type BoardStatus } from '@/mocks/db'
 import { boardItemMoved, sweep } from '@/mocks/github'
-import { formatDate } from '@/mocks/squads'
+import { formatDate, SQUAD_ROLE_LABELS } from '@/mocks/squads'
 import { SquadTabs } from '../components/squad-tabs'
 import { useSquadPage } from '../hooks/use-squad-page'
 import { canLeave, leaveSquad } from '../members/actions'
@@ -28,7 +29,10 @@ const COLUMNS: { status: BoardStatus; label: string }[] = [
   { status: 'done', label: 'Feito' },
 ]
 
-/** "Meu squad": the board mirrored from GitHub, my deliveries and my history next to the team's. */
+/**
+ * "Meu squad", in the shape of the squad's public page: the board mirrored from GitHub, my deliveries,
+ * what the project delivers and the history on the left; the project and its actions fixed on the right.
+ */
 export default function Show() {
   const navigate = useNavigate()
   const { state, userId, squad, project, manager, member, counts } = useSquadPage()
@@ -59,10 +63,11 @@ export default function Show() {
   const board = state.boardItems.filter((i) => i.projectId === project?.id)
   const projectIds = new Set(state.projects.filter((p) => p.squadId === squad.id).map((p) => p.id))
   const myDeliveries = state.deliveries.filter((d) => projectIds.has(d.projectId) && d.credits.some((c) => c.userId === userId))
-  const myLog = state.squadLog.filter((e) => e.squadId === squad.id && e.subjectId === userId)
-  const teamLog = state.squadLog.filter((e) => e.squadId === squad.id)
-  const activeHere = state.memberships.some((m) => m.squadId === squad.id && m.userId === userId && m.leftAt === null)
+  const log = state.squadLog.filter((e) => e.squadId === squad.id)
+  const membership = state.memberships.find((m) => m.squadId === squad.id && m.userId === userId && m.leftAt === null)
+  const captain = state.users.find((u) => u.id === squad.captainId)
   const name = (id: string) => state.users.find((u) => u.id === id)?.name ?? '?'
+  const canAskValidation = myDeliveries.some((d) => d.status === 'accepted')
 
   return (
     <div className="squad-page">
@@ -70,38 +75,26 @@ export default function Show() {
         <PageHeader
           kind="Meu squad"
           title={squad.name}
-          description={project ? `Projeto atual: ${project.name}.` : 'Sem projeto ativo.'}
-          actions={
-            <Button asChild variant="secondary">
-              <Link to={`/squads/${squad.slug}`}>Página pública</Link>
-            </Button>
-          }
+          description={squad.description}
+          status={<StateChip entity="squad" state={squad.status} />}
         />
         <SquadTabs squad={squad} manager={manager} counts={counts} />
       </div>
 
+      {/* The board needs the full width: five columns side by side, like on GitHub. */}
       {project && (
-        <Card>
-          <CardHeader>
-            <h2>Board</h2>
-            {project.board && (
-              <Button asChild variant="ghost" size="sm">
-                <a href={project.board.url} target="_blank" rel="noreferrer">
-                  Abrir no GitHub
-                </a>
-              </Button>
-            )}
-          </CardHeader>
-          <p className="squad-page__muted">
-            Cópia só de leitura: o board é editado no GitHub. Atualizado em {formatDate(state.githubSync.lastWebhookAt)}.
-          </p>
+        <section className="my-squad__section my-squad__board-section" aria-labelledby="board-title">
+          <div className="my-squad__heading">
+            <h2 id="board-title">Board</h2>
+            <p className="squad-page__muted">Cópia do GitHub, atualizada em {formatDate(state.githubSync.lastWebhookAt)}.</p>
+          </div>
           <div className="my-squad__board">
             {COLUMNS.map((col) => {
               const items = board.filter((i) => i.status === col.status)
               return (
                 <section key={col.status} className="my-squad__column" aria-label={col.label}>
                   <h3>
-                    {col.label} ({items.length})
+                    {col.label} <span>{items.length}</span>
                   </h3>
                   {items.length === 0 && <p className="my-squad__empty">Nada aqui.</p>}
                   {items.map((item) => {
@@ -123,82 +116,127 @@ export default function Show() {
               )
             })}
           </div>
-        </Card>
+        </section>
       )}
 
-      <Card>
-        <CardHeader>
-          <h2>Minhas entregas</h2>
-          {myDeliveries.some((d) => d.status === 'accepted') && (
-            <Button asChild size="sm">
-              <Link to={`/app/validation/requests/create?squad=${squad.slug}`}>Pedir validação</Link>
-            </Button>
+      <div className="my-squad">
+        {/* The reading column: sections apart by a hairline, the same as the squad's public page. */}
+        <main className="my-squad__main">
+          <section className="my-squad__section" aria-labelledby="deliveries-title">
+            <h2 id="deliveries-title">Minhas entregas</h2>
+            {myDeliveries.length === 0 ? (
+              <p className="squad-page__muted">
+                Quando um item seu chega em Feito no board, ele aparece aqui para o capitão aceitar.
+              </p>
+            ) : (
+              <ul className="my-squad__deliveries">
+                {myDeliveries.map((d) => (
+                  <li key={d.id}>
+                    <div className="squad-page__row">
+                      <span className="squad-page__name" title={d.title}>
+                        {d.title}
+                      </span>
+                      <StateChip entity="delivery" state={d.status} />
+                    </div>
+                    {d.status === 'accepted' && (
+                      <p className="squad-page__muted">Sua parte: {d.credits.find((c) => c.userId === userId)?.part}</p>
+                    )}
+                    {d.status === 'returned' && <p className="squad-page__text">Motivo da devolução: {d.returnedReason}</p>}
+                    <DeliveryHistory delivery={d} users={state.users} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {project && (
+            <section className="my-squad__section" aria-labelledby="criteria-title">
+              <h2 id="criteria-title">O que o projeto entrega</h2>
+              <ProjectSummary project={project} part="criteria" />
+            </section>
           )}
-        </CardHeader>
-        {myDeliveries.length === 0 ? (
-          <p className="squad-page__muted">
-            Quando um item seu chega em Feito no board, ele aparece aqui para o capitão aceitar.
-          </p>
-        ) : (
-          <ul className="squad-page__list">
-            {myDeliveries.map((d) => (
-              <li key={d.id}>
-                <div className="squad-page__row">
-                  <span className="squad-page__name" title={d.title}>
-                    {d.title}
-                  </span>
-                  <StateChip entity="delivery" state={d.status} />
+
+          <section className="my-squad__section" aria-labelledby="log-title">
+            <h2 id="log-title">Histórico</h2>
+            <SquadLog entries={log} projects={state.projects} users={state.users} />
+          </section>
+        </main>
+
+        {/* The project at a glance and the actions on it, fixed beside the reading column. */}
+        <aside className="my-squad__side" aria-label="Projeto">
+          <Card className="my-squad__card">
+            <h2>{project ? project.name : 'Sem projeto ativo'}</h2>
+            {project && <p className="squad-page__muted">{project.goal}</p>}
+            <dl className="my-squad__facts">
+              {membership?.roleId && (
+                <div>
+                  <dt>Sua função</dt>
+                  <dd>{SQUAD_ROLE_LABELS[membership.roleId]}</dd>
                 </div>
-                {d.status === 'accepted' && (
-                  <p className="squad-page__muted">Sua parte: {d.credits.find((c) => c.userId === userId)?.part}</p>
-                )}
-                {d.status === 'returned' && <p className="squad-page__text">Motivo da devolução: {d.returnedReason}</p>}
-                <DeliveryHistory delivery={d} users={state.users} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-
-      {project && (
-        <Card>
-          <CardHeader>
-            <h2>Objetivo e critérios</h2>
-          </CardHeader>
-          <ProjectSummary project={project} />
-        </Card>
-      )}
-
-      <div className="my-squad__history">
-        <Card>
-          <CardHeader>
-            <h2>O que foi meu</h2>
-          </CardHeader>
-          <SquadLog entries={myLog} projects={state.projects} users={state.users} />
-        </Card>
-        <Card>
-          <CardHeader>
-            <h2>O que foi do time</h2>
-          </CardHeader>
-          <SquadLog entries={teamLog} projects={state.projects} users={state.users} />
-        </Card>
+              )}
+              {captain && (
+                <div>
+                  <dt>Capitão</dt>
+                  <dd>
+                    <Avatar name={captain.name} src={captain.photoUrl} size="xs" />
+                    <span title={captain.name}>{captain.name}</span>
+                  </dd>
+                </div>
+              )}
+              {project?.repository && (
+                <div>
+                  <dt>Repositório</dt>
+                  <dd>
+                    <a className="my-squad__mono" href={project.repository.url} target="_blank" rel="noreferrer" title={project.repository.fullName}>
+                      {project.repository.fullName}
+                    </a>
+                  </dd>
+                </div>
+              )}
+              {project?.board && (
+                <div>
+                  <dt>Board</dt>
+                  <dd>
+                    <a className="my-squad__mono" href={project.board.url} target="_blank" rel="noreferrer">
+                      Projeto #{project.board.number}
+                    </a>
+                  </dd>
+                </div>
+              )}
+              {project && (
+                <div>
+                  <dt>Em andamento desde</dt>
+                  <dd>{formatDate(project.startedAt)}</dd>
+                </div>
+              )}
+            </dl>
+            <div className="my-squad__actions">
+              {canAskValidation && (
+                <Button asChild>
+                  <Link to={`/app/validation/requests/create?squad=${squad.slug}`}>Pedir validação</Link>
+                </Button>
+              )}
+              <Button asChild variant="secondary">
+                <Link to={`/squads/${squad.slug}`}>Página pública</Link>
+              </Button>
+            </div>
+          </Card>
+          {membership && canLeave(squad.captainId, userId) && (
+            <div className="my-squad__leave">
+              <p className="squad-page__muted">Sair tira seu acesso ao repositório. O que você fez continua no histórico.</p>
+              <Button
+                variant="danger"
+                size="sm"
+                loading={pending}
+                onClick={() => run(() => leaveSquad(userId, squad.id), () => navigate('/app/squads'))}
+              >
+                Sair do squad
+              </Button>
+            </div>
+          )}
+          <FormMessage tone="error">{error}</FormMessage>
+        </aside>
       </div>
-
-      {activeHere && canLeave(squad.captainId, userId) && (
-        <Card>
-          <div className="squad-page__row">
-            <p className="squad-page__muted">Sair do squad tira seu acesso ao repositório. O que você fez continua no log.</p>
-            <Button
-              variant="danger"
-              loading={pending}
-              onClick={() => run(() => leaveSquad(userId, squad.id), () => navigate('/app/squads'))}
-            >
-              Sair do squad
-            </Button>
-          </div>
-        </Card>
-      )}
-      <FormMessage tone="error">{error}</FormMessage>
     </div>
   )
 }

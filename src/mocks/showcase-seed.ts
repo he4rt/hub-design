@@ -38,6 +38,7 @@ function published(
     aboutSource: 'written',
     github: null,
     commercial: false,
+    sharedOnFeed: false,
     createdAt: at,
     updatedAt: at,
     ...fields,
@@ -119,6 +120,7 @@ export const showcaseSeed: Pick<MockDb, 'showcaseProjects' | 'showcaseFeedbacks'
       article: { fileName: 'filas-no-laravel.md', markdown: ARTICLE_FILAS },
       about: ABOUT_FILAS,
       publishedAt: FILAS_AT,
+      sharedOnFeed: true,
       helpRequests: [
         {
           id: 'sp3-q1',

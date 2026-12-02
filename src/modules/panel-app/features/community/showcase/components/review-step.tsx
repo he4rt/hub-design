@@ -23,12 +23,16 @@ export function ReviewStep({
   onEdit,
   authorship,
   onAuthorship,
+  sharedOnFeed,
+  onSharedOnFeed,
 }: {
   project: ShowcaseProject
   account: User
   onEdit: (step: Step) => void
   authorship: boolean
   onAuthorship: (confirmed: boolean) => void
+  sharedOnFeed: boolean
+  onSharedOnFeed: (shared: boolean) => void
 }) {
   const missing = missingRequirements(project)
   const missingOf = (key: Requirement) => missing.find((m) => m.key === key)?.message
@@ -109,6 +113,14 @@ export function ReviewStep({
         <Checkbox checked={authorship} onCheckedChange={(checked) => onAuthorship(checked === true)} />
         <span>
           Confirmo que sou autor(a) ou colaborador(a) deste projeto e tenho autorização para apresentá-lo no Showcase.
+        </span>
+      </label>
+      {/* Optional: the Feed shows a card linking here; the feedback stays in the Showcase. */}
+      <label className="review-step__share" data-checked={sharedOnFeed || undefined}>
+        <Checkbox checked={sharedOnFeed} onCheckedChange={(checked) => onSharedOnFeed(checked === true)} />
+        <span>
+          Divulgar também no Feed
+          <small>Quem está no Hub vê o projeto no Feed, com o link para cá. Os retornos continuam no Showcase.</small>
         </span>
       </label>
     </div>

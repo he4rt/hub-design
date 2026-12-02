@@ -57,6 +57,7 @@ export function DraftEditor({
   const publication = useActionRunner()
   // P3: confirmed on every publication, right above the button; it is not part of the draft.
   const [authorship, setAuthorship] = useState(false)
+  const [sharedOnFeed, setSharedOnFeed] = useState(false)
   const queued = useRef<ShowcaseDraftChanges>({})
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
@@ -117,7 +118,7 @@ export function DraftEditor({
   const steps: Record<2 | 3 | 4, ReactNode> = {
     2: <ProjectStep key={imports} project={project} account={account} change={change} onImport={importRepository} />,
     3: <AboutStep project={project} account={account} change={change} />,
-    4: <ReviewStep project={project} account={account} onEdit={go} authorship={authorship} onAuthorship={setAuthorship} />,
+    4: <ReviewStep project={project} account={account} onEdit={go} authorship={authorship} onAuthorship={setAuthorship} sharedOnFeed={sharedOnFeed} onSharedOnFeed={setSharedOnFeed} />,
   }
 
   return (
@@ -149,7 +150,7 @@ export function DraftEditor({
               onClick={() =>
                 publication.run(async () => {
                   await flush()
-                  const { slug } = await publishShowcaseProject(account.id, draft.id)
+                  const { slug } = await publishShowcaseProject(account.id, draft.id, sharedOnFeed)
                   navigate(`/app/showcase/${slug}`, { replace: true })
                 })
               }

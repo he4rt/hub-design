@@ -424,6 +424,14 @@ CREATE TABLE mural_notification_opt_outs (
   PRIMARY KEY (user_id, kind)
 );
 
+-- Single-row settings of the community, changed by the staff.
+CREATE TABLE community_settings (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  whatsapp_invite_url TEXT,
+  whatsapp_invite_updated_at TEXT,
+  whatsapp_invite_updated_by TEXT REFERENCES users (id) ON DELETE SET NULL
+);
+
 CREATE TABLE home_banners (
   id TEXT PRIMARY KEY,
   kind TEXT NOT NULL CHECK (kind IN ('notice', 'partner')),
@@ -486,6 +494,8 @@ CREATE TABLE showcase_projects (
   article_file_name TEXT,
   article_markdown TEXT,
   commercial INTEGER NOT NULL DEFAULT 0,
+  -- Shared in the Feed too, by the author's choice when publishing.
+  shared_on_feed INTEGER NOT NULL DEFAULT 0 CHECK (shared_on_feed IN (0, 1)),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   published_at TEXT,

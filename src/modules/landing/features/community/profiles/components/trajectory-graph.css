@@ -224,9 +224,9 @@
   overflow: visible;
 }
 
+/* Its stroke is the gradient from the member's purple into the branch's color, set on the path. */
 .trajectory-graph__curve {
   fill: none;
-  stroke: var(--lane);
   stroke-width: 3;
 }
 
