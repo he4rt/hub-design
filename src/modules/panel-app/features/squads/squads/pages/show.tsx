@@ -15,6 +15,7 @@ import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { db } from '@/mocks/db'
 import { dayOf, formatDate, isStalled, MEMBER_EXIT_NOTICE_DAYS, SQUAD_ROLE_LABELS } from '@/mocks/squads'
+import { DecideNow } from '../components/decide-now'
 import { SquadTabs } from '../components/squad-tabs'
 import { useSquadPage } from '../hooks/use-squad-page'
 import { announceCaptainExit, canLeave, cancelLeaveSquad, leaveSquad } from '../members/actions'
@@ -66,10 +67,6 @@ export default function Show() {
   const log = state.squadLog.filter((e) => e.squadId === squad.id)
   const membership = state.memberships.find((m) => m.squadId === squad.id && m.userId === userId && m.leftAt === null)
   const captain = state.users.find((u) => u.id === squad.captainId)
-  // Members on notice: the captain sees them first, because the seat frees on that day.
-  const leaving = manager
-    ? state.memberships.filter((m) => m.squadId === squad.id && m.leftAt === null && m.leavesAt && m.userId !== userId)
-    : []
   const canAskValidation = myDeliveries.some((d) => d.status === 'accepted')
   const pastProjects = state.projects
     .filter((p) => p.squadId === squad.id && p.status === 'ended')
@@ -141,24 +138,7 @@ export default function Show() {
 
         {/* The project at a glance and the actions on it, fixed beside the reading column. */}
         <aside className="my-squad__side" aria-label="Projeto">
-          {leaving.length > 0 && (
-            <Card className="my-squad__notice" aria-label="Saídas avisadas">
-              <h2>{leaving.length === 1 ? 'Saída avisada' : 'Saídas avisadas'}</h2>
-              <ul>
-                {leaving.map((m) => (
-                  <li key={m.id}>
-                    <strong>{state.users.find((u) => u.id === m.userId)?.name}</strong> sai em {formatDate(m.leavesAt)}.
-                  </li>
-                ))}
-              </ul>
-              <p className="squad-page__muted">
-                Até lá, o lugar continua ocupado e a pessoa pode cancelar. Nesse dia, o lugar fica livre.
-              </p>
-              <Button asChild variant="secondary" size="sm">
-                <Link to={`/app/squads/${squad.slug}/applications`}>Ver candidaturas</Link>
-              </Button>
-            </Card>
-          )}
+          {manager && <DecideNow state={state} squad={squad} project={project} userId={userId} />}
           <Card className="my-squad__card">
             <h2>{project ? project.name : 'Sem projeto ativo'}</h2>
             {project && <p className="squad-page__muted">{project.goal}</p>}
