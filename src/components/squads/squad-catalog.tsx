@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react'
+import { SquadCrest } from '@/components/squads/squad-crest'
 import { Link, useSearchParams } from 'react-router'
 import { StateChip } from '@/components/state-chip'
 import { Avatar } from '@/components/ui/avatar'
@@ -109,8 +111,14 @@ function SquadCard({
     .sort((a, b) => (b.endedAt ?? '').localeCompare(a.endedAt ?? ''))[0]
 
   return (
-    <Link to={`/squads/${squad.slug}`} className="squad-catalog__card" data-inactive={!project || undefined}>
+    <Link
+      to={`/squads/${squad.slug}`}
+      className="squad-catalog__card"
+      data-inactive={!project || undefined}
+      style={squad.crest ? ({ '--squad-color': `var(--lane-${squad.crest.color})` } as CSSProperties) : undefined}
+    >
       <div className="squad-catalog__title">
+        {squad.crest && <SquadCrest crest={squad.crest} size="sm" />}
         <h3 title={squad.name}>{squad.name}</h3>
         {window ? (
           <StateChip entity="application-window" state={window.status} />

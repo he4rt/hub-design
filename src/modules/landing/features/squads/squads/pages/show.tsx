@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { BadgeCheck, Route, UsersRound } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router'
 import { NotFound } from '@/components/not-found'
@@ -137,7 +138,7 @@ export default function Show() {
   return (
     <div className="squad-show-page">
       {/* The opening: who the squad is, its captain and the people in it. The call sits in the side column. */}
-      <section className="squad-hero" data-band="ink">
+      <section className="squad-hero" data-band="ink" style={squad.crest ? ({ '--squad-color': `var(--lane-${squad.crest.color})` } as CSSProperties) : undefined}>
         <ScatterGrid />
         <div className="squad-hero__inner">
           <div className="squad-hero__identity">
@@ -161,6 +162,12 @@ export default function Show() {
                     <Avatar name={captain.name} src={captain.photoUrl} size="xs" />
                     <span title={captain.name}>{captain.name}</span>
                   </dd>
+                </div>
+              )}
+              {captain && squad.captainSince && (
+                <div>
+                  <dt>Capitão desde</dt>
+                  <dd>{formatDate(squad.captainSince)}</dd>
                 </div>
               )}
               <div>

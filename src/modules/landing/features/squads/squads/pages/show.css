@@ -276,7 +276,8 @@
   overflow: hidden;
   margin-top: calc(-1 * var(--topbar-h));
   padding: calc(var(--topbar-h) + var(--space-8)) var(--space-8) var(--space-8);
-  background: color-mix(in srgb, var(--gray-900), var(--brand) 14%);
+  /* The band takes the squad's crest color, so the crest sits on its own color. */
+  background: color-mix(in srgb, var(--gray-900), var(--squad-color, var(--brand)) 22%);
   color: var(--text);
   color-scheme: dark;
 

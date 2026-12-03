@@ -210,6 +210,7 @@ export default function Show() {
           <div className="admin-squad__person">
             <Avatar src={captain.photoUrl} name={captain.name} size="sm" />
             <span className="admin-squad__name">{captain.name}</span>
+            {squad.captainSince && <span className="admin-squad__muted">Desde {formatDate(squad.captainSince)}.</span>}
           </div>
         ) : (
           <p className="admin-squad__muted">Sem capitão.</p>

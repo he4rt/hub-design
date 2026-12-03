@@ -40,15 +40,16 @@
   gap: var(--space-4);
   height: 100%;
   padding: var(--space-5);
-  border: 1px solid var(--border);
+  /* Each squad in its crest color: a soft tint and a border of the same color, never a gradient. */
+  border: 1px solid color-mix(in srgb, var(--border), var(--squad-color, var(--border)) 35%);
   border-radius: var(--radius-lg);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface), var(--squad-color, var(--surface)) 7%);
   color: var(--text);
   text-decoration: none;
   transition: border-color var(--dur-fast) var(--ease-out);
 
   &:hover {
-    border-color: var(--text-muted);
+    border-color: var(--squad-color, var(--text-muted));
   }
 
   &:focus-visible {

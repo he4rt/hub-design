@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
+import { HelpPopover } from '@/components/ui/help-popover'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -180,6 +181,25 @@ export default function Create() {
       path={[{ to: `/app/squads/${squad.slug}`, label: 'Meu squad' }]}
       kind="Novo projeto"
       title={squad.name}
+      status={
+        <HelpPopover
+          label="Dúvidas sobre o novo projeto"
+          items={[
+            {
+              question: 'Por que os critérios não mudam depois?',
+              answer: 'Cada pessoa se candidata respondendo a eles, e a candidatura é conferida pelos mesmos critérios. Mudar no meio deixaria quem já respondeu sem saber pelo que foi avaliado.',
+            },
+            {
+              question: 'Quem segue do projeto anterior?',
+              answer: `Quem você escolher, pessoa por pessoa, com a mesma função. Quem segue tem ${ruleValue(state, 'continue_days')} dias para dizer que não continua; quem não segue recebe o seu retorno privado e pode se candidatar ao projeto novo.`,
+            },
+            {
+              question: 'Quantas extensões posso pedir?',
+              answer: `Você estende o prazo ${ruleValue(state, 'extensions_without_staff')} vezes sozinho, de 1 a 4 semanas cada, com motivo. Depois disso, cada extensão é um pedido que a staff aprova ou recusa.`,
+            },
+          ]}
+        />
+      }
       description="O próximo projeto do squad. Ele abre as candidaturas assim que o GitHub cria o repositório."
     />
   )

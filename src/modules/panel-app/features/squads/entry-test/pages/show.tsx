@@ -5,8 +5,9 @@ import { PageHeader } from '@/components/page-header'
 import { StateChip } from '@/components/state-chip'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader } from '@/components/ui/card'
+import { HelpPopover } from '@/components/ui/help-popover'
 import { useDebugActions } from '@/debug/use-debug-actions'
-import { ENTRY_TEST_REPOSITORY } from '@/lib/github'
+import { ENTRY_TEST_REPOSITORY, GITHUB_ORG } from '@/lib/github'
 import { db, useDb } from '@/mocks/db'
 import { entryTestClosed, entryTestOpened } from '@/mocks/github'
 import { errorMessage } from '@/mocks/mock-action'
@@ -88,7 +89,24 @@ export default function Show() {
 
   return (
     <div className="entry-test">
-      <PageHeader path={[{ to: '/app/squads', label: 'Explorar squads' }]} title="Teste de entrada" description="Você faz uma vez e vale para qualquer squad." />
+      <PageHeader
+        path={[{ to: '/app/squads', label: 'Explorar squads' }]}
+        title="Teste de entrada"
+        status={
+          <HelpPopover
+            label="Dúvidas sobre o teste de entrada"
+            items={[
+              {
+                question: 'Qual repositório vale?',
+                answer: `O ${ENTRY_TEST_REPOSITORY} ou qualquer outro repositório da organização ${GITHUB_ORG}, com o PR aberto pela conta do GitHub vinculada ao Hub.`,
+              },
+              { question: 'Quem revisa?', answer: 'Qualquer pessoa da staff, nos comentários do PR. O merge feito por ela aprova o teste; não há merge automático.' },
+              { question: 'E se o PR for fechado?', answer: 'Sem merge, o teste não é aprovado. Leia os comentários no PR e abra outro quando quiser.' },
+            ]}
+          />
+        }
+        description="Você faz uma vez e vale para qualquer squad."
+      />
 
       <div className="entry-test__grid">
         <Card>

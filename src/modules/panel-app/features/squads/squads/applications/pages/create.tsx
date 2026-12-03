@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
+import { HelpPopover } from '@/components/ui/help-popover'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioCard, RadioCards } from '@/components/ui/radio-cards'
@@ -27,6 +28,7 @@ import {
   floorChecks,
   formatDate,
   roleFreeSeats,
+  ruleValue,
 } from '@/mocks/squads'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
 import { EVIDENCE_MIN, applyToProject } from '../actions'
@@ -63,6 +65,27 @@ export default function Create() {
         ]}
         kind="Candidatura ao projeto"
         title={project.name}
+        status={
+          project.roles.length > 0 && (
+            <HelpPopover
+              label="Dúvidas sobre a candidatura"
+              items={[
+                {
+                  question: 'O que vale como evidência?',
+                  answer: `Em cada critério que você atende, um link para um PR, um commit ou um repositório, e o que você fez, em ao menos ${EVIDENCE_MIN} caracteres. O capitão abre o link para conferir; sem link, a candidatura não é enviada.`,
+                },
+                {
+                  question: 'Quantos critérios preciso?',
+                  answer: `Metade dos critérios da função, arredondada para cima. Cada função tem até ${ruleValue(state, 'role_criteria_max')}, e nenhum é obrigatório: no que faltar, marque "Ainda não tenho".`,
+                },
+                {
+                  question: 'Posso me candidatar a outra função?',
+                  answer: 'Cada candidatura é a uma função só, com uma aberta por projeto. Para trocar, desista desta em Minhas candidaturas e envie outra. Se o capitão recusar, o retorno pode sugerir outra função, e você se candidata de novo.',
+                },
+              ]}
+            />
+          )
+        }
         description={
           project.roles.length > 0
             ? `Escolha a função e mostre a evidência de cada critério.${project.applicationWindow ? ` Até ${formatDate(project.applicationWindow.closesAt)}.` : ''}`

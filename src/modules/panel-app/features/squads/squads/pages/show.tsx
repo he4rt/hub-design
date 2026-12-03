@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Avatar } from '@/components/ui/avatar'
 import { Card } from '@/components/ui/card'
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog'
+import { HelpPopover } from '@/components/ui/help-popover'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { useNow } from '@/hooks/use-now'
@@ -242,6 +243,25 @@ export default function Show() {
             <>
               {squad.crest && <SquadCrest crest={squad.crest} size="sm" />}
               <StateChip entity="squad" state={squad.status} />
+              {member && squad.captainId !== userId && (
+                <HelpPopover
+                  label="Dúvidas sobre o squad"
+                  items={[
+                    {
+                      question: 'Como saio do squad?',
+                      answer: `Em "Sair do squad". Você tem ${ruleValue(state, 'member_exit_notice_days')} dias para repensar e cancelar; até lá, continua no squad e com acesso ao repositório. O que você fez continua no histórico.`,
+                    },
+                    {
+                      question: 'O que acontece se eu ficar sem atividade?',
+                      answer: `Aos ${ruleValue(state, 'inactivity_warning_days')} dias sem atividade no GitHub, o Hub pergunta aqui se você continua. Sem resposta, o capitão fala com você. Aos ${ruleValue(state, 'inactivity_free_days')} dias, o lugar fica livre para outra pessoa, e nada sai do seu histórico.`,
+                    },
+                    {
+                      question: 'Como funciona a votação de subcapitão?',
+                      answer: `O capitão abre a votação em até ${ruleValue(state, 'subcaptain_vote_open_days')} dias depois de assumir; sem isso, ela abre sozinha. Quem quer o papel se inscreve em ${ruleValue(state, 'subcaptain_signup_days')} dias, e o squad vota sim ou não em cada inscrito por ${ruleValue(state, 'subcaptain_vote_days')} dias, sem placar. Sem ninguém eleito, o capitão convida alguém do squad.`,
+                    },
+                  ]}
+                />
+              )}
             </>
           }
         />

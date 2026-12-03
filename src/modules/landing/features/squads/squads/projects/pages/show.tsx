@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
@@ -63,7 +64,7 @@ export default function Show() {
 
   return (
     <div className="squad-show-page">
-      <section className="squad-hero" data-band="ink">
+      <section className="squad-hero" data-band="ink" style={squad.crest ? ({ '--squad-color': `var(--lane-${squad.crest.color})` } as CSSProperties) : undefined}>
         <ScatterGrid />
         <div className="squad-hero__inner">
           <div className="squad-hero__identity">
