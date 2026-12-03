@@ -189,3 +189,23 @@
   grid-column: 1 / -1;
   flex-wrap: wrap;
 }
+
+/* Fills the role with the criteria of the squad's previous project; the captain still edits them. */
+.project-new__reuse.ui-button {
+  align-self: flex-start;
+}
+
+/* The criteria are fixed once applications open: the captain confirms them before creating. */
+.project-new__confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  font: var(--text-body);
+  cursor: pointer;
+
+  .ui-checkbox {
+    margin-top: 2px;
+    flex-shrink: 0;
+  }
+}

@@ -5,8 +5,10 @@ import {
   SQUAD_ROLE_LABELS,
   applicationWindow,
   applyBlocker,
+  canResendInvite,
   criteriaNeeded,
   canManageSquad,
+  inviteExpired,
   freeSeats,
   requireText,
   roleFreeSeats,
@@ -226,10 +228,37 @@ export function acceptApplication(actorId: string, applicationId: string, input:
     db.set((s) => ({
       ...s,
       applications: s.applications.map((a) =>
-        a.id === applicationId ? { ...a, status: 'accepted' as const, githubInvite: 'pending' as const, decision, evidence } : a,
+        a.id === applicationId
+          ? { ...a, status: 'accepted' as const, githubInvite: 'pending' as const, invitedAt: decision.decidedAt, inviteResends: 0, decision, evidence }
+          : a,
       ),
     }))
     track('squad_application_decided', { applicationId, decision: 'accepted' })
+  })
+}
+
+/** The GitHub invite expired unaccepted: the captain sends it again, once, for another INVITE_DAYS. */
+export function resendInvite(actorId: string, applicationId: string) {
+  return mockAction('panel-app.squads.applications.invite.update', { applicationId }, () => {
+    const { app } = managedApplication(actorId, applicationId)
+    if (!canResendInvite(app, Date.now())) throw new MockError('Só dá para reenviar uma vez, depois que o convite vence.')
+    const now = new Date().toISOString()
+    db.set((s) => ({
+      ...s,
+      applications: s.applications.map((a) => (a.id === applicationId ? { ...a, invitedAt: now, inviteResends: (a.inviteResends ?? 0) + 1 } : a)),
+    }))
+  })
+}
+
+/** The GitHub invite expired unaccepted: the captain frees the seat, which goes to the waiting list. */
+export function releaseInviteSeat(actorId: string, applicationId: string) {
+  return mockAction('panel-app.squads.applications.invite.destroy', { applicationId }, () => {
+    const { app } = managedApplication(actorId, applicationId)
+    if (!inviteExpired(app, Date.now())) throw new MockError('O convite ainda está no prazo: o lugar continua reservado.')
+    db.set((s) => ({
+      ...s,
+      applications: s.applications.map((a) => (a.id === applicationId ? { ...a, status: 'invite-expired' as const } : a)),
+    }))
   })
 }
 

@@ -9,7 +9,6 @@ import { db } from '@/mocks/db'
 import { formatDate } from '@/mocks/squads'
 import { pullRequestMerged } from '@/mocks/github'
 import { FormMessage } from '@/components/form-message'
-import { SquadTabs } from '../../components/squad-tabs'
 import { useSquadPage } from '../../hooks/use-squad-page'
 import '../../components/squad-page.css'
 import './index.css'
@@ -19,7 +18,7 @@ import './index.css'
  * them; the pending ones wait for the captain to complete, each on its own page.
  */
 export default function Index() {
-  const { state, squad, project, manager, counts } = useSquadPage()
+  const { state, squad, project, manager } = useSquadPage()
   const { run, error } = useActionRunner()
   const deliveries = state.deliveries
     .filter((d) => d.projectId === project?.id)
@@ -58,8 +57,12 @@ export default function Index() {
   return (
     <div className="squad-page">
       <div className="squad-page__head">
-        <PageHeader kind="Meu squad" title={squad.name} description={project ? `Projeto atual: ${project.name}.` : 'Sem projeto ativo.'} />
-        <SquadTabs squad={squad} manager={manager} counts={counts} />
+        {/* Reached from the menu's "Gestão do squad" and from Decidir agora: the path leads back to Meu squad. */}
+        <PageHeader
+          path={[{ to: `/app/squads/${squad.slug}`, label: squad.name }]}
+          title="Entregas para revisar"
+          description={project ? `Projeto atual: ${project.name}.` : 'Sem projeto ativo.'}
+        />
       </div>
       <p className="squad-page__muted">Cada merge seu na main aceita a entrega. As pendentes faltou completar, como a parte de alguém no "Quem fez o quê".</p>
       {deliveries.length === 0 ? (

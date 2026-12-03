@@ -1,0 +1,16 @@
+/* The page title and its tabs stay close; the line under the tabs separates them from the content. */
+.explore-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+
+  .page-header {
+    margin-bottom: 0;
+  }
+
+  /* The tabs are router links: no link underline. */
+  .ui-tabs__trigger {
+    text-decoration: none;
+  }
+}

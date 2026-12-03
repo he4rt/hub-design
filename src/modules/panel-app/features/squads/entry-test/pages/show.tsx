@@ -53,7 +53,7 @@ export default function Show() {
 
   return (
     <div className="entry-test">
-      <PageHeader path={[{ to: '/app/squads', label: 'Squads' }]} title="Teste de entrada" description="Você faz uma vez e vale para qualquer squad." />
+      <PageHeader path={[{ to: '/app/squads', label: 'Explorar squads' }]} title="Teste de entrada" description="Você faz uma vez e vale para qualquer squad." />
 
       {approved && test && (
         <Callout

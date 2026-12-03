@@ -83,7 +83,7 @@ export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
     {
       label: 'Squads',
       items: [
-        { key: 'squads', to: '/app/squads', end: true, label: 'Explorar squads', tabLabel: 'Squads', icon: UsersRound },
+        { key: 'squads', to: '/app/squads', end: true, label: 'Explorar squads', tabLabel: 'Explorar', icon: UsersRound },
         ...(mySquad ? [{ key: 'my-squad', to: `/app/squads/${mySquad.slug}`, end: true, label: 'Meu squad', icon: Flag }] : []),
       ],
     },

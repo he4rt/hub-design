@@ -104,7 +104,7 @@ test('each role criterion of a new project carries a validation focus of its own
   state.projects = state.projects.map((p) => (p.id === 'p1' ? { ...p, status: 'ended' as const } : p))
   db.set(() => state)
   const closesOn = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10)
-  const project = (topic: string) => ({
+  const project = (topic: string, criteriaConfirmed = true) => ({
     name: 'Carrinho',
     goal: 'Carrinho que guarda os itens entre sessões e mostra o total.',
     acceptanceCriteria: ['Itens continuam no carrinho depois de sair'],
@@ -115,8 +115,11 @@ test('each role criterion of a new project carries a validation focus of its own
     repository: 'he4rt/loja-carrinho',
     roles: [{ id: 'front-end' as const, seats: 1, criteria: [{ text: 'Escreve teste de componente', topic }] }],
     closesOn,
+    criteriaConfirmed,
   })
   await expect(createSquadProject('u6', 's1', project(''))).rejects.toThrow('Escolha o foco')
+  // The criteria stay fixed for the whole project, so the captain confirms them first.
+  await expect(createSquadProject('u6', 's1', project('Testes', false))).rejects.toThrow('Confira os critérios')
   // A back-end focus does not fit a front-end criterion.
   await expect(createSquadProject('u6', 's1', project('Regras de negócio'))).rejects.toThrow('Escolha o foco')
   await createSquadProject('u6', 's1', project('Testes'))

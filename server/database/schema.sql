@@ -719,7 +719,7 @@ CREATE TABLE squad_applications (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL REFERENCES projects (id),
   user_id TEXT NOT NULL REFERENCES users (id),
-  status TEXT NOT NULL CHECK (status IN ('pending', 'waitlisted', 'offered', 'accepted', 'declined', 'withdrawn')),
+  status TEXT NOT NULL CHECK (status IN ('pending', 'waitlisted', 'offered', 'accepted', 'declined', 'withdrawn', 'invite-expired')),
   -- The waiting list is in the order of waitlisted_at; an offer reserves the seat from offered_at.
   waitlisted_at TEXT,
   offered_at TEXT,
@@ -730,6 +730,10 @@ CREATE TABLE squad_applications (
   decided_by TEXT REFERENCES users (id),
   decided_at TEXT,
   github_invite TEXT NOT NULL CHECK (github_invite IN ('not-needed', 'pending', 'accepted')),
+  -- The GitHub invite holds the seat for 7 days from invited_at (null on old rows: never expires);
+  -- the captain can send it again once.
+  invited_at TEXT,
+  invite_resends INTEGER NOT NULL DEFAULT 0 CHECK (invite_resends >= 0),
   created_at TEXT NOT NULL
 );
 CREATE UNIQUE INDEX squad_applications_one_pending ON squad_applications (project_id, user_id) WHERE status = 'pending';

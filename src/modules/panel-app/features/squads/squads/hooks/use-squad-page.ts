@@ -11,9 +11,5 @@ export function useSquadPage() {
   const project = squad ? activeProject(state, squad.id) : undefined
   const manager = !!squad && canManageSquad(state, squad.id, userId)
   const member = !!squad && state.memberships.some((m) => m.squadId === squad.id && m.userId === userId)
-  const counts = {
-    applications: state.applications.filter((a) => a.projectId === project?.id && a.status === 'pending').length,
-    deliveries: state.deliveries.filter((d) => d.projectId === project?.id && d.status === 'pending').length,
-  }
-  return { state, userId, squad, project, manager, member, counts }
+  return { state, userId, squad, project, manager, member }
 }

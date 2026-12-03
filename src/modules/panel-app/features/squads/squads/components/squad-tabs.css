@@ -2,8 +2,3 @@
 .squad-tabs .ui-tabs__trigger {
   text-decoration: none;
 }
-
-/* The count pill sits after the label, like in the menu. */
-.squad-tabs .ui-badge {
-  margin-left: var(--space-2);
-}

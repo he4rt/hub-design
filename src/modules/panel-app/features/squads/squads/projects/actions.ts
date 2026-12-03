@@ -28,6 +28,8 @@ export type NewProjectInput = ProjectBaseInput & {
   roles: { id: RoleId; seats: number; criteria: { text: string; topic: string }[] }[]
   /** The last day of the application window, `YYYY-MM-DD`; it opens when the project is created. */
   closesOn: string
+  /** The captain checked the criteria: they stay fixed for the whole project (Regras dos squads, 03/12). */
+  criteriaConfirmed: boolean
 }
 
 /**
@@ -71,6 +73,9 @@ export function createSquadProject(actorId: string, squadId: string, input: NewP
         }),
       }
     })
+
+    // Applicants answer these criteria, so they never change once applications open.
+    if (!input.criteriaConfirmed) throw new MockError('Confira os critérios e marque que estão certos. Eles não mudam depois.', 'criteria')
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.closesOn)) throw new MockError('Escolha até quando as candidaturas ficam abertas.', 'window')
     const now = new Date()

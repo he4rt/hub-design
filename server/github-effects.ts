@@ -35,7 +35,7 @@ export function enqueueGithubEffects(call: Call, before: MockDb, after: MockDb) 
     const oldSquad = before.squads.find((s) => s.id === project.squadId)
     const links = (state: MockDb) => JSON.stringify({
       members: state.memberships.filter((m) => m.projectId === project.id).map((m) => [m.userId, m.leftAt]),
-      apps: state.applications.filter((a) => a.projectId === project.id).map((a) => [a.id, a.status, a.githubInvite]),
+      apps: state.applications.filter((a) => a.projectId === project.id).map((a) => [a.id, a.status, a.githubInvite, a.invitedAt]),
     })
     if (!previous || previous.status !== project.status || squad?.captainId !== oldSquad?.captainId || links(before) !== links(after)) {
       jobs.enqueue('access', `access:${project.id}:${crypto.randomUUID()}`, { projectId: project.id })

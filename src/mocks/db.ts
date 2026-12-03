@@ -228,9 +228,10 @@ export type SquadApplication = {
   evidence: CriterionEvidence[]
   /**
    * `waitlisted`: apt, but no seat left; `offered`: a seat reserved for OFFER_DAYS for the member to confirm.
-   * Confirming makes it `accepted`, which waits for the GitHub invite.
+   * Confirming makes it `accepted`, which waits for the GitHub invite. `invite-expired`: the invite went
+   * unaccepted and the seat was freed, by the captain or after the resend also expired.
    */
-  status: 'pending' | 'waitlisted' | 'offered' | 'accepted' | 'declined' | 'withdrawn'
+  status: 'pending' | 'waitlisted' | 'offered' | 'accepted' | 'declined' | 'withdrawn' | 'invite-expired'
   /** When it joined the waiting list; the list is in this order. A missed offer goes back with a new date. */
   waitlistedAt?: string | null
   /** When the seat was offered; the member has OFFER_DAYS to confirm. */
@@ -241,6 +242,10 @@ export type SquadApplication = {
    */
   decision: { feedback: string; decidedBy: string; decidedAt: string } | null
   githubInvite: 'not-needed' | 'pending' | 'accepted'
+  /** When the GitHub invite was (last) sent; it holds the seat for INVITE_DAYS. Null on old data: never expires. */
+  invitedAt?: string | null
+  /** How many times the captain sent the invite again, up to INVITE_RESENDS_MAX. */
+  inviteResends?: number
   createdAt: string
 }
 

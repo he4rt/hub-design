@@ -14,7 +14,7 @@ import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { db } from '@/mocks/db'
-import { dayOf, formatDate, isStalled, MEMBER_EXIT_NOTICE_DAYS, SQUAD_ROLE_LABELS } from '@/mocks/squads'
+import { dayOf, formatDate, INVITE_DAYS, isStalled, MEMBER_EXIT_NOTICE_DAYS, SQUAD_ROLE_LABELS } from '@/mocks/squads'
 import { DecideNow } from '../components/decide-now'
 import { SquadTabs } from '../components/squad-tabs'
 import { useSquadPage } from '../hooks/use-squad-page'
@@ -29,7 +29,7 @@ import './show.css'
  * history on the left; the project and its actions on the right. The board and my deliveries have their own tab.
  */
 export default function Show() {
-  const { state, userId, squad, project, manager, member, counts } = useSquadPage()
+  const { state, userId, squad, project, manager, member } = useSquadPage()
   const { run, pending, error } = useActionRunner()
   const [confirmingLeave, setConfirmingLeave] = useState(false)
   
@@ -52,6 +52,12 @@ export default function Show() {
       label: 'Chegar o dia da saída do membro (lugar fica livre)',
       run: () => db.set((s) => ({ ...s, memberships: s.memberships.map((m) => (m.squadId === squad?.id && m.userId === userId && m.leftAt === null ? { ...m, leavesAt: dayOf(Date.now()) } : m)) })),
     },
+    ...state.applications
+      .filter((a) => a.projectId === project?.id && a.status === 'accepted' && a.githubInvite === 'pending')
+      .map((a) => ({
+        label: `Vencer o convite de ${state.users.find((u) => u.id === a.userId)?.name ?? 'alguém'}`,
+        run: () => db.set((s) => ({ ...s, applications: s.applications.map((x) => (x.id === a.id ? { ...x, invitedAt: new Date(Date.now() - (INVITE_DAYS + 1) * 86_400_000).toISOString() } : x)) })),
+      })),
     {
       label: 'Encerrar o projeto (capitão cria o próximo)',
       run: () => project && run(() => endProject(userId, project.id)),
@@ -88,7 +94,7 @@ export default function Show() {
           description={squad.description}
           status={<StateChip entity="squad" state={squad.status} />}
         />
-        <SquadTabs squad={squad} manager={manager} counts={counts} />
+        <SquadTabs squad={squad} />
       </div>
 
       <div className="my-squad">

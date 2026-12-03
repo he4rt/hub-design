@@ -1,13 +1,12 @@
-import { Link } from 'react-router'
 import { FormMessage } from '@/components/form-message'
 import { PageHeader } from '@/components/page-header'
-import { Button } from '@/components/ui/button'
 import { SquadCatalog } from '@/components/squads/squad-catalog'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { db, useDb } from '@/mocks/db'
 import { entryTestClosed, inviteAccepted } from '@/mocks/github'
 import { activeSquadIds, currentApplication } from '@/mocks/squads'
+import { ExploreTabs } from '@/modules/panel-app/components/explore-tabs'
 import { EntryJourney } from '../components/entry-journey'
 import '../components/squad-page.css'
 
@@ -25,7 +24,7 @@ export default function Index() {
   const { run, error } = useActionRunner()
   const signIn = (id: string) => db.set((s) => ({ ...s, session: { userId: id } }))
 
-  useDebugActions('Squads', [
+  useDebugActions('Explorar squads', [
     { label: 'Entrar como Ana (no squad)', run: () => signIn('u2') },
     { label: 'Entrar como Rafael (capitão)', run: () => signIn('u6') },
     { label: 'Entrar como Gustavo (PR aberto)', run: () => signIn('u11') },
@@ -53,15 +52,9 @@ export default function Index() {
 
   return (
     <div className="squad-page">
-      <PageHeader
-        title="Squads"
-        description="Veja os squads da comunidade e onde há candidaturas abertas."
-        actions={
-          <Button asChild variant="secondary">
-            <Link to="/app/squads/applications">Minhas candidaturas</Link>
-          </Button>
-        }
-      />
+      <ExploreTabs>
+        <PageHeader title="Explorar squads" description="Veja os squads da comunidade e onde há candidaturas abertas." />
+      </ExploreTabs>
       {showJourney && <EntryJourney state={state} userId={userId} />}
       <SquadCatalog state={state} />
       {/* Only the debug shortcuts below fail here. */}

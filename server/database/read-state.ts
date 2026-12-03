@@ -316,6 +316,8 @@ function readApplications(): SquadApplication[] {
     githubInvite: a.github_invite,
     waitlistedAt: a.waitlisted_at ?? null,
     offeredAt: a.offered_at ?? null,
+    invitedAt: a.invited_at ?? null,
+    inviteResends: a.invite_resends ?? 0,
     createdAt: a.created_at,
   }))
 }

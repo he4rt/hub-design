@@ -16,6 +16,7 @@ Mapa dos estados do domínio para a família semântica de cor. Um estado nunca 
 | `offered` | candidatura | info | Lugar oferecido |
 | `accepted` | candidatura | success | Aceita |
 | `declined` | candidatura | neutral | Recusada com retorno |
+| `invite-expired` | candidatura | neutral | Convite não aceito |
 | devolvida | entrega | warning | Devolvida |
 | `queued` | pedido de validação | neutral | Na fila |
 | `offered` | pedido de validação | info | Oferecido a um validador |

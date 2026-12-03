@@ -9,10 +9,11 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { LEVEL_LABELS, OFFER_DAYS, SQUAD_ROLE_LABELS, criteriaNeeded, formatDate, offerEndsAt, waitingList } from '@/mocks/squads'
+import { useNow } from '@/hooks/use-now'
+import { INVITE_DAYS, LEVEL_LABELS, OFFER_DAYS, SQUAD_ROLE_LABELS, canResendInvite, criteriaNeeded, formatDate, inviteEndsAt, inviteExpired, offerEndsAt, waitingList } from '@/mocks/squads'
 import type { MockDb, SquadApplication } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
-import { acceptApplication, aptness, evidenceLinkLabel, canAccept, canOffer, canWaitlist, declineApplication, FEEDBACK_MIN, offerSeat, waitlistApplication, type CriterionCheck } from '../actions'
+import { acceptApplication, aptness, evidenceLinkLabel, canAccept, canOffer, canWaitlist, declineApplication, FEEDBACK_MIN, offerSeat, releaseInviteSeat, resendInvite, waitlistApplication, type CriterionCheck } from '../actions'
 import './application-review.css'
 
 type Result = { tone: 'error' | 'success'; text: string } | null
@@ -49,6 +50,8 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
       if (intent === 'accept') await acceptApplication(actorId, application.id, { feedback, checks })
       else if (intent === 'waitlist') await waitlistApplication(actorId, application.id, { feedback, checks })
       else if (intent === 'offer') await offerSeat(actorId, application.id)
+      else if (intent === 'resend') await resendInvite(actorId, application.id)
+      else if (intent === 'release') await releaseInviteSeat(actorId, application.id)
       else await declineApplication(actorId, application.id, { feedback, checks })
       return null
     } catch (e) {
@@ -57,6 +60,9 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
   }, null)
 
   const feedbackReady = feedback.trim().length >= FEEDBACK_MIN
+  const now = useNow()
+  const expired = inviteExpired(application, now)
+  const resendable = canResendInvite(application, now)
   const acceptable = canAccept(state, application.id)
   const waitlistable = canWaitlist(state, application.id)
   const offerable = canOffer(state, application.id)
@@ -197,7 +203,7 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
       </section>
 
       {decided ? (
-        <section className="application-review__form">
+        <form action={decide} className="application-review__form">
           <h3>Decisão</h3>
           <div className="squad-page__chips">
             <StateChip entity="application" state={application.status} />
@@ -205,11 +211,38 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
               {application.status === 'offered' && application.offeredAt &&
                 `Lugar reservado até ${formatDate(offerEndsAt(application.offeredAt))}, esperando a pessoa confirmar.`}
               {application.status === 'accepted' &&
-                (application.githubInvite === 'pending' ? 'Convite do GitHub pendente.' : 'Já está no squad.')}
+                (application.githubInvite !== 'pending'
+                  ? 'Já está no squad.'
+                  : !application.invitedAt
+                    ? 'Convite do GitHub pendente.'
+                    : expired
+                      ? `O convite do GitHub venceu em ${formatDate(inviteEndsAt(application.invitedAt))} sem ser aceito.`
+                      : `Convite do GitHub pendente. Lugar reservado até ${formatDate(inviteEndsAt(application.invitedAt))}.`)}
+              {application.status === 'invite-expired' && 'O convite do GitHub não foi aceito, e o lugar ficou livre.'}
             </span>
           </div>
+          {expired && (
+            <>
+              <div className="squad-page__actions">
+                {resendable && (
+                  <Button type="submit" name="intent" value="resend" loading={deciding}>
+                    Reenviar o convite
+                  </Button>
+                )}
+                <Button type="submit" name="intent" value="release" variant="secondary" disabled={deciding}>
+                  Liberar o lugar
+                </Button>
+              </div>
+              <p className="squad-page__muted">
+                {resendable
+                  ? `Reenviar reserva o lugar por mais ${INVITE_DAYS} dias. Se vencer de novo, o lugar é liberado automaticamente. Liberar agora passa o lugar para a lista de espera.`
+                  : 'O convite já foi reenviado uma vez. Liberar o lugar passa ele para a lista de espera.'}
+              </p>
+              <FormMessage tone="error">{decisionResult?.text}</FormMessage>
+            </>
+          )}
           {application.decision && <SentFeedback decision={application.decision} />}
-        </section>
+        </form>
       ) : application.status === 'waitlisted' ? (
         <form action={decide} className="application-review__form">
           <h3>Decisão</h3>

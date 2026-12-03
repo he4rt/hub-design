@@ -12,10 +12,6 @@ import ProjectCreate from './features/squads/squads/projects/pages/create'
 import Github from './features/system/github/pages/show'
 import Settings from './features/system/settings/pages/show'
 import Contestations from './features/validation/contestations/pages/index'
-import ContestationPoc from './features/squads/contestation-poc/pages/show'
-import StaffPoc from './features/squads/staff-poc/pages/show'
-import RulesPoc from './features/squads/rules-poc/pages/show'
-import RequestsPoc from './features/squads/requests-poc/pages/show'
 import ValidationQueue from './features/validation/queue/pages/index'
 import Reviews from './features/validation/reviews/pages/index'
 import Validators from './features/validation/validators/pages/index'
@@ -37,10 +33,6 @@ export const panelAdminRoutes: RouteObject = {
         { path: 'squads', Component: Squads },
         { path: 'squads/create', Component: SquadCreate },
         { path: 'squads/entry-tests', Component: EntryTests },
-        { path: 'squads/contestation-poc', Component: ContestationPoc },
-        { path: 'squads/staff-poc', Component: StaffPoc },
-        { path: 'squads/rules-poc', Component: RulesPoc },
-        { path: 'squads/requests-poc', Component: RequestsPoc },
         { path: 'squads/:squad', Component: Squad },
         { path: 'squads/:squad/projects/create', Component: ProjectCreate },
         { path: 'community/moderation', Component: Moderation },

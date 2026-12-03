@@ -58,7 +58,7 @@ export default function Create() {
     <div className="squad-page">
       <PageHeader
         path={[
-          { to: '/app/squads', label: 'Squads' },
+          { to: '/app/squads', label: 'Explorar squads' },
           { to: `/squads/${squad.slug}`, label: squad.name },
         ]}
         kind="Candidatura ao projeto"

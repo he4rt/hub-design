@@ -87,6 +87,39 @@ export function settleOffers(state: MockDb, now: number): MockDb | null {
   }
 }
 
+/** Days the GitHub invitation holds the seat, GitHub's own expiry for organization invitations. */
+export const INVITE_DAYS = 7
+/** How many times the captain can send the invitation again after it expires. */
+export const INVITE_RESENDS_MAX = 1
+
+/** When the invitation ends, as an instant. */
+export function inviteEndsAt(invitedAt: string): string {
+  return new Date(new Date(invitedAt).getTime() + INVITE_DAYS * 24 * 60 * 60 * 1000).toISOString()
+}
+
+/** An accepted application whose GitHub invitation went INVITE_DAYS without acceptance. Without `invitedAt` (old data) it never expires. */
+export function inviteExpired(a: SquadApplication, now: number): boolean {
+  return a.status === 'accepted' && a.githubInvite === 'pending' && !!a.invitedAt && inviteEndsAt(a.invitedAt) <= new Date(now).toISOString()
+}
+
+/** The captain sends the expired invitation again, once. */
+export function canResendInvite(a: SquadApplication, now: number): boolean {
+  return inviteExpired(a, now) && (a.inviteResends ?? 0) < INVITE_RESENDS_MAX
+}
+
+/**
+ * An invitation sent again that also expired frees the seat, which then goes to the waiting list.
+ * Runs before every read and action, like `settleOffers`. Returns null when nothing expired.
+ */
+export function settleInvites(state: MockDb, now: number): MockDb | null {
+  const expired = state.applications.filter((a) => inviteExpired(a, now) && (a.inviteResends ?? 0) >= INVITE_RESENDS_MAX)
+  if (expired.length === 0) return null
+  return {
+    ...state,
+    applications: state.applications.map((a) => (expired.includes(a) ? { ...a, status: 'invite-expired' } : a)),
+  }
+}
+
 export function freeSeats(state: MockDb, project: Project): number {
   return Math.max(0, project.seats - activeMemberships(state, project.id).length - (project.reservedSeats ?? reservedSeats(state, project.id)))
 }

@@ -168,3 +168,55 @@ test('evidence of a criterion needs a link the captain can open', async () => {
   expect(saved.evidence[1].url).toBeNull()
   expect(evidenceLinkLabel(saved.evidence[0].url!)).toEqual({ text: 'he4rt/loja-catalogo#18', github: true })
 })
+
+test('an unaccepted GitHub invite holds the seat 7 days, can be sent again once, then frees the seat; "Não vou entrar" frees it at once', async () => {
+  const { acceptApplication, offerSeat, resendInvite, canOffer } = await import('@/modules/panel-app/features/squads/squads/applications/actions')
+  const { confirmOffer, withdrawApplication } = await import('@/modules/panel-app/features/squads/applications/actions')
+  const { freeSeats, settleInvites } = await import('@/mocks/squads')
+  const DAY = 24 * 60 * 60 * 1000
+  const feedback = 'Atende aos critérios de back-end e tem testes no PR de entrada.'
+  const p1 = () => db.get().projects.find((x) => x.id === 'p1')!
+  const app = (id: string) => db.get().applications.find((a) => a.id === id)!
+  // Sent 8 days ago: past the 7 days of the invite.
+  const age = (id: string) => db.set((s) => ({ ...s, applications: s.applications.map((a) => (a.id === id ? { ...a, invitedAt: new Date(Date.now() - 8 * DAY).toISOString() } : a)) }))
+  db.set((s) => {
+    const taken = s.memberships.filter((m) => m.projectId === 'p1' && m.leftAt === null).length
+    const pending = { id: 'i1', userId: 'u5', projectId: 'p1', status: 'pending' as const, answers: [], roleId: null, evidence: [], decision: null, githubInvite: 'not-needed' as const, createdAt: '2026-11-01T00:00:00Z' }
+    return { ...s, projects: s.projects.map((x) => (x.id === 'p1' ? { ...x, seats: taken + 1 } : x)), applications: [pending] }
+  })
+  await acceptApplication('u6', 'i1', { feedback })
+  // The last seat is reserved by the invite; someone waits in line for it.
+  db.set((s) => ({ ...s, applications: [...s.applications, { id: 'w1', userId: 'u4', projectId: 'p1', status: 'waitlisted' as const, waitlistedAt: new Date().toISOString(), answers: [], roleId: null, evidence: [], decision: null, githubInvite: 'not-needed' as const, createdAt: '2026-11-02T00:00:00Z' }] }))
+  expect(freeSeats(db.get(), p1())).toBe(0)
+  // Within the 7 days nothing moves and there is nothing to resend.
+  expect(settleInvites(db.get(), Date.now() + 6 * DAY)).toBeNull()
+  await expect(resendInvite('u6', 'i1')).rejects.toThrow()
+
+  // First expiry: the seat stays reserved until the captain decides; they resend it once.
+  age('i1')
+  expect(settleInvites(db.get(), Date.now())).toBeNull()
+  expect(freeSeats(db.get(), p1())).toBe(0)
+  expect(canOffer(db.get(), 'w1')).toBe(false)
+  await resendInvite('u6', 'i1')
+  expect(app('i1')).toMatchObject({ status: 'accepted', githubInvite: 'pending' })
+  await expect(resendInvite('u6', 'i1')).rejects.toThrow()
+
+  // The resent invite expires too: no second resend, and the seat frees itself.
+  age('i1')
+  await expect(resendInvite('u6', 'i1')).rejects.toThrow()
+  db.set((s) => settleInvites(s, Date.now())!)
+  expect(app('i1').status).toBe('invite-expired')
+  expect(freeSeats(db.get(), p1())).toBe(1)
+  // The freed seat goes to the first in line, and the expired invitee may apply again.
+  expect(applyBlocker(db.get(), 'u5', p1())).toBeNull()
+  await offerSeat('u6', 'w1')
+  await confirmOffer('u4', 'w1')
+  expect(app('w1')).toMatchObject({ status: 'accepted', githubInvite: 'pending' })
+  expect(freeSeats(db.get(), p1())).toBe(0)
+
+  // "Não vou entrar": the member gives up the reserved seat, which is free at once.
+  await expect(withdrawApplication('u5', 'w1')).rejects.toThrow()
+  await withdrawApplication('u4', 'w1')
+  expect(app('w1').status).toBe('withdrawn')
+  expect(freeSeats(db.get(), p1())).toBe(1)
+})

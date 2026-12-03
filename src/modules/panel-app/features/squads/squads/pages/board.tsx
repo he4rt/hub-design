@@ -35,7 +35,7 @@ const COLUMN_LIMIT = 5
  * which are what reaching Feito turns into.
  */
 export default function Board() {
-  const { state, userId, squad, project, manager, member, counts } = useSquadPage()
+  const { state, userId, squad, project, manager, member } = useSquadPage()
   const { run, error } = useActionRunner()
   const [params, setParams] = useSearchParams()
 
@@ -107,7 +107,7 @@ export default function Board() {
           description={squad.description}
           status={<StateChip entity="squad" state={squad.status} />}
         />
-        <SquadTabs squad={squad} manager={manager} counts={counts} />
+        <SquadTabs squad={squad} />
       </div>
 
       <div className="squad-board">

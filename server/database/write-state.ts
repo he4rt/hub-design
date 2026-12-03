@@ -396,6 +396,8 @@ function writeSquads(state: MockDb) {
       decided_by: a.decision?.decidedBy,
       decided_at: a.decision?.decidedAt,
       github_invite: a.githubInvite,
+      invited_at: a.invitedAt ?? null,
+      invite_resends: a.inviteResends ?? 0,
       created_at: a.createdAt,
     })
     for (const answer of a.answers) {

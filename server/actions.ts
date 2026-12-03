@@ -6,7 +6,7 @@ import { canSee } from '@/lib/trajectory/visibility'
 import { itemKey, type StatePatch } from '@/mocks/api'
 import { db, makeUser, type MockDb, type Removal, type User } from '@/mocks/db'
 import { MockError } from '@/mocks/mock-action'
-import { projectCounts, reservedSeats, settleCaptainExits, settleMemberExits, settleOffers } from '@/mocks/squads'
+import { projectCounts, reservedSeats, settleCaptainExits, settleInvites, settleMemberExits, settleOffers } from '@/mocks/squads'
 import { completePendingGithubIdentity, enqueueGithubEffects } from './github-effects'
 import { all, first, insert, now, replaceRows, sql } from './database/connection'
 import { readState } from './database/read-state'
@@ -120,7 +120,8 @@ function stateFor(context: Context, args: unknown[]): { state: MockDb; matched: 
   // The scheduler's work: a captain whose day to leave has come leaves before anyone reads the squad.
   const afterCaptains = settleCaptainExits(state, Date.now())
   const afterMembers = settleMemberExits(afterCaptains ?? state, Date.now()) ?? afterCaptains
-  const settled = settleOffers(afterMembers ?? state, Date.now()) ?? afterMembers
+  const afterOffers = settleOffers(afterMembers ?? state, Date.now()) ?? afterMembers
+  const settled = settleInvites(afterOffers ?? state, Date.now()) ?? afterOffers
   if (settled) {
     state = settled
     replaceRows(() => writeState({ ...settled, passwords: Object.fromEntries([...hashes].filter(([, hash]) => hash)) as Record<string, string> }))

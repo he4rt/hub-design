@@ -6,13 +6,14 @@ import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { FEEDBACK_TOPICS } from '@/lib/feedback-topics'
 import { GITHUB_ORG } from '@/lib/github'
-import { db, type RoleId, type StartingPoint } from '@/mocks/db'
+import { db, type MockDb, type RoleId, type StartingPoint } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
 import { activeProject, LEVEL_LABELS, SQUAD_ROLE_LABELS } from '@/mocks/squads'
 import { Count, FlowField, FlowSection } from '@/modules/panel-app/components/flow-field'
@@ -40,6 +41,14 @@ const SIZES: { id: string; label: string; text: string; seats: Partial<Record<Ro
 ]
 const sizeOf = (seats: Record<RoleId, number>) => SIZES.find((s) => ROLE_IDS.every((r) => (s.seats[r] ?? 0) === seats[r]))?.id ?? ''
 
+/** The squad's latest ended project with criteria for the role: the captain can start from them. */
+function previousCriteria(state: MockDb, squadId: string, roleId: RoleId) {
+  return state.projects
+    .filter((p) => p.squadId === squadId && p.status === 'ended' && p.roles.some((r) => r.id === roleId && r.criteria.length > 0))
+    .sort((a, b) => (b.endedAt ?? '').localeCompare(a.endedAt ?? ''))
+    .map((p) => ({ name: p.name, criteria: p.roles.find((r) => r.id === roleId)!.criteria }))[0]
+}
+
 /** A week from today, as the date input reads it. */
 function inAWeek() {
   const d = new Date(Date.now() + 7 * 86_400_000)
@@ -62,6 +71,7 @@ export default function Create() {
   const [levels, setLevels] = useState<StartingPoint[]>(['junior'])
   const [seats, setSeats] = useState<Record<RoleId, number>>({ ...NO_SEATS, 'back-end': 2, 'front-end': 2 })
   const [criteria, setCriteria] = useState<Record<RoleId, Criterion[]>>(() => ({ 'back-end': blankCriterion(), 'front-end': blankCriterion(), mobile: blankCriterion() }))
+  const [criteriaConfirmed, setCriteriaConfirmed] = useState(false)
   const [closesOn, setClosesOn] = useState(inAWeek)
   const [repositoryMode, setRepositoryMode] = useState<'create' | 'link'>('create')
   const [repository, setRepository] = useState(`${GITHUB_ORG}/`)
@@ -80,6 +90,7 @@ export default function Create() {
         expectedLevel: levels,
         roles: open.map((id) => ({ id, seats: seats[id], criteria: criteria[id].map(({ text, topic }) => ({ text, topic })) })),
         closesOn,
+        criteriaConfirmed,
         repositoryMode,
         repository,
       })
@@ -118,10 +129,12 @@ export default function Create() {
         })
         setRepositoryMode('create')
         setRepository(`${GITHUB_ORG}/loja-avaliacoes`)
+        setCriteriaConfirmed(true)
       },
     },
     { label: 'Nove pessoas (erro esperado)', run: () => setSeats({ ...NO_SEATS, 'back-end': 4, 'front-end': 4 }) },
     { label: 'Função aberta sem critério (erro esperado)', run: () => setCriteria((c) => ({ ...c, 'back-end': blankCriterion() })) },
+    { label: 'Desmarcar a conferência dos critérios (erro esperado)', run: () => setCriteriaConfirmed(false) },
   ])
 
   if (!squad) return <NotFound />
@@ -277,12 +290,30 @@ export default function Create() {
               </p>
             </Card>
             {open.length === 0 && <p className="squad-page__muted">Abra um lugar para escrever os critérios da função.</p>}
-            {open.map((r) => (
+            {open.map((r) => {
+              const previous = previousCriteria(state, squad.id, r)
+              return (
               <div key={r} className="project-new__role">
                 <h3>
                   {SQUAD_ROLE_LABELS[r]}
                   <span className="project-new__num">{criteria[r].length}/{ROLE_CRITERIA_MAX}</span>
                 </h3>
+                {previous && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="project-new__reuse"
+                    onClick={() =>
+                      setCriteria({
+                        ...criteria,
+                        [r]: previous.criteria.slice(0, ROLE_CRITERIA_MAX).map((c) => ({ rowId: row(), text: c.text, topic: c.topic })),
+                      })
+                    }
+                  >
+                    Usar os critérios de {previous.name}
+                  </Button>
+                )}
                 <ul className="project-new__list">
                   {criteria[r].map((c, i) => (
                     <li key={c.rowId}>
@@ -331,7 +362,17 @@ export default function Create() {
                   Adicionar critério
                 </Button>
               </div>
-            ))}
+              )
+            })}
+            {open.length > 0 && (
+              <label className="project-new__confirm">
+                <Checkbox checked={criteriaConfirmed} onCheckedChange={(v) => setCriteriaConfirmed(v === true)} />
+                <span>
+                  <strong>Conferi os critérios.</strong> Eles não mudam depois que o projeto abrir as candidaturas, porque cada
+                  pessoa responde a eles ao se candidatar.
+                </span>
+              </label>
+            )}
           </FlowSection>
 
           <FlowSection id="window-title" title="Candidaturas e repositório">
