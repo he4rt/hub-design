@@ -1,41 +1,54 @@
-import { Navigate, useSearchParams } from 'react-router'
+import { ChevronRight, Search } from 'lucide-react'
+import { Link, Navigate, useSearchParams } from 'react-router'
 import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
 import { StateChip } from '@/components/state-chip'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Avatar } from '@/components/ui/avatar'
+import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useDebugActions } from '@/debug/use-debug-actions'
-import { useNow } from '@/hooks/use-now'
-import { db, newId, type SquadApplication } from '@/mocks/db'
+import { db, newId, type Project, type SquadApplication } from '@/mocks/db'
 import { SQUAD_ROLE_LABELS, formatDate, inviteExpired, ruleValue } from '@/mocks/squads'
 import { useSquadPage } from '../../hooks/use-squad-page'
-import { ApplicationReview } from '../components/application-review'
 import { ReopenWindow } from '../components/reopen-window'
+import { useApplicationList } from '../hooks/use-application-list'
 import '../../components/squad-page.css'
 import './index.css'
 
-/** What waits for the captain first: new applications, then the waiting list and offers, then the decided. */
-const ORDER = ['pending', 'waitlisted', 'accepted', 'offered', 'declined', 'withdrawn', 'invite-expired', 'ended']
-
-/** Waits for the captain: a new application, the waiting list, or an invite that expired and needs a choice. */
-function awaits(a: SquadApplication, now: number) {
-  return a.status === 'pending' || a.status === 'waitlisted' || inviteExpired(a, now)
+/**
+ * How far the person meets the role, in one line: the criteria the captain confirmed, or, before the
+ * check, the criteria that came with evidence. Nothing for an application without a role.
+ */
+function criteriaLine(project: Project | undefined, a: SquadApplication) {
+  const role = project?.roles.find((r) => r.id === a.roleId)
+  if (!role) return null
+  const evidence = a.evidence.filter((e) => e.roleId === role.id)
+  const checked = evidence.some((e) => e.confirmed != null)
+  const count = role.criteria.filter((c) => evidence.find((e) => e.criterionId === c.id)?.[checked ? 'confirmed' : 'met']).length
+  return `${count} de ${role.criteria.length} critérios ${checked ? (role.criteria.length === 1 ? 'confirmado' : 'confirmados') : 'com evidência'}`
 }
 
-/** One row per person: the first application of each person in the given order. */
-function onePerPerson(apps: SquadApplication[]) {
-  const seen = new Set<string>()
-  return apps.filter((a) => !seen.has(a.userId) && !!seen.add(a.userId))
-}
-
-/** Captain's tab: pick applicants by hand, reading each one's profile and answers. */
+/** Captain's tab: everyone who applied, one row each; a row opens the application on its own page. */
 export default function Index() {
   const { state, userId, squad, project, manager } = useSquadPage()
   const [params, setParams] = useSearchParams()
-  const now = useNow()
-  const filter = params.get('filtro') === 'respondidas' ? 'answered' : 'awaiting'
+  const { filter, query, awaiting, answered, apps, shown, suffix, now } = useApplicationList(state, project)
+
+  /** Changes one filter of the URL, keeping the other; typing replaces the entry, so Back leaves the page. */
+  function setParam(name: 'filtro' | 'nome', value: string | null) {
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (value) next.set(name, value)
+        else next.delete(name)
+        return next
+      },
+      { replace: true, preventScrollReset: true },
+    )
+  }
 
   useDebugActions('Candidaturas', [
     {
@@ -110,8 +123,10 @@ export default function Index() {
           ],
         })),
     },
-    { label: 'Ver as respondidas', run: () => setParams({ filtro: 'respondidas' }, { replace: true }) },
-    { label: 'Ver as que aguardam decisão', run: () => setParams({}, { replace: true }) },
+    { label: 'Ver as respondidas', run: () => setParam('filtro', 'respondidas') },
+    { label: 'Ver as que aguardam decisão', run: () => setParam('filtro', null) },
+    { label: 'Buscar "leticia" (sem acento)', run: () => setParam('nome', 'leticia') },
+    { label: 'Buscar por nome sem resultado', run: () => setParam('nome', 'Zuleica Inexistente') },
     {
       label: 'Fechar as candidaturas (janela vencida)',
       run: () => db.set((s) => ({ ...s, projects: s.projects.map((p) => (p.id === project?.id && p.applicationWindow ? { ...p, applicationWindow: { ...p.applicationWindow, closesAt: new Date(Date.now() - 86_400_000).toISOString() } } : p)) })),
@@ -130,24 +145,17 @@ export default function Index() {
   if (!squad) return <NotFound />
   // A captain's section: whoever cannot manage the squad goes back to Meu squad instead of a not-found page.
   if (!manager) return <Navigate to={`/app/squads/${squad.slug}`} replace />
+  // The application used to open beside the list (`?application=`); old links land on its own page.
+  const legacy = params.get('application')
+  if (legacy) return <Navigate to={`/app/squads/${squad.slug}/applications/${legacy}${suffix}`} replace />
 
-  const all = state.applications
-    .filter((a) => a.projectId === project?.id)
-    .toSorted((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || b.createdAt.localeCompare(a.createdAt))
-  const awaiting = onePerPerson(all.filter((a) => awaits(a, now)))
-  // Whoever still waits for a decision shows once, there; their earlier answers are in the panel.
-  const waitingPeople = new Set(awaiting.map((a) => a.userId))
-  const answered = onePerPerson(all.filter((a) => !awaits(a, now) && !waitingPeople.has(a.userId)))
-  const apps = filter === 'answered' ? answered : awaiting
-  const selected = apps.find((a) => a.id === params.get('application')) ?? apps[0]
-
-  function choose(next: { filtro?: string; application?: string }) {
-    const p = new URLSearchParams()
-    if (next.filtro) p.set('filtro', next.filtro)
-    if (next.application) p.set('application', next.application)
-    setParams(p, { replace: true, preventScrollReset: true })
-  }
-  const filterParam = filter === 'answered' ? 'respondidas' : undefined
+  const emptyText = query.trim()
+    ? 'Ninguém com esse nome.'
+    : filter === 'answered'
+      ? 'Nenhuma candidatura respondida ainda.'
+      : apps.length === 0
+        ? 'Nada aguarda sua decisão agora.'
+        : ''
 
   return (
     <div className="squad-page">
@@ -160,56 +168,64 @@ export default function Index() {
         />
       </div>
       {project && <ReopenWindow state={state} project={project} actorId={userId} />}
-      <Tabs value={filter} onValueChange={(v) => choose({ filtro: v === 'answered' ? 'respondidas' : undefined })} className="applications-page">
-        <TabsList variant="segmented" aria-label="Filtrar candidaturas">
-          <TabsTrigger value="awaiting">Em aberto ({awaiting.length})</TabsTrigger>
-          <TabsTrigger value="answered">Respondidas ({answered.length})</TabsTrigger>
-        </TabsList>
+      <Tabs value={filter} onValueChange={(v) => setParam('filtro', v === 'answered' ? 'respondidas' : null)} className="applications-page">
+        <div className="applications-page__filters">
+          <TabsList variant="segmented" aria-label="Filtrar candidaturas">
+            <TabsTrigger value="awaiting">Em aberto ({awaiting.length})</TabsTrigger>
+            <TabsTrigger value="answered">Respondidas ({answered.length})</TabsTrigger>
+          </TabsList>
+          <label className="applications-page__search">
+            <Search size={18} aria-hidden />
+            <Input
+              type="search"
+              value={query}
+              placeholder="Buscar por nome"
+              aria-label="Buscar candidatura por nome"
+              onChange={(event) => setParam('nome', event.target.value || null)}
+            />
+          </label>
+        </div>
         <TabsContent value={filter}>
-          {apps.length === 0 ? (
-            <Card>
-              <p className="squad-page__muted">
-                {filter === 'answered' ? 'Nenhuma candidatura respondida ainda.' : 'Nada aguarda sua decisão agora.'}
-              </p>
+          {shown.length === 0 ? (
+            <Card className="applications-page__empty">
+              <p className="squad-page__muted">{emptyText}</p>
+              {query.trim() && (
+                <Button variant="secondary" size="sm" onClick={() => setParam('nome', null)}>
+                  Limpar a busca
+                </Button>
+              )}
             </Card>
           ) : (
-            <div className="squad-page__split">
-              <Card className="applications-page__list" aria-label="Candidaturas">
-                <ul>
-                  {apps.map((a) => {
-                    const applicant = state.users.find((u) => u.id === a.userId)
-                    const role = a.roleId ? SQUAD_ROLE_LABELS[a.roleId] : null
-                    return (
-                      <li key={a.id}>
-                        <button
-                          type="button"
-                          aria-current={a.id === selected?.id || undefined}
-                          onClick={() => choose({ filtro: filterParam, application: a.id })}
-                        >
-                          <Avatar src={applicant?.photoUrl ?? null} name={applicant?.name ?? '?'} size="md" />
-                          <span className="applications-page__text">
-                            <span className="squad-page__name" title={applicant?.name}>
-                              {applicant?.name}
-                            </span>
-                            <span className="squad-page__muted squad-page__num">
-                              {role ? `${role}, ` : ''}
-                              {formatDate(a.createdAt)}
-                            </span>
-                            <span className="applications-page__state">
-                              {inviteExpired(a, now) ? <Badge variant="warning">Convite venceu</Badge> : <StateChip entity="application" state={a.status} />}
-                            </span>
+            <Card className="applications-page__list">
+              <ul aria-label="Candidaturas">
+                {shown.map((a) => {
+                  const applicant = state.users.find((u) => u.id === a.userId)
+                  const role = a.roleId ? SQUAD_ROLE_LABELS[a.roleId] : null
+                  const criteria = criteriaLine(project, a)
+                  return (
+                    <li key={a.id}>
+                      <Link viewTransition to={`/app/squads/${squad.slug}/applications/${a.id}${suffix}`} className="applications-page__item">
+                        <Avatar src={applicant?.photoUrl ?? null} name={applicant?.name ?? '?'} size="md" />
+                        <span className="applications-page__main">
+                          <span className="squad-page__name" title={applicant?.name}>
+                            {applicant?.name}
                           </span>
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </Card>
-              {/* Pins the selection in the URL, so a decision does not jump to another applicant. */}
-              <Card onSubmitCapture={() => selected && choose({ filtro: filterParam, application: selected.id })}>
-                {selected && <ApplicationReview key={selected.id} state={state} application={selected} actorId={userId} />}
-              </Card>
-            </div>
+                          <span className="squad-page__muted squad-page__num">
+                            {role ? `${role}, ` : ''}
+                            {formatDate(a.createdAt)}
+                          </span>
+                        </span>
+                        <span className="applications-page__end">
+                          {criteria && <span className="squad-page__muted squad-page__num">{criteria}</span>}
+                          {inviteExpired(a, now) ? <Badge variant="warning">Convite venceu</Badge> : <StateChip entity="application" state={a.status} />}
+                        </span>
+                        <ChevronRight size={16} className="applications-page__go" aria-hidden />
+                      </Link>
+                    </li>
+                  )
+                })}
+              </ul>
+            </Card>
           )}
         </TabsContent>
       </Tabs>

@@ -6,7 +6,7 @@ import { canSee } from '@/lib/trajectory/visibility'
 import { itemKey, type StatePatch } from '@/mocks/api'
 import { db, makeUser, type MockDb, type Removal, type User } from '@/mocks/db'
 import { MockError } from '@/mocks/mock-action'
-import { projectCounts, reservedSeats, settleCaptainExits, settleInactivity, settleInvites, settleMemberExits, settleOffers, settleSubcaptainVotes } from '@/mocks/squads'
+import { projectCounts, reservedSeats, settleCaptainExits, settleInvites, settleMemberExits, settleOffers, settleSubcaptainVotes } from '@/mocks/squads'
 import { appCredentials } from './github-app'
 import { completePendingGithubIdentity, enqueueGithubEffects } from './github-effects'
 import { all, first, insert, now, replaceRows, sql } from './database/connection'
@@ -123,8 +123,8 @@ function stateFor(context: Context, args: unknown[]): { state: MockDb; matched: 
   const afterMembers = settleMemberExits(afterCaptains ?? state, Date.now()) ?? afterCaptains
   const afterOffers = settleOffers(afterMembers ?? state, Date.now()) ?? afterMembers
   const afterInvites = settleInvites(afterOffers ?? state, Date.now()) ?? afterOffers
-  const afterVotes = settleSubcaptainVotes(afterInvites ?? state, Date.now()) ?? afterInvites
-  const settled = settleInactivity(afterVotes ?? state, Date.now()) ?? afterVotes
+  // Inactivity is not settled here: the captain frees the seat (docs/squads.md, Atividade).
+  const settled = settleSubcaptainVotes(afterInvites ?? state, Date.now()) ?? afterInvites
   if (settled) {
     state = settled
     replaceRows(() => writeState({ ...settled, passwords: Object.fromEntries([...hashes].filter(([, hash]) => hash)) as Record<string, string> }))
@@ -321,8 +321,9 @@ export function viewState(context: Context): MockDb {
     feedBookmarks: state.feedBookmarks.filter((b) => b.userId === me),
     skillMatrices: state.skillMatrices.filter((m) => m.userId === me),
     applications: state.applications.filter((a) => !!me && (a.userId === me || manages(a.projectId))),
-    // The captain's feedback to whoever was not carried is private to that person and the captain.
-    memberships: state.memberships.map((m) => (m.userId === me || manages(m.projectId) ? m : { ...m, exitFeedback: null })),
+    // The captain's feedback to whoever was not carried, and the captain's message about inactivity with its
+    // answer, are private to that person and the captain.
+    memberships: state.memberships.map((m) => (m.userId === me || manages(m.projectId) ? m : { ...m, exitFeedback: null, inactivityMessage: null, inactivityMessageAt: null, inactivityMessageBy: null, inactivityAnswer: null, inactivityAnsweredAt: null })),
     projectEndRequests: (state.projectEndRequests ?? []).filter((r) => manages(r.projectId)),
     // An invitation to be captain is between the staff and the person invited.
     captainInvitations: (state.captainInvitations ?? []).filter((i) => i.userId === me),

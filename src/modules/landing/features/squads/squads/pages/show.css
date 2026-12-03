@@ -464,3 +464,14 @@
   align-items: center;
   gap: var(--space-2);
 }
+
+/* The loose squares follow the squad's crest color, like the band. */
+.squad-hero .scatter-grid rect {
+  &[data-level='1'] {
+    fill: color-mix(in srgb, var(--squad-color, var(--brand)), transparent 80%);
+  }
+
+  &[data-level='2'] {
+    fill: color-mix(in srgb, var(--squad-color, var(--brand)), transparent 62%);
+  }
+}

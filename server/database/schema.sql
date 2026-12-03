@@ -704,8 +704,13 @@ CREATE TABLE squad_memberships (
   exit_feedback TEXT,
   -- Last activity the Hub recorded; board items and deliveries count too. Null on old data: not tracked.
   last_active_at TEXT,
-  -- When the Hub asked the person, after days without activity, to continue or leave.
-  inactivity_notice_at TEXT
+  -- The captain's message after days without activity: private to the person, the captain and the staff.
+  inactivity_message TEXT,
+  inactivity_message_at TEXT,
+  inactivity_message_by TEXT REFERENCES users (id),
+  -- The person's answer to it: continue (the count starts again) or leave (the member exit notice).
+  inactivity_answer TEXT CHECK (inactivity_answer IN ('continue', 'leave')),
+  inactivity_answered_at TEXT
 );
 CREATE UNIQUE INDEX squad_memberships_one_active ON squad_memberships (project_id, user_id) WHERE left_at IS NULL;
 

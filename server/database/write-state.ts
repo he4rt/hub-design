@@ -378,7 +378,11 @@ function writeSquads(state: MockDb) {
       next_project_id: m.nextProjectId ?? null,
       exit_feedback: m.exitFeedback ?? null,
       last_active_at: m.lastActiveAt ?? null,
-      inactivity_notice_at: m.inactivityNoticeAt ?? null,
+      inactivity_message: m.inactivityMessage ?? null,
+      inactivity_message_at: m.inactivityMessageAt ?? null,
+      inactivity_message_by: m.inactivityMessageBy ?? null,
+      inactivity_answer: m.inactivityAnswer ?? null,
+      inactivity_answered_at: m.inactivityAnsweredAt ?? null,
     })
   }
   for (const t of state.entryTests) {

@@ -1,0 +1,43 @@
+/* The way back to the list on the left; "Anterior" and "Próxima" on the right, wrapping under it on a phone. */
+.application-page__nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  min-width: 0;
+}
+
+.application-page__steps {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.application-page__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  border-radius: var(--radius-sm);
+  color: var(--brand-text);
+  font: var(--text-body-strong);
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ease-out);
+
+  &:hover:not([aria-disabled]) {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+
+  /* The end of the list: the link stays in place, muted. */
+  &[aria-disabled] {
+    color: var(--text-muted);
+    cursor: default;
+  }
+}

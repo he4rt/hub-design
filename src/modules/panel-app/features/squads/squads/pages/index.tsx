@@ -8,7 +8,7 @@ import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { db, useDb } from '@/mocks/db'
 import { entryTestClosed, inviteAccepted } from '@/mocks/github'
-import { activeSquadIds, currentApplication } from '@/mocks/squads'
+import { activeSquadIds, currentApplication, myCaptainInvitations } from '@/mocks/squads'
 import { ExploreTabs } from '@/modules/panel-app/components/explore-tabs'
 import { EntryJourney } from '../components/entry-journey'
 import '../components/squad-page.css'
@@ -33,6 +33,8 @@ export default function Index() {
   const endedProject = state.projects.find((p) => p.id === notCarried?.projectId)
   const nextProject = state.projects.find((p) => p.id === notCarried?.nextProjectId)
   const nextSquad = state.squads.find((s) => s.id === nextProject?.squadId)
+  // A captain invitation is answered in Meu squad of the invited squad; this points there from anywhere.
+  const invitedSquads = myCaptainInvitations(state, userId).flatMap((i) => state.squads.filter((sq) => sq.id === i.squadId))
 
   useDebugActions('Explorar squads', [
     { label: 'Entrar como Ana (no squad)', run: () => signIn('u2') },
@@ -89,6 +91,16 @@ export default function Index() {
       <ExploreTabs>
         <PageHeader title="Explorar squads" description="Veja os squads da comunidade e onde há candidaturas abertas." />
       </ExploreTabs>
+      {invitedSquads.map((sq) => (
+        <Card key={sq.id} className="squad-page__not-carried" aria-label="Convite para capitão">
+          <p>A staff convidou você para ser capitão do {sq.name}.</p>
+          <div className="squad-page__actions">
+            <Button asChild size="sm">
+              <Link to={`/app/squads/${sq.slug}`}>Ver o convite</Link>
+            </Button>
+          </div>
+        </Card>
+      ))}
       {notCarried && endedProject && nextProject && active.length === 0 && (
         <Card className="squad-page__not-carried" aria-label="Projeto encerrado">
           <p>

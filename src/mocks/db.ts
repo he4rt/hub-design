@@ -269,9 +269,20 @@ export type SquadMembership = {
   exitFeedback?: string | null
   /** Last activity the Hub recorded (joining, "continuar"); board items and deliveries count too. Null on old data: not tracked. */
   lastActiveAt?: string | null
-  /** When the Hub asked the person, after days without activity, to continue or leave. */
-  inactivityNoticeAt?: string | null
+  /**
+   * The captain's message after days without activity, in the Hub; only the person, the captain and the staff
+   * read it. It is about the current stretch while sent after the last activity. Null when none was sent.
+   */
+  inactivityMessage?: string | null
+  inactivityMessageAt?: string | null
+  /** The captain who wrote it. */
+  inactivityMessageBy?: string | null
+  /** The person's answer: "Vou continuar" (the count starts again) or "Quero sair" (the member exit notice). */
+  inactivityAnswer?: InactivityAnswer | null
+  inactivityAnsweredAt?: string | null
 }
+
+export type InactivityAnswer = 'continue' | 'leave'
 
 /**
  * The captain asks the staff to end the project; the staff approves (the project ends) or refuses with a

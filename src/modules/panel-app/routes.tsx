@@ -25,6 +25,7 @@ import MyApplications from './features/squads/applications/pages/index'
 import EntryTest from './features/squads/entry-test/pages/show'
 import ApplicationCreate from './features/squads/squads/applications/pages/create'
 import CaptainApplications from './features/squads/squads/applications/pages/index'
+import CaptainApplication from './features/squads/squads/applications/pages/show'
 import Deliveries from './features/squads/squads/deliveries/pages/index'
 import Delivery from './features/squads/squads/deliveries/pages/show'
 import MySquads from './features/squads/squads/pages/index'
@@ -133,6 +134,7 @@ export const panelAppRoutes: RouteObject = {
         { path: 'squads/:squad/board', Component: MySquadBoard },
         { path: 'squads/:squad/history', Component: MySquadHistory },
         { path: 'squads/:squad/applications', Component: CaptainApplications },
+        { path: 'squads/:squad/applications/:application', Component: CaptainApplication },
         { path: 'squads/:squad/deliveries', Component: Deliveries },
         { path: 'squads/:squad/deliveries/:delivery', Component: Delivery },
         // The captain's Membros tab repeated the overview's Pessoas list; old links land on Meu squad.

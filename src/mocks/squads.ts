@@ -64,8 +64,8 @@ export const SQUAD_RULES = [
   { key: 'end_request_retry_days', label: 'Novo pedido de encerramento depois de uma recusa', unit: 'dias', value: 7, min: 1, max: 30, active: true },
   { key: 'staff_request_days', label: 'Prazo da staff para decidir um pedido', unit: 'dias', value: 3, min: 1, max: 30, active: true },
   { key: 'extensions_without_staff', label: 'Extensões sem a staff', unit: 'extensões', value: 2, min: 1, max: 5, active: true },
-  { key: 'inactivity_warning_days', label: 'Aviso de inatividade', unit: 'dias', value: 10, min: 1, max: 60, active: true },
-  { key: 'inactivity_free_days', label: 'Lugar livre por inatividade', unit: 'dias', value: 20, min: 1, max: 90, active: true },
+  { key: 'inactivity_warning_days', label: 'Capitão é avisado da inatividade', unit: 'dias', value: 10, min: 1, max: 60, active: true },
+  { key: 'inactivity_free_days', label: 'Capitão pode liberar o lugar', unit: 'dias', value: 20, min: 1, max: 90, active: true },
   { key: 'subcaptain_vote_open_days', label: 'Capitão abre a votação de subcapitão', unit: 'dias', value: 14, min: 1, max: 60, active: true },
   { key: 'subcaptain_signup_days', label: 'Inscrição para subcapitão', unit: 'dias', value: 7, min: 1, max: 30, active: true },
   { key: 'subcaptain_vote_days', label: 'Votação de subcapitão', unit: 'dias', value: 7, min: 1, max: 30, active: true },
@@ -1114,43 +1114,66 @@ export function inactiveDays(state: MockDb, m: SquadMembership, now: number): nu
   return last ? Math.floor((now - new Date(last).getTime()) / 86_400_000) : null
 }
 
-/** The person has the inactivity notice open: continue or leave. */
-export function hasInactivityNotice(state: MockDb, m: SquadMembership | undefined): boolean {
-  if (!m || m.leftAt !== null || !m.inactivityNoticeAt) return false
-  const last = lastActivity(state, m)
-  return !!last && m.inactivityNoticeAt >= last
+export const INACTIVITY_REASON = 'Lugar livre por inatividade'
+/** Days the captain reads the person's answer to the inactivity message in Decidir agora. */
+export const INACTIVITY_ANSWER_SHOWN_DAYS = 7
+/** The shortest inactivity message the captain sends. */
+export const INACTIVITY_MESSAGE_MIN = 20
+
+/** The text the captain starts from; they edit it before sending. */
+export function suggestedInactivityMessage(name: string, projectName: string): string {
+  const first = name.split(' ')[0]
+  return `Oi, ${first}! Percebemos que você está sem atividade no ${projectName} há alguns dias. Está tudo bem? Você pretende continuar no projeto?`
 }
 
-export const INACTIVITY_REASON = 'Lugar livre por inatividade'
+/**
+ * Days without activity are counted for everyone in the squad but the captain, while they stay and have not
+ * said they leave. The Hub does nothing by itself: it tells the captain, who talks to the person.
+ */
+function countsInactivity(state: MockDb, m: SquadMembership | undefined): m is SquadMembership {
+  return !!m && m.leftAt === null && !m.leavesAt && !state.squads.some((s) => s.id === m.squadId && s.captainId === m.userId)
+}
+
+/** The captain's message is about the current stretch without activity: sent after the last activity. */
+function hasCurrentInactivityMessage(state: MockDb, m: SquadMembership): boolean {
+  const last = lastActivity(state, m)
+  return !!m.inactivityMessageAt && !!last && m.inactivityMessageAt >= last
+}
+
+/** The captain's message waits for the person's answer: "Vou continuar" or "Quero sair". */
+export function awaitsInactivityAnswer(state: MockDb, m: SquadMembership | undefined): boolean {
+  return countsInactivity(state, m) && hasCurrentInactivityMessage(state, m) && !m.inactivityAnswer
+}
+
+/** The warning days passed without activity and no message waits for an answer: the captain is told. */
+export function needsInactivityMessage(state: MockDb, m: SquadMembership | undefined, now: number): boolean {
+  if (!countsInactivity(state, m) || awaitsInactivityAnswer(state, m)) return false
+  const days = inactiveDays(state, m, now)
+  return days !== null && days >= ruleValue(state, 'inactivity_warning_days')
+}
+
+/** From when the captain can free the seat: the free days after the last activity. */
+export function inactivityFreeAt(state: MockDb, m: SquadMembership): string | null {
+  const last = lastActivity(state, m)
+  return last ? new Date(new Date(last).getTime() + ruleValue(state, 'inactivity_free_days') * 86_400_000).toISOString() : null
+}
 
 /**
- * No activity for the warning days: the Hub asks the person to continue or leave. For the free days: the
- * seat is free and goes to the waiting list. Not a punishment; the history stays. The captain is not counted.
+ * Why the captain cannot free the person's seat for inactivity now, or null. Only after the free days without
+ * activity, and only when the captain's message went unanswered.
  */
-export function settleInactivity(state: MockDb, now: number): MockDb | null {
-  const warn = ruleValue(state, 'inactivity_warning_days')
+export function freeSeatBlocker(state: MockDb, m: SquadMembership | undefined, now: number): string | null {
+  if (!m || m.leftAt !== null) return 'Esta pessoa não está mais no squad.'
+  if (state.squads.some((s) => s.id === m.squadId && s.captainId === m.userId)) return 'O capitão não entra na conta da inatividade.'
+  if (m.leavesAt) return `Esta pessoa já avisou que sai em ${formatDate(m.leavesAt)}.`
+  // A new message clears the answer, so an answer with no activity after it answers the last message.
+  const last = lastActivity(state, m)
+  if (m.inactivityAnswer && m.inactivityAnsweredAt && last && m.inactivityAnsweredAt >= last) return 'A pessoa respondeu à sua mensagem.'
+  if (!hasCurrentInactivityMessage(state, m)) return 'Mande uma mensagem antes de liberar o lugar.'
+  const days = inactiveDays(state, m, now)
   const free = ruleValue(state, 'inactivity_free_days')
-  const at = new Date(now).toISOString()
-  const freed: SquadMembership[] = []
-  const noticed: SquadMembership[] = []
-  for (const m of state.memberships) {
-    if (m.leftAt !== null || state.squads.some((s) => s.id === m.squadId && s.captainId === m.userId)) continue
-    const days = inactiveDays(state, m, now)
-    if (days === null) continue
-    if (days >= free) freed.push(m)
-    else if (days >= warn && !hasInactivityNotice(state, m)) noticed.push(m)
-  }
-  if (freed.length === 0 && noticed.length === 0) return null
-  return {
-    ...state,
-    memberships: state.memberships.map((m) =>
-      freed.includes(m) ? { ...m, leftAt: at, leftReason: INACTIVITY_REASON } : noticed.includes(m) ? { ...m, inactivityNoticeAt: at } : m,
-    ),
-    squadLog: [
-      ...state.squadLog,
-      ...freed.map((m) => ({ ...logEntry({ squadId: m.squadId, projectId: m.projectId, kind: 'member-left', actorId: m.userId, subjectId: m.userId, detail: 'lugar livre por inatividade' }), at })),
-    ],
-  }
+  if (days === null || days < free) return `O lugar só pode ser liberado com ${free} dias sem atividade.`
+  return null
 }
 
 // ---------------------------------------------------------------------------------------------------------

@@ -222,3 +222,37 @@
     align-self: flex-start;
   }
 }
+
+/* The captain's message about inactivity: who wrote it and when, then the text as written. */
+.my-squad__message-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.my-squad__message-author {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  strong {
+    overflow: hidden;
+    font: var(--text-body-strong);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  span {
+    color: var(--text-muted);
+    font: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.my-squad__message {
+  margin: 0;
+  font: var(--text-body);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

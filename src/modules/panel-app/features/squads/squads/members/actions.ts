@@ -1,7 +1,26 @@
 import { track } from '@/mocks/analytics'
-import { db } from '@/mocks/db'
+import { db, type InactivityAnswer } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
-import { activeProject, appendLog, dayOf, formatDate, hasInactivityNotice, isCaptain, openVote, openVoteState, ruleValue, squadVoters, subcaptainOf, voteBlocker, votePhase } from '@/mocks/squads'
+import {
+  activeProject,
+  appendLog,
+  awaitsInactivityAnswer,
+  dayOf,
+  formatDate,
+  freeSeatBlocker,
+  INACTIVITY_MESSAGE_MIN,
+  INACTIVITY_REASON,
+  isCaptain,
+  needsInactivityMessage,
+  openVote,
+  openVoteState,
+  requireText,
+  ruleValue,
+  squadVoters,
+  subcaptainOf,
+  voteBlocker,
+  votePhase,
+} from '@/mocks/squads'
 
 export function canLeave(captainId: string | null, userId: string): boolean {
   return captainId !== userId
@@ -125,12 +144,72 @@ export function leaveSubcaptainRole(userId: string, squadId: string) {
   })
 }
 
-/** \"Vou continuar\": after days without activity, the person says they stay; the count starts again. */
-export function confirmActivity(userId: string, squadId: string) {
-  return mockAction('panel-app.squads.activity.store', { squadId }, () => {
+/**
+ * Days without activity: the captain writes to the person in the Hub, with a suggested text they can edit.
+ * The Hub sends nothing by itself. A new message clears the answer to the previous one.
+ */
+export function sendInactivityMessage(userId: string, membershipId: string, message: string) {
+  return mockAction('panel-app.squads.members.inactivity-messages.store', { membershipId, message }, () => {
+    const state = db.get()
+    const m = state.memberships.find((x) => x.id === membershipId)
+    const squad = state.squads.find((s) => s.id === m?.squadId)
+    if (!m || !squad || !isCaptain(squad, userId)) throw new MockError('Só o capitão manda esta mensagem.')
+    if (!needsInactivityMessage(state, m, Date.now())) {
+      throw new MockError(`A mensagem é para quem está há ${ruleValue(state, 'inactivity_warning_days')} dias sem atividade e sem mensagem esperando resposta.`)
+    }
+    const text = requireText(message, INACTIVITY_MESSAGE_MIN, `Escreva a mensagem com pelo menos ${INACTIVITY_MESSAGE_MIN} caracteres.`, 'message')
+    const at = new Date().toISOString()
+    db.set((s) => ({
+      ...s,
+      memberships: s.memberships.map((x) =>
+        x.id === m.id ? { ...x, inactivityMessage: text, inactivityMessageAt: at, inactivityMessageBy: userId, inactivityAnswer: null, inactivityAnsweredAt: null } : x,
+      ),
+    }))
+  })
+}
+
+/**
+ * The person answers the captain's message. "Vou continuar" starts the count again; "Quero sair" starts the
+ * member exit notice, the same as "Sair do squad".
+ */
+export function answerInactivityMessage(userId: string, squadId: string, answer: InactivityAnswer) {
+  return mockAction('panel-app.squads.members.inactivity-messages.update', { squadId, answer }, () => {
     const state = db.get()
     const m = state.memberships.find((x) => x.squadId === squadId && x.userId === userId && x.leftAt === null)
-    if (!m || !hasInactivityNotice(state, m)) throw new MockError('Não há aviso de atividade para responder.')
-    db.set((s) => ({ ...s, memberships: s.memberships.map((x) => (x.id === m.id ? { ...x, lastActiveAt: new Date().toISOString(), inactivityNoticeAt: null } : x)) }))
+    if (!m || !awaitsInactivityAnswer(state, m)) throw new MockError('Não há mensagem do capitão para responder.')
+    if (answer !== 'continue' && answer !== 'leave') throw new MockError('Responda "Vou continuar" ou "Quero sair".')
+    const at = new Date().toISOString()
+    const leavesAt = answer === 'leave' ? dayOf(Date.now() + ruleValue(state, 'member_exit_notice_days') * 24 * 60 * 60 * 1000) : null
+    db.set((s) => ({
+      ...s,
+      memberships: s.memberships.map((x) =>
+        x.squadId === squadId && x.userId === userId && x.leftAt === null
+          ? { ...x, inactivityAnswer: answer, inactivityAnsweredAt: at, ...(answer === 'continue' ? { lastActiveAt: at } : { leavesAt }) }
+          : x,
+      ),
+    }))
+    if (leavesAt) {
+      appendLog({ squadId, projectId: m.projectId, kind: 'member-leaving', actorId: userId, subjectId: userId, detail: `sai em ${formatDate(leavesAt)}` })
+      track('squad_leave_announced', { squadId, projectId: m.projectId, userId, role: 'member' })
+    }
+  })
+}
+
+/**
+ * The captain frees the seat of someone without activity for the free days who did not answer the message.
+ * The participation closes with the inactivity reason, the history stays and the seat goes to the waiting list.
+ */
+export function freeInactiveSeat(userId: string, membershipId: string) {
+  return mockAction('panel-app.squads.members.destroy', { membershipId, reason: 'inactivity' }, () => {
+    const state = db.get()
+    const m = state.memberships.find((x) => x.id === membershipId)
+    const squad = state.squads.find((s) => s.id === m?.squadId)
+    if (!m || !squad || !isCaptain(squad, userId)) throw new MockError('Só o capitão libera o lugar.')
+    const blocker = freeSeatBlocker(state, m, Date.now())
+    if (blocker) throw new MockError(blocker)
+    const at = new Date().toISOString()
+    db.set((s) => ({ ...s, memberships: s.memberships.map((x) => (x.id === m.id ? { ...x, leftAt: at, leftReason: INACTIVITY_REASON } : x)) }))
+    appendLog({ squadId: m.squadId, projectId: m.projectId, kind: 'member-left', actorId: userId, subjectId: m.userId, detail: 'lugar livre por inatividade' })
+    track('squad_left', { squadId: m.squadId, projectId: m.projectId, userId: m.userId, role: 'member', reason: 'inactivity' })
   })
 }

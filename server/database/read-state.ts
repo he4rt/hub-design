@@ -566,7 +566,11 @@ export function readState(): MockDb {
       nextProjectId: m.next_project_id ?? null,
       exitFeedback: m.exit_feedback ?? null,
       lastActiveAt: m.last_active_at ?? null,
-      inactivityNoticeAt: m.inactivity_notice_at ?? null,
+      inactivityMessage: m.inactivity_message ?? null,
+      inactivityMessageAt: m.inactivity_message_at ?? null,
+      inactivityMessageBy: m.inactivity_message_by ?? null,
+      inactivityAnswer: m.inactivity_answer ?? null,
+      inactivityAnsweredAt: m.inactivity_answered_at ?? null,
     })),
     entryTests: all<R>('SELECT * FROM entry_tests ORDER BY rowid').map((t) => ({
       userId: t.user_id,

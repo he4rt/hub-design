@@ -74,6 +74,8 @@ const DROPPED: Record<string, Record<string, string>> = {
   },
   squad_memberships: {
     responsibilities: 'moved to the squad log by migrateResponsibilities, as the detail of "Entrou no squad"',
+    // The automatic notice had no text nor author; the captain now writes the message (inactivity_message*).
+    inactivity_notice_at: 'replaced by the captain\'s message (inactivity_message_at), left null',
   },
 }
 

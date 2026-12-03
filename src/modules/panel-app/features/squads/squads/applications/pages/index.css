@@ -5,11 +5,44 @@
   min-width: 0;
 }
 
-/* The people, one per row with a line between them; the selected row is tinted. */
+/* The two filters on one line: "Em aberto / Respondidas" and the search by name; they stack on a phone. */
+.applications-page__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.applications-page__search {
+  position: relative;
+  display: block;
+  flex: 0 1 320px;
+  min-width: 0;
+
+  svg {
+    position: absolute;
+    top: 50%;
+    left: var(--space-3);
+    color: var(--text-muted);
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .ui-input {
+    padding-left: calc(var(--space-3) + 26px);
+  }
+}
+
+.ui-card.applications-page__empty {
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+/* The people, one per row with a line between them; the whole row opens the application. */
 .ui-card.applications-page__list {
   gap: 0;
-  max-height: 70dvh;
-  overflow-y: auto;
   padding: var(--space-1) 0;
 
   ul {
@@ -21,48 +54,38 @@
   li + li {
     border-top: 1px solid var(--border);
   }
+}
 
-  button {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-3);
-    width: 100%;
-    min-width: 0;
-    padding: var(--space-3) var(--space-4);
-    border: none;
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-    transition: background var(--dur-fast) var(--ease-out);
+.applications-page__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: 'photo main end go';
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--space-5);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease-out);
 
-    &:hover {
-      background: var(--surface-2);
-    }
+  > .ui-avatar {
+    grid-area: photo;
+  }
 
-    &[aria-current] {
-      background: var(--brand-soft);
+  &:hover {
+    background: var(--surface-2);
+  }
 
-      /* The avatar shares the row's tint; the surface and a border keep its circle visible. */
-      .ui-avatar {
-        outline: 1px solid var(--border-strong);
-        outline-offset: -1px;
-        background: var(--surface);
-      }
-    }
-
-    &:focus-visible {
-      outline: none;
-      box-shadow: inset 0 0 0 2px var(--focus);
-    }
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--focus);
   }
 }
 
-.applications-page__text {
+.applications-page__main {
   display: flex;
+  grid-area: main;
   flex-direction: column;
-  align-items: flex-start;
   gap: 2px;
   min-width: 0;
 
@@ -71,16 +94,51 @@
   }
 }
 
-.applications-page__state {
-  margin-top: var(--space-1);
-}
+.applications-page__end {
+  display: flex;
+  grid-area: end;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-4);
+  min-width: 0;
 
-@media (max-width: 767px) {
-  .ui-card.applications-page__list {
-    max-height: 40dvh;
+  .ui-badge {
+    flex: none;
   }
 }
 
-.applications-page > .ui-tabs__list {
-  align-self: flex-start;
+.applications-page__go {
+  grid-area: go;
+  color: var(--text-muted);
+}
+
+/* On a phone the criteria and the state go under the name, aligned with it. */
+@media (max-width: 767px) {
+  .applications-page__filters > .ui-tabs__list {
+    align-self: flex-start;
+  }
+
+  .applications-page__search {
+    flex: 1 1 100%;
+  }
+
+  .applications-page__item {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'photo main go'
+      '. end end';
+    align-items: start;
+    row-gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .applications-page__end {
+    justify-content: flex-start;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .applications-page__go {
+    align-self: center;
+  }
 }

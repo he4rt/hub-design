@@ -63,7 +63,8 @@ export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
   const github = githubHandle(account)
   const squadProjects = (squadId: string) => state.projects.filter((p) => p.squadId === squadId).map((p) => p.id)
   const pendingApplications = (squadId: string) =>
-    state.applications.filter((a) => a.status === 'pending' && squadProjects(squadId).includes(a.projectId)).length
+    // One per person, like the list of applications.
+    new Set(state.applications.filter((a) => a.status === 'pending' && squadProjects(squadId).includes(a.projectId)).map((a) => a.userId)).size
   const pendingDeliveries = (squadId: string) =>
     state.deliveries.filter((d) => d.status === 'pending' && squadProjects(squadId).includes(d.projectId)).length
 
