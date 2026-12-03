@@ -50,6 +50,20 @@ function link(input: TrajectoryFields, host: string) {
   return parsed
 }
 
+/** An optional HTTPS link from any host, such as a certificate; empty is none. */
+function optionalLink(input: TrajectoryFields, field: string) {
+  if (input?.[field] === undefined) return null
+  const value = text(input, field, 1000, true)
+  if (!value) return null
+  let parsed: URL
+  try { parsed = new URL(value) } catch { throw new MockError('Informe um link HTTPS válido.', field) }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port) throw new MockError('Use um link que comece com https://', field)
+  return parsed.href
+}
+
+/** Demonstrated competence comes only from squad work, which the Hub checks; outside projects go to the Showcase. */
+export const EVIDENCE_REFUSED = 'Evidência técnica vem das suas entregas nos squads. Projeto de fora vai para o Showcase.'
+
 function editable(collection: TrajectoryCollection, record: MemberProfile[TrajectoryCollection][number]) {
   return !(collection === 'learnings' && 'origin' in record && record.origin === 'basement') &&
     !(collection === 'evidences' && 'projectId' in record && record.projectId !== null)
@@ -60,6 +74,7 @@ export function saveTrajectoryRecord(userId: string, collection: TrajectoryColle
   return mockAction(recordId ? 'panel-app.settings.trajectory.update' : 'panel-app.settings.trajectory.store', { userId, collection, recordId }, () => {
     assertProfileOwner(userId)
     collectionOf(collection)
+    if (collection === 'evidences') throw new MockError(EVIDENCE_REFUSED)
     const profile = profileOf(userId)
     const previous = recordId === null ? undefined : profile[collection].find((record) => record.id === recordId)
     if (recordId !== null && !previous) throw new MockError('Este registro não existe mais.')
@@ -74,7 +89,10 @@ export function saveTrajectoryRecord(userId: string, collection: TrajectoryColle
         break
       }
       case 'learnings':
-        record = { ...base, title: text(input, 'title', 160), description: text(input, 'description', 2000, true) || null, origin: 'member', completedAt: date(input, 'completedAt')! }
+        record = {
+          ...base, title: text(input, 'title', 160), description: text(input, 'description', 2000, true) || null, origin: 'member',
+          completedAt: date(input, 'completedAt')!, url: optionalLink(input, 'url'),
+        }
         break
       case 'experiences': {
         const startedAt = date(input, 'startedAt')!
@@ -87,20 +105,6 @@ export function saveTrajectoryRecord(userId: string, collection: TrajectoryColle
         const url = link(input, 'dev.to')
         if (url.pathname.split('/').filter(Boolean).length < 2) throw new MockError('Informe o link completo do artigo no dev.to.', 'url')
         record = { ...base, title: text(input, 'title', 160), summary: text(input, 'summary', 2000, true) || null, source: 'dev.to', url: url.href, publishedAt: date(input, 'publishedAt')! }
-        break
-      }
-      case 'evidences': {
-        const kind = input.kind
-        const repository = text(input, 'repository', 200)
-        const ref = text(input, 'ref', 40, true) || null
-        if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) throw new MockError('Use o formato organização/repositório.', 'repository')
-        if (!['commit', 'pull-request', 'repository'].includes(kind) ||
-          (kind === 'repository' && ref !== null) || (kind === 'commit' && !/^[a-f\d]{7,40}$/i.test(ref ?? '')) ||
-          (kind === 'pull-request' && !/^[1-9]\d*$/.test(ref ?? ''))) throw new MockError('Revise o tipo e a referência da evidência.', 'ref')
-        const url = link(input, 'github.com')
-        const path = `/${repository}${kind === 'repository' ? '' : `/${kind === 'commit' ? 'commit' : 'pull'}/${ref}`}`
-        if (url.pathname.replace(/\/$/, '') !== path) throw new MockError('O link deve corresponder ao repositório e à referência.', 'url')
-        record = { ...base, kind: kind as 'commit' | 'pull-request' | 'repository', repository, ref, title: text(input, 'title', 160), context: text(input, 'context', 2000), url: url.href, date: date(input, 'date')!, projectId: null }
         break
       }
     }
@@ -137,11 +141,23 @@ export function deleteTrajectoryRecord(userId: string, collection: TrajectoryCol
     if (!record) throw new MockError('Este registro não existe mais.')
     if (!editable(collection, record)) throw new MockError('Registros da origem não podem ser removidos aqui. Altere a visibilidade.')
     if (collection === 'learnings' && db.get().feedPosts.some((post) => post.userId === userId && post.learningId === recordId)) {
-      throw new MockError('Esta aprendizagem está ligada a uma publicação do Feed e não pode ser removida. Altere a visibilidade.')
+      throw new MockError('Este curso ou certificação está ligado a uma publicação do Feed e não pode ser removido. Altere a visibilidade.')
     }
     preserveProfileRevision(userId, collection, recordId, 'delete', record)
     persist({ ...profile, [collection]: profile[collection].filter((item) => item.id !== recordId) })
     track('trajectory_record_deleted', { userId, type: collection, recordId })
     return { recordId }
+  })
+}
+
+/** A squad participation shows on the profile by default; the member can hide one, and show it again. */
+export function setSquadParticipationShown(userId: string, membershipId: string, shown: boolean) {
+  return mockAction('panel-app.settings.trajectory.squad-participations.update', { userId, membershipId, shown }, () => {
+    assertProfileOwner(userId)
+    const membership = db.get().memberships.find((m) => m.id === membershipId && m.userId === userId)
+    if (!membership) throw new MockError('Esta participação não existe mais.')
+    if (typeof shown !== 'boolean') throw new MockError('Escolha se a participação aparece no perfil.')
+    db.set((state) => ({ ...state, memberships: state.memberships.map((m) => (m.id === membershipId ? { ...m, shownOnProfile: shown } : m)) }))
+    return { membershipId }
   })
 }

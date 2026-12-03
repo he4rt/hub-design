@@ -170,17 +170,17 @@ function Application() {
                   linkedAccounts: u.linkedAccounts.some((a) => a.provider === 'linkedin')
                     ? u.linkedAccounts
                     : [...u.linkedAccounts, { provider: 'linkedin' as const, handle: u.username, linkedAt: new Date().toISOString() }],
-                  certifications: u.certifications.length
-                    ? u.certifications
-                    : [{ id: 'debug-cert', name: 'Laravel Certified Developer', issuer: 'Laravel', year: 2023, url: null }],
                 }
               : u,
           ),
           profiles: s.profiles.map((p) =>
-            p.userId === userId && !p.experiences.some((e) => e.endedAt === null)
+            p.userId === userId
               ? {
                   ...p,
-                  experiences: [
+                  learnings: p.learnings.some((l) => l.origin === 'member')
+                    ? p.learnings
+                    : [...p.learnings, { id: 'debug-cert', title: 'Laravel Certified Developer', description: 'Emitida por Laravel', origin: 'member' as const, completedAt: '2023-01-01T00:00:00.000Z', url: null, visibility: 'public' as const }],
+                  experiences: p.experiences.some((e) => e.endedAt === null) ? p.experiences : [
                     ...p.experiences,
                     { id: 'debug-exp', role: 'Desenvolvedora back-end', organization: 'Empresa Exemplo', description: null, startedAt: '2023-01-01', endedAt: null, visibility: 'public' as const },
                   ],

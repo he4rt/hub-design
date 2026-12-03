@@ -157,9 +157,6 @@ export default function PublicProfile() {
   const achievements = shownAchievements(memberAchievements(state, user.id, now), asOwner)
   // Others see the stage the member published; the owner, the one they reached.
   const journey = memberJourney(state, user.id)
-  // Without a published validation, no empty tab.
-  const tabs = (Object.keys(TABS) as Tab[]).filter((value) => value !== 'validacoes' || publishedValidations.length > 0)
-  const activeTab = tabs.includes(tab) ? tab : 'visao-geral'
 
   const trajectory =
     entries.length > 0 ? (
@@ -204,14 +201,14 @@ export default function PublicProfile() {
         <OwnerNotice missing={missingProfileItems(user, profile, entries.length > 0)} viewer={viewer} onBack={() => setViewer('owner')} />
       )}
 
-      <Tabs value={activeTab} onValueChange={(value) =>
+      <Tabs value={tab} onValueChange={(value) =>
           setParams(() => {
             const next = new URLSearchParams(value === 'visao-geral' ? {} : { aba: value })
             return next
           })
         }>
         <TabsList aria-label="Seções do perfil" className="public-profile-page__tabs">
-          {tabs.map((value) => (
+          {(Object.keys(TABS) as Tab[]).map((value) => (
             <TabsTrigger key={value} value={value}>
               {TABS[value]}
             </TabsTrigger>
@@ -219,7 +216,7 @@ export default function PublicProfile() {
         </TabsList>
 
         {/* Visão geral: the tab's content on the left; who the member is, their journey and achievements beside it. Other tabs take the full width. */}
-        <div className="public-profile-page__grid" data-side={activeTab === 'visao-geral' || undefined}>
+        <div className="public-profile-page__grid" data-side={tab === 'visao-geral' || undefined}>
           <div className="public-profile-page__main">
             <TabsContent value="visao-geral" className="public-profile-page__tab">
               <ReadmeCard
@@ -227,11 +224,21 @@ export default function PublicProfile() {
                 empty={asOwner ? 'Conte quem você é no texto "Sobre", em Editar perfil.' : `${firstName} ainda não escreveu o texto "Sobre".`}
               />
             </TabsContent>
-            {publishedValidations.length > 0 && (
-              <TabsContent value="validacoes" className="public-profile-page__tab">
+            <TabsContent value="validacoes" className="public-profile-page__tab">
+              {publishedValidations.length > 0 ? (
                 <ValidationsCard validations={publishedValidations} projects={projects} contestations={contestations} />
-              </TabsContent>
-            )}
+              ) : asOwner ? (
+                <div className="public-profile-page__empty">
+                  <p className="public-profile-page__empty-title">Nenhuma validação publicada ainda.</p>
+                  <p>Você escolhe quais validações aparecem aqui.</p>
+                  <Button asChild variant="secondary" size="sm">
+                    <Link to="/app/validation">Ver minhas validações</Link>
+                  </Button>
+                </div>
+              ) : (
+                <p className="public-profile-page__empty">Nenhuma validação publicada ainda.</p>
+              )}
+            </TabsContent>
             <TabsContent value="publicacoes" className="public-profile-page__tab">
               <DiaryCard
                 posts={shownPosts}
@@ -254,7 +261,7 @@ export default function PublicProfile() {
             </TabsContent>
           </div>
 
-          {activeTab === 'visao-geral' && (
+          {tab === 'visao-geral' && (
           <aside className="public-profile-page__side" aria-label="Resumo">
             <ProfileFacts
               areas={user.areas.map((area) => labelOf(AREAS, area))}

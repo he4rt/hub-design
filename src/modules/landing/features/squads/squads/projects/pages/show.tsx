@@ -31,7 +31,13 @@ export default function Show() {
 
   const memberships = state.memberships.filter((m) => m.projectId === project.id)
   const deliveries = state.deliveries.filter((d) => d.projectId === project.id && d.status === 'accepted')
-  const name = (id: string) => state.users.find((u) => u.id === id)?.name ?? 'Membro removido'
+  // Like the squad log: a visitor reads the name only of who published the profile; anyone else is "um membro".
+  const visitor = state.session === null
+  const name = (id: string) => {
+    const user = state.users.find((u) => u.id === id)
+    if (!user) return 'Membro removido'
+    return visitor && !user.published ? 'Um membro' : user.name
+  }
 
   return (
     <main className="squad-show">
@@ -57,7 +63,7 @@ export default function Show() {
         <CardHeader>
           <h2>Pessoas</h2>
         </CardHeader>
-        <MemberList memberships={memberships} users={state.users} captainIds={projectCaptainIds(state.squadLog, project.id)} />
+        <MemberList memberships={memberships} users={state.users} captainIds={projectCaptainIds(state.squadLog, project.id)} visitor={visitor} />
       </Card>
 
       <Card>

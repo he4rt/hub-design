@@ -366,7 +366,7 @@ export function TrajectoryGraph({ graph, editorId, action }: { graph: Graph; edi
                     </span>
                     {/* The kind, then its reference: a GitHub reference in purple mono, anything else a tag. */}
                     <span className="trajectory-graph__type" data-type={entry.type ?? 'branch'}>
-                      {entry.type ? recordTypeLabels[entry.type] : 'Squad'}
+                      {entry.record?.collection === 'articles' ? 'Artigo publicado' : entry.type ? recordTypeLabels[entry.type] : 'Squad'}
                       {entry.badge &&
                         (entry.badge.mono ? (
                           <span className="trajectory-graph__ref" title={entry.reference ?? entry.badge.text}>

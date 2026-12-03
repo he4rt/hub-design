@@ -9,6 +9,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDebugActions } from '@/debug/use-debug-actions'
@@ -16,8 +17,9 @@ import { useDb, type MemberProfile, type Visibility } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
 import { formatMonth, formatPeriod } from '@/lib/dates'
 import { evidenceRef } from '@/lib/evidence'
-import { formatDate } from '@/mocks/squads'
-import { deleteTrajectoryRecord, saveTrajectoryRecord, setTrajectoryVisibility, type TrajectoryCollection, type TrajectoryFields } from '../trajectory/actions'
+import { formatDate, SQUAD_ROLE_LABELS } from '@/mocks/squads'
+import { TrajectoryFaq } from './trajectory-faq'
+import { deleteTrajectoryRecord, saveTrajectoryRecord, setSquadParticipationShown, setTrajectoryVisibility, type TrajectoryCollection, type TrajectoryFields } from '../trajectory/actions'
 import './trajectory-settings.css'
 
 const VISIBILITY = [
@@ -25,14 +27,15 @@ const VISIBILITY = [
 ]
 type Field = { name: string; label: string; max?: number; type?: 'date' | 'url' | 'textarea'; optional?: boolean; options?: { value: string; label: string }[] }
 const FIELDS: Record<TrajectoryCollection, { title: string; fields: Field[] }> = {
-  knowledge: { title: 'Conhecimento declarado', fields: [
-    { name: 'competency', label: 'Conhecimento', max: 100 },
+  knowledge: { title: 'Competências', fields: [
+    { name: 'competency', label: 'Competência', max: 100 },
     { name: 'level', label: 'Nível declarado', options: [{ value: 'basic', label: 'Básico' }, { value: 'intermediate', label: 'Intermediário' }, { value: 'advanced', label: 'Avançado' }] },
     { name: 'declaredAt', label: 'Data da declaração', type: 'date' },
   ] },
-  learnings: { title: 'Aprendizagens', fields: [
+  learnings: { title: 'Cursos e certificações', fields: [
     { name: 'title', label: 'Título', max: 160 }, { name: 'description', label: 'Descrição', type: 'textarea', max: 2000, optional: true },
     { name: 'completedAt', label: 'Data de conclusão', type: 'date' },
+    { name: 'url', label: 'Link do certificado', type: 'url', max: 1000, optional: true },
   ] },
   experiences: { title: 'Experiências', fields: [
     { name: 'role', label: 'Atuação', max: 120 }, { name: 'organization', label: 'Organização', max: 160 },
@@ -43,6 +46,7 @@ const FIELDS: Record<TrajectoryCollection, { title: string; fields: Field[] }> =
     { name: 'title', label: 'Título', max: 160 }, { name: 'summary', label: 'Resumo', type: 'textarea', max: 2000, optional: true },
     { name: 'url', label: 'Link do artigo no dev.to', type: 'url', max: 1000 }, { name: 'publishedAt', label: 'Data de publicação', type: 'date' },
   ] },
+  // Only for the history of old revisions: evidence comes from squad deliveries, never typed here.
   evidences: { title: 'Evidências técnicas', fields: [
     { name: 'kind', label: 'Tipo', options: [{ value: 'repository', label: 'Repositório' }, { value: 'pull-request', label: 'Pull request' }, { value: 'commit', label: 'Commit' }] },
     { name: 'repository', label: 'Repositório (organização/nome)', max: 200 },
@@ -51,13 +55,15 @@ const FIELDS: Record<TrajectoryCollection, { title: string; fields: Field[] }> =
     { name: 'url', label: 'Link correspondente no GitHub', type: 'url', max: 1000 }, { name: 'date', label: 'Data da contribuição', type: 'date' },
   ] },
 }
+/** What the member writes by hand; evidence enters on its own from squad deliveries. */
+const CARDS: TrajectoryCollection[] = (Object.keys(FIELDS) as TrajectoryCollection[]).filter((collection) => collection !== 'evidences')
 type TrajectoryRecord = MemberProfile[TrajectoryCollection][number]
 type Result = { ok: boolean; message: string } | null
 
 /** One record of each collection, for the dialog title: "Nova experiência", "Editar experiência". */
 const SINGULAR: Record<TrajectoryCollection, { noun: string; feminine: boolean }> = {
-  knowledge: { noun: 'conhecimento', feminine: false },
-  learnings: { noun: 'aprendizagem', feminine: true },
+  knowledge: { noun: 'competência', feminine: true },
+  learnings: { noun: 'curso ou certificação', feminine: false },
   experiences: { noun: 'experiência', feminine: true },
   articles: { noun: 'artigo', feminine: false },
   evidences: { noun: 'evidência', feminine: true },
@@ -79,7 +85,7 @@ function titleOf(record: TrajectoryRecord) {
 function detailsOf(collection: TrajectoryCollection, record: TrajectoryRecord): { text: string; mono?: boolean }[] {
   if ('competency' in record) return [{ text: LEVELS[record.level] }, { text: formatMonth(record.declaredAt) }]
   if ('role' in record) return [{ text: record.organization }, { text: formatPeriod(record.startedAt, record.endedAt) }]
-  if ('completedAt' in record) return [{ text: record.origin === 'basement' ? 'Basement' : 'Estudo' }, { text: formatMonth(record.completedAt) }]
+  if ('completedAt' in record) return [{ text: record.origin === 'basement' ? 'Basement' : record.url ? 'Certificado' : 'Estudo' }, { text: formatMonth(record.completedAt) }]
   if ('kind' in record) return [{ text: evidenceRef(record), mono: true }, { text: formatMonth(record.date) }]
   return collection === 'articles' && 'publishedAt' in record ? [{ text: 'dev.to' }, { text: formatMonth(record.publishedAt) }] : []
 }
@@ -92,7 +98,7 @@ export function TrajectorySettings({ userId }: { userId: string }) {
   // "Novo registro" in the profile links here with ?novo=<collection>: that form opens.
   const [editing, setEditing] = useState<{ collection: TrajectoryCollection; record: TrajectoryRecord | null } | null>(() => {
     const requested = params.get('novo')
-    return requested && requested in FIELDS ? { collection: requested as TrajectoryCollection, record: null } : null
+    return requested && CARDS.includes(requested as TrajectoryCollection) ? { collection: requested as TrajectoryCollection, record: null } : null
   })
   const [removing, setRemoving] = useState<{ collection: TrajectoryCollection; record: TrajectoryRecord } | null>(null)
   useEffect(() => {
@@ -107,9 +113,11 @@ export function TrajectorySettings({ userId }: { userId: string }) {
   const [result, setResult] = useState<Result>(null)
   const firstKnowledge = profile?.knowledge[0]
   useDebugActions('Trajetória', [
-    { label: 'Abrir novo conhecimento (vazio)', run: () => setEditing({ collection: 'knowledge', record: null }) },
+    { label: 'Abrir nova competência (vazio)', run: () => setEditing({ collection: 'knowledge', record: null }) },
     { label: 'Abrir nova experiência', run: () => setEditing({ collection: 'experiences', record: null }) },
-    ...(firstKnowledge ? [{ label: 'Remover o primeiro conhecimento (confirmação)', run: () => setRemoving({ collection: 'knowledge' as const, record: firstKnowledge }) }] : []),
+    { label: 'Abrir novo curso ou certificação', run: () => setEditing({ collection: 'learnings', record: null }) },
+    { label: 'Adicionar evidência técnica (erro esperado)', run: () => saveTrajectoryRecord(userId, 'evidences', null, { visibility: 'private' }) },
+    ...(firstKnowledge ? [{ label: 'Remover a primeira competência (confirmação)', run: () => setRemoving({ collection: 'knowledge' as const, record: firstKnowledge }) }] : []),
   ])
   const open = (collection: TrajectoryCollection, record: TrajectoryRecord | null) => {
     setResult(null)
@@ -118,10 +126,14 @@ export function TrajectorySettings({ userId }: { userId: string }) {
   return (
     <section id="trajectory" className="trajectory-settings" aria-label="Editar trajetória">
       <div className="trajectory-settings__intro">
-        <p className="trajectory-settings__hint">Todo registro novo começa privado. Você escolhe depois quem vê cada um.</p>
+        <div className="trajectory-settings__lead">
+          <p className="trajectory-settings__hint">Registre o que você sabe, estudou e já fez. Suas entregas nos squads e suas validações entram sozinhas.</p>
+          <TrajectoryFaq />
+        </div>
         <FormMessage tone={result?.ok === false ? 'error' : 'success'}>{result?.message}</FormMessage>
       </div>
-      {(Object.keys(FIELDS) as TrajectoryCollection[]).map((collection) => (
+      <SquadParticipations userId={userId} onResult={setResult} />
+      {CARDS.map((collection) => (
         <Card key={collection} id={`trajectory-${collection}`} className="trajectory-settings__card">
           <header className="trajectory-settings__heading">
             <h2 className="profile-page__title">{FIELDS[collection].title}</h2>
@@ -190,6 +202,63 @@ export function TrajectorySettings({ userId }: { userId: string }) {
       )}
       <TrajectoryHistory userId={userId} />
     </section>
+  )
+}
+
+/** Squad participations show on the profile by default: the member's biggest work in the Hub. Each one can be hidden. */
+function SquadParticipations({ userId, onResult }: { userId: string; onResult: (result: Result) => void }) {
+  const memberships = useDb((state) => state.memberships)
+  const projects = useDb((state) => state.projects)
+  const squads = useDb((state) => state.squads)
+  const [pending, setPending] = useState<string | null>(null)
+  const mine = memberships.filter((m) => m.userId === userId).toSorted((a, b) => b.joinedAt.localeCompare(a.joinedAt))
+  const first = mine[0]
+  useDebugActions('Participações em squads', [
+    ...(first ? [{ label: first.shownOnProfile ? 'Esconder a participação mais recente' : 'Mostrar a participação mais recente', run: () => setSquadParticipationShown(userId, first.id, !first.shownOnProfile) }] : []),
+  ])
+  const toggle = async (id: string, shown: boolean) => {
+    setPending(id)
+    onResult(null)
+    try {
+      await setSquadParticipationShown(userId, id, shown)
+      onResult({ ok: true, message: shown ? 'A participação aparece no seu perfil.' : 'A participação saiu do seu perfil.' })
+    } catch (e) {
+      onResult({ ok: false, message: errorMessage(e) })
+    } finally {
+      setPending(null)
+    }
+  }
+  return (
+    <Card id="trajectory-squads" className="trajectory-settings__card">
+      <header className="trajectory-settings__heading">
+        <h2 className="profile-page__title">Squads</h2>
+      </header>
+      <p className="trajectory-settings__hint">Cada projeto de squad aparece no seu perfil. Desligue os que não quer mostrar; o histórico do squad continua igual.</p>
+      {mine.length ? (
+        <ul className="trajectory-settings__list">
+          {mine.map((m) => {
+            const project = projects.find((p) => p.id === m.projectId)
+            const squad = squads.find((sq) => sq.id === m.squadId)
+            const title = `${project?.name ?? 'Projeto'}, squad ${squad?.name ?? ''}`
+            const id = `squad-shown-${m.id}`
+            return (
+              <li key={m.id} className="trajectory-settings__row" data-toggle>
+                <div className="trajectory-settings__record">
+                  <label htmlFor={id} className="trajectory-settings__record-title" title={title}>{title}</label>
+                  <span className="trajectory-settings__details">
+                    {m.roleId && <span>{SQUAD_ROLE_LABELS[m.roleId]}</span>}
+                    <span>{formatPeriod(m.joinedAt, m.leftAt ?? project?.endedAt ?? null)}</span>
+                  </span>
+                </div>
+                <Switch id={id} checked={m.shownOnProfile} disabled={pending === m.id} onCheckedChange={(shown) => toggle(m.id, shown)} />
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <p className="trajectory-settings__hint">Você ainda não participou de um squad.</p>
+      )}
+    </Card>
   )
 }
 

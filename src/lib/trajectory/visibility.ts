@@ -10,9 +10,10 @@ export const visibilityOptions: { value: Visibility; label: string }[] = [
 ]
 
 export const viewerOptions: { value: Viewer; label: string; param: string | null }[] = [
-  { value: 'owner', label: 'Eu', param: null },
-  { value: 'member', label: 'Membro', param: 'membro' },
-  { value: 'visitor', label: 'Visitante', param: 'visitante' },
+  // As the member reads their own profile, then as the community and the public read it.
+  { value: 'owner', label: 'Você', param: null },
+  { value: 'member', label: 'Comunidade', param: 'membro' },
+  { value: 'visitor', label: 'Público', param: 'visitante' },
 ]
 
 export function canSee(visibility: Visibility, viewer: Viewer): boolean {

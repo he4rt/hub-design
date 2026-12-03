@@ -220,3 +220,55 @@ test('an unaccepted GitHub invite holds the seat 7 days, can be sent again once,
   expect(app('w1').status).toBe('withdrawn')
   expect(freeSeats(db.get(), p1())).toBe(1)
 })
+
+test('ending a project ends its open applications without a decision: nobody refused them, and they apply to the next project', async () => {
+  const { endProject } = await import('@/modules/panel-app/features/squads/squads/projects/actions')
+  const open = { projectId: 'p1', answers: [], roleId: null, evidence: [], decision: null, githubInvite: 'not-needed' as const, createdAt: '2026-11-01T00:00:00Z' }
+  db.set((s) => ({
+    ...s,
+    applications: [
+      { ...open, id: 'e1', userId: 'u5', status: 'pending' as const },
+      { ...open, id: 'e2', userId: 'u10', status: 'waitlisted' as const, waitlistedAt: '2026-11-02T00:00:00Z' },
+    ],
+  }))
+  await endProject('u6', 'p1', { archiveRepository: false })
+  for (const id of ['e1', 'e2']) expect(db.get().applications.find((a) => a.id === id)).toMatchObject({ status: 'ended', decision: null })
+  // The squad's next project: the ended application does not hold the person back.
+  db.set((s) => ({ ...s, projects: [...s.projects, { ...project('p1'), id: 'p9', slug: 'proximo', status: 'active' as const, endedAt: null }] }))
+  for (const userId of ['u5', 'u10']) expect(applyBlocker(db.get(), userId, project('p9'))).toBeNull()
+})
+
+test('accepting checks the seat of the application\'s role, not the project total', async () => {
+  const { acceptApplication, canAccept, canWaitlist } = await import('@/modules/panel-app/features/squads/squads/applications/actions')
+  const { freeSeats, roleFreeSeats } = await import('@/mocks/squads')
+  const feedback = 'Atende aos critérios da função e explica bem as escolhas no PR.'
+  const met = (roleId: 'front-end' | 'back-end', ids: string[]) => ids.map((criterionId) => ({ roleId, criterionId, met: true, text: 'Feito no PR de entrada.', url: 'https://github.com/he4rt/loja/pull/41' }))
+  const checks = (roleId: 'front-end' | 'back-end', ids: string[]) => ids.map((criterionId) => ({ roleId, criterionId, confirmed: true }))
+  const base = { projectId: 'p1', answers: [], status: 'pending' as const, decision: null, githubInvite: 'not-needed' as const, createdAt: new Date().toISOString() }
+  db.set((s) => {
+    const held = (roleId: string) => s.memberships.filter((m) => m.projectId === 'p1' && m.leftAt === null && m.roleId === roleId).length
+    const taken = s.memberships.filter((m) => m.projectId === 'p1' && m.leftAt === null).length
+    return {
+      ...s,
+      // Back-end full, one Front-end seat free, and the project total still has room for more than one.
+      projects: s.projects.map((p) =>
+        p.id === 'p1' ? { ...p, seats: taken + 3, roles: p.roles.map((r) => ({ ...r, seats: r.id === 'back-end' ? held('back-end') : held('front-end') + 1 })) } : p,
+      ),
+      applications: [
+        { ...base, id: 'be', userId: 'u3', roleId: 'back-end' as const, evidence: met('back-end', ['be1', 'be2', 'be3']) },
+        { ...base, id: 'fe', userId: 'u4', roleId: 'front-end' as const, evidence: met('front-end', ['fe1', 'fe2', 'fe3', 'fe4']) },
+      ],
+    }
+  })
+  expect(roleFreeSeats(db.get(), project('p1'), 'back-end')).toBe(0)
+  expect(roleFreeSeats(db.get(), project('p1'), 'front-end')).toBe(1)
+  expect(freeSeats(db.get(), project('p1'))).toBeGreaterThan(1)
+  // The review panel reads the same rule: no Accept for Back-end, which goes to the waiting list instead.
+  expect(canAccept(db.get(), 'be')).toBe(false)
+  expect(canWaitlist(db.get(), 'be')).toBe(true)
+  expect(canAccept(db.get(), 'fe')).toBe(true)
+  await expect(acceptApplication('u6', 'be', { feedback, checks: checks('back-end', ['be1', 'be2', 'be3']) })).rejects.toThrow('Back-end está sem lugar livre')
+  expect(db.get().applications.find((a) => a.id === 'be')!.status).toBe('pending')
+  await acceptApplication('u6', 'fe', { feedback, checks: checks('front-end', ['fe1', 'fe2', 'fe3', 'fe4']) })
+  expect(db.get().applications.find((a) => a.id === 'fe')).toMatchObject({ status: 'accepted', githubInvite: 'pending' })
+})

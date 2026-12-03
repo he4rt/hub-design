@@ -272,6 +272,30 @@ test('adding a specialization preserves qualifications and preferences, with a l
   expect(db.get().validators.find((v) => v.userId === validatorId)).toMatchObject({ approvedAreas: ['back-end', 'mobile', 'front-end'], primaryArea: 'mobile', secondaryArea: 'back-end', areaChange: { status: 'approved', primaryArea: 'front-end' } })
 })
 
+test('a certification sent with the validator request becomes a public course on the profile, with its link', async () => {
+  const { applyAsValidator, profileSource } = await import('@/modules/panel-app/features/validation/validator-application/actions')
+  const userId = 'u2'
+  db.set((s) => ({
+    ...s,
+    validators: s.validators.filter((v) => v.userId !== userId),
+    validatorApplications: s.validatorApplications.filter((a) => a.userId !== userId),
+    users: s.users.map((u) => (u.id === userId ? { ...u, published: true, linkedAccounts: [...u.linkedAccounts.filter((a) => a.provider !== 'github'), { provider: 'github' as const, handle: 'ana-souza-dev', linkedAt: '2025-01-01T00:00:00Z' }] } : u)),
+  }))
+  const url = 'https://www.credly.com/badges/aws-dev'
+  const input = {
+    primaryArea: 'back-end' as const, secondaryArea: null,
+    mentoring: 'Nas revisões, explico o contexto das decisões técnicas, relaciono os pontos de melhoria às evidências do projeto e sugiro passos que o membro possa experimentar. Acompanho o aprendizado com exemplos concretos e respeito seu momento de desenvolvimento.',
+    linkedinUrl: 'https://linkedin.com/in/ana-cert', jobTitle: 'Desenvolvedora', company: '', noEmployer: true, links: [], consent: true,
+    certifications: [{ name: 'AWS Certified Developer', issuer: 'Amazon Web Services', year: 2024, url }],
+  }
+  await expect(applyAsValidator(userId, { ...input, certifications: [{ ...input.certifications[0], url: 'http://example.com/cert' }] })).rejects.toThrow('https://')
+  await applyAsValidator(userId, input)
+  const learning = db.get().profiles.find((p) => p.userId === userId)!.learnings.find((l) => l.url === url)
+  expect(learning).toMatchObject({ title: 'AWS Certified Developer', description: 'Emitida por Amazon Web Services', completedAt: '2024-01-01T00:00:00.000Z', origin: 'member', visibility: 'public' })
+  expect(profileSource(db.get(), userId).certifications.map((c) => c.id)).toContain(learning!.id)
+  expect(db.get().users.find((u) => u.id === userId)).not.toHaveProperty('certifications')
+})
+
 test('leaving preserves recorded contributions, returns open work and requires a new approval to return', async () => {
   const { requestExit, cancelExit } = await import('@/modules/panel-app/features/validation/queue/settings/actions')
   const { approveValidatorStepBack, approveValidator } = await import('@/modules/panel-admin/features/validation/actions')

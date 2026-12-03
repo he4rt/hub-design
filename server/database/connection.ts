@@ -2,6 +2,7 @@ import { Database } from 'bun:sqlite'
 import { randomUUIDv7 } from 'bun'
 import { readFileSync } from 'node:fs'
 import { migrateGithub } from '../github-queue'
+import { migrateCertifications } from './migrate-certifications'
 import { migrateFeed } from './migrate-feed'
 import { migrateFeedRemoval } from './migrate-feed-removal'
 import { migrateMural } from './migrate-mural'
@@ -25,7 +26,7 @@ function open(): Database {
   // A fresh database has no tables yet: the seed creates them from the schema.
   if (database.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users'").get()) {
     // Data migrations read old columns and values, so they run before the schema sync drops them.
-    for (const migrate of [migrateProfileAbout, migrateFeed, migrateProfileCover, migrateFeedRemoval, migrateSpokenLanguages, migrateMural, migrateReactions, migrateResponsibilities])
+    for (const migrate of [migrateProfileAbout, migrateFeed, migrateProfileCover, migrateFeedRemoval, migrateSpokenLanguages, migrateMural, migrateReactions, migrateResponsibilities, migrateCertifications])
       migrate(database)
     migrateSchema(database)
   }

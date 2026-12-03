@@ -45,6 +45,7 @@ const STATES = {
     declined: ['neutral', 'Recusada com retorno'],
     withdrawn: ['neutral', 'Retirada'],
     'invite-expired': ['neutral', 'Convite não aceito'],
+    ended: ['neutral', 'Encerrada'],
   },
   delivery: {
     pending: ['warning', 'Pendente'],

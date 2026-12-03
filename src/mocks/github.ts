@@ -104,7 +104,8 @@ export function inviteAccepted(applicationId: string) {
           leftAt: null,
           leftReason: null,
           leavesAt: null,
-          shownOnProfile: false,
+          // A squad participation shows on the profile by default; the member hides it in settings.
+          shownOnProfile: true,
         },
       ],
     }))
@@ -304,7 +305,7 @@ export function projectProvisioned(projectId: string, board?: { number: number; 
         squad?.captainId && !s.memberships.some((m) => m.projectId === projectId && m.userId === squad.captainId)
           ? [
               ...s.memberships,
-              { id: newId(), squadId: project.squadId, projectId, userId: squad.captainId, roleId: null, joinedAt: now, leftAt: null, leftReason: null, leavesAt: null, shownOnProfile: false },
+              { id: newId(), squadId: project.squadId, projectId, userId: squad.captainId, roleId: null, joinedAt: now, leftAt: null, leftReason: null, leavesAt: null, shownOnProfile: true },
             ]
           : s.memberships,
     }))

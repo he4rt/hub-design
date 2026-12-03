@@ -58,7 +58,6 @@ export function readUsers(where = '', params: Record<string, unknown> = {}): Use
   const languages = groupBy(all('SELECT * FROM user_languages ORDER BY position'), 'user_id')
   const spoken = groupBy(all('SELECT * FROM user_spoken_languages ORDER BY position'), 'user_id')
   const accounts = groupBy(all('SELECT * FROM linked_accounts ORDER BY rowid'), 'user_id')
-  const certifications = groupBy(all('SELECT * FROM user_certifications ORDER BY position'), 'user_id')
   const suggestions = groupBy(all('SELECT * FROM github_suggestion_items ORDER BY position'), 'user_id')
   return users.map((u) => {
     const suggestion = suggestions.get(u.id)
@@ -83,7 +82,6 @@ export function readUsers(where = '', params: Record<string, unknown> = {}): Use
       startingPoint: u.starting_point,
       languages: (languages.get(u.id) ?? []).map((l) => l.language),
       spokenLanguages: (spoken.get(u.id) ?? []).map((l) => ({ language: l.language, level: l.level })),
-      certifications: (certifications.get(u.id) ?? []).map((c) => ({ id: c.id, name: c.name, issuer: c.issuer, year: c.year, url: c.url })),
       situation: u.situation,
       openToOpportunities: bool(u.open_to_opportunities),
       city: u.city_name ? { name: u.city_name, uf: u.city_uf } : null,
@@ -128,6 +126,7 @@ export function readProfiles(where = '', params: Record<string, unknown> = {}): 
       description: l.description,
       origin: l.origin,
       completedAt: l.completed_at,
+      url: l.url,
       visibility: l.visibility,
     })),
     experiences: (experiences.get(p.user_id) ?? []).map((e) => ({

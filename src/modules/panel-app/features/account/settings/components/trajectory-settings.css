@@ -12,6 +12,7 @@
 .trajectory-settings__field { gap: var(--space-2); }
 .trajectory-settings__hint { font: var(--text-caption); color: var(--text-muted); }
 /* The hint and the result of the last change sit together, close to the first card. */
+.trajectory-settings__lead { display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
 .trajectory-settings__intro { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: calc(-1 * var(--space-3)); }
 
 .trajectory-settings__card { gap: var(--space-2); }
@@ -96,3 +97,6 @@
   .trajectory-settings__visibility { grid-column: 1; grid-row: 2; margin-top: calc(-1 * var(--space-2)); }
   .trajectory-settings__menu { grid-column: 2; grid-row: 1 / span 2; }
 }
+
+/* A participation row has only its switch on the right. */
+.trajectory-settings__row[data-toggle] { grid-template-columns: minmax(0, 1fr) auto; }

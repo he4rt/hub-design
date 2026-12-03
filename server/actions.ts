@@ -7,6 +7,7 @@ import { itemKey, type StatePatch } from '@/mocks/api'
 import { db, makeUser, type MockDb, type Removal, type User } from '@/mocks/db'
 import { MockError } from '@/mocks/mock-action'
 import { projectCounts, reservedSeats, settleCaptainExits, settleInvites, settleMemberExits, settleOffers } from '@/mocks/squads'
+import { appCredentials } from './github-app'
 import { completePendingGithubIdentity, enqueueGithubEffects } from './github-effects'
 import { all, first, insert, now, replaceRows, sql } from './database/connection'
 import { readState } from './database/read-state'
@@ -225,9 +226,10 @@ function publicUser(user: User): User {
     role: user.role, photoUrl: user.photoUrl, createdAt: user.createdAt, onboardedAt: user.onboardedAt,
     published: user.published,
     ...(user.published ? {
-      bio: user.bio, objective: user.objective, areas: user.areas, languages: user.languages, spokenLanguages: user.spokenLanguages,
-      situation: user.situation, city: user.city, portfolioUrl: user.portfolioUrl,
-      linkedAccounts: user.linkedAccounts, certifications: user.certifications,
+      // Objective and situation are private: only the owner and the staff read them.
+      bio: user.bio, areas: user.areas, languages: user.languages, spokenLanguages: user.spokenLanguages,
+      city: user.city, portfolioUrl: user.portfolioUrl,
+      linkedAccounts: user.linkedAccounts,
     } : {}),
   })
 }
@@ -254,7 +256,7 @@ export function viewState(context: Context): MockDb {
     projects: state.projects.map((p) => ({ ...p, ...projectCounts(state, p), reservedSeats: reservedSeats(state, p.id) })),
     validationQueueSize: state.validationRequests.filter((r) => r.status === 'queued').length,
   }
-  if (isStaff(userOf(state, context.admin))) return view
+  if (isStaff(userOf(state, context.admin))) return { ...view, githubSync: { ...view.githubSync, appConfigured: appCredentials() !== null } }
   const viewer = (ownerId: string) => (ownerId === me ? 'owner' : me ? 'member' : 'visitor')
   const published = new Set(state.users.filter((u) => u.published).map((u) => u.id))
   const captainOf = (projectId: string) => {

@@ -4,8 +4,8 @@ import type { Viewer } from '@/lib/trajectory/visibility'
 import './owner-notice.css'
 
 const READING: Record<Exclude<Viewer, 'owner'>, string> = {
-  member: 'Você está vendo como membro.',
-  visitor: 'Você está vendo como visitante.',
+  member: 'Você está vendo como a comunidade vê.',
+  visitor: 'Você está vendo como o público vê.',
 }
 
 /**

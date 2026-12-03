@@ -31,6 +31,10 @@
   overflow-wrap: anywhere;
 }
 
+.validation-record__certificate {
+  color: var(--brand-text);
+}
+
 .validation-record__text {
   overflow-wrap: anywhere;
   white-space: pre-line;

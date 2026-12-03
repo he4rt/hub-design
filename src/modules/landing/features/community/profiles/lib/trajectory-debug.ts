@@ -168,6 +168,7 @@ export function longHistory(userId: string) {
       description: 'Registro gerado pelo debug.',
       origin: i % 4 === 0 ? 'basement' : 'member',
       completedAt: `${year}-${month}-15`,
+      url: null,
       visibility: 'public',
     }
   })

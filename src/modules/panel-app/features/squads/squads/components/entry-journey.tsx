@@ -38,7 +38,9 @@ export function EntryJourney({ state, userId }: { state: MockDb; userId: string 
         ? { tone: 'move', title: 'Candidatura enviada', meta: `${where}. O capitão responde a todas, aceitando ou explicando o porquê.` }
         : app.status === 'declined'
           ? { tone: 'warning', title: 'Candidatura recusada com retorno', meta: `${where}. Leia o retorno do capitão; você pode se candidatar de novo.` }
-          : { tone: 'success', title: 'Candidatura aceita', meta: `${where}. O capitão aceitou a sua candidatura.` }
+          : app.status === 'ended'
+            ? { tone: 'move', title: 'Candidatura encerrada', meta: `${where}. O projeto acabou antes da decisão. Seu teste de entrada continua valendo.` }
+            : { tone: 'success', title: 'Candidatura aceita', meta: `${where}. O capitão aceitou a sua candidatura.` }
 
   const inviteStep: Step = inviting
     ? { tone: 'move', title: 'Convite do GitHub', meta: 'Aceite o convite da organização He4rt para ter acesso ao repositório e ao board.' }

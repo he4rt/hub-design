@@ -46,9 +46,6 @@ export function writeState(state: MockDb) {
     })
     user.areas.forEach((area, position) => insert('user_areas', { user_id: user.id, area, position }))
     user.languages.forEach((language, position) => insert('user_languages', { user_id: user.id, language, position }))
-    user.certifications.forEach(({ id, name, issuer, year, url }, position) =>
-      insert('user_certifications', { id, user_id: user.id, name, issuer, year, url, position }),
-    )
     user.spokenLanguages.forEach(({ language, level }, position) => insert('user_spoken_languages', { user_id: user.id, language, level, position }))
     for (const account of user.linkedAccounts) {
       insert('linked_accounts', { user_id: user.id, provider: account.provider, handle: account.handle, linked_at: account.linkedAt })
@@ -88,6 +85,7 @@ export function writeState(state: MockDb) {
         description: l.description,
         origin: l.origin,
         completed_at: l.completedAt,
+        url: l.url,
         visibility: l.visibility,
       })
     }

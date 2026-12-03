@@ -123,7 +123,7 @@ function downgrade(path: string) {
   const db = new Database(path)
   db.run('PRAGMA foreign_keys = OFF')
   db.transaction(() => {
-    for (const table of ['user_certifications', 'validator_approved_areas', 'validation_request_declines', 'validation_request_contributions', 'validation_request_topics']) db.run(`DROP TABLE ${table}`)
+    for (const table of ['validator_approved_areas', 'validation_request_declines', 'validation_request_contributions', 'validation_request_topics']) db.run(`DROP TABLE ${table}`)
     for (const column of ['feedback_area', 'contribution', 'feedback_question', 'feedback_reference']) db.run(`ALTER TABLE validation_requests DROP COLUMN ${column}`)
     db.run('ALTER TABLE validations DROP COLUMN read_at')
     db.run('ALTER TABLE validations DROP COLUMN answer')

@@ -47,7 +47,7 @@ export default function Profile() {
     { label: 'Abrir aba Perfil', run: () => setTab('perfil') },
     { label: 'Abrir aba Trajetória', run: () => setTab('trajetoria') },
     { label: 'Abrir aba Publicação', run: () => setTab('publicacao') },
-    { label: 'Abrir "Novo registro" de aprendizagem', run: () => setParams({ aba: 'trajetoria', novo: 'learnings' }) },
+    { label: 'Abrir "Novo registro" de curso ou certificação', run: () => setParams({ aba: 'trajetoria', novo: 'learnings' }) },
   ])
 
   if (!account) return null

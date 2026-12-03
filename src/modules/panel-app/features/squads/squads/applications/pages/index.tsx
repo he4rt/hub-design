@@ -12,7 +12,7 @@ import { ReopenWindow } from '../components/reopen-window'
 import '../../components/squad-page.css'
 
 /** What waits for the captain first: new applications, then the waiting list and offers, then the decided. */
-const ORDER = ['pending', 'waitlisted', 'offered', 'accepted', 'declined', 'withdrawn', 'invite-expired']
+const ORDER = ['pending', 'waitlisted', 'offered', 'accepted', 'declined', 'withdrawn', 'invite-expired', 'ended']
 
 /** Captain's tab: pick applicants by hand, reading each one's profile and answers. */
 export default function Index() {

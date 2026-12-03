@@ -26,9 +26,6 @@ export type City = { name: string; uf: string }
 
 export type LinkedAccount = { provider: LinkedProvider; handle: string; linkedAt: string }
 
-/** A certification the member is proud of; part of the profile, shown beside a validator's job title. */
-export type Certification = { id: string; name: string; issuer: string; year: number; url: string | null }
-
 /** Fields that count toward the profile completeness. */
 export type ProfileField =
   | 'areas'
@@ -92,7 +89,6 @@ export type User = {
   photoUrl: string | null
   bio: string
   portfolioUrl: string
-  certifications: Certification[]
   /** Profiles are born private; the member publishes them in the settings. */
   published: boolean
   githubSuggestion: GithubSuggestion | null
@@ -229,16 +225,17 @@ export type SquadApplication = {
   /**
    * `waitlisted`: apt, but no seat left; `offered`: a seat reserved for OFFER_DAYS for the member to confirm.
    * Confirming makes it `accepted`, which waits for the GitHub invite. `invite-expired`: the invite went
-   * unaccepted and the seat was freed, by the captain or after the resend also expired.
+   * unaccepted and the seat was freed, by the captain or after the resend also expired. `ended`: the project
+   * ended before a decision; nobody refused the person, who can apply to the next project.
    */
-  status: 'pending' | 'waitlisted' | 'offered' | 'accepted' | 'declined' | 'withdrawn' | 'invite-expired'
+  status: 'pending' | 'waitlisted' | 'offered' | 'accepted' | 'declined' | 'withdrawn' | 'invite-expired' | 'ended'
   /** When it joined the waiting list; the list is in this order. A missed offer goes back with a new date. */
   waitlistedAt?: string | null
   /** When the seat was offered; the member has OFFER_DAYS to confirm. */
   offeredAt?: string | null
   /**
    * The one written feedback of the decision (accepted, waitlisted or declined), read by the member,
-   * the captain and the staff. An offer keeps the feedback of the waitlisting.
+   * the captain and the staff. An offer keeps the feedback of the waitlisting. Null while pending and on `ended`.
    */
   decision: { feedback: string; decidedBy: string; decidedAt: string } | null
   githubInvite: 'not-needed' | 'pending' | 'accepted'
@@ -331,6 +328,8 @@ export type GithubSync = {
   lastWebhookAt: string | null
   lastSweepAt: string | null
   divergences: { id: string; description: string; detectedAt: string }[]
+  /** Whether the API has the GitHub App's credentials; computed for the staff, never stored. */
+  appConfigured?: boolean
 }
 
 /** Areas a validator is enabled in. v1: development only; other areas arrive with their squads. */
@@ -504,6 +503,8 @@ export type LearningRecord = {
   description: string | null
   origin: 'member' | 'basement'
   completedAt: string
+  /** Link to the certificate; a validator's ones show beside the job title on every validation. */
+  url: string | null
   visibility: Visibility
 }
 
@@ -1040,7 +1041,6 @@ export function makeUser(
     photoUrl: null,
     bio: '',
     portfolioUrl: '',
-    certifications: [],
     published: false,
     githubSuggestion: null,
     profileCompletedAt: null,
@@ -1574,6 +1574,7 @@ const seed: MockDb = {
           description: 'Sintaxe, orientação a objetos e Composer.',
           origin: 'basement',
           completedAt: '2025-05-20',
+          url: null,
           visibility: 'public',
         },
         {
@@ -1582,6 +1583,7 @@ const seed: MockDb = {
           description: 'Rotas, Eloquent, filas e testes com Pest.',
           origin: 'basement',
           completedAt: '2025-10-30',
+          url: null,
           visibility: 'public',
         },
         {
@@ -1590,6 +1592,7 @@ const seed: MockDb = {
           description: 'Anotei os padrões que mais uso nos meus projetos.',
           origin: 'member',
           completedAt: '2026-03-08',
+          url: null,
           visibility: 'public',
         },
         {
@@ -1598,7 +1601,17 @@ const seed: MockDb = {
           description: null,
           origin: 'basement',
           completedAt: '2026-07-19',
+          url: null,
           visibility: 'private',
+        },
+        {
+          id: 'a5',
+          title: 'Git e GitHub: do commit ao pull request',
+          description: 'Emitida pela Alura',
+          origin: 'member',
+          completedAt: '2026-05-12',
+          url: 'https://cursos.alura.com.br/certificate/ana-souza/git-github',
+          visibility: 'public',
         },
       ],
       experiences: [

@@ -1,6 +1,6 @@
 import { emptyProfile } from '@/lib/trajectory/graph'
 import { track } from '@/mocks/analytics'
-import { db, newId, updateUser, type Certification, type MockDb, type ValidationArea } from '@/mocks/db'
+import { db, newId, type LearningRecord, type MockDb, type ValidationArea } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
 import { formatDate, requireText } from '@/mocks/squads'
 import { NO_EMPLOYER, reapplyAt, VALIDATION_AREAS } from '@/mocks/validation'
@@ -12,7 +12,8 @@ export const MENTORING_MIN = 200
 export const MENTORING_EXCELLENT = 400
 export const MENTORING_MAX = 1200
 
-export type CertificationInput = Omit<Certification, 'id'>
+/** A certification typed in the request; it becomes one of the profile's "Cursos e certificações". */
+export type CertificationInput = { name: string; issuer: string; year: number; url: string | null }
 
 export type ValidatorApplicationInput = {
   primaryArea: ValidationArea | null
@@ -26,7 +27,7 @@ export type ValidatorApplicationInput = {
   noEmployer: boolean
   /** References beyond LinkedIn, GitHub and the portfolio. */
   links: string[]
-  /** New certifications; they go to the profile. */
+  /** New certifications; each becomes a public course or certification on the profile. */
   certifications: CertificationInput[]
   consent: boolean
 }
@@ -37,14 +38,16 @@ const LINKEDIN_PATTERN = /^https?:\/\/(www\.)?linkedin\.com\/in\/([\w-]+)\/?$/i
 /** What the profile already has for the request: it is read, never typed again. */
 export function profileSource(state: MockDb, userId: string) {
   const user = state.users.find((u) => u.id === userId)
-  const experience = state.profiles.find((p) => p.userId === userId)?.experiences.find((e) => e.endedAt === null) ?? null
+  const profile = state.profiles.find((p) => p.userId === userId)
+  const experience = profile?.experiences.find((e) => e.endedAt === null) ?? null
   return {
     user,
     linkedin: user?.linkedAccounts.find((a) => a.provider === 'linkedin')?.handle ?? null,
     github: user?.linkedAccounts.find((a) => a.provider === 'github')?.handle ?? null,
     portfolio: user?.portfolioUrl || null,
     experience,
-    certifications: user?.certifications ?? [],
+    // The member's own "Cursos e certificações"; Basement courses come from the shared account.
+    certifications: profile?.learnings.filter((l) => l.origin === 'member') ?? [],
   }
 }
 
@@ -97,13 +100,14 @@ export function applyAsValidator(userId: string, input: ValidatorApplicationInpu
     if (links.some((l) => !URL_PATTERN.test(l))) throw new MockError('Cada referência precisa começar com https://', 'links')
 
     const year = new Date().getFullYear()
-    const certifications: Certification[] = input.certifications.map((c) => {
+    const certifications: LearningRecord[] = input.certifications.map((c) => {
       const name = requireText(c.name, 2, 'Informe o nome da certificação.', 'certifications')
       const issuer = requireText(c.issuer, 2, 'Informe quem emitiu a certificação.', 'certifications')
       if (!Number.isInteger(c.year) || c.year < 1980 || c.year > year) throw new MockError('Informe o ano da certificação.', 'certifications')
       const url = c.url?.trim() || null
-      if (url && !URL_PATTERN.test(url)) throw new MockError('O link da certificação precisa começar com https://', 'certifications')
-      return { id: newId(), name, issuer, year: c.year, url }
+      if (url && !/^https:\/\/\S+\.\S+$/.test(url)) throw new MockError('O link da certificação precisa começar com https://', 'certifications')
+      // A validator's certifications always show (PRODUCT.md), so they are public.
+      return { id: newId(), title: name, description: `Emitida por ${issuer}`, origin: 'member', completedAt: `${c.year}-01-01T00:00:00.000Z`, url, visibility: 'public' }
     })
 
     if (!source.user.published) throw new MockError('Ligue o seu perfil público para validar.', 'published')
@@ -111,10 +115,9 @@ export function applyAsValidator(userId: string, input: ValidatorApplicationInpu
 
     // What was missing goes to the profile, the single source of the identity.
     if (!source.linkedin) linkAccount(userId, 'linkedin', linkedin)
-    if (certifications.length > 0) updateUser(userId, (u) => ({ ...u, certifications: [...u.certifications, ...certifications] }))
-    if (!source.experience) {
+    if (certifications.length > 0 || !source.experience) {
       const profile = state.profiles.find((p) => p.userId === userId) ?? emptyProfile(userId)
-      const experience = {
+      const experiences = source.experience ? [] : [{
         id: newId(),
         role: jobTitle,
         organization: company ?? NO_EMPLOYER,
@@ -122,10 +125,13 @@ export function applyAsValidator(userId: string, input: ValidatorApplicationInpu
         startedAt: new Date().toISOString().slice(0, 10),
         endedAt: null,
         visibility: 'community' as const,
-      }
+      }]
       db.set((s) => ({
         ...s,
-        profiles: [...s.profiles.filter((p) => p.userId !== userId), { ...profile, experiences: [...profile.experiences, experience] }],
+        profiles: [
+          ...s.profiles.filter((p) => p.userId !== userId),
+          { ...profile, learnings: [...profile.learnings, ...certifications], experiences: [...profile.experiences, ...experiences] },
+        ],
       }))
     }
 

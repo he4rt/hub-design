@@ -1,5 +1,5 @@
 import { track } from '@/mocks/analytics'
-import { db, newId, type CriterionEvidence, type MockDb, type RoleId } from '@/mocks/db'
+import { db, newId, type CriterionEvidence, type MockDb, type Project, type RoleId } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
 import {
   SQUAD_ROLE_LABELS,
@@ -164,11 +164,25 @@ function decisionFeedback(actorId: string, feedback: string) {
   return { feedback: text, decidedBy: actorId, decidedAt: new Date().toISOString() }
 }
 
-/** A free seat goes first to the waiting list; only the seats left over can take a new application. */
+/**
+ * The seats an application competes for, and who is in line for them: the seats of its role on projects
+ * with roles (an offered seat is held too), the project's total on projects without roles.
+ */
+function seatsFor(state: MockDb, project: Project, roleId: RoleId | null) {
+  const line = waitingList(state, project.id)
+  if (project.roles.length === 0 || !roleId) return { free: freeSeats(state, project), line }
+  const offered = state.applications.filter((a) => a.projectId === project.id && a.roleId === roleId && a.status === 'offered').length
+  const free = Math.min(Math.max(0, roleFreeSeats(state, project, roleId) - offered), freeSeats(state, project))
+  return { free, line: line.filter((a) => a.roleId === roleId) }
+}
+
+/** A free seat of the role goes first to its waiting list; only the seats left over can take a new application. */
 export function canAccept(state: MockDb, applicationId: string): boolean {
   const app = state.applications.find((a) => a.id === applicationId)
   const project = state.projects.find((p) => p.id === app?.projectId)
-  return !!app && !!project && app.status === 'pending' && project.status === 'active' && freeSeats(state, project) > waitingList(state, project.id).length
+  if (!app || !project || app.status !== 'pending' || project.status !== 'active') return false
+  const { free, line } = seatsFor(state, project, app.roleId)
+  return free > line.length
 }
 
 /** Apt, but no seat left: it waits in line. Lacking a seat is not something in the person. */
@@ -199,9 +213,9 @@ export function canOffer(state: MockDb, applicationId: string): boolean {
   const app = state.applications.find((a) => a.id === applicationId)
   const project = state.projects.find((p) => p.id === app?.projectId)
   if (!app || !project || app.status !== 'waitlisted' || project.status !== 'active') return false
-  const list = waitingList(state, project.id)
+  const { free, line } = seatsFor(state, project, app.roleId)
   // Several seats open at once: the offers go together, one reserved seat for each in line.
-  return list.slice(0, freeSeats(state, project)).some((a) => a.id === applicationId)
+  return line.slice(0, free).some((a) => a.id === applicationId)
 }
 
 export function offerSeat(actorId: string, applicationId: string) {
@@ -220,9 +234,15 @@ export function offerSeat(actorId: string, applicationId: string) {
 /** Accepting gives access to the repository and the board through the GitHub App. */
 export function acceptApplication(actorId: string, applicationId: string, input: { feedback: string; checks?: CriterionCheck[] }) {
   return mockAction('panel-app.squads.applications.update', { applicationId, decision: 'accepted', ...input }, () => {
-    const { app, state } = managedApplication(actorId, applicationId)
+    const { app, project, state } = managedApplication(actorId, applicationId)
     if (app.status !== 'pending') throw new MockError('Esta candidatura já foi respondida.')
-    if (!canAccept(state, applicationId)) throw new MockError('O projeto está sem lugares livres.')
+    if (!canAccept(state, applicationId)) {
+      throw new MockError(
+        app.roleId && project.roles.length > 0
+          ? `${SQUAD_ROLE_LABELS[app.roleId]} está sem lugar livre: a candidatura vai para a lista de espera.`
+          : 'O projeto está sem lugares livres.',
+      )
+    }
     const evidence = checkedEvidence(state, applicationId, input.checks, true)
     const decision = decisionFeedback(actorId, input.feedback)
     db.set((s) => ({

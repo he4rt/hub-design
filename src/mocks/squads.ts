@@ -1,3 +1,4 @@
+import { FEEDBACK_TOPICS } from '@/lib/feedback-topics'
 import { GITHUB_ORG } from '@/lib/github'
 import { slugify } from '@/lib/text'
 import { db, newId, type MockDb, type BoardItem, type ProjectRole, type RoleId, type Squad, type SquadLogEntry, type Project, type SquadApplication, type SquadDelivery, type SquadMembership, type StartingPoint, type User } from './db'
@@ -391,7 +392,10 @@ export function applyBlocker(state: MockDb, userId: string, project: Project): s
   return null
 }
 
-/** The application that says most about where the member is: invite pending, then pending, then the latest decline. */
+/**
+ * The application that says most about where the member is: invite pending, then pending, then the latest
+ * closed one (declined, or `ended` with the project, which is not a refusal).
+ */
 export function currentApplication(state: MockDb, userId: string): SquadApplication | undefined {
   const mine = state.applications
     .filter((a) => a.userId === userId)
@@ -399,7 +403,7 @@ export function currentApplication(state: MockDb, userId: string): SquadApplicat
   return (
     mine.find((a) => a.status === 'accepted' && a.githubInvite === 'pending') ??
     mine.find((a) => a.status === 'pending') ??
-    mine.find((a) => a.status === 'declined')
+    mine.find((a) => a.status === 'declined' || a.status === 'ended')
   )
 }
 
@@ -536,4 +540,76 @@ export function projectRepository(state: MockDb, input: Pick<ProjectBaseInput, '
   }
 
   return { fullName: repo, url: `https://github.com/${repo}` }
+}
+
+/** At most 8 people in a squad, the captain included (Regras dos squads). */
+export const SQUAD_MAX_PEOPLE = 8
+/** The captain's criteria per role (Regras dos squads). */
+export const ROLE_CRITERIA_MAX = 5
+/** Suggested to every new project: the one extra question applicants answer unless it is removed. */
+export const AVAILABILITY_QUESTION = 'Quantas horas por semana você consegue dedicar?'
+
+/** What a new project opens, whoever creates it: seats by role with their criteria, and the application window. */
+export type ProjectRolesInput = {
+  /** The open seats by role, each with the criteria the captain checks. */
+  roles: { id: RoleId; seats: number; criteria: { text: string; topic: string }[] }[]
+  /** The last day of the application window, `YYYY-MM-DD`; it opens when the project is created. */
+  closesOn: string
+  /** The criteria were checked: they stay fixed for the whole project (Regras dos squads, 03/12). */
+  criteriaConfirmed: boolean
+}
+
+/** An application window lasts at most this many days (Regras dos squads, 03/12). */
+export const APPLICATION_WINDOW_MAX_DAYS = 30
+
+/** The last day an application window opened at `now` may close on, `YYYY-MM-DD`: the date input's `max`. */
+export function lastClosingDay(now: number): string {
+  return dayOf(now + APPLICATION_WINDOW_MAX_DAYS * 86_400_000)
+}
+
+/** An application window from now to the end of `closesOn` (`YYYY-MM-DD`): in the future and at most 30 days away. */
+export function applicationWindowUntil(closesOn: string, now = new Date()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(closesOn)) throw new MockError('Escolha até quando as candidaturas ficam abertas.', 'window')
+  const closesAt = new Date(`${closesOn}T23:59:00`)
+  if (Number.isNaN(closesAt.getTime()) || closesAt <= now) throw new MockError('As candidaturas precisam fechar numa data futura.', 'window')
+  if (closesOn > lastClosingDay(now.getTime())) throw new MockError(`As candidaturas ficam abertas por no máximo ${APPLICATION_WINDOW_MAX_DAYS} dias.`, 'window')
+  return { opensAt: now.toISOString(), closesAt: closesAt.toISOString() }
+}
+
+/**
+ * Checks the open seats, their criteria and the window of a new project and returns them as stored, with
+ * the project's seats (the roles plus the captain). The same rule for the staff and the captain.
+ * `withCaptain` names the captain in the over-the-limit message: "você" for the captain.
+ */
+export function projectRoles(input: ProjectRolesInput, withCaptain = 'você') {
+  const roles = input.roles.filter((r) => r.seats > 0)
+  if (roles.length === 0) throw new MockError('Abra ao menos um lugar.', 'roles')
+  if (new Set(roles.map((r) => r.id)).size !== roles.length) throw new MockError('Cada função aparece uma vez.', 'roles')
+  if (roles.some((r) => !Number.isInteger(r.seats))) throw new MockError('Os lugares são números inteiros.', 'roles')
+  const seats = 1 + roles.reduce((sum, r) => sum + r.seats, 0)
+  if (seats > SQUAD_MAX_PEOPLE) {
+    const over = seats - SQUAD_MAX_PEOPLE
+    throw new MockError(`Um squad tem até ${SQUAD_MAX_PEOPLE} pessoas com ${withCaptain}. Feche ${over === 1 ? '1 lugar' : `${over} lugares`}.`, 'roles')
+  }
+  const withCriteria = roles.map((r) => {
+    const label = SQUAD_ROLE_LABELS[r.id]
+    const criteria = r.criteria.map((c) => ({ text: c.text.trim(), topic: c.topic })).filter((c) => c.text)
+    if (criteria.length === 0) throw new MockError(`Inclua ao menos um critério de ${label}.`, 'criteria')
+    if (criteria.length > ROLE_CRITERIA_MAX) throw new MockError(`Até ${ROLE_CRITERIA_MAX} critérios em ${label}.`, 'criteria')
+    return {
+      id: r.id,
+      seats: r.seats,
+      criteria: criteria.map((c) => {
+        const text = requireText(c.text, 10, `Cada critério de ${label} precisa de ao menos 10 caracteres.`, 'criteria')
+        // The same focuses the validation uses, so the captain and the validator name the same competency.
+        if (!FEEDBACK_TOPICS[r.id].includes(c.topic)) throw new MockError(`Escolha o foco de "${text}".`, 'criteria')
+        return { id: newId(), text, topic: c.topic }
+      }),
+    }
+  })
+
+  // Applicants answer these criteria, so they never change once applications open.
+  if (!input.criteriaConfirmed) throw new MockError('Confira os critérios e marque que estão certos. Eles não mudam depois.', 'criteria')
+
+  return { roles: withCriteria, seats, applicationWindow: applicationWindowUntil(input.closesOn) }
 }

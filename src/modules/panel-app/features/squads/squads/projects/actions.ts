@@ -1,36 +1,31 @@
-import { FEEDBACK_TOPICS } from '@/lib/feedback-topics'
 import { track } from '@/mocks/analytics'
 import { db, newId, type ApplicationQuestion, type RoleId } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
 import {
   activeMemberships,
   appendLog,
+  applicationWindowUntil,
+  AVAILABILITY_QUESTION,
   canManageSquad,
   githubHandle,
   isStaff,
   projectBase,
   projectRepository,
+  projectRoles,
   reopenBlocker,
   requireText,
   reservedSeats,
   roleFreeSeats,
+  SQUAD_MAX_PEOPLE,
   SQUAD_ROLE_LABELS,
   type ProjectBaseInput,
+  type ProjectRolesInput,
 } from '@/mocks/squads'
 
-/** At most 8 people in a squad, the captain included (Regras dos squads). */
-export const SQUAD_MAX_PEOPLE = 8
-/** The captain's criteria per role (Regras dos squads). */
-export const ROLE_CRITERIA_MAX = 5
+// The squad's limits are one rule for the captain and the staff; the pages here read them from this module.
+export { AVAILABILITY_QUESTION, ROLE_CRITERIA_MAX, SQUAD_MAX_PEOPLE } from '@/mocks/squads'
 
-export type NewProjectInput = ProjectBaseInput & {
-  /** The open seats by role, each with the criteria the captain checks. */
-  roles: { id: RoleId; seats: number; criteria: { text: string; topic: string }[] }[]
-  /** The last day of the application window, `YYYY-MM-DD`; it opens when the project is created. */
-  closesOn: string
-  /** The captain checked the criteria: they stay fixed for the whole project (Regras dos squads, 03/12). */
-  criteriaConfirmed: boolean
-}
+export type NewProjectInput = ProjectBaseInput & ProjectRolesInput
 
 /**
  * The captain creates the squad's next project (ADR-0003), with no staff review in between: the standard
@@ -48,39 +43,7 @@ export function createSquadProject(actorId: string, squadId: string, input: NewP
     if (!githubHandle(captain)) throw new MockError('O capitão precisa ter o GitHub vinculado.')
     const base = projectBase(state, squadId, input)
 
-    const roles = input.roles.filter((r) => r.seats > 0)
-    if (roles.length === 0) throw new MockError('Abra ao menos um lugar.', 'roles')
-    if (new Set(roles.map((r) => r.id)).size !== roles.length) throw new MockError('Cada função aparece uma vez.', 'roles')
-    if (roles.some((r) => !Number.isInteger(r.seats))) throw new MockError('Os lugares são números inteiros.', 'roles')
-    const people = 1 + roles.reduce((sum, r) => sum + r.seats, 0)
-    if (people > SQUAD_MAX_PEOPLE) {
-      const over = people - SQUAD_MAX_PEOPLE
-      throw new MockError(`Um squad tem até ${SQUAD_MAX_PEOPLE} pessoas com você. Feche ${over === 1 ? '1 lugar' : `${over} lugares`}.`, 'roles')
-    }
-    const withCriteria = roles.map((r) => {
-      const label = SQUAD_ROLE_LABELS[r.id]
-      const criteria = r.criteria.map((c) => ({ text: c.text.trim(), topic: c.topic })).filter((c) => c.text)
-      if (criteria.length === 0) throw new MockError(`Inclua ao menos um critério de ${label}.`, 'criteria')
-      if (criteria.length > ROLE_CRITERIA_MAX) throw new MockError(`Até ${ROLE_CRITERIA_MAX} critérios em ${label}.`, 'criteria')
-      return {
-        id: r.id,
-        seats: r.seats,
-        criteria: criteria.map((c) => {
-          const text = requireText(c.text, 10, `Cada critério de ${label} precisa de ao menos 10 caracteres.`, 'criteria')
-          // The same focuses the validation uses, so the captain and the validator name the same competency.
-          if (!FEEDBACK_TOPICS[r.id].includes(c.topic)) throw new MockError(`Escolha o foco de "${text}".`, 'criteria')
-          return { id: newId(), text, topic: c.topic }
-        }),
-      }
-    })
-
-    // Applicants answer these criteria, so they never change once applications open.
-    if (!input.criteriaConfirmed) throw new MockError('Confira os critérios e marque que estão certos. Eles não mudam depois.', 'criteria')
-
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.closesOn)) throw new MockError('Escolha até quando as candidaturas ficam abertas.', 'window')
-    const now = new Date()
-    const closesAt = new Date(`${input.closesOn}T23:59:00`)
-    if (Number.isNaN(closesAt.getTime()) || closesAt <= now) throw new MockError('As candidaturas precisam fechar numa data futura.', 'window')
+    const { roles: withCriteria, seats: people, applicationWindow } = projectRoles(input)
     const repository = projectRepository(state, input)
 
     const id = newId()
@@ -96,7 +59,7 @@ export function createSquadProject(actorId: string, squadId: string, input: NewP
           // The criteria decide who is apt; questions are the captain's optional extras. Availability is suggested.
           applicationQuestions: [{ id: newId(), text: AVAILABILITY_QUESTION, required: false }],
           roles: withCriteria,
-          applicationWindow: { opensAt: now.toISOString(), closesAt: closesAt.toISOString() },
+          applicationWindow,
         },
       ],
     }))
@@ -111,18 +74,13 @@ export function reopenApplications(actorId: string, projectId: string, closesOn:
     const { project, state } = managed(actorId, projectId)
     const blocker = reopenBlocker(state, project, Date.now())
     if (blocker) throw new MockError(blocker)
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(closesOn)) throw new MockError('Escolha até quando as candidaturas ficam abertas.', 'window')
-    const now = new Date()
-    const closesAt = new Date(`${closesOn}T23:59:00`)
-    if (Number.isNaN(closesAt.getTime()) || closesAt <= now) throw new MockError('As candidaturas precisam fechar numa data futura.', 'window')
+    const applicationWindow = applicationWindowUntil(closesOn)
     db.set((s) => ({
       ...s,
-      projects: s.projects.map((p) => (p.id === projectId ? { ...p, applicationWindow: { opensAt: now.toISOString(), closesAt: closesAt.toISOString() } } : p)),
+      projects: s.projects.map((p) => (p.id === projectId ? { ...p, applicationWindow } : p)),
     }))
   })
 }
-
-export const AVAILABILITY_QUESTION = 'Quantas horas por semana você consegue dedicar?'
 
 export type ProjectSettings = {
   /** Projects from before roles: one number of seats. */
@@ -201,15 +159,8 @@ export function endProject(actorId: string, projectId: string, options = { archi
       squads: s.squads.map((sq) => (sq.id === project.squadId ? { ...sq, status: 'inactive' as const } : sq)),
       applications: s.applications.map((a) =>
         a.projectId === projectId && (a.status === 'pending' || a.status === 'waitlisted' || a.status === 'offered' || (a.status === 'accepted' && a.githubInvite === 'pending'))
-          ? {
-              ...a,
-              status: 'declined' as const,
-              decision: {
-                feedback: 'O projeto foi encerrado antes de a sua candidatura ser respondida. Seu teste de entrada continua valendo: candidate-se ao próximo projeto do squad.',
-                decidedBy: actorId,
-                decidedAt: now,
-              },
-            }
+          ? // Nobody refused the person: the application ends with the project, without a decision.
+            { ...a, status: 'ended' as const, decision: null }
           : a,
       ),
     }))

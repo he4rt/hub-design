@@ -7,6 +7,7 @@ import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { db, useDb } from '@/mocks/db'
 import { accessDiverged } from '@/mocks/github'
+import { GITHUB_ORG } from '@/lib/github'
 import { useAdmin } from '@/modules/panel-admin/hooks/use-admin'
 import { syncGithub } from '../actions'
 import './show.css'
@@ -45,7 +46,7 @@ export default function Show() {
           title="Integração GitHub"
           description="O GitHub App da He4rt cria repositórios e boards e avisa o Hub por webhook. Uma varredura periódica pega o que o webhook perdeu."
           actions={
-            <Button loading={pending} onClick={() => run(() => syncGithub(admin?.id ?? ''), 'Sincronizado.')}>
+            <Button loading={pending} onClick={() => run(() => syncGithub(admin?.id ?? ''), 'Varredura agendada. As divergências somem quando ela reaplicar o que o Hub decidiu.')}>
               Sincronizar agora
             </Button>
           }
@@ -55,12 +56,12 @@ export default function Show() {
       <Card>
         <CardHeader>
           <h2>GitHub App</h2>
-          <Badge variant="success">Ativo</Badge>
+          {sync.appConfigured ? <Badge variant="success">Ativo</Badge> : <Badge variant="warning">Não configurado</Badge>}
         </CardHeader>
         <ul className="admin-github__list">
           <li>
             <span>Instalado na organização</span>
-            <code className="admin-github__ref">he4rt</code>
+            <code className="admin-github__ref">{GITHUB_ORG}</code>
           </li>
           <li>
             <span>Último webhook</span>

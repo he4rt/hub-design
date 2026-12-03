@@ -79,7 +79,7 @@ XP é reconhecimento no perfil. Não libera acesso, não aparece em ranking e n�
 | trajectory_record_added         | Registro novo na trajetória                           |
 | squad_test_submitted            | Pull request do teste de entrada aberto               |
 | squad_test_approved             | Pull request do teste de entrada merged pela staff    |
-| squad_project_created           | Projeto de squad criado pela staff                    |
+| squad_project_created           | Projeto de squad criado pela staff ou pelo capitão    |
 | squad_application_submitted     | Candidatura enviada a um projeto                      |
 | squad_application_decided       | Capitão aceita ou recusa uma candidatura              |
 | squad_joined                    | Membro entra em um squad                              |

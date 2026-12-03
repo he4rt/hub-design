@@ -1,7 +1,24 @@
 import { track } from '@/mocks/analytics'
 import { db, newId } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
-import { activeMemberships, activeProject, appendLog, formatDate, freeSeats, githubHandle, isStaff, isSuperAdmin, projectBase, projectRepository, requireText, RESERVED_SQUAD_SLUGS, userName, type ProjectBaseInput } from '@/mocks/squads'
+import {
+  activeMemberships,
+  activeProject,
+  appendLog,
+  formatDate,
+  freeSeats,
+  githubHandle,
+  isStaff,
+  isSuperAdmin,
+  projectBase,
+  projectRepository,
+  projectRoles,
+  requireText,
+  RESERVED_SQUAD_SLUGS,
+  userName,
+  type ProjectBaseInput,
+  type ProjectRolesInput,
+} from '@/mocks/squads'
 import { slugify } from '@/lib/text'
 
 function staff(actorId: string) {
@@ -42,18 +59,23 @@ export function createSquad(actorId: string, input: { name: string; description:
   })
 }
 
-export type ProjectInput = ProjectBaseInput & {
-  seats: number
-  captainId: string
-}
-
-/** Existing He4rt repositories the App can link; a real install lists them from GitHub. */
+/** The same project as the captain's (seats by role, criteria, window), plus the squad's captain and the extra questions. */
+export type ProjectInput = ProjectBaseInput &
+  ProjectRolesInput & {
+    captainId: string
+    /** Optional extra questions; the availability question comes suggested. */
+    questions: string[]
+  }
 
 export function canCreateProject(squadId: string): boolean {
   return !activeProject(db.get(), squadId)
 }
 
-/** The project is born in the Hub with its standard fields; the GitHub App creates or links the repository. */
+/**
+ * The project is born in the Hub with the captain's model: standard fields, seats by role with their
+ * criteria and the application window. The staff also picks the captain; the GitHub App creates or links
+ * the repository.
+ */
 export function createProject(actorId: string, squadId: string, input: ProjectInput) {
   return mockAction('panel-admin.squads.projects.store', input, () => {
     staff(actorId)
@@ -61,7 +83,12 @@ export function createProject(actorId: string, squadId: string, input: ProjectIn
     const squad = state.squads.find((s) => s.id === squadId)
     if (!squad) throw new MockError('Squad não encontrado.')
     const base = projectBase(state, squadId, input)
-    if (!Number.isInteger(input.seats) || input.seats < 2 || input.seats > 12) throw new MockError('Entre 2 e 12 lugares.', 'seats')
+    const { roles, seats, applicationWindow } = projectRoles(input, 'o capitão')
+    // The criteria decide who is apt; questions are optional extras.
+    const questions = input.questions
+      .map((q) => q.trim())
+      .filter(Boolean)
+      .map((q) => ({ id: newId(), text: requireText(q, 10, 'Cada pergunta precisa de ao menos 10 caracteres.', 'questions'), required: false }))
     const captainId = input.captainId || squad.captainId || ''
     requireGithub(captainId)
     if (squad.captainId && captainId !== squad.captainId) {
@@ -79,10 +106,10 @@ export function createProject(actorId: string, squadId: string, input: ProjectIn
           ...base,
           id,
           repository,
-          seats: input.seats,
-          applicationQuestions: [{ id: newId(), text: 'O que você quer praticar neste projeto?', required: true }],
-          roles: [],
-          applicationWindow: null,
+          seats,
+          applicationQuestions: questions,
+          roles,
+          applicationWindow,
         },
       ],
     }))
@@ -121,7 +148,7 @@ export function changeCaptain(actorId: string, squadId: string, captainId: strin
         project && !s.memberships.some((m) => m.projectId === project.id && m.userId === captainId && m.leftAt === null)
           ? [
               ...s.memberships,
-              { id: newId(), squadId, projectId: project.id, userId: captainId, roleId: null, joinedAt: now, leftAt: null, leftReason: null, leavesAt: null, shownOnProfile: false },
+              { id: newId(), squadId, projectId: project.id, userId: captainId, roleId: null, joinedAt: now, leftAt: null, leftReason: null, leavesAt: null, shownOnProfile: true },
             ]
           : s.memberships,
     }))

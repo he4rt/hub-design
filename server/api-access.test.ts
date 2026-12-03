@@ -136,7 +136,12 @@ test('anonymous responses contain public records, not private profiles, operatio
 test('community and private trajectory records respect the reader, not only the page controls', async () => {
   const member = await state(await login('u3'))
   expect(member.profiles.find((p) => p.userId === 'u2')!.knowledge.map((k) => k.id)).toEqual(['public-knowledge', 'community-knowledge'])
+  // Objective and situation of a published member stay private, even with the profile public.
+  const published = fixture.users.find((u) => u.id === 'u2')!
+  expect(published.objective && published.situation).toBeTruthy()
+  for (const view of [await state(), member]) expect(view.users.find((u) => u.id === 'u2')).toMatchObject({ bio: 'Published biography', objective: null, situation: null })
   const owner = await state(await login('u2'))
+  expect(owner.users.find((u) => u.id === 'u2')).toMatchObject({ objective: published.objective, situation: published.situation })
   expect(owner.profiles.find((p) => p.userId === 'u2')!.knowledge.map((k) => k.id)).toEqual(['public-knowledge', 'community-knowledge', 'private-knowledge'])
 })
 

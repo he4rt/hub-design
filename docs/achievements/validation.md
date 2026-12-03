@@ -87,7 +87,7 @@ entrada.
 | `one-year-evidence` | Usar a data de cadastro | Primeira e última evidência: entrega aceita, validação registrada ou PR merged na organização |
 | `one-month-hub`, `six-months-hub`, `one-year-hub` | `createdAt` inclui contas de outros produtos | Contar a partir de `onboardedAt` |
 | `code-review` | Revisão de fachada | Só revisor creditado pelo capitão numa entrega aceita |
-| `second-try`, `came-back-stronger`, `returned-and-accepted` | Revelam uma recusa | Privadas, sempre |
+| `returned-and-accepted` | Revelam uma recusa | Privadas, sempre |
 | `seven-posts` | Publicações excluídas | Conta publicações não excluídas no momento da sétima |
 
 ## Ações de debug no protótipo

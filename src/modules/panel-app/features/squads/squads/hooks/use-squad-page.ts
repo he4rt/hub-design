@@ -10,6 +10,7 @@ export function useSquadPage() {
   const squad = findSquadBySlug(state, slug)
   const project = squad ? activeProject(state, squad.id) : undefined
   const manager = !!squad && canManageSquad(state, squad.id, userId)
-  const member = !!squad && state.memberships.some((m) => m.squadId === squad.id && m.userId === userId)
+  // Only a current participation opens Meu squad; whoever left reads the public page, like a visitor.
+  const member = !!squad && state.memberships.some((m) => m.squadId === squad.id && m.userId === userId && m.leftAt === null)
   return { state, userId, squad, project, manager, member }
 }

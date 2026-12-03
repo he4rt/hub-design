@@ -1,0 +1,19 @@
+.trajectory-faq__trigger.ui-button {
+  flex: none;
+  padding-inline: var(--space-2);
+  color: var(--text-muted);
+}
+
+.trajectory-faq.ui-popover { width: min(380px, calc(100vw - 2 * var(--space-4))); }
+
+.trajectory-faq__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+
+  & dt { font: var(--text-body); font-weight: 600; color: var(--text); }
+  & dd { margin: var(--space-1) 0 0; font: var(--text-body); color: var(--text-muted); }
+}
+
+.trajectory-faq__link { color: var(--brand-text); }

@@ -75,17 +75,6 @@ CREATE TABLE user_spoken_languages (
 );
 
 -- Discord, GitHub and Google sign in; LinkedIn only links. One account per provider and handle.
--- Certifications on the profile; a validator's show on every validation.
-CREATE TABLE user_certifications (
-  id TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-  name TEXT NOT NULL,
-  issuer TEXT NOT NULL,
-  year INTEGER NOT NULL,
-  url TEXT,
-  position INTEGER NOT NULL
-);
-
 CREATE TABLE linked_accounts (
   user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
   provider TEXT NOT NULL CHECK (provider IN ('discord', 'github', 'google', 'linkedin')),
@@ -172,6 +161,8 @@ CREATE TABLE learning_records (
   description TEXT,
   origin TEXT NOT NULL CHECK (origin IN ('member', 'basement')),
   completed_at TEXT NOT NULL,
+  -- Link to the certificate; a validator's public ones show on every validation.
+  url TEXT,
   visibility TEXT NOT NULL CHECK (visibility IN ('private', 'community', 'public'))
 );
 CREATE INDEX learning_records_user_id_index ON learning_records (user_id);
@@ -719,7 +710,7 @@ CREATE TABLE squad_applications (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL REFERENCES projects (id),
   user_id TEXT NOT NULL REFERENCES users (id),
-  status TEXT NOT NULL CHECK (status IN ('pending', 'waitlisted', 'offered', 'accepted', 'declined', 'withdrawn', 'invite-expired')),
+  status TEXT NOT NULL CHECK (status IN ('pending', 'waitlisted', 'offered', 'accepted', 'declined', 'withdrawn', 'invite-expired', 'ended')),
   -- The waiting list is in the order of waitlisted_at; an offer reserves the seat from offered_at.
   waitlisted_at TEXT,
   offered_at TEXT,

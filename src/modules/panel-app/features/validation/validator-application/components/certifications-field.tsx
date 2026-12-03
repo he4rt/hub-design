@@ -4,7 +4,7 @@ import { Combobox } from '@/components/ui/combobox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tooltip, TooltipProvider } from '@/components/ui/tooltip'
-import type { Certification } from '@/mocks/db'
+import type { LearningRecord } from '@/mocks/db'
 import './certifications-field.css'
 
 /** A new certification row; `rowId` exists only on the client and is dropped before the action. */
@@ -19,13 +19,13 @@ function newCertificationRow(): CertificationRow {
   return { rowId: crypto.randomUUID(), name: '', issuer: '', year: '', url: '' }
 }
 
-/** Certifications on the profile, read only, and new ones added here, which go to the profile. */
+/** The member's "Cursos e certificações" on the profile, read only, and new ones added here, which go to the profile. */
 export function CertificationsField({
   saved,
   rows,
   onChange,
 }: {
-  saved: Certification[]
+  saved: LearningRecord[]
   rows: CertificationRow[]
   onChange: (rows: CertificationRow[]) => void
 }) {
@@ -51,11 +51,11 @@ export function CertificationsField({
               <li key={c.id}>
                 <Award size={18} aria-hidden className="certifications-field__icon" />
                 <span className="certifications-field__text">
-                  <span className="certifications-field__name" title={c.name}>
-                    {c.name}
+                  <span className="certifications-field__name" title={c.title}>
+                    {c.title}
                   </span>
                   <span className="certifications-field__meta">
-                    {c.issuer}, {c.year}
+                    {[c.description, c.completedAt.slice(0, 4)].filter(Boolean).join(', ')}
                   </span>
                 </span>
                 {c.url && (

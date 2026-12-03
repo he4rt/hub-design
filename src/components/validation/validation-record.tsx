@@ -12,6 +12,9 @@ export function ValidationRecord({ validation, projectName, showHistory = true }
   const profilePublic = useDb((s) => s.users.find((u) => u.id === validation.memberId)?.published)
   const history = showHistory && profilePublic ? validationHistory(validations, validation) : []
   const employer = [validation.validator.jobTitle, validation.validator.company].filter(Boolean).join(' na ')
+  const profiles = useDb((s) => s.profiles)
+  // The validator's public "Cursos e certificações" with a link to the certificate.
+  const certificates = profiles.find((p) => p.userId === validation.validatorId)?.learnings.filter((l) => l.url && l.visibility === 'public') ?? []
   return (
     <article className="validation-record">
       <header className="validation-record__header">
@@ -22,6 +25,17 @@ export function ValidationRecord({ validation, projectName, showHistory = true }
             {employer && `, ${employer}`}, em {formatDate(validation.recordedAt)}.
             {projectName && ` Projeto ${projectName}.`}
           </p>
+          {certificates.length > 0 && (
+            <p className="validation-record__muted">
+              Certificações:{' '}
+              {certificates.map((c, i) => (
+                <span key={c.id}>
+                  {i > 0 && ', '}
+                  <a href={c.url ?? undefined} target="_blank" rel="noreferrer" className="validation-record__certificate">{c.title}</a>
+                </span>
+              ))}
+            </p>
+          )}
         </div>
         {validation.insufficientEvidence && <StateChip entity="validation" state="insufficient-evidence" />}
       </header>

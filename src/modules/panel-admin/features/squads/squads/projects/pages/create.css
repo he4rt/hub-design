@@ -23,7 +23,7 @@
   color: var(--text-muted);
 }
 
-.project-create__acceptance {
+.project-create__row {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -45,6 +45,94 @@
 .ui-input.project-create__seats {
   max-width: 120px;
   font-variant-numeric: tabular-nums;
+}
+
+.project-create__num {
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+
+  &[data-over] {
+    color: var(--danger-text);
+  }
+}
+
+/* One column per role: its name, then the seats it opens. */
+.project-create__roles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  label {
+    color: var(--text-muted);
+    font: var(--text-caption);
+  }
+}
+
+.ui-card.project-create__guide {
+  gap: var(--space-2);
+  font: var(--text-body);
+}
+
+/* Each open role: its name with the count, its criteria with their focus, the way to add one. */
+.project-create__role {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  & + & {
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+  }
+
+  h3 {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin: 0;
+    font: var(--text-body-strong);
+  }
+}
+
+.project-create__criterion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* The criterion's focus, under its text: the same focuses the validation uses. */
+.project-create__topics {
+  flex-wrap: wrap;
+}
+
+/* The criteria are fixed once applications open: the staff confirms them before creating. */
+.project-create__confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+  font: var(--text-body);
+  cursor: pointer;
+
+  .ui-checkbox {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+}
+
+.ui-input.project-create__date {
+  max-width: 220px;
 }
 
 /* The repository is a GitHub reference. */

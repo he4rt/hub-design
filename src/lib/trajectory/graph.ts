@@ -28,8 +28,8 @@ export function emptyProfile(userId: string): MemberProfile {
 export type RecordType = 'declared' | 'learning' | 'experience' | 'demonstrated' | 'validated'
 
 export const recordTypes: { value: RecordType; label: string; filter: string }[] = [
-  { value: 'declared', label: 'Conhecimento declarado', filter: 'Conhecimentos' },
-  { value: 'learning', label: 'Aprendizagem registrada', filter: 'Aprendizagens' },
+  { value: 'declared', label: 'Competência declarada', filter: 'Competências' },
+  { value: 'learning', label: 'Curso ou certificação', filter: 'Cursos e certificações' },
   { value: 'experience', label: 'Experiência registrada', filter: 'Experiências' },
   { value: 'demonstrated', label: 'Competência demonstrada', filter: 'Evidências' },
   { value: 'validated', label: 'Competência validada', filter: 'Validações' },
@@ -208,9 +208,10 @@ export function trajectoryGraph(
       lane: 0,
       date: l.completedAt,
       title: l.title,
-      badge: { text: l.origin === 'basement' ? 'Basement' : 'estudo', mono: false },
+      badge: { text: l.origin === 'basement' ? 'Basement' : l.url ? 'certificado' : 'estudo', mono: false },
       detail: l.description,
-      origin: l.origin === 'basement' ? 'Concluído na Basement' : 'Registrado pelo membro',
+      origin: l.origin === 'basement' ? 'Concluído na Basement' : 'Declarado pelo membro',
+      url: l.url,
     })),
     ...articles.map((a) => ({
       id: a.id,

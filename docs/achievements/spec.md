@@ -53,6 +53,8 @@ ao lado do estágio, nunca no lugar dele.
   registra o marco que a checklist de acesso repete.
 - **Privada:** a conquista segue a visibilidade do registro de origem.
 - Eventos com `*` ainda não existem e precisam ser definidos antes de construir (princípio 10).
+- As de número 36 (`second-try`, Segunda tentativa) e 40 (`came-back-stronger`, Voltei mais forte) foram
+  removidas em 03/12/2026 porque revelavam uma recusa; os outros números não mudam.
 
 ### 1. Chegada e identidade (`arrival`)
 
@@ -112,7 +114,6 @@ A 30 premia volume. Ela entra, mas o perfil nunca mostra quantas publicações o
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 34 | `pr-opened` | Pull request aberto | Abriu o PR do teste de entrada | `squad_test_submitted` | 2 | Não |  |
 | 35 | `merged` | Merged | Teste de entrada aprovado | `squad_test_approved` | 2 | Piso |  |
-| 36 | `second-try` | Segunda tentativa | Teste aprovado depois de um PR fechado sem merge | `squad_test_approved` | 2 | Não | Sim |
 | 37 | `he4rt-open-source` | Open source He4rt | PR merged na organização, fora do teste e de squad | `org_pr_merged*` | 2 | Decisão |  |
 | 38 | `maintainer` | Mantenedor | Permissão de manutenção num repositório da organização | Manual ou `membership` | M | Não |  |
 
@@ -121,7 +122,6 @@ A 30 premia volume. Ela entra, mas o perfil nunca mostra quantas publicações o
 | # | Chave | Conquista | Como desbloqueia | Evento | Etapa | Acesso | Privada |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 39 | `applicant` | Candidato | Primeira candidatura a um squad | `squad_application_submitted` | 2 | Não | Sim |
-| 40 | `came-back-stronger` | Voltei mais forte | Aceito num squad depois de ter sido recusado | `squad_application_decided` | 2 | Não | Sim |
 | 41 | `in-squad` | No squad | Entrou no primeiro squad | `squad_joined` | 2 | Piso |  |
 | 42 | `first-delivery` | Primeira entrega | Primeira entrega aceita | `delivery_accepted` | 2 | Piso |  |
 | 43 | `technical-delivery` | Entrega técnica | Entrega aceita do tipo Técnica | `delivery_accepted` | 2 | Vaga |  |

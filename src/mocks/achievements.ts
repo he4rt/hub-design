@@ -83,7 +83,7 @@ export const achievementCatalog: AchievementDefinition[] = [
 
   // 2. Trajectory
   def(10, 'first-record', 'trajectory', 'c1', 'Primeiro commit da trajetória', 'Fez o primeiro registro na trajetória.', { event: 'trajectory_record_added' }),
-  def(11, 'studying', 'trajectory', 'std', 'Estudando', 'Registrou a primeira aprendizagem.', { event: 'trajectory_record_added', private: true }),
+  def(11, 'studying', 'trajectory', 'std', 'Estudando', 'Registrou o primeiro curso ou certificação.', { event: 'trajectory_record_added', private: true }),
   def(12, 'basement-student', 'trajectory', 'bsm', 'Aluno da Basement', 'Concluiu o primeiro curso na Basement.', { event: 'trajectory_record_added', private: true }),
   def(13, 'experience-logged', 'trajectory', 'exp', 'Experiência no log', 'Registrou a primeira experiência.', { event: 'trajectory_record_added' }),
   def(14, 'author', 'trajectory', 'art', 'Autor', 'Levou o primeiro artigo para a trajetória.', { event: 'trajectory_record_added' }),
@@ -101,7 +101,7 @@ export const achievementCatalog: AchievementDefinition[] = [
   def(24, 'dear-diary', 'diary', '✎', 'Primeira publicação', 'Fez a primeira publicação no Feed.', { event: 'feed_post_created' }),
   def(25, 'shared-learning', 'diary', '↗', 'Compartilhou o que aprendeu', 'Compartilhou uma publicação no Feed.', { event: 'feed_post_created' }),
   def(26, 'on-display', 'diary', '◰', 'Na vitrine', 'Mostrou uma publicação no perfil público.', { event: 'feed_post_visibility_changed' }),
-  def(27, 'linked-to-trajectory', 'diary', '⛓', 'Ligado à trajetória', 'Ligou uma publicação a um registro de aprendizagem.', { event: 'feed_post_created' }),
+  def(27, 'linked-to-trajectory', 'diary', '⛓', 'Ligado à trajetória', 'Ligou uma publicação a um curso ou certificação da trajetória.', { event: 'feed_post_created' }),
   def(28, 'after-class', 'diary', 'aula', 'Depois da aula', 'Escreveu sobre um curso da Basement.', { event: 'feed_post_created' }),
   def(29, 'applied-in-squad', 'diary', 'sq✎', 'Aplicado no squad', 'Escreveu sobre uma entrega aceita no squad.', { event: 'feed_post_created', ...squads }),
   def(30, 'seven-posts', 'diary', '7', 'Sete publicações', 'Fez sete publicações no Feed.', { event: 'feed_post_created' }),
@@ -112,13 +112,11 @@ export const achievementCatalog: AchievementDefinition[] = [
   // 4. Preparation and entry test
   def(34, 'pr-opened', 'entry-test', 'PR', 'Pull request aberto', 'Abriu o pull request do teste de entrada.', { event: 'squad_test_submitted', ...squads }),
   def(35, 'merged', 'entry-test', '⑂', 'Merged', 'Teve o teste de entrada aprovado.', { event: 'squad_test_approved', ...squads, access: 'floor' }),
-  def(36, 'second-try', 'entry-test', 'PR2', 'Segunda tentativa', 'Foi aprovado no teste de entrada depois de uma tentativa fechada.', { event: 'squad_test_approved', ...squads, private: true }),
   def(37, 'he4rt-open-source', 'entry-test', 'oss', 'Open source He4rt', 'Teve um PR merged num repositório da He4rt fora de squad.', { event: 'org_pr_merged', ...squads, access: 'decision' }),
   def(38, 'maintainer', 'entry-test', 'mnt', 'Mantenedor', 'Mantém um repositório da organização He4rt.', manual),
 
   // 5. Squads
   def(39, 'applicant', 'squads', 'apl', 'Candidato', 'Se candidatou a um squad pela primeira vez.', { event: 'squad_application_submitted', ...squads, private: true }),
-  def(40, 'came-back-stronger', 'squads', '↻', 'Voltei mais forte', 'Entrou num squad depois de uma recusa.', { event: 'squad_application_decided', ...squads, private: true }),
   def(41, 'in-squad', 'squads', 'sq', 'No squad', 'Entrou no primeiro squad.', { event: 'squad_joined', ...squads, access: 'floor' }),
   def(42, 'first-delivery', 'squads', '✓', 'Primeira entrega', 'Teve a primeira entrega aceita.', { event: 'delivery_accepted', ...squads, access: 'floor' }),
   def(43, 'technical-delivery', 'squads', '</>', 'Entrega técnica', 'Teve uma entrega técnica aceita.', { event: 'delivery_accepted', ...squads, access: 'job' }),

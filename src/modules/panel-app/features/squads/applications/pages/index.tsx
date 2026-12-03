@@ -158,6 +158,9 @@ export default function Index() {
                       </Button>
                     </div>
                   )}
+                  {app.status === 'ended' && (
+                    <p className="my-applications__text">O projeto acabou antes da decisão. Seu teste de entrada continua valendo.</p>
+                  )}
                   {app.decision && (
                     <div className="my-applications__answer">
                       <h3>Retorno do capitão</h3>

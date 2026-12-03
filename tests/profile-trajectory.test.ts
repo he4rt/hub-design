@@ -95,7 +95,7 @@ const inputs = {
   evidences: { title: 'Projeto pessoal', kind: 'repository', repository: 'member/project', ref: '', context: 'Implementei testes para garantir o comportamento.', url: 'https://github.com/member/project', date: '2025-01-02' },
 }
 
-for (const [collection, fields] of Object.entries(inputs)) {
+for (const [collection, fields] of Object.entries(inputs).filter(([collection]) => collection !== 'evidences')) {
   test(`${collection}: create, edit, choose every visibility and delete survive independent GET /api/state`, async () => {
     const before = (await state()).profiles.find((profile) => profile.userId === 'u1')![collection as keyof typeof inputs].length
     const input = { ...fields, visibility: 'private' }
@@ -171,6 +171,34 @@ test('invalid dates, enum, URLs, blank/oversized/offensive text and wrong collec
     expect((await call(MODULE, 'saveTrajectoryRecord', ['u1', collection, null, { ...(fields as object), visibility: 'private' }], cookie)).status).toBe(422)
   }
   expect((await call(MODULE, 'saveTrajectoryRecord', ['u1', 'knowledge', null, { ...inputs.knowledge, visibility: 'everyone' }], cookie)).status).toBe(422)
+  expect((await state()).profiles).toEqual(before)
+})
+
+test('a course keeps its certificate link; a link that is not https is refused', async () => {
+  const learnings = async () => (await state()).profiles.find((profile) => profile.userId === 'u1')!.learnings
+  const before = await learnings()
+  for (const url of ['http://cursos.example.test/certificado/1', 'ftp://cursos.example.test/1', 'https://user:pass@cursos.example.test/1', 'https://cursos.example.test:8443/1', 'não é link']) {
+    expect((await call(MODULE, 'saveTrajectoryRecord', ['u1', 'learnings', null, { ...inputs.learnings, url, visibility: 'private' }], cookie)).status).toBe(422)
+  }
+  expect(await learnings()).toEqual(before)
+  const url = 'https://cursos.example.test/certificado/1'
+  const response = await call(MODULE, 'saveTrajectoryRecord', ['u1', 'learnings', null, { ...inputs.learnings, url, visibility: 'public' }], cookie)
+  expect(response.status).toBe(200)
+  const { output } = await response.json() as { output: { recordId: string } }
+  expect((await learnings()).find((record) => record.id === output.recordId)).toMatchObject({ url, origin: 'member', visibility: 'public' })
+  // Without a link, the course has none.
+  const plain = await call(MODULE, 'saveTrajectoryRecord', ['u1', 'learnings', null, { ...inputs.learnings, url: '', visibility: 'private' }], cookie)
+  const { output: saved } = await plain.json() as { output: { recordId: string } }
+  expect((await learnings()).find((record) => record.id === saved.recordId)?.url).toBeNull()
+})
+
+test('a member cannot create or edit a technical evidence: it comes from squad deliveries', async () => {
+  const before = (await state()).profiles
+  const created = await call(MODULE, 'saveTrajectoryRecord', ['u1', 'evidences', null, { ...inputs.evidences, visibility: 'private' }], cookie)
+  expect(created.status).toBe(422)
+  expect(JSON.stringify(await created.json())).toContain('Showcase')
+  const own = fixture.profiles.find((profile) => profile.userId === 'u1')!.evidences.find((e) => e.projectId === null)
+  if (own) expect((await call(MODULE, 'saveTrajectoryRecord', ['u1', 'evidences', own.id, { ...inputs.evidences, visibility: 'private' }], cookie)).status).toBe(422)
   expect((await state()).profiles).toEqual(before)
 })
 

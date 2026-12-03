@@ -6,11 +6,10 @@ import './new-record-dialog.css'
 
 /** What the member can add by hand; each opens its form in Editar perfil. */
 const OPTIONS = [
-  { collection: 'knowledge', label: 'Conhecimento', hint: 'Uma competência que você já tem, com o nível.' },
-  { collection: 'learnings', label: 'Aprendizagem', hint: 'Um curso ou um estudo.' },
+  { collection: 'knowledge', label: 'Competência', hint: 'Algo que você já sabe, com o nível.' },
+  { collection: 'learnings', label: 'Curso ou certificação', hint: 'Um curso, da Basement ou de fora, um certificado ou um estudo.' },
   { collection: 'experiences', label: 'Experiência', hint: 'Um trabalho fora do Hub.' },
   { collection: 'articles', label: 'Artigo', hint: 'Um texto seu publicado no dev.to.' },
-  { collection: 'evidences', label: 'Evidência técnica', hint: 'Um commit, pull request ou repositório do GitHub.' },
 ]
 
 /**
@@ -31,7 +30,7 @@ export function NewRecordDialog() {
         description="O que você quer registrar na trajetória?"
         footer={
           <>
-            <span className="new-record-dialog__note">Entregas, evidências de squad e validações entram sozinhas.</span>
+            <span className="new-record-dialog__note">Entregas nos squads e validações entram sozinhas. Projeto de fora vai para o Showcase.</span>
             <DialogClose asChild>
               <Button variant="secondary">Cancelar</Button>
             </DialogClose>
