@@ -1,7 +1,7 @@
 import { FEEDBACK_TOPICS } from '@/lib/feedback-topics'
 import { GITHUB_ORG } from '@/lib/github'
 import { slugify } from '@/lib/text'
-import { db, newId, type MockDb, type BoardItem, type ProjectRole, type RoleId, type Squad, type SquadLogEntry, type Project, type SquadApplication, type SquadDelivery, type SquadMembership, type StartingPoint, type User } from './db'
+import { db, newId, type MockDb, type BoardItem, type ProjectRole, type RoleId, type Squad, type SquadLogEntry, type Project, type SquadApplication, type SquadDelivery, type SquadMembership, type SquadRule, type StartingPoint, type User } from './db'
 import { track } from './analytics'
 import { MockError } from './mock-action'
 
@@ -42,6 +42,66 @@ export function parseDeclaredParts(body: string, users: User[]): { userId: strin
   })
 }
 
+/**
+ * Regras dos squads (docs/squads.md, Números): one value for every squad. Only the super admin changes one,
+ * with a reason; a process uses the value in force when it started, so a change only reaches new processes.
+ * `active: false` marks a rule whose process does not exist in the Hub yet.
+ */
+export const SQUAD_RULES = [
+  { key: 'offer_days', label: 'Prazo para confirmar a oferta', unit: 'dias', value: 3, min: 1, max: 14, active: true },
+  { key: 'offer_check_days', label: 'Capitão confere o lugar que abriu', unit: 'dias', value: 2, min: 1, max: 14, active: false },
+  { key: 'applications_per_seat', label: 'Candidaturas por lugar livre', unit: 'candidaturas', value: 3, min: 1, max: 10, active: true },
+  { key: 'applications_max', label: 'Teto de candidaturas por janela', unit: 'candidaturas', value: 15, min: 1, max: 50, active: true },
+  { key: 'application_window_max_days', label: 'Duração máxima da janela de candidaturas', unit: 'dias', value: 30, min: 1, max: 90, active: true },
+  { key: 'role_criteria_max', label: 'Critérios do capitão por função', unit: 'critérios', value: 5, min: 1, max: 10, active: true },
+  { key: 'squad_max_people', label: 'Tamanho máximo, com o capitão', unit: 'pessoas', value: 8, min: 2, max: 20, active: true },
+  { key: 'invite_days', label: 'Prazo do convite do GitHub', unit: 'dias', value: 7, min: 1, max: 30, active: true },
+  { key: 'invite_resends', label: 'Reenvios do convite do GitHub', unit: 'reenvios', value: 1, min: 1, max: 5, active: true },
+  { key: 'member_exit_notice_days', label: 'Aviso de saída do membro', unit: 'dias', value: 3, min: 1, max: 14, active: true },
+  { key: 'captain_exit_notice_days', label: 'Aviso recomendado de saída do capitão', unit: 'dias', value: 7, min: 1, max: 30, active: true },
+  { key: 'continue_days', label: 'Prazo para dizer "Não vou continuar"', unit: 'dias', value: 3, min: 1, max: 14, active: true },
+  { key: 'end_request_retry_days', label: 'Novo pedido de encerramento depois de uma recusa', unit: 'dias', value: 7, min: 1, max: 30, active: true },
+  { key: 'staff_request_days', label: 'Prazo da staff para decidir um pedido', unit: 'dias', value: 3, min: 1, max: 30, active: true },
+  { key: 'extensions_without_staff', label: 'Extensões sem a staff', unit: 'extensões', value: 2, min: 1, max: 5, active: false },
+  { key: 'inactivity_warning_days', label: 'Aviso de inatividade', unit: 'dias', value: 10, min: 1, max: 60, active: false },
+  { key: 'inactivity_free_days', label: 'Lugar livre por inatividade', unit: 'dias', value: 20, min: 1, max: 90, active: false },
+  { key: 'subcaptain_vote_open_days', label: 'Capitão abre a votação de subcapitão', unit: 'dias', value: 14, min: 1, max: 60, active: false },
+  { key: 'subcaptain_signup_days', label: 'Inscrição para subcapitão', unit: 'dias', value: 7, min: 1, max: 30, active: false },
+  { key: 'subcaptain_vote_days', label: 'Votação de subcapitão', unit: 'dias', value: 7, min: 1, max: 30, active: false },
+  { key: 'contestation_days', label: 'Contestar e responder', unit: 'dias cada', value: 3, min: 1, max: 14, active: false },
+] as const
+
+export type SquadRuleKey = (typeof SQUAD_RULES)[number]['key']
+
+export function ruleDefinition(key: string) {
+  return SQUAD_RULES.find((r) => r.key === key)
+}
+
+const ruleDefault = (key: SquadRuleKey) => ruleDefinition(key)!.value
+
+/** The rule's value now: what a process that starts now uses. */
+export function ruleValue(state: MockDb, key: SquadRuleKey): number {
+  return (state.squadRules ?? []).find((r: SquadRule) => r.key === key)?.value ?? ruleDefault(key)
+}
+
+/**
+ * The value in force at `at`, when a process started (an offer, an invite, a window). A change made later
+ * does not reach it. Without `at`, the value now.
+ */
+export function ruleAt(state: MockDb, key: SquadRuleKey, at: string | null | undefined): number {
+  if (!at) return ruleValue(state, key)
+  const changes = (state.squadRuleChanges ?? []).filter((c) => c.key === key).sort((a, b) => a.at.localeCompare(b.at))
+  if (changes.length === 0) return ruleValue(state, key)
+  const last = changes.filter((c) => c.at <= at).at(-1)
+  return last ? last.to : changes[0].from
+}
+
+/** Rule changes captains should hear about: the ones of the last 14 days, newest first. */
+export function recentRuleChanges(state: MockDb, now: number) {
+  const since = new Date(now - 14 * 86_400_000).toISOString()
+  return (state.squadRuleChanges ?? []).filter((c) => c.at >= since).sort((a, b) => b.at.localeCompare(a.at))
+}
+
 export function activeProject(state: MockDb, squadId: string): Project | undefined {
   return state.projects.find((project) => project.squadId === squadId && project.status !== 'ended')
 }
@@ -57,10 +117,8 @@ export function reservedSeats(state: MockDb, projectId: string): number {
   return new Set(state.applications.filter((a) => a.projectId === projectId && reserved(a) && !active.has(a.userId)).map((a) => a.userId)).size
 }
 
-/** Days a member has to confirm an offered seat; then they go back to the end of the waiting list. */
-export const OFFER_DAYS = 3
-/** Days the captain has to check the first of the list when a seat opens. */
-export const OFFER_CHECK_DAYS = 2
+/** Default days a member has to confirm an offered seat; the value in force is the rule `offer_days`. */
+export const OFFER_DAYS = ruleDefault('offer_days')
 
 /** The project's waiting list, first in line first. */
 export function waitingList(state: MockDb, projectId: string): SquadApplication[] {
@@ -70,8 +128,8 @@ export function waitingList(state: MockDb, projectId: string): SquadApplication[
 }
 
 /** When the offer ends, as an instant. */
-export function offerEndsAt(offeredAt: string): string {
-  return new Date(new Date(offeredAt).getTime() + OFFER_DAYS * 24 * 60 * 60 * 1000).toISOString()
+export function offerEndsAt(offeredAt: string, state: MockDb = db.get()): string {
+  return new Date(new Date(offeredAt).getTime() + ruleAt(state, 'offer_days', offeredAt) * 24 * 60 * 60 * 1000).toISOString()
 }
 
 /**
@@ -80,7 +138,7 @@ export function offerEndsAt(offeredAt: string): string {
  */
 export function settleOffers(state: MockDb, now: number): MockDb | null {
   const at = new Date(now).toISOString()
-  const expired = state.applications.filter((a) => a.status === 'offered' && a.offeredAt && offerEndsAt(a.offeredAt) <= at)
+  const expired = state.applications.filter((a) => a.status === 'offered' && a.offeredAt && offerEndsAt(a.offeredAt, state) <= at)
   if (expired.length === 0) return null
   return {
     ...state,
@@ -88,24 +146,24 @@ export function settleOffers(state: MockDb, now: number): MockDb | null {
   }
 }
 
-/** Days the GitHub invitation holds the seat, GitHub's own expiry for organization invitations. */
-export const INVITE_DAYS = 7
-/** How many times the captain can send the invitation again after it expires. */
-export const INVITE_RESENDS_MAX = 1
+/** Default days the GitHub invitation holds the seat; the value in force is the rule `invite_days`. */
+export const INVITE_DAYS = ruleDefault('invite_days')
+/** Default resends of an expired invitation; the value in force is the rule `invite_resends`. */
+export const INVITE_RESENDS_MAX = ruleDefault('invite_resends')
 
 /** When the invitation ends, as an instant. */
-export function inviteEndsAt(invitedAt: string): string {
-  return new Date(new Date(invitedAt).getTime() + INVITE_DAYS * 24 * 60 * 60 * 1000).toISOString()
+export function inviteEndsAt(invitedAt: string, state: MockDb = db.get()): string {
+  return new Date(new Date(invitedAt).getTime() + ruleAt(state, 'invite_days', invitedAt) * 24 * 60 * 60 * 1000).toISOString()
 }
 
 /** An accepted application whose GitHub invitation went INVITE_DAYS without acceptance. Without `invitedAt` (old data) it never expires. */
-export function inviteExpired(a: SquadApplication, now: number): boolean {
-  return a.status === 'accepted' && a.githubInvite === 'pending' && !!a.invitedAt && inviteEndsAt(a.invitedAt) <= new Date(now).toISOString()
+export function inviteExpired(a: SquadApplication, now: number, state: MockDb = db.get()): boolean {
+  return a.status === 'accepted' && a.githubInvite === 'pending' && !!a.invitedAt && inviteEndsAt(a.invitedAt, state) <= new Date(now).toISOString()
 }
 
 /** The captain sends the expired invitation again, once. */
-export function canResendInvite(a: SquadApplication, now: number): boolean {
-  return inviteExpired(a, now) && (a.inviteResends ?? 0) < INVITE_RESENDS_MAX
+export function canResendInvite(a: SquadApplication, now: number, state: MockDb = db.get()): boolean {
+  return inviteExpired(a, now, state) && (a.inviteResends ?? 0) < ruleAt(state, 'invite_resends', a.invitedAt)
 }
 
 /**
@@ -113,7 +171,7 @@ export function canResendInvite(a: SquadApplication, now: number): boolean {
  * Runs before every read and action, like `settleOffers`. Returns null when nothing expired.
  */
 export function settleInvites(state: MockDb, now: number): MockDb | null {
-  const expired = state.applications.filter((a) => inviteExpired(a, now) && (a.inviteResends ?? 0) >= INVITE_RESENDS_MAX)
+  const expired = state.applications.filter((a) => inviteExpired(a, now, state) && (a.inviteResends ?? 0) >= ruleAt(state, 'invite_resends', a.invitedAt))
   if (expired.length === 0) return null
   return {
     ...state,
@@ -138,8 +196,8 @@ export function criteriaNeeded(role: ProjectRole): number {
 }
 
 /** The window closes by itself with three applications per free seat, up to 15. */
-export const APPLICATIONS_PER_SEAT = 3
-export const APPLICATIONS_MAX = 15
+export const APPLICATIONS_PER_SEAT = ruleDefault('applications_per_seat')
+export const APPLICATIONS_MAX = ruleDefault('applications_max')
 
 function isReserved(state: MockDb, a: SquadApplication) {
   return a.status === 'accepted' && a.githubInvite === 'pending' &&
@@ -178,7 +236,8 @@ export function applicationWindow(state: MockDb, project: Project, now: number) 
   const window = project.applicationWindow
   if (!window || project.status !== 'active') return null
   const free = project.roles.reduce((sum, r) => sum + roleFreeSeats(state, project, r.id), 0)
-  const limit = Math.min(free * APPLICATIONS_PER_SEAT, APPLICATIONS_MAX)
+  // The limits in force when the window opened.
+  const limit = Math.min(free * ruleAt(state, 'applications_per_seat', window.opensAt), ruleAt(state, 'applications_max', window.opensAt))
   const sent = project.windowApplications ?? projectCounts(state, project).windowApplications
   const full = sent >= limit
   const closesAt = new Date(window.closesAt).getTime()
@@ -302,9 +361,9 @@ export function projectCaptainIds(log: SquadLogEntry[], projectId: string): stri
 }
 
 /** Notice the screen suggests when the captain says the day they leave; a closer day is allowed. */
-export const CAPTAIN_EXIT_NOTICE_DAYS = 7
+export const CAPTAIN_EXIT_NOTICE_DAYS = ruleDefault('captain_exit_notice_days')
 /** Days a member has to rethink after saying they leave; then the seat is free. */
-export const MEMBER_EXIT_NOTICE_DAYS = 3
+export const MEMBER_EXIT_NOTICE_DAYS = ruleDefault('member_exit_notice_days')
 
 /** The calendar day of a moment, as YYYY-MM-DD in local time. */
 export function dayOf(time: number): string {
@@ -333,6 +392,7 @@ export function settleCaptainExits(state: MockDb, now: number): MockDb | null {
     ...state,
     squads: state.squads.map((s) => (leaving.includes(s) ? { ...s, captainId: null, captainLeavesAt: null, status: 'inactive' } : s)),
     memberships: state.memberships.map((m) => (left(m) ? { ...m, leftAt: at, leftReason: 'Saída avisada pelo capitão' } : m)),
+    events: [...leaving.map((s) => ({ event: 'squad_left' as const, props: { squadId: s.id, userId: s.captainId, role: 'captain' }, at })), ...state.events],
     squadLog: [
       ...state.squadLog,
       ...leaving.map((s) => ({
@@ -355,6 +415,7 @@ export function settleMemberExits(state: MockDb, now: number): MockDb | null {
   return {
     ...state,
     memberships: state.memberships.map((m) => (leaving.includes(m) ? { ...m, leftAt: at, leavesAt: null, leftReason: 'Saiu por conta própria' } : m)),
+    events: [...leaving.map((m) => ({ event: 'squad_left' as const, props: { squadId: m.squadId, projectId: m.projectId, userId: m.userId, role: 'member' }, at })), ...state.events],
     squadLog: [
       ...state.squadLog,
       ...leaving.map((m) => ({ ...logEntry({ squadId: m.squadId, projectId: m.projectId, kind: 'member-left', actorId: m.userId, subjectId: m.userId }), at })),
@@ -461,6 +522,9 @@ export const LOG_LABELS: Record<SquadLogEntry['kind'], string> = {
   'captain-changed': 'Novo capitão',
   'captain-leaving': 'Capitão avisou a saída',
   'member-leaving': 'Avisou a saída',
+  'member-carried': 'Segue no projeto novo',
+  'project-end-requested': 'Capitão pediu o encerramento',
+  'project-end-refused': 'Encerramento recusado pela staff',
   'delivery-accepted': 'Entrega aceita',
 }
 
@@ -482,7 +546,6 @@ export type ProjectBaseInput = {
   name: string
   goal: string
   acceptanceCriteria: string[]
-  evaluationCriteria: { competency: string; description: string }[]
   stack: string
   expectedLevel: StartingPoint[]
   repositoryMode: 'create' | 'link'
@@ -503,9 +566,6 @@ export function projectBase(state: MockDb, squadId: string, input: ProjectBaseIn
   const goal = requireText(input.goal, 20, 'Descreva o objetivo final em ao menos 20 caracteres.', 'goal')
   const acceptance = input.acceptanceCriteria.map((c) => c.trim()).filter(Boolean)
   if (acceptance.length === 0) throw new MockError('Inclua ao menos um critério de aceite.', 'acceptance')
-  const evaluation = input.evaluationCriteria.filter((c) => c.competency.trim())
-  if (evaluation.length === 0) throw new MockError('Inclua ao menos um critério de avaliação.', 'evaluation')
-  if (evaluation.some((c) => !c.description.trim())) throw new MockError('Descreva cada critério de avaliação.', 'evaluation')
   const stack = input.stack.split(',').map((t) => t.trim()).filter(Boolean)
   if (stack.length === 0) throw new MockError('Informe a stack.', 'stack')
   if (input.expectedLevel.length === 0) throw new MockError('Escolha ao menos um nível.', 'level')
@@ -516,7 +576,8 @@ export function projectBase(state: MockDb, squadId: string, input: ProjectBaseIn
     name,
     goal,
     acceptanceCriteria: acceptance.map((text) => ({ id: newId(), text })),
-    evaluationCriteria: evaluation.map((c) => ({ id: newId(), competency: c.competency.trim(), description: c.description.trim() })),
+    // Projects no longer have evaluation criteria (Dandan, 03/12); the field stays for old validation requests.
+    evaluationCriteria: [],
     stack,
     expectedLevel: input.expectedLevel,
     board: null,
@@ -543,9 +604,9 @@ export function projectRepository(state: MockDb, input: Pick<ProjectBaseInput, '
 }
 
 /** At most 8 people in a squad, the captain included (Regras dos squads). */
-export const SQUAD_MAX_PEOPLE = 8
+export const SQUAD_MAX_PEOPLE = ruleDefault('squad_max_people')
 /** The captain's criteria per role (Regras dos squads). */
-export const ROLE_CRITERIA_MAX = 5
+export const ROLE_CRITERIA_MAX = ruleDefault('role_criteria_max')
 /** Suggested to every new project: the one extra question applicants answer unless it is removed. */
 export const AVAILABILITY_QUESTION = 'Quantas horas por semana você consegue dedicar?'
 
@@ -560,19 +621,20 @@ export type ProjectRolesInput = {
 }
 
 /** An application window lasts at most this many days (Regras dos squads, 03/12). */
-export const APPLICATION_WINDOW_MAX_DAYS = 30
+export const APPLICATION_WINDOW_MAX_DAYS = ruleDefault('application_window_max_days')
 
 /** The last day an application window opened at `now` may close on, `YYYY-MM-DD`: the date input's `max`. */
-export function lastClosingDay(now: number): string {
-  return dayOf(now + APPLICATION_WINDOW_MAX_DAYS * 86_400_000)
+export function lastClosingDay(now: number, state: MockDb = db.get()): string {
+  return dayOf(now + ruleValue(state, 'application_window_max_days') * 86_400_000)
 }
 
 /** An application window from now to the end of `closesOn` (`YYYY-MM-DD`): in the future and at most 30 days away. */
-export function applicationWindowUntil(closesOn: string, now = new Date()) {
+export function applicationWindowUntil(closesOn: string, now = new Date(), state: MockDb = db.get()) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(closesOn)) throw new MockError('Escolha até quando as candidaturas ficam abertas.', 'window')
   const closesAt = new Date(`${closesOn}T23:59:00`)
   if (Number.isNaN(closesAt.getTime()) || closesAt <= now) throw new MockError('As candidaturas precisam fechar numa data futura.', 'window')
-  if (closesOn > lastClosingDay(now.getTime())) throw new MockError(`As candidaturas ficam abertas por no máximo ${APPLICATION_WINDOW_MAX_DAYS} dias.`, 'window')
+  const maxDays = ruleValue(state, 'application_window_max_days')
+  if (closesOn > lastClosingDay(now.getTime(), state)) throw new MockError(`As candidaturas ficam abertas por no máximo ${maxDays} dias.`, 'window')
   return { opensAt: now.toISOString(), closesAt: closesAt.toISOString() }
 }
 
@@ -581,21 +643,25 @@ export function applicationWindowUntil(closesOn: string, now = new Date()) {
  * the project's seats (the roles plus the captain). The same rule for the staff and the captain.
  * `withCaptain` names the captain in the over-the-limit message: "você" for the captain.
  */
-export function projectRoles(input: ProjectRolesInput, withCaptain = 'você') {
+export function projectRoles(input: ProjectRolesInput, withCaptain = 'você', carried: (RoleId | null)[] = [], state: MockDb = db.get()) {
+  // A new project uses the rules in force now.
+  const maxPeople = ruleValue(state, 'squad_max_people')
+  const criteriaMax = ruleValue(state, 'role_criteria_max')
   const roles = input.roles.filter((r) => r.seats > 0)
-  if (roles.length === 0) throw new MockError('Abra ao menos um lugar.', 'roles')
+  // Below 8 people, every new project opens at least one seat (Regras dos squads, 03/12).
+  if (roles.length === 0 && 1 + carried.length < maxPeople) throw new MockError('Abra ao menos um lugar.', 'roles')
   if (new Set(roles.map((r) => r.id)).size !== roles.length) throw new MockError('Cada função aparece uma vez.', 'roles')
   if (roles.some((r) => !Number.isInteger(r.seats))) throw new MockError('Os lugares são números inteiros.', 'roles')
-  const seats = 1 + roles.reduce((sum, r) => sum + r.seats, 0)
-  if (seats > SQUAD_MAX_PEOPLE) {
-    const over = seats - SQUAD_MAX_PEOPLE
-    throw new MockError(`Um squad tem até ${SQUAD_MAX_PEOPLE} pessoas com ${withCaptain}. Feche ${over === 1 ? '1 lugar' : `${over} lugares`}.`, 'roles')
+  const seats = 1 + carried.length + roles.reduce((sum, r) => sum + r.seats, 0)
+  if (seats > maxPeople) {
+    const over = seats - maxPeople
+    throw new MockError(`Um squad tem até ${maxPeople} pessoas com ${withCaptain}. Feche ${over === 1 ? '1 lugar' : `${over} lugares`}.`, 'roles')
   }
   const withCriteria = roles.map((r) => {
     const label = SQUAD_ROLE_LABELS[r.id]
     const criteria = r.criteria.map((c) => ({ text: c.text.trim(), topic: c.topic })).filter((c) => c.text)
     if (criteria.length === 0) throw new MockError(`Inclua ao menos um critério de ${label}.`, 'criteria')
-    if (criteria.length > ROLE_CRITERIA_MAX) throw new MockError(`Até ${ROLE_CRITERIA_MAX} critérios em ${label}.`, 'criteria')
+    if (criteria.length > criteriaMax) throw new MockError(`Até ${criteriaMax} critérios em ${label}.`, 'criteria')
     return {
       id: r.id,
       seats: r.seats,
@@ -609,7 +675,197 @@ export function projectRoles(input: ProjectRolesInput, withCaptain = 'você') {
   })
 
   // Applicants answer these criteria, so they never change once applications open.
-  if (!input.criteriaConfirmed) throw new MockError('Confira os critérios e marque que estão certos. Eles não mudam depois.', 'criteria')
+  if (roles.length > 0 && !input.criteriaConfirmed) throw new MockError('Confira os critérios e marque que estão certos. Eles não mudam depois.', 'criteria')
 
-  return { roles: withCriteria, seats, applicationWindow: applicationWindowUntil(input.closesOn) }
+  // Whoever is carried keeps their role, and their seat counts in it.
+  const carriedIn = (id: RoleId) => carried.filter((r) => r === id).length
+  const withCarried: ProjectRole[] = [
+    ...withCriteria.map((r) => ({ ...r, seats: r.seats + carriedIn(r.id) })),
+    ...(Object.keys(SQUAD_ROLE_LABELS) as RoleId[])
+      .filter((id) => carriedIn(id) > 0 && !withCriteria.some((r) => r.id === id))
+      .map((id) => ({ id, seats: carriedIn(id), criteria: [] })),
+  ]
+  return { roles: withCarried, seats, applicationWindow: applicationWindowUntil(input.closesOn, new Date(), state) }
+}
+
+/** Why a membership closed when its project ended. */
+export const PROJECT_ENDED_REASON = 'Projeto encerrado'
+/** Days a carried person has to say "Não vou continuar"; without an answer, they continue. */
+export const CONTINUE_DAYS = ruleDefault('continue_days')
+/** Why a carried person's membership closed when they said they will not continue. */
+export const NOT_CONTINUING_REASON = 'Não vai continuar'
+
+/** The squad's last ended project, the one the next project carries people from. */
+export function previousProject(state: MockDb, squadId: string): Project | undefined {
+  return state.projects
+    .filter((p) => p.squadId === squadId && p.status === 'ended')
+    .sort((a, b) => (b.endedAt ?? '').localeCompare(a.endedAt ?? ''))[0]
+}
+
+/**
+ * Who the captain decides about when creating the next project: whoever was in the previous project when
+ * it ended, except the captain, and nobody who is in a squad now (one squad at a time).
+ */
+export function carryCandidates(state: MockDb, squadId: string): SquadMembership[] {
+  const squad = state.squads.find((s) => s.id === squadId)
+  const previous = previousProject(state, squadId)
+  if (!squad || !previous) return []
+  const seen = new Set<string>()
+  return state.memberships.filter((m) => {
+    if (m.projectId !== previous.id || m.leftReason !== PROJECT_ENDED_REASON || m.userId === squad.captainId || seen.has(m.userId)) return false
+    if (activeSquadIds(state, m.userId).length > 0 || state.squads.some((s) => s.captainId === m.userId)) return false
+    seen.add(m.userId)
+    return true
+  })
+}
+
+/** The captain's choice for one person of the previous project; `feedback` is required when they do not continue. */
+export type CarryChoice = { membershipId: string; continues: boolean; feedback: string }
+
+/**
+ * Checks the captain's choice, person by person: everyone of the previous project gets a decision, and
+ * whoever does not continue gets a private feedback of at least 30 characters, moderated like any feedback.
+ */
+export function projectCarry(state: MockDb, squadId: string, carry: CarryChoice[] = []) {
+  const candidates = carryCandidates(state, squadId)
+  if (carry.some((c) => !candidates.some((m) => m.id === c.membershipId))) {
+    throw new MockError('Só quem estava no projeto anterior segue para o novo.', 'carry')
+  }
+  return candidates.map((membership) => {
+    const choice = carry.find((c) => c.membershipId === membership.id)
+    const name = userName(state, membership.userId)
+    if (!choice) throw new MockError(`Diga se ${name} segue no projeto novo.`, 'carry')
+    if (choice.continues) return { membership, continues: true as const, feedback: null }
+    const feedback = requireText(choice.feedback ?? '', 30, `Escreva um retorno de ao menos 30 caracteres para ${name}.`, 'carry')
+    return { membership, continues: false as const, feedback }
+  })
+}
+
+/**
+ * The carry applied to the new project: whoever continues gets a membership in it, with the same role and
+ * the CONTINUE_DAYS to say "Não vou continuar"; whoever does not keeps their history and gets the feedback.
+ */
+export function applyCarry(state: MockDb, projectId: string, decided: ReturnType<typeof projectCarry>, now: number): MockDb {
+  const at = new Date(now).toISOString()
+  const until = new Date(now + ruleValue(state, 'continue_days') * 86_400_000).toISOString()
+  const notCarried = new Map(decided.filter((d) => !d.continues).map((d) => [d.membership.id, d.feedback]))
+  const carried = decided.filter((d) => d.continues).map((d) => d.membership)
+  return {
+    ...state,
+    memberships: [
+      ...state.memberships.map((m) => (notCarried.has(m.id) ? { ...m, nextProjectId: projectId, exitFeedback: notCarried.get(m.id) ?? null } : m)),
+      ...carried.map((m) => ({
+        id: newId(), squadId: m.squadId, projectId, userId: m.userId, roleId: m.roleId, joinedAt: at, leftAt: null, leftReason: null,
+        leavesAt: null, shownOnProfile: m.shownOnProfile, carriedFromId: m.id, continueUntil: until,
+      })),
+    ],
+    squadLog: [
+      ...state.squadLog,
+      ...carried.map((m) => ({ ...logEntry({ squadId: m.squadId, projectId, kind: 'member-carried', actorId: state.squads.find((s) => s.id === m.squadId)?.captainId ?? m.userId, subjectId: m.userId }), at })),
+    ],
+  }
+}
+
+/** A carried person can still say "Não vou continuar": before `continueUntil`, while in the project. */
+export function canDeclineContinuation(m: SquadMembership | undefined, now: number): boolean {
+  return !!m && m.leftAt === null && !!m.carriedFromId && !!m.continueUntil && new Date(m.continueUntil).getTime() > now
+}
+
+/** After a refusal, the captain asks again to end the project only this many days later. */
+export const PROJECT_END_RETRY_DAYS = ruleDefault('end_request_retry_days')
+
+export function pendingEndRequest(state: MockDb, projectId: string | undefined) {
+  return (state.projectEndRequests ?? []).find((r) => r.projectId === projectId && r.status === 'pending')
+}
+
+/** The project's latest refused end request, if any. */
+export function lastEndRefusal(state: MockDb, projectId: string | undefined) {
+  return (state.projectEndRequests ?? [])
+    .filter((r) => r.projectId === projectId && r.status === 'refused')
+    .sort((a, b) => (b.decidedAt ?? '').localeCompare(a.decidedAt ?? ''))[0]
+}
+
+/** When the captain can ask again after the latest refusal, as an instant; null without a refusal. */
+export function endRequestAgainAt(state: MockDb, projectId: string | undefined): string | null {
+  const refusal = lastEndRefusal(state, projectId)
+  return refusal?.decidedAt ? new Date(new Date(refusal.decidedAt).getTime() + ruleAt(state, 'end_request_retry_days', refusal.decidedAt) * 86_400_000).toISOString() : null
+}
+
+/** Why the captain cannot ask to end the project now, or null when they can. */
+export function endRequestBlocker(state: MockDb, project: Project | undefined, now: number): string | null {
+  if (!project || project.status !== 'active') return 'O projeto não está ativo.'
+  if (pendingEndRequest(state, project.id)) return 'O pedido de encerramento espera a staff.'
+  const again = endRequestAgainAt(state, project.id)
+  if (again && new Date(again).getTime() > now) return `A staff recusou o pedido. Você pode pedir de novo em ${formatDate(again)}.`
+  return null
+}
+
+/**
+ * Ends the project: it stops, every participation closes, the squad goes inactive and open applications end
+ * without a decision. A pending end request counts as approved by whoever ended it. Nothing is deleted.
+ */
+export function closeProjectState(state: MockDb, projectId: string, actorId: string, now: number): MockDb {
+  const project = state.projects.find((p) => p.id === projectId)
+  if (!project) return state
+  const at = new Date(now).toISOString()
+  const open = (a: SquadApplication) =>
+    a.projectId === projectId && (a.status === 'pending' || a.status === 'waitlisted' || a.status === 'offered' || (a.status === 'accepted' && a.githubInvite === 'pending'))
+  return {
+    ...state,
+    projects: state.projects.map((p) => (p.id === projectId ? { ...p, status: 'ended' as const, endedAt: at } : p)),
+    memberships: state.memberships.map((m) => (m.projectId === projectId && m.leftAt === null ? { ...m, leftAt: at, leftReason: PROJECT_ENDED_REASON } : m)),
+    squads: state.squads.map((sq) => (sq.id === project.squadId ? { ...sq, status: 'inactive' as const } : sq)),
+    // Nobody refused the person: the application ends with the project, without a decision.
+    applications: state.applications.map((a) => (open(a) ? { ...a, status: 'ended' as const, decision: null } : a)),
+    projectEndRequests: (state.projectEndRequests ?? []).map((r) =>
+      r.projectId === projectId && r.status === 'pending' ? { ...r, status: 'approved' as const, decidedBy: actorId, decidedAt: at } : r,
+    ),
+    squadLog: [...state.squadLog, { ...logEntry({ squadId: project.squadId, projectId, kind: 'project-ended', actorId, detail: project.name }), at }],
+  }
+}
+
+/** The kinds of decision that wait for the staff in Pedidos. Extensions, captain allocation and contestation join here. */
+export type StaffRequestKind = 'project-end'
+
+export const STAFF_REQUEST_LABELS: Record<StaffRequestKind, string> = {
+  'project-end': 'Encerramento do projeto',
+}
+
+/** One row of Pedidos: a view over the typed sources, so each kind keeps its own table and rules. */
+export type StaffRequest = {
+  id: string
+  kind: StaffRequestKind
+  squadId: string
+  projectId: string | null
+  requestedBy: string
+  /** What was asked, in the person's words. */
+  detail: string
+  createdAt: string
+  /** When the staff should have decided, from the rule in force when it was asked. */
+  deadline: string
+  status: 'pending' | 'approved' | 'refused'
+  decidedBy: string | null
+  decidedAt: string | null
+  /** The staff's reason, on a refusal. */
+  decision: string | null
+}
+
+/** Every decision of the staff, the pending ones first and the oldest first. */
+export function staffRequests(state: MockDb): StaffRequest[] {
+  const ends: StaffRequest[] = (state.projectEndRequests ?? []).flatMap((r) => {
+    const project = state.projects.find((p) => p.id === r.projectId)
+    if (!project) return []
+    const days = ruleAt(state, 'staff_request_days', r.createdAt)
+    return [{
+      id: r.id, kind: 'project-end' as const, squadId: project.squadId, projectId: r.projectId, requestedBy: r.requestedBy, detail: r.reason,
+      createdAt: r.createdAt, deadline: new Date(new Date(r.createdAt).getTime() + days * 86_400_000).toISOString(),
+      status: r.status, decidedBy: r.decidedBy, decidedAt: r.decidedAt, decision: r.refusalReason,
+    }]
+  })
+  return ends.sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending') || a.createdAt.localeCompare(b.createdAt))
+}
+
+/** How many decisions wait for the staff now: the count beside Pedidos in the menu. */
+export function pendingStaffRequests(state: MockDb): number {
+  return staffRequests(state).filter((r) => r.status === 'pending').length
 }

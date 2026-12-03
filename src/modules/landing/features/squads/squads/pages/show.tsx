@@ -10,6 +10,7 @@ import { StateChip } from '@/components/state-chip'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Callout } from '@/components/ui/callout'
+import { HelpPopover } from '@/components/ui/help-popover'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { db, useDb, type Project, type SquadApplication, type SquadMembership } from '@/mocks/db'
 import {
@@ -272,8 +273,12 @@ export default function Show() {
             </>
           ) : (
             <Callout>
-              Este squad está inativo: não há projeto encaminhado agora. Um squad nunca é encerrado, e o log e o histórico
-              dos membros continuam aqui.
+              <span className="squad-show__inactive">
+                Squad inativo, sem projeto agora.
+                <HelpPopover label="Dúvidas sobre squad inativo">
+                  <p>Um squad nunca é encerrado, e o histórico continua aqui.</p>
+                </HelpPopover>
+              </span>
             </Callout>
           )}
           {pastProjects.length > 0 && (

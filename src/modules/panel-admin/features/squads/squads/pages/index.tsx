@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { db, useDb } from '@/mocks/db'
-import { activeMemberships, activeProject } from '@/mocks/squads'
+import { activeMemberships, activeProject, pendingEndRequest } from '@/mocks/squads'
 import './index.css'
 
 /** "2 candidaturas e 1 entrega", or "Nada pendente". */
@@ -20,6 +20,7 @@ function pendingText(applications: number, deliveries: number) {
 /** Every squad with its state, captain, project and what waits on the captain. */
 export default function Index() {
   const state = useDb((s) => s)
+  const endRequests = state.projectEndRequests.filter((r) => r.status === 'pending').length
 
   useDebugActions('Squads (admin)', [
     { label: 'Esvaziar squads', run: () => db.set((s) => ({ ...s, squads: [] })) },
@@ -29,7 +30,7 @@ export default function Index() {
     <div className="admin-squads-page">
       <PageHeader
         title="Squads"
-        description="Crie squads e acompanhe o projeto de cada um."
+        description={endRequests > 0 ? `${endRequests} ${endRequests === 1 ? 'pedido' : 'pedidos'} de encerramento esperando a staff.` : 'Crie squads e acompanhe o projeto de cada um.'}
         actions={
           <Button asChild>
             <Link to="/admin/squads/create">Novo squad</Link>
@@ -73,6 +74,7 @@ export default function Index() {
                           <span className="admin-squads__project">
                             {project.name}
                             {project.status === 'provisioning' && <StateChip entity="project" state="provisioning" />}
+                            {pendingEndRequest(state, project.id) && <span className="admin-squads__flag">Pediu encerramento</span>}
                           </span>
                         ) : (
                           <span className="admin-squads__muted">Sem projeto</span>

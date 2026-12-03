@@ -1,4 +1,4 @@
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, History } from 'lucide-react'
 import { useActionState, useState } from 'react'
 import { Link } from 'react-router'
 import { Field } from '@/components/field'
@@ -6,6 +6,7 @@ import { FormMessage } from '@/components/form-message'
 import { StateChip } from '@/components/state-chip'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Callout } from '@/components/ui/callout'
 import { Card } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -28,6 +29,11 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
   const project = state.projects.find((p) => p.id === application.projectId)
   const test = state.entryTests.find((t) => t.userId === application.userId)
   const pastSquads = state.memberships.filter((m) => m.userId === application.userId)
+  // Earlier applications of the same person to this squad, with the feedback given each time.
+  const squadId = project?.squadId
+  const earlier = state.applications
+    .filter((a) => a.userId === application.userId && a.id !== application.id && a.createdAt < application.createdAt && state.projects.some((p) => p.id === a.projectId && p.squadId === squadId))
+    .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
   const [feedback, setFeedback] = useState('')
   const decided = application.status !== 'pending' && application.status !== 'waitlisted'
   const checking = application.status === 'pending' && !!application.roleId
@@ -92,6 +98,19 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
           </Button>
         )}
       </header>
+
+      {earlier.map((a) => (
+        <Callout key={a.id} variant="warning" icon={<History size={16} aria-hidden />} className="application-review__earlier">
+          <p>
+            Já se candidatou a {state.projects.find((p) => p.id === a.projectId)?.name ?? 'outro projeto'} em {formatDate(a.createdAt)}: <StateChip entity="application" state={a.status} />
+          </p>
+          {a.decision ? (
+            <p className="application-review__earlier-feedback">Retorno dado: {a.decision.feedback}</p>
+          ) : (
+            <p>Sem retorno escrito naquela vez.</p>
+          )}
+        </Callout>
+      ))}
 
       {application.roleId ? (
         <>
@@ -167,60 +186,78 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
           )}
         </>
       ) : (
-        <section className="application-review__section">
-          <h3>Respostas</h3>
-          {project?.applicationQuestions.map((q) => (
-            <div key={q.id} className="application-review__answer">
-              <p className="squad-page__muted">{q.text}</p>
-              <p className="squad-page__text">{application.answers.find((a) => a.questionId === q.id)?.answer || 'Sem resposta.'}</p>
-            </div>
-          ))}
+        <section className="application-review__section" aria-labelledby={`answers-${application.id}`}>
+          <div className="application-review__section-head">
+            <h3 id={`answers-${application.id}`}>Respostas</h3>
+          </div>
+          <dl className="application-review__questions">
+            {project?.applicationQuestions.map((q) => (
+              <div key={q.id}>
+                <dt>{q.text}</dt>
+                <dd>{application.answers.find((a) => a.questionId === q.id)?.answer || 'Sem resposta.'}</dd>
+              </div>
+            ))}
+          </dl>
         </section>
       )}
 
-      <section className="application-review__section">
-        <h3>Trajetória no Hub</h3>
-        <Card variant="inset">
-          {test ? (
-            <>
-              <a href={test.pullRequest.url} target="_blank" rel="noreferrer" className="squad-page__mono">
-                {test.pullRequest.repository}#{test.pullRequest.number}
-              </a>
-              <p className="squad-page__muted">
-                Teste de entrada{test.approvedAt ? `, merged em ${formatDate(test.approvedAt)}.` : '.'}
-              </p>
-            </>
-          ) : (
-            <p className="squad-page__muted">Teste de entrada não encontrado.</p>
+      <section className="application-review__section" aria-labelledby={`trajectory-${application.id}`}>
+        <div className="application-review__section-head">
+          <h3 id={`trajectory-${application.id}`}>Trajetória no Hub</h3>
+        </div>
+        <dl className="application-review__questions">
+          <div>
+            <dt>Teste de entrada</dt>
+            <dd>
+              {test ? (
+                <span className="application-review__test">
+                  <EvidenceLink url={test.pullRequest.url} label={`${test.pullRequest.repository}#${test.pullRequest.number}`} />
+                  <span className="application-review__caption">{test.approvedAt ? `Merged em ${formatDate(test.approvedAt)}.` : 'Ainda sem merge.'}</span>
+                </span>
+              ) : (
+                'Teste de entrada não encontrado.'
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>Squads anteriores</dt>
+            <dd>{pastSquads.length === 0 ? 'Primeiro squad.' : `${pastSquads.map((m) => state.squads.find((s) => s.id === m.squadId)?.name).join(', ')}.`}</dd>
+          </div>
+          {user?.bio && (
+            <div>
+              <dt>Bio</dt>
+              <dd>{user.bio}</dd>
+            </div>
           )}
-        </Card>
-        <p>
-          {pastSquads.length === 0
-            ? 'Primeiro squad.'
-            : `Squads: ${pastSquads.map((m) => state.squads.find((s) => s.id === m.squadId)?.name).join(', ')}.`}
-        </p>
-        {user?.bio && <p className="squad-page__text">{user.bio}</p>}
+        </dl>
       </section>
 
       {decided ? (
         <form action={decide} className="application-review__form">
           <h3>Decisão</h3>
-          <div className="squad-page__chips">
-            <StateChip entity="application" state={application.status} />
-            <span className="squad-page__muted">
-              {application.status === 'offered' && application.offeredAt &&
-                `Lugar reservado até ${formatDate(offerEndsAt(application.offeredAt))}, esperando a pessoa confirmar.`}
-              {application.status === 'accepted' &&
-                (application.githubInvite !== 'pending'
-                  ? 'Já está no squad.'
-                  : !application.invitedAt
-                    ? 'Convite do GitHub pendente.'
-                    : expired
-                      ? `O convite do GitHub venceu em ${formatDate(inviteEndsAt(application.invitedAt))} sem ser aceito.`
-                      : `Convite do GitHub pendente. Lugar reservado até ${formatDate(inviteEndsAt(application.invitedAt))}.`)}
-              {application.status === 'invite-expired' && 'O convite do GitHub não foi aceito, e o lugar ficou livre.'}
-            </span>
-          </div>
+          {expired ? (
+            <div className="application-review__state">
+              <p className="application-review__state-title">O convite do GitHub venceu</p>
+              <p className="squad-page__muted squad-page__num">
+                Aceita em {formatDate(application.decision?.decidedAt ?? application.createdAt)}. O convite venceu em {formatDate(inviteEndsAt(application.invitedAt ?? application.createdAt))} sem ser aceito.
+              </p>
+            </div>
+          ) : (
+            <div className="squad-page__chips">
+              <StateChip entity="application" state={application.status} />
+              <span className="squad-page__muted squad-page__num">
+                {application.status === 'offered' && application.offeredAt &&
+                  `Lugar reservado até ${formatDate(offerEndsAt(application.offeredAt))}, esperando a pessoa confirmar.`}
+                {application.status === 'accepted' &&
+                  (application.githubInvite !== 'pending'
+                    ? 'Já está no squad.'
+                    : application.invitedAt
+                      ? `Convite do GitHub pendente. Lugar reservado até ${formatDate(inviteEndsAt(application.invitedAt))}.`
+                      : 'Convite do GitHub pendente.')}
+                {application.status === 'invite-expired' && 'O convite do GitHub não foi aceito, e o lugar ficou livre.'}
+              </span>
+            </div>
+          )}
           {expired && (
             <>
               <div className="squad-page__actions">
@@ -234,9 +271,7 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
                 </Button>
               </div>
               <p className="squad-page__muted">
-                {resendable
-                  ? `Reenviar reserva o lugar por mais ${INVITE_DAYS} dias. Se vencer de novo, o lugar é liberado automaticamente. Liberar agora passa o lugar para a lista de espera.`
-                  : 'O convite já foi reenviado uma vez. Liberar o lugar passa ele para a lista de espera.'}
+                {resendable ? `Reenviar reserva o lugar por mais ${INVITE_DAYS} dias. Liberar passa o lugar para a lista de espera.` : 'Já reenviado uma vez. Liberar passa o lugar para a lista de espera.'}
               </p>
               <FormMessage tone="error">{decisionResult?.text}</FormMessage>
             </>
@@ -322,12 +357,12 @@ function SentFeedback({ decision }: { decision: NonNullable<SquadApplication['de
 }
 
 /** The link the applicant gave; a GitHub one reads as `repo#41`, in mono. */
-function EvidenceLink({ url }: { url: string }) {
-  const label = evidenceLinkLabel(url)
+function EvidenceLink({ url, label: text }: { url: string; label?: string }) {
+  const label = text ? { text, github: true } : evidenceLinkLabel(url)
   return (
     <a href={url} target="_blank" rel="noreferrer" title={url} className="application-review__link" data-github={label.github || undefined}>
-      <ExternalLink size={14} aria-hidden />
       <span>{label.text}</span>
+      <ExternalLink size={14} aria-hidden />
     </a>
   )
 }

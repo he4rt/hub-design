@@ -96,3 +96,15 @@
   font: var(--text-caption);
   overflow-wrap: anywhere;
 }
+
+/* A pending request waits for the staff: the warning border, like the captain's Decidir agora. */
+.ui-card.admin-squad__end-request {
+  border-color: var(--warning-text);
+}
+
+.admin-squad__check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--text-body);
+}

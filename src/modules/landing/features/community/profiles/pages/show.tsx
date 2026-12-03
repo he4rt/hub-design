@@ -10,7 +10,6 @@ import { memberAchievements, memberJourney } from '@/mocks/achievements'
 import { db, useDb } from '@/mocks/db'
 import { AchievementsBox } from '../components/achievements-box'
 import { DiaryCard } from '../components/diary-card'
-import { NewRecordDialog } from '../components/new-record-dialog'
 import { OwnerNotice } from '../components/owner-notice'
 import { ProfileFacts } from '../components/profile-facts'
 import { ProfileHeader } from '../components/profile-header'
@@ -127,7 +126,7 @@ export default function PublicProfile() {
   const graph = trajectoryGraph(profile, { squads, projects, memberships, deliveries, validations, viewer })
   const entries = graph.entries
   const showcase = showcaseProjects
-    .filter((p) => p.authorId === user.id && p.publishedAt)
+    .filter((p) => p.authorId === user.id && p.publishedAt && p.shownOnProfile)
     .toSorted((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))
   const github = user.linkedAccounts.find((account) => account.provider === 'github')
   const linkedin = user.linkedAccounts.find((account) => account.provider === 'linkedin')
@@ -160,12 +159,11 @@ export default function PublicProfile() {
 
   const trajectory =
     entries.length > 0 ? (
-      <TrajectoryGraph graph={graph} editorId={asOwner ? user.id : null} action={asOwner && <NewRecordDialog />} />
+      <TrajectoryGraph graph={graph} editorId={asOwner ? user.id : null} action={asOwner && <EditTrajectoryLink />} />
     ) : asOwner ? (
       <div className="public-profile-page__empty">
         <p className="public-profile-page__empty-title">Sua trajetória ainda não tem registros publicados.</p>
-        <p>Registre o que você aprendeu e escolha o que aparece aqui. Entregas e validações entram sozinhas.</p>
-        <NewRecordDialog />
+        <EditTrajectoryLink />
       </div>
     ) : (
       <p className="public-profile-page__empty">{firstName} ainda não publicou registros na trajetória.</p>
@@ -276,5 +274,16 @@ export default function PublicProfile() {
         </div>
       </Tabs>
     </div>
+  )
+}
+
+/** The profile only records (03/12): records are added and changed where they come from, in Configurações. */
+function EditTrajectoryLink() {
+  return (
+    <Button variant="secondary" asChild>
+      <Link viewTransition to="/app/settings/profile?aba=trajetoria">
+        Editar em Configurações
+      </Link>
+    </Button>
   )
 }

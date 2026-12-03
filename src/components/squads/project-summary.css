@@ -35,7 +35,7 @@
   min-width: 0;
 }
 
-/* Acceptance and evaluation read alike: an icon, the text, a hairline between rows, no bullets. */
+/* Each criterion: an icon, the text, a hairline between rows, no bullets. */
 .project-summary__list {
   display: flex;
   flex-direction: column;
@@ -56,11 +56,6 @@
       border-top: none;
     }
   }
-
-  strong {
-    display: block;
-    font: var(--text-body-strong);
-  }
 }
 
 /* Optically on the first line of text. */
@@ -69,11 +64,6 @@
   color: var(--text-muted);
 }
 
-.project-summary__muted {
-  display: block;
-  color: var(--text-muted);
-  font: var(--text-caption);
-}
 
 .project-summary__hint {
   margin: 0 0 var(--space-4);

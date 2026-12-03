@@ -132,13 +132,26 @@
     white-space: nowrap;
   }
 
+  /* Underlined at rest, so it reads as a link before the pointer reaches it. */
+  span {
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+    text-underline-offset: 3px;
+    transition: text-decoration-color var(--dur-fast) var(--ease-out);
+  }
+
   &[data-github] span {
     font: var(--text-mono);
   }
 
   &:hover span {
-    text-decoration: underline;
-    text-underline-offset: 3px;
+    text-decoration-color: currentColor;
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-radius: var(--radius-sm);
+    box-shadow: var(--focus-ring);
   }
 }
 
@@ -170,4 +183,42 @@
     overflow-wrap: anywhere;
     white-space: pre-line;
   }
+}
+
+.application-review__test {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+/* An earlier application of the same person, with the feedback given that time. */
+.application-review__earlier .ui-callout__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+
+  p {
+    overflow-wrap: anywhere;
+  }
+
+  .ui-badge {
+    margin-left: var(--space-1);
+    vertical-align: middle;
+  }
+}
+
+.application-review__earlier-feedback {
+  white-space: pre-line;
+}
+
+/* One state, said once: the title in bold and the dates below. */
+.application-review__state {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.application-review__state-title {
+  font: var(--text-body-strong);
 }

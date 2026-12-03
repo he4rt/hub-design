@@ -71,3 +71,10 @@
 .admin-squads__empty {
   color: var(--text-muted);
 }
+
+/* A pending end request, beside the project name. */
+.admin-squads__flag {
+  color: var(--warning-text);
+  font: var(--text-caption);
+  white-space: nowrap;
+}

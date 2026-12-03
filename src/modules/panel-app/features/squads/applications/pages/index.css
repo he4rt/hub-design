@@ -95,3 +95,32 @@
 .my-applications__num {
   font-variant-numeric: tabular-nums;
 }
+
+/* The GitHub invite still to accept: what is missing and until when, then the two choices. */
+.my-applications__invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.my-applications__invite-text {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.my-applications__invite-title {
+  font: var(--text-body-strong);
+}
+
+.my-applications__actions {
+  flex-wrap: wrap;
+}

@@ -129,7 +129,6 @@ export function writeState(state: MockDb) {
       })
     }
   }
-  for (const choice of state.achievementChoices) insert('achievement_choices', { user_id: choice.userId, key: choice.key })
   for (const m of state.skillMatrices) {
     insert('skill_matrices', {
       user_id: m.userId,
@@ -264,6 +263,7 @@ export function writeState(state: MockDb) {
       article_markdown: p.article?.markdown,
       commercial: p.commercial,
       shared_on_feed: p.sharedOnFeed,
+      shown_on_profile: p.shownOnProfile,
       created_at: p.createdAt,
       updated_at: p.updatedAt,
       published_at: p.publishedAt,
@@ -366,6 +366,10 @@ function writeSquads(state: MockDb) {
       left_reason: m.leftReason,
       leaves_at: m.leavesAt,
       shown_on_profile: m.shownOnProfile,
+      carried_from_id: m.carriedFromId ?? null,
+      continue_until: m.continueUntil ?? null,
+      next_project_id: m.nextProjectId ?? null,
+      exit_feedback: m.exitFeedback ?? null,
     })
   }
   for (const t of state.entryTests) {
@@ -461,6 +465,26 @@ function writeSquads(state: MockDb) {
       detail: l.detail,
       reason: l.reason,
       at: l.at,
+    })
+  }
+  for (const r of state.squadRules ?? []) {
+    insert('squad_rules', { key: r.key, value: r.value, updated_by: r.updatedBy, reason: r.reason, updated_at: r.updatedAt })
+  }
+  for (const c of state.squadRuleChanges ?? []) {
+    insert('squad_rule_changes', { id: c.id, key: c.key, from_value: c.from, to_value: c.to, actor_id: c.actorId, reason: c.reason, at: c.at })
+  }
+  for (const r of state.projectEndRequests ?? []) {
+    insert('project_end_requests', {
+      id: r.id,
+      project_id: r.projectId,
+      requested_by: r.requestedBy,
+      reason: r.reason,
+      archive_repository: r.archiveRepository,
+      status: r.status,
+      decided_by: r.decidedBy,
+      decided_at: r.decidedAt,
+      refusal_reason: r.refusalReason,
+      created_at: r.createdAt,
     })
   }
   insert('github_sync_state', { id: 1, last_webhook_at: state.githubSync.lastWebhookAt, last_sweep_at: state.githubSync.lastSweepAt })

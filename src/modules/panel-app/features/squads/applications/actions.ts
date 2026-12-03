@@ -1,3 +1,4 @@
+import { track } from '@/mocks/analytics'
 import { db, type SquadApplication } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
 
@@ -24,6 +25,7 @@ export function withdrawApplication(userId: string, applicationId: string) {
       ...s,
       applications: s.applications.map((a) => (a.id === applicationId ? { ...a, status: 'withdrawn' as const, offeredAt: null } : a)),
     }))
+    track('squad_application_withdrawn', { applicationId, projectId: app.projectId, from: app.status })
   })
 }
 

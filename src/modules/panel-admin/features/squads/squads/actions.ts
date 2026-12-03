@@ -5,6 +5,7 @@ import {
   activeMemberships,
   activeProject,
   appendLog,
+  closeProjectState,
   formatDate,
   freeSeats,
   githubHandle,
@@ -55,6 +56,7 @@ export function createSquad(actorId: string, input: { name: string; description:
         { id, slug, name, description, captainId: input.captainId || null, captainLeavesAt: null, status: 'inactive', createdAt: new Date().toISOString() },
       ],
     }))
+    track('squad_created', { squadId: id, withCaptain: !!input.captainId })
     return { slug }
   })
 }
@@ -121,7 +123,10 @@ export function createProject(actorId: string, squadId: string, input: ProjectIn
   })
 }
 
-/** Staff allocates a captain to a vacancy; replacing a captain is the super admin's, with a reason. */
+/**
+ * Staff allocates a captain to a vacancy; replacing a captain is the super admin's, always with a reason
+ * ("a troca precisa de motivo"). The old captain's participation closes with that reason, in the log.
+ */
 export function changeCaptain(actorId: string, squadId: string, captainId: string, reason: string) {
   return mockAction('panel-admin.squads.captain.update', { squadId, captainId, reason }, () => {
     staff(actorId)
@@ -134,7 +139,8 @@ export function changeCaptain(actorId: string, squadId: string, captainId: strin
     if (squad.captainId) superAdmin(actorId)
     if (squad.captainId === captainId) throw new MockError('Esta pessoa já é a capitã.', 'captain')
     requireGithub(captainId)
-    const text = squad.captainId ? requireText(reason, 10, 'Diga o motivo da troca.', 'reason') : reason.trim() || null
+    const text = squad.captainId ? requireText(reason, 10, 'A troca precisa de motivo, com ao menos 10 caracteres.', 'reason') : reason.trim() || null
+    const previousId = squad.captainId
     const project = activeProject(db.get(), squadId)
     if (project && !activeMemberships(db.get(), project.id).some((m) => m.userId === captainId) && freeSeats(db.get(), project) <= 0) {
       throw new MockError('Não há lugar livre para o novo capitão. Ajuste os lugares antes.', 'captain')
@@ -144,15 +150,19 @@ export function changeCaptain(actorId: string, squadId: string, captainId: strin
       ...s,
       // A stalled project starts again with its new captain.
       squads: s.squads.map((sq) => (sq.id === squadId ? { ...sq, captainId, status: project ? 'active' : sq.status } : sq)),
-      memberships:
-        project && !s.memberships.some((m) => m.projectId === project.id && m.userId === captainId && m.leftAt === null)
-          ? [
-              ...s.memberships,
-              { id: newId(), squadId, projectId: project.id, userId: captainId, roleId: null, joinedAt: now, leftAt: null, leftReason: null, leavesAt: null, shownOnProfile: true },
-            ]
-          : s.memberships,
+      memberships: [
+        // The replaced captain leaves the squad, with the reason of the change.
+        ...s.memberships.map((m) => (previousId && m.squadId === squadId && m.userId === previousId && m.leftAt === null ? { ...m, leftAt: now, leftReason: text } : m)),
+        ...(project && !s.memberships.some((m) => m.projectId === project.id && m.userId === captainId && m.leftAt === null)
+          ? [{ id: newId(), squadId, projectId: project.id, userId: captainId, roleId: null, joinedAt: now, leftAt: null, leftReason: null, leavesAt: null, shownOnProfile: true }]
+          : []),
+      ],
     }))
+    if (previousId) {
+      appendLog({ squadId, projectId: project?.id ?? null, kind: 'member-left', actorId, subjectId: previousId, detail: 'deixou de ser capitão', reason: text })
+    }
     appendLog({ squadId, projectId: project?.id ?? null, kind: 'captain-changed', actorId, subjectId: captainId, reason: text })
+    track('squad_captain_changed', { squadId, kind: previousId ? 'replaced' : 'allocated' })
   })
 }
 
@@ -168,6 +178,7 @@ export function removeMember(actorId: string, membershipId: string, reason: stri
       squads: s.squads.map((sq) => (sq.id === m.squadId && sq.captainId === m.userId ? { ...sq, captainId: null, captainLeavesAt: null } : sq)),
     }))
     appendLog({ squadId: m.squadId, projectId: m.projectId, kind: 'member-removed', actorId, subjectId: m.userId, reason: text })
+    track('squad_member_removed', { squadId: m.squadId, projectId: m.projectId, userId: m.userId })
   })
 }
 
@@ -196,5 +207,47 @@ export function reassignMember(actorId: string, membershipId: string, targetSqua
     }))
     appendLog({ squadId: m.squadId, projectId: m.projectId, kind: 'member-reassigned', actorId, subjectId: m.userId, detail: `para ${targetName}`, reason: text })
     appendLog({ squadId: targetSquadId, projectId: target.id, kind: 'member-joined', actorId, subjectId: m.userId, reason: text })
+    track('squad_member_reassigned', { fromSquadId: m.squadId, toSquadId: targetSquadId, userId: m.userId })
+  })
+}
+
+/** The staff and the super admin end the project directly, approving any pending request from the captain. */
+export function closeProject(actorId: string, projectId: string, options = { archiveRepository: false }) {
+  return mockAction('panel-admin.squads.projects.update', { projectId, status: 'ended', ...options }, () => {
+    staff(actorId)
+    const project = db.get().projects.find((p) => p.id === projectId)
+    if (!project || project.status !== 'active') throw new MockError('O projeto não está ativo.')
+    if (!options || typeof options.archiveRepository !== 'boolean') throw new MockError('Escolha se o repositório deve ser arquivado.')
+    db.set((s) => closeProjectState(s, projectId, actorId, Date.now()))
+    track('squad_project_closed', { squadId: project.squadId, projectId, by: 'staff' })
+  })
+}
+
+/**
+ * The staff decides the captain's request to end the project: approving ends it, as `closeProject`;
+ * refusing needs a reason of at least 10 characters, and the captain asks again only 7 days later.
+ */
+export function decideProjectEnd(actorId: string, requestId: string, input: { decision: 'approved' | 'refused'; reason: string }) {
+  return mockAction('panel-admin.squads.projects.end-requests.update', { requestId, ...input }, () => {
+    staff(actorId)
+    const state = db.get()
+    const request = (state.projectEndRequests ?? []).find((r) => r.id === requestId)
+    if (!request || request.status !== 'pending') throw new MockError('Este pedido já foi decidido.')
+    const project = state.projects.find((p) => p.id === request.projectId)
+    if (!project || project.status !== 'active') throw new MockError('O projeto não está ativo.')
+    if (input.decision === 'approved') {
+      db.set((s) => closeProjectState(s, project.id, actorId, Date.now()))
+      track('squad_project_end_approved', { squadId: project.squadId, projectId: project.id, requestId })
+      track('squad_project_closed', { squadId: project.squadId, projectId: project.id, by: 'request' })
+      return
+    }
+    const reason = requireText(input.reason ?? '', 10, 'Diga ao capitão o motivo da recusa, com ao menos 10 caracteres.', 'refusal')
+    const now = new Date().toISOString()
+    db.set((s) => ({
+      ...s,
+      projectEndRequests: (s.projectEndRequests ?? []).map((r) => (r.id === requestId ? { ...r, status: 'refused' as const, decidedBy: actorId, decidedAt: now, refusalReason: reason } : r)),
+    }))
+    appendLog({ squadId: project.squadId, projectId: project.id, kind: 'project-end-refused', actorId, reason })
+    track('squad_project_end_refused', { squadId: project.squadId, projectId: project.id, requestId })
   })
 }

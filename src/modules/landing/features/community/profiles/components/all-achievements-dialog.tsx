@@ -7,11 +7,9 @@ import { AchievementList } from './achievement-list'
 export function AllAchievementsDialog({
   items,
   firstName,
-  ownerId,
 }: {
   items: ShownAchievement[]
   firstName: string
-  ownerId: string | null
 }) {
   return (
     <Dialog>
@@ -29,7 +27,7 @@ export function AllAchievementsDialog({
           </DialogClose>
         }
       >
-        <AchievementList items={items} ownerId={ownerId} />
+        <AchievementList items={items} />
       </DialogContent>
     </Dialog>
   )

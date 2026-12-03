@@ -1,24 +1,10 @@
+/* The sections of a delivery page, each its own card, apart by the page gap. */
 .delivery-review {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-6);
   min-width: 0;
-}
-
-/* The small line naming what follows: GitHub above the evidence. */
-.delivery-review__kicker {
-  color: var(--text-muted);
-  font: var(--text-caption);
-  font-variant-numeric: tabular-nums;
-}
-
-.delivery-review__evidence {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  max-width: 800px;
 }
 
 .delivery-review__credits {
@@ -26,31 +12,103 @@
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
+}
+
+/* Rows with a line between them, as every list in the Hub. */
+.delivery-review__rows {
+  display: flex;
+  flex-direction: column;
   margin: 0;
   padding: 0;
-  border: none;
+  list-style: none;
 
-  legend {
-    margin-bottom: var(--space-1);
-    padding: 0;
-    font: var(--text-subheading);
+  > li {
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--border);
+
+    &:first-child {
+      padding-top: 0;
+    }
+
+    &:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
   }
+}
+
+.delivery-review__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  min-width: 0;
+}
+
+.delivery-review__ref {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+  color: var(--brand-text);
+  font: var(--text-mono);
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &:hover span {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.delivery-review__credit {
+  display: grid;
+  grid-template-columns: minmax(140px, 200px) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  min-width: 0;
+}
+
+.delivery-review__decision {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .delivery-review__label {
   font: var(--text-body-strong);
-  font-size: 13px;
 }
 
-/* Returning sits apart from accepting, below a divider. */
-.delivery-review__return {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--border);
+.delivery-back {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  border-radius: var(--radius-sm);
+  color: var(--brand-text);
+  font: var(--text-body-strong);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
 }
 
-.delivery-review__section {
-  font: var(--text-subheading);
+@media (max-width: 767px) {
+  .delivery-review__credit {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -1,13 +1,14 @@
+import { track } from '@/mocks/analytics'
 import { db } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
-import { activeProject, appendLog, dayOf, formatDate, isCaptain, MEMBER_EXIT_NOTICE_DAYS } from '@/mocks/squads'
+import { activeProject, appendLog, dayOf, formatDate, isCaptain, ruleValue } from '@/mocks/squads'
 
 export function canLeave(captainId: string | null, userId: string): boolean {
   return captainId !== userId
 }
 
 /**
- * The member says they leave and has MEMBER_EXIT_NOTICE_DAYS to rethink (docs/squads.md). Until then they
+ * The member says they leave and has the rule `member_exit_notice_days` to rethink (docs/squads.md). Until then they
  * stay, with access to the repository; on that day `settleMemberExits` takes them out and frees the seat.
  */
 export function leaveSquad(userId: string, squadId: string) {
@@ -18,9 +19,10 @@ export function leaveSquad(userId: string, squadId: string) {
     if (!squad || active.length === 0) throw new MockError('Você não está neste squad.')
     if (!canLeave(squad.captainId, userId)) throw new MockError('O capitão avisa a saída com a data em que sai.')
     if (active[0].leavesAt) throw new MockError(`Você já avisou que sai em ${formatDate(active[0].leavesAt)}.`)
-    const leavesAt = dayOf(Date.now() + MEMBER_EXIT_NOTICE_DAYS * 24 * 60 * 60 * 1000)
+    const leavesAt = dayOf(Date.now() + ruleValue(state, 'member_exit_notice_days') * 24 * 60 * 60 * 1000)
     db.set((s) => ({ ...s, memberships: s.memberships.map((m) => (active.includes(m) ? { ...m, leavesAt } : m)) }))
     appendLog({ squadId, projectId: active[0].projectId, kind: 'member-leaving', actorId: userId, subjectId: userId, detail: `sai em ${formatDate(leavesAt)}` })
+    track('squad_leave_announced', { squadId, projectId: active[0].projectId, userId, role: 'member' })
   })
 }
 
@@ -46,5 +48,6 @@ export function announceCaptainExit(userId: string, squadId: string, leavesAt: s
     if (leavesAt <= dayOf(Date.now())) throw new MockError('Escolha um dia a partir de amanhã.', 'leavesAt')
     db.set((s) => ({ ...s, squads: s.squads.map((x) => (x.id === squadId ? { ...x, captainLeavesAt: leavesAt } : x)) }))
     appendLog({ squadId, projectId: activeProject(db.get(), squadId)?.id ?? null, kind: 'captain-leaving', actorId: userId, subjectId: userId, detail: `sai em ${formatDate(leavesAt)}` })
+    track('squad_leave_announced', { squadId, userId, role: 'captain' })
   })
 }

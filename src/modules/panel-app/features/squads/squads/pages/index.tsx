@@ -1,6 +1,9 @@
+import { Link } from 'react-router'
 import { FormMessage } from '@/components/form-message'
+import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/page-header'
 import { SquadCatalog } from '@/components/squads/squad-catalog'
+import { Card } from '@/components/ui/card'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { db, useDb } from '@/mocks/db'
@@ -23,6 +26,13 @@ export default function Index() {
   const showJourney = active.length === 0 || onTheWay
   const { run, error } = useActionRunner()
   const signIn = (id: string) => db.set((s) => ({ ...s, session: { userId: id } }))
+  // The captain did not carry this person to the next project: the project ended for them, with a feedback.
+  const notCarried = state.memberships
+    .filter((m) => m.userId === userId && m.nextProjectId && m.exitFeedback)
+    .sort((a, b) => (b.leftAt ?? '').localeCompare(a.leftAt ?? ''))[0]
+  const endedProject = state.projects.find((p) => p.id === notCarried?.projectId)
+  const nextProject = state.projects.find((p) => p.id === notCarried?.nextProjectId)
+  const nextSquad = state.squads.find((s) => s.id === nextProject?.squadId)
 
   useDebugActions('Explorar squads', [
     { label: 'Entrar como Ana (no squad)', run: () => signIn('u2') },
@@ -48,6 +58,21 @@ export default function Index() {
         })),
     },
     { label: 'Convite do GitHub aceito', run: () => run(() => inviteAccepted(app?.id ?? 'nenhuma')) },
+    {
+      label: 'Não segui para o projeto novo (com retorno)',
+      description: 'Marca a última participação encerrada como não levada para o projeto ativo do squad.',
+      run: () =>
+        db.set((s) => {
+          const last = s.memberships.filter((m) => m.userId === userId && m.leftAt).sort((a, b) => (b.leftAt ?? '').localeCompare(a.leftAt ?? ''))[0]
+          const next = s.projects.find((p) => p.squadId === last?.squadId && p.status !== 'ended') ?? s.projects.find((p) => p.status === 'active')
+          return {
+            ...s,
+            memberships: s.memberships.map((m) =>
+              m.id === last?.id ? { ...m, nextProjectId: next?.id ?? null, exitFeedback: 'Suas entregas no checkout foram sólidas; o próximo projeto precisa de outra função.' } : m,
+            ),
+          }
+        }),
+    },
   ])
 
   return (
@@ -55,6 +80,21 @@ export default function Index() {
       <ExploreTabs>
         <PageHeader title="Explorar squads" description="Veja os squads da comunidade e onde há candidaturas abertas." />
       </ExploreTabs>
+      {notCarried && endedProject && nextProject && active.length === 0 && (
+        <Card className="squad-page__not-carried" aria-label="Projeto encerrado">
+          <p>
+            O {endedProject.name} terminou. Você pode se candidatar ao {nextProject.name}.
+          </p>
+          <p className="squad-page__muted">Retorno do capitão: {notCarried.exitFeedback}</p>
+          {nextSquad && (
+            <div className="squad-page__actions">
+              <Button asChild variant="secondary" size="sm">
+                <Link to={`/squads/${nextSquad.slug}`}>Ver o {nextProject.name}</Link>
+              </Button>
+            </div>
+          )}
+        </Card>
+      )}
       {showJourney && <EntryJourney state={state} userId={userId} />}
       <SquadCatalog state={state} />
       {/* Only the debug shortcuts below fail here. */}

@@ -249,7 +249,7 @@ function EntryDetail({ entry, editorId }: { entry: TrajectoryEntry; editorId: st
                 Editar
               </Link>
             )}
-            <RecordVisibility ownerId={editorId} record={entry.record} />
+            <RecordVisibility visibility={entry.record.visibility} />
           </div>
         )}
       </div>

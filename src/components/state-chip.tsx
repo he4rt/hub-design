@@ -106,6 +106,12 @@ const STATES = {
     closed: ['neutral', 'Encerradas'],
     paused: ['neutral', 'Pausadas'],
   },
+  // A decision waiting for the staff in Pedidos (docs/squads.md).
+  'staff-request': {
+    pending: ['warning', 'Pendente'],
+    approved: ['success', 'Aprovado'],
+    refused: ['neutral', 'Recusado'],
+  },
   'mural-publication': {
     draft: ['neutral', 'Rascunho'],
     scheduled: ['info', 'Agendado'],
@@ -129,6 +135,7 @@ type States = {
   'mural-event': 'soon' | 'today' | 'live' | 'past'
   'mural-application': 'upcoming' | 'open' | 'closing-today' | 'closed'
   'mural-publication': 'draft' | 'scheduled' | 'unpublished'
+  'staff-request': 'pending' | 'approved' | 'refused'
   'application-window': 'upcoming' | 'open' | 'closing-today' | 'closed' | 'paused'
 }
 

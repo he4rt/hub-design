@@ -1,0 +1,83 @@
+.staff-requests-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+
+  .page-header {
+    margin-bottom: 0;
+  }
+}
+
+/* A wide table scrolls inside its own box, so the page keeps the phone width. */
+.staff-requests__scroll {
+  overflow-x: auto;
+}
+
+.staff-requests {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+
+  th {
+    padding: 0 var(--space-3) var(--space-2);
+    border-bottom: 1px solid var(--border);
+    color: var(--text-muted);
+    font: var(--text-label);
+    text-align: left;
+  }
+
+  td {
+    height: 52px;
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--border);
+    font: var(--text-body);
+  }
+
+  th:first-child,
+  td:first-child {
+    padding-left: 0;
+  }
+
+  th:last-child,
+  td:last-child {
+    padding-right: 0;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+}
+
+/* Names and the decision are cut with an ellipsis; the full text is in the title. */
+.staff-requests__name,
+.staff-requests__decision {
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.staff-requests__name a {
+  color: var(--text);
+  font: var(--text-body-strong);
+}
+
+.staff-requests__decision {
+  max-width: 32ch;
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+.staff-requests__action {
+  width: 1%;
+  text-align: right;
+}
+
+.staff-requests__muted {
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--text-body);
+}
+
+.staff-requests__num {
+  font-variant-numeric: tabular-nums;
+}

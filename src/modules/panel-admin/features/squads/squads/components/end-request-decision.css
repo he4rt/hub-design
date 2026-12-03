@@ -1,0 +1,24 @@
+.end-request-decision {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.end-request-decision__text {
+  margin: 0;
+  font: var(--text-body);
+  overflow-wrap: anywhere;
+}
+
+.end-request-decision__muted {
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+.end-request-decision__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

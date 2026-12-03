@@ -80,7 +80,7 @@ export function EntryJourney({ state, userId }: { state: MockDb; userId: string 
                   label: 'Ler o retorno',
                   to: '/app/squads/applications',
                 }
-              : { text: 'Escolha um projeto e uma função, e mostre o que já fez em cada critério.', label: 'Ver squads ativos', to: '/squads?status=active' }
+              : { text: 'Escolha um projeto e uma função, e mostre o que já fez em cada critério.', label: 'Ver candidaturas abertas', to: '/app/squads?filtro=abertas' }
 
   return (
     <Card>

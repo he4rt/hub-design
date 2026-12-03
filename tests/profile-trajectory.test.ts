@@ -131,17 +131,6 @@ for (const [collection, fields] of Object.entries(inputs).filter(([collection]) 
   })
 }
 
-test('the public profile editor refuses unknown visibility/collections', async () => {
-  const landing = 'modules/landing/features/community/profiles/actions'
-  const registration = await call(AUTH, 'register', [{ name: 'Pessoa Nova', email: 'visibility@example.test', username: 'visibility-new', password: 'password', birthDate: '2000-01-01', acceptedTerms: true }])
-  expect(registration.status).toBe(200)
-  const session = registration.headers.get('set-cookie')!.split(';')[0]
-  const userId = (await state(session)).session!.userId
-  for (const args of [['unknown', 'missing', 'public'], ['knowledge', 'missing', 'everyone']]) {
-    expect((await call(landing, 'updateRecordVisibility', [userId, ...args], session)).status).toBe(422)
-  }
-})
-
 test('all trajectory writes refuse anonymous and foreign actors without mutation', async () => {
   const before = (await state()).profiles
   for (const [name, args] of [

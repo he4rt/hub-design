@@ -1,12 +1,12 @@
 import { useTransition } from 'react'
 import { Link } from 'react-router'
-import { Bookmark, ChevronLeft, Code, ExternalLink } from 'lucide-react'
+import { Bookmark, ChevronLeft, Code, ExternalLink, Eye, EyeOff } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { formatDay } from '@/lib/dates'
 import { useDb, type ShowcaseProject, type User } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
-import { saveShowcaseProject, unsaveShowcaseProject } from '../actions'
+import { saveShowcaseProject, setShowcaseShownOnProfile, unsaveShowcaseProject } from '../actions'
 import { AREA_LABELS, areaDetail, projectLink } from '../lib/showcase'
 import './project-header.css'
 
@@ -66,10 +66,34 @@ export function ProjectHeader({
               </a>
             </Button>
           )}
+          {project.authorId === viewerId && project.publishedAt && <ProfileButton project={project} viewerId={viewerId} onError={onError} />}
           <SaveButton projectId={project.id} viewerId={viewerId} onError={onError} />
         </div>
       </div>
     </header>
+  )
+}
+
+/** Only for the author: the project stays in the Showcase either way; this decides the profile. */
+function ProfileButton({ project, viewerId, onError }: { project: ShowcaseProject; viewerId: string; onError: (message: string) => void }) {
+  const [pending, start] = useTransition()
+  return (
+    <Button
+      variant="secondary"
+      loading={pending}
+      onClick={() =>
+        start(async () => {
+          try {
+            await setShowcaseShownOnProfile(viewerId, project.id, !project.shownOnProfile)
+          } catch (error) {
+            onError(errorMessage(error))
+          }
+        })
+      }
+    >
+      {project.shownOnProfile ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
+      {project.shownOnProfile ? 'Não mostrar no perfil' : 'Mostrar no perfil'}
+    </Button>
   )
 }
 

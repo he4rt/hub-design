@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import type { MockDb, Project, Squad } from '@/mocks/db'
 import { useNow } from '@/hooks/use-now'
-import { SQUAD_ROLE_LABELS, formatDate, inviteEndsAt, inviteExpired, offerEndsAt, waitingList } from '@/mocks/squads'
+import { SQUAD_ROLE_LABELS, canDeclineContinuation, endRequestAgainAt, formatDate, inviteEndsAt, inviteExpired, lastEndRefusal, offerEndsAt, pendingEndRequest, recentRuleChanges, ruleDefinition, waitingList } from '@/mocks/squads'
 import { canOffer } from '../applications/actions'
 import './decide-now.css'
 
@@ -27,8 +27,31 @@ export function DecideNow({ state, squad, project, userId }: { state: MockDb; sq
   const expiredInvites = apps.filter((a) => inviteExpired(a, now))
   const deliveries = state.deliveries.filter((d) => d.projectId === project?.id && d.status === 'pending')
   const leaving = state.memberships.filter((m) => m.squadId === squad.id && m.leftAt === null && m.leavesAt && m.userId !== userId)
+  const continuing = state.memberships.filter((m) => m.projectId === project?.id && canDeclineContinuation(m, now))
+  const endRequest = pendingEndRequest(state, project?.id)
+  const refusal = lastEndRefusal(state, project?.id)
+  const againAt = endRequestAgainAt(state, project?.id)
+  const refusedRecently = !endRequest && refusal && againAt && new Date(againAt).getTime() > now
 
+  // The squads' rules changed: the captain hears it here for 14 days. It reaches only processes started afterwards.
+  const ruleChanges = recentRuleChanges(state, now)
   const items: Item[] = [
+    ...ruleChanges.map((c) => {
+      const rule = ruleDefinition(c.key)
+      return { key: `rule-${c.id}`, text: <>Regra dos squads mudou em {formatDate(c.at)}: {rule?.label ?? c.key} agora é <strong>{c.to}</strong> {rule?.unit}.</> }
+    }),
+    ...(endRequest ? [{ key: `end-${endRequest.id}`, text: <>Você pediu o encerramento em {formatDate(endRequest.createdAt)}. Espera a staff.</> }] : []),
+    ...(refusedRecently
+      ? [{
+          key: `refused-${refusal.id}`,
+          text: (
+            <>
+              A staff recusou o encerramento: {refusal.refusalReason}
+              <span className="decide-now__detail">Você pode pedir de novo em {formatDate(againAt)}.</span>
+            </>
+          ),
+        }]
+      : []),
     ...toOffer.map((a) => ({ key: `offer-${a.id}`, text: <>Um lugar abriu: ofereça a <strong>{name(a.userId)}</strong>, a próxima da lista de espera.</>, action: { label: 'Oferecer o lugar', to: `${base}/applications?application=${a.id}` } })),
     ...expiredInvites.map((a) => ({
       key: `invite-${a.id}`,
@@ -64,6 +87,7 @@ export function DecideNow({ state, squad, project, userId }: { state: MockDb; sq
       }
     }),
     ...offers.map((a) => ({ key: `offered-${a.id}`, text: <><strong>{name(a.userId)}</strong> tem até {formatDate(offerEndsAt(a.offeredAt!))} para confirmar o lugar.</> })),
+    ...continuing.map((m) => ({ key: `continue-${m.id}`, text: <><strong>{name(m.userId)}</strong> segue no projeto novo e pode desistir até {formatDate(m.continueUntil)}.</> })),
     ...leaving.map((m) => ({ key: `leaving-${m.id}`, text: <><strong>{name(m.userId)}</strong> sai em {formatDate(m.leavesAt)}. Até lá, o lugar continua ocupado.</> })),
   ]
   if (items.length === 0) return null

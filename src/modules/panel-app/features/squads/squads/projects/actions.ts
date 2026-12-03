@@ -5,19 +5,27 @@ import {
   activeMemberships,
   appendLog,
   applicationWindowUntil,
+  applyCarry,
   AVAILABILITY_QUESTION,
+  canDeclineContinuation,
   canManageSquad,
+  closeProjectState,
+  endRequestBlocker,
   githubHandle,
+  isCaptain,
   isStaff,
+  NOT_CONTINUING_REASON,
   projectBase,
+  projectCarry,
   projectRepository,
   projectRoles,
   reopenBlocker,
   requireText,
   reservedSeats,
   roleFreeSeats,
-  SQUAD_MAX_PEOPLE,
+  ruleAt,
   SQUAD_ROLE_LABELS,
+  type CarryChoice,
   type ProjectBaseInput,
   type ProjectRolesInput,
 } from '@/mocks/squads'
@@ -25,7 +33,11 @@ import {
 // The squad's limits are one rule for the captain and the staff; the pages here read them from this module.
 export { AVAILABILITY_QUESTION, ROLE_CRITERIA_MAX, SQUAD_MAX_PEOPLE } from '@/mocks/squads'
 
-export type NewProjectInput = ProjectBaseInput & ProjectRolesInput
+export type NewProjectInput = ProjectBaseInput &
+  ProjectRolesInput & {
+    /** Person by person, who from the previous project continues; whoever does not gets the captain's feedback. */
+    carry?: CarryChoice[]
+  }
 
 /**
  * The captain creates the squad's next project (ADR-0003), with no staff review in between: the standard
@@ -42,28 +54,40 @@ export function createSquadProject(actorId: string, squadId: string, input: NewP
     if (!captain) throw new MockError('O squad está sem capitão. A staff aloca um antes do próximo projeto.')
     if (!githubHandle(captain)) throw new MockError('O capitão precisa ter o GitHub vinculado.')
     const base = projectBase(state, squadId, input)
+    // Whoever continues keeps their role and seat, which count in the new project's seats.
+    const carry = projectCarry(state, squadId, input.carry)
+    const carried = carry.filter((c) => c.continues).map((c) => c.membership.roleId)
 
-    const { roles: withCriteria, seats: people, applicationWindow } = projectRoles(input)
+    const { roles: withCriteria, seats: people, applicationWindow } = projectRoles(input, 'você', carried)
     const repository = projectRepository(state, input)
 
     const id = newId()
-    db.set((s) => ({
-      ...s,
-      projects: [
-        ...s.projects,
+    const now = Date.now()
+    db.set((s) =>
+      applyCarry(
         {
-          ...base,
-          id,
-          repository,
-          seats: people,
-          // The criteria decide who is apt; questions are the captain's optional extras. Availability is suggested.
-          applicationQuestions: [{ id: newId(), text: AVAILABILITY_QUESTION, required: false }],
-          roles: withCriteria,
-          applicationWindow,
+          ...s,
+          projects: [
+            ...s.projects,
+            {
+              ...base,
+              id,
+              repository,
+              seats: people,
+              // The criteria decide who is apt; questions are the captain's optional extras. Availability is suggested.
+              applicationQuestions: [{ id: newId(), text: AVAILABILITY_QUESTION, required: false }],
+              roles: withCriteria,
+              applicationWindow,
+            },
+          ],
         },
-      ],
-    }))
+        id,
+        carry,
+        now,
+      ),
+    )
     track('squad_project_created', { squadId, projectId: id, repositoryMode: input.repositoryMode })
+    if (carry.length > 0) track('squad_project_members_carried', { squadId, projectId: id, carried: carried.length, notCarried: carry.length - carried.length })
     return { projectId: id, slug: base.slug }
   })
 }
@@ -109,6 +133,8 @@ export function updateProjectSettings(actorId: string, projectId: string, input:
     if (project.status !== 'active') throw new MockError('O projeto não está ativo.')
     let seats = input.seats
     let roles = project.roles
+    // The size limit in force when the project started; a later change of the rule does not reach it.
+    const maxPeople = ruleAt(state, 'squad_max_people', project.applicationWindow?.opensAt ?? project.startedAt)
     if (project.roles.length > 0) {
       roles = project.roles.map((role) => {
         const next = input.roles?.find((r) => r.id === role.id)?.seats ?? role.seats
@@ -122,15 +148,15 @@ export function updateProjectSettings(actorId: string, projectId: string, input:
         return { ...role, seats: next }
       })
       seats = 1 + roles.reduce((sum, r) => sum + r.seats, 0)
-      if (seats > SQUAD_MAX_PEOPLE) {
-        throw new MockError(`Um squad tem até ${SQUAD_MAX_PEOPLE} pessoas com você. Feche ${seats - SQUAD_MAX_PEOPLE === 1 ? '1 lugar' : `${seats - SQUAD_MAX_PEOPLE} lugares`}.`, 'seats')
+      if (seats > maxPeople) {
+        throw new MockError(`Um squad tem até ${maxPeople} pessoas com você. Feche ${seats - maxPeople === 1 ? '1 lugar' : `${seats - maxPeople} lugares`}.`, 'seats')
       }
     } else {
       const members = activeMemberships(state, project.id).length + reservedSeats(state, project.id)
       if (!Number.isInteger(seats) || seats < members) {
         throw new MockError(`Os lugares não podem ficar abaixo dos ${members} membros e convites reservados.`, 'seats')
       }
-      if (seats > SQUAD_MAX_PEOPLE) throw new MockError(`Um squad tem até ${SQUAD_MAX_PEOPLE} pessoas.`, 'seats')
+      if (seats > maxPeople) throw new MockError(`Um squad tem até ${maxPeople} pessoas.`, 'seats')
     }
     const questions = input.questions
       .map(({ id, text, required }) => ({ id: id || newId(), text: text.trim(), required }))
@@ -145,25 +171,60 @@ export function updateProjectSettings(actorId: string, projectId: string, input:
   })
 }
 
-/** Ending the only project leaves the squad inactive; nothing is deleted. */
+/**
+ * The staff and the super admin end the project directly; the captain asks the staff (`requestProjectEnd`).
+ * Ending the only project leaves the squad inactive; nothing is deleted.
+ */
 export function endProject(actorId: string, projectId: string, options = { archiveRepository: false }) {
   return mockAction('panel-app.squads.projects.update', { projectId, status: 'ended', ...options }, () => {
-    const { project } = managed(actorId, projectId)
+    const { project, state } = managed(actorId, projectId)
+    if (!isStaff(state.users.find((u) => u.id === actorId))) throw new MockError('O capitão pede o encerramento à staff.')
     if (project.status !== 'active') throw new MockError('O projeto não está ativo.')
     if (!options || typeof options.archiveRepository !== 'boolean') throw new MockError('Escolha se o repositório deve ser arquivado.')
-    const now = new Date().toISOString()
+    db.set((s) => closeProjectState(s, projectId, actorId, Date.now()))
+    track('squad_project_closed', { squadId: project.squadId, projectId, by: 'staff' })
+  })
+}
+
+/**
+ * The captain asks the staff to end the project, with a short reason. One request at a time; after a
+ * refusal, a new one only PROJECT_END_RETRY_DAYS later.
+ */
+export function requestProjectEnd(actorId: string, projectId: string, input: { reason: string; archiveRepository: boolean }) {
+  return mockAction('panel-app.squads.projects.end-requests.store', { projectId, ...input }, () => {
+    const state = db.get()
+    const project = state.projects.find((p) => p.id === projectId)
+    if (!project) throw new MockError('Projeto não encontrado.')
+    if (!isCaptain(state.squads.find((s) => s.id === project.squadId), actorId)) throw new MockError('Só o capitão pede o encerramento.')
+    const blocker = endRequestBlocker(state, project, Date.now())
+    if (blocker) throw new MockError(blocker)
+    const reason = requireText(input.reason ?? '', 10, 'Diga em ao menos 10 caracteres por que o projeto termina.', 'reason')
+    if (typeof input.archiveRepository !== 'boolean') throw new MockError('Escolha se o repositório deve ser arquivado.')
+    const id = newId()
     db.set((s) => ({
       ...s,
-      projects: s.projects.map((p) => (p.id === projectId ? { ...p, status: 'ended' as const, endedAt: now } : p)),
-      memberships: s.memberships.map((m) => (m.projectId === projectId && m.leftAt === null ? { ...m, leftAt: now, leftReason: 'Projeto encerrado' } : m)),
-      squads: s.squads.map((sq) => (sq.id === project.squadId ? { ...sq, status: 'inactive' as const } : sq)),
-      applications: s.applications.map((a) =>
-        a.projectId === projectId && (a.status === 'pending' || a.status === 'waitlisted' || a.status === 'offered' || (a.status === 'accepted' && a.githubInvite === 'pending'))
-          ? // Nobody refused the person: the application ends with the project, without a decision.
-            { ...a, status: 'ended' as const, decision: null }
-          : a,
-      ),
+      projectEndRequests: [
+        ...(s.projectEndRequests ?? []),
+        { id, projectId, requestedBy: actorId, reason, archiveRepository: input.archiveRepository, status: 'pending', decidedBy: null, decidedAt: null, refusalReason: null, createdAt: new Date().toISOString() },
+      ],
     }))
-    appendLog({ squadId: project.squadId, projectId, kind: 'project-ended', actorId, detail: project.name })
+    appendLog({ squadId: project.squadId, projectId, kind: 'project-end-requested', actorId, reason })
+    track('squad_project_end_requested', { squadId: project.squadId, projectId, requestId: id })
+    return { requestId: id }
+  })
+}
+
+/** "Não vou continuar": within CONTINUE_DAYS, a carried person leaves the new project and frees the seat. */
+export function declineContinuation(userId: string, membershipId: string) {
+  return mockAction('panel-app.squads.projects.continuation.destroy', { membershipId }, () => {
+    const m = db.get().memberships.find((x) => x.id === membershipId)
+    if (!m || m.userId !== userId) throw new MockError('Participação não encontrada.')
+    if (!canDeclineContinuation(m, Date.now())) throw new MockError('O prazo para dizer que não continua acabou. Para sair, avise a saída.')
+    db.set((s) => ({
+      ...s,
+      memberships: s.memberships.map((x) => (x.id === membershipId ? { ...x, leftAt: new Date().toISOString(), leftReason: NOT_CONTINUING_REASON } : x)),
+    }))
+    appendLog({ squadId: m.squadId, projectId: m.projectId, kind: 'member-left', actorId: userId, subjectId: userId, detail: 'não vai continuar' })
+    track('squad_continuation_declined', { squadId: m.squadId, projectId: m.projectId, userId })
   })
 }

@@ -712,7 +712,6 @@
   gap: var(--space-8);
   padding: var(--welcome-gap) var(--welcome-pad);
   border-block: 1px solid var(--border);
-  background: var(--surface);
 }
 
 .welcome__mural-head {
@@ -730,25 +729,35 @@
 .welcome__mural-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-6);
+  gap: var(--space-5);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* One notice per card, the same parts in the same place: kind and date, title, text, then the deadline. */
 .welcome .welcome__mural-item {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   height: 100%;
-  padding-top: var(--space-4);
-  border-top: 2px solid var(--border);
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
   color: var(--text);
   text-decoration: none;
-  transition: border-color var(--dur-fast) var(--ease-out);
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out);
 
   &:hover {
-    border-top-color: var(--brand);
+    border-color: var(--border-strong);
+    background: var(--surface-2);
+  }
+
+  &:hover .welcome__mural-title {
+    color: var(--brand-text);
   }
 
   &:focus-visible {
@@ -757,8 +766,22 @@
   }
 }
 
+.welcome__mural-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+
 .welcome__mural-title {
-  font: var(--text-subheading);
+  display: -webkit-box;
+  overflow: hidden;
+  font: var(--text-heading);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  transition: color var(--dur-fast) var(--ease-out);
 }
 
 .welcome__mural-body {
@@ -772,9 +795,11 @@
 
 .welcome__mural-meta {
   margin-top: auto;
-  padding-top: var(--space-2);
-  color: var(--brand-text);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
   font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Community: the title beside the next three events, each with its date on a card. */
@@ -918,10 +943,14 @@
   }
 
   .welcome__points,
-  .welcome__steps,
-  .welcome__mural-list {
+  .welcome__steps {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-8);
+  }
+
+  .welcome__mural-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
   }
 
   .welcome__line--wide {

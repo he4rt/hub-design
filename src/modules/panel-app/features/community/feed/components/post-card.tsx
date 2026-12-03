@@ -186,7 +186,7 @@ export function PostCard({
                   )
                 }
               >
-                {post.shownOnProfile ? 'Tirar do meu perfil público' : 'Mostrar no meu perfil público'}
+                {post.shownOnProfile ? 'Não mostrar no perfil' : 'Mostrar no perfil'}
               </DropdownMenuItem>
               {post.sharedOnFeed && (
                 <DropdownMenuItem

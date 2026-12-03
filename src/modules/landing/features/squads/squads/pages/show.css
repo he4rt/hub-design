@@ -465,3 +465,10 @@
 .squad-show__people .member-list__item {
   align-items: center;
 }
+
+/* The short notice with its help button on the same line. */
+.squad-show__inactive {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}

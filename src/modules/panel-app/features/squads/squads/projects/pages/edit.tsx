@@ -7,14 +7,16 @@ import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
+import { HelpPopover } from '@/components/ui/help-popover'
 import { Input } from '@/components/ui/input'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
+import { useNow } from '@/hooks/use-now'
 import { db } from '@/mocks/db'
 import { errorMessage, MockError } from '@/mocks/mock-action'
-import { activeMemberships, reservedSeats, roleFreeSeats, SQUAD_ROLE_LABELS } from '@/mocks/squads'
+import { activeMemberships, endRequestBlocker, isStaff, reservedSeats, roleFreeSeats, ruleAt, ruleValue, SQUAD_ROLE_LABELS } from '@/mocks/squads'
 import { useSquadPage } from '../../hooks/use-squad-page'
-import { endProject, SQUAD_MAX_PEOPLE, updateProjectSettings } from '../actions'
+import { endProject, requestProjectEnd, updateProjectSettings } from '../actions'
 import '../../components/squad-page.css'
 import './edit.css'
 
@@ -34,7 +36,9 @@ export default function Edit() {
   const [rows, setRows] = useState<Row[]>(() =>
     (project?.applicationQuestions ?? []).map((q) => ({ ...q, rowId: crypto.randomUUID() })),
   )
+  const [endReason, setEndReason] = useState('')
   const ending = useActionRunner()
+  const now = useNow()
 
   const [result, submit, pending] = useActionState(async () => {
     try {
@@ -53,11 +57,17 @@ export default function Edit() {
     { label: 'Lugares abaixo dos membros (erro esperado)', run: () => (project?.roles.length ? setRoleSeats(Object.fromEntries(project.roles.map((r) => [r.id, '1']))) : setSeats('1')) },
     { label: 'Passar de 8 pessoas (erro esperado)', run: () => setRoleSeats(Object.fromEntries((project?.roles ?? []).map((r) => [r.id, '5']))) },
     { label: 'Entrar como Rafael (capitão)', run: () => db.set((s) => ({ ...s, session: { userId: 'u6' } })) },
+    { label: 'Preencher o motivo do encerramento', run: () => setEndReason('O checkout está pronto e entregue.') },
+    { label: 'Motivo curto (erro esperado)', run: () => setEndReason('Acabou.') },
   ])
 
   if (!squad || !project) return <NotFound />
   // A captain's section: whoever cannot manage the squad goes back to Meu squad instead of a not-found page.
   if (!manager) return <Navigate to={`/app/squads/${squad.slug}`} replace />
+  const staff = isStaff(state.users.find((u) => u.id === userId))
+  const endBlocker = endRequestBlocker(state, project, now)
+  // The size limit in force when the project started, as the action checks it.
+  const SQUAD_MAX_PEOPLE = ruleAt(state, 'squad_max_people', project.applicationWindow?.opensAt ?? project.startedAt)
 
   return (
     <div className="squad-page">
@@ -153,23 +163,56 @@ export default function Edit() {
       </Card>
       {project.status === 'active' && (
         <Card>
-          <label className="project-settings__check">
-            <Checkbox checked={archiveRepository} onCheckedChange={(value) => setArchiveRepository(value === true)} disabled={ending.pending} />
-            Arquivar também o repositório no GitHub
-          </label>
-          <div className="squad-page__row">
-            <p className="squad-page__muted">
-              Encerrar o projeto deixa o squad inativo, fecha candidaturas e convites pendentes e remove os acessos gerenciados pela integração. O log fica.
-            </p>
-            <Button
-              variant="danger"
-              loading={ending.pending}
-              onClick={() => ending.run(() => endProject(userId, project.id, { archiveRepository }), () => navigate(`/app/squads/${squad.slug}`))}
-            >
-              Encerrar projeto
-            </Button>
-          </div>
-          <FormMessage tone="error">{ending.error}</FormMessage>
+          <CardHeader>
+            <h2>Encerrar projeto</h2>
+            <HelpPopover
+              label="Dúvidas sobre encerrar o projeto"
+              items={[
+                { question: 'Quem encerra?', answer: 'O capitão pede, com o motivo, e a staff aprova ou recusa. A staff também pode encerrar direto.' },
+                { question: 'O que acontece?', answer: 'O squad fica inativo, candidaturas e convites pendentes se encerram e os acessos saem. O histórico fica.' },
+                { question: 'E se a staff recusar?', answer: `Você lê o motivo em Meu squad e pode pedir de novo ${ruleValue(state, 'end_request_retry_days')} dias depois.` },
+              ]}
+            />
+          </CardHeader>
+          {staff ? (
+            <>
+              <label className="project-settings__check">
+                <Checkbox checked={archiveRepository} onCheckedChange={(value) => setArchiveRepository(value === true)} disabled={ending.pending} />
+                Arquivar também o repositório no GitHub
+              </label>
+              <div className="squad-page__actions">
+                <Button
+                  variant="danger"
+                  loading={ending.pending}
+                  onClick={() => ending.run(() => endProject(userId, project.id, { archiveRepository }), () => navigate(`/app/squads/${squad.slug}`))}
+                >
+                  Encerrar projeto
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <Field id="end-reason" label="Por que o projeto termina" hint="A staff lê o motivo antes de decidir.">
+                <Input id="end-reason" value={endReason} disabled={!!endBlocker || ending.pending} onChange={(e) => setEndReason(e.target.value)} />
+              </Field>
+              <label className="project-settings__check">
+                <Checkbox checked={archiveRepository} onCheckedChange={(value) => setArchiveRepository(value === true)} disabled={!!endBlocker || ending.pending} />
+                Arquivar também o repositório no GitHub
+              </label>
+              <div className="squad-page__row">
+                <p className="squad-page__muted">{endBlocker ?? 'A staff aprova ou recusa o pedido.'}</p>
+                <Button
+                  variant="secondary"
+                  loading={ending.pending}
+                  disabled={!!endBlocker}
+                  onClick={() => ending.run(() => requestProjectEnd(userId, project.id, { reason: endReason, archiveRepository }), 'Pedido enviado à staff.')}
+                >
+                  Pedir encerramento
+                </Button>
+              </div>
+            </>
+          )}
+          <FormMessage tone={ending.error ? 'error' : 'success'}>{ending.error ?? ending.success}</FormMessage>
         </Card>
       )}
     </div>

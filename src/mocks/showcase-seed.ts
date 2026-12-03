@@ -39,6 +39,7 @@ function published(
     github: null,
     commercial: false,
     sharedOnFeed: false,
+    shownOnProfile: true,
     createdAt: at,
     updatedAt: at,
     ...fields,

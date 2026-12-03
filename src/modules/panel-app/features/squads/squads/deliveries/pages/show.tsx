@@ -1,14 +1,16 @@
-import { Navigate, useParams } from 'react-router'
+import { ChevronLeft } from 'lucide-react'
+import { Link, Navigate, useParams } from 'react-router'
 import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
 import { StateChip } from '@/components/state-chip'
-import { Card } from '@/components/ui/card'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { db } from '@/mocks/db'
+import { formatDate } from '@/mocks/squads'
 import { useSquadPage } from '../../hooks/use-squad-page'
 import { DeliveryReview } from '../components/delivery-review'
 import { DeliverySummary } from '../components/delivery-summary'
 import '../../components/squad-page.css'
+import '../components/delivery-review.css'
 
 /** One delivery: the pending one for the captain to complete, a decided one to read. */
 export default function Show() {
@@ -21,28 +23,46 @@ export default function Show() {
   useDebugActions('Entrega', [
     { label: 'Entrar como Rafael (capitão)', run: () => db.set((s) => ({ ...s, session: { userId: 'u6' } })) },
     { label: 'Entrar como Ana (não é capitã)', run: () => db.set((s) => ({ ...s, session: { userId: 'u2' } })) },
+    ...(delivery
+      ? [
+          {
+            label: 'Pôr esta entrega como pendente, sem a parte de ninguém',
+            run: () => db.set((s) => ({ ...s, deliveries: s.deliveries.map((d) => (d.id === delivery.id ? { ...d, status: 'pending' as const, decidedAt: null, decidedBy: null, credits: d.credits.map((c) => ({ ...c, part: '' })) } : d)) })),
+          },
+          {
+            label: 'Pôr uma devolução anterior no histórico',
+            run: () => db.set((s) => ({ ...s, deliveries: s.deliveries.map((d) => (d.id === delivery.id ? { ...d, returnedReason: 'Faltaram os testes do cupom expirado.', decisions: [...(d.decisions ?? []), { id: crypto.randomUUID(), decision: 'returned' as const, actorId: 'u6', reason: 'Faltaram os testes do cupom expirado.', at: new Date(Date.now() - 86_400_000).toISOString() }] } : d)) })),
+          },
+        ]
+      : []),
   ])
 
   if (!squad || !delivery || project?.squadId !== squad.id) return <NotFound />
   if (!manager) return <Navigate to={`/app/squads/${squad.slug}`} replace />
 
+  const when = delivery.status === 'pending' || !delivery.decidedAt
+    ? `Chegou em ${formatDate(delivery.createdAt)}.`
+    : `${delivery.status === 'accepted' ? 'Aceita' : 'Devolvida'} em ${formatDate(delivery.decidedAt)}.`
+
   return (
     <div className="squad-page">
       <div className="squad-page__head">
+        <Link viewTransition to={`/app/squads/${squad.slug}/deliveries`} className="delivery-back">
+          <ChevronLeft size={16} aria-hidden />
+          Entregas para revisar
+        </Link>
         <PageHeader
-          path={[{ to: `/app/squads/${squad.slug}`, label: squad.name }, { to: `/app/squads/${squad.slug}/deliveries`, label: 'Entregas para revisar' }]}
           kind={issue ? `Tarefa #${issue.number}` : 'Entrega'}
           title={delivery.title}
           status={<StateChip entity="delivery" state={delivery.status} />}
+          description={`${project?.name ? `Projeto ${project.name}. ` : ''}${when}`}
         />
       </div>
-      <Card>
-        {delivery.status === 'pending' ? (
-          <DeliveryReview key={delivery.id} state={state} delivery={delivery} actorId={userId} />
-        ) : (
-          <DeliverySummary state={state} delivery={delivery} />
-        )}
-      </Card>
+      {delivery.status === 'pending' ? (
+        <DeliveryReview key={delivery.id} state={state} delivery={delivery} actorId={userId} />
+      ) : (
+        <DeliverySummary state={state} delivery={delivery} />
+      )}
     </div>
   )
 }

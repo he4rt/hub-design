@@ -19,7 +19,7 @@
   max-width: 760px;
 }
 
-/* Rows of inputs, each with its remove button; the evaluation rows pair the competency and what to see. */
+/* Rows of inputs, each with its remove button. */
 .project-new__list {
   display: flex;
   flex-direction: column;
@@ -33,18 +33,6 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--space-2);
-  }
-
-  li[data-pair] {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
-
-    @media (width < 640px) {
-      grid-template-columns: minmax(0, 1fr) auto;
-
-      > :nth-child(2) {
-        grid-column: 1;
-      }
-    }
   }
 }
 
@@ -208,4 +196,40 @@
     margin-top: 2px;
     flex-shrink: 0;
   }
+}
+
+/* Who continues: one row per person of the previous project, the choice on the right, the feedback under it. */
+.project-new__carry {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-3) 0;
+  }
+
+  > li + li {
+    border-top: 1px solid var(--border);
+  }
+}
+
+.project-new__carry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.project-new__carry-name {
+  min-width: 0;
+  overflow: hidden;
+  font: var(--text-body-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

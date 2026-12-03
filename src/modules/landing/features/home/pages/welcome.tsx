@@ -366,10 +366,7 @@ export default function Welcome() {
               <h2 id="welcome-mural" className="welcome__title">
                 Mural da He4rt
               </h2>
-              <p className="welcome__lead">
-                Os avisos oficiais da comunidade: novidades do Hub, comunicados e candidaturas que abriram. Qualquer pessoa
-                pode ler.
-              </p>
+              <p className="welcome__lead">Os avisos oficiais da comunidade. Qualquer pessoa pode ler.</p>
             </div>
             <Button asChild variant="secondary">
               <Link to="/app/mural">Ver o Mural</Link>
@@ -379,10 +376,11 @@ export default function Welcome() {
             {mural.map((p) => (
               <li key={p.id}>
                 <Link to={`/app/mural/${p.id}`} className="welcome__mural-item">
-                  <span className="welcome__muted">
-                    {MURAL_KINDS[p.kind]}, {formatDate(p.publishAt)}
+                  <span className="welcome__mural-top">
+                    <Badge variant="tag">{MURAL_KINDS[p.kind]}</Badge>
+                    <time className="welcome__muted" dateTime={p.publishAt ?? undefined}>{formatDate(p.publishAt)}</time>
                   </span>
-                  <span className="welcome__mural-title">{p.title}</span>
+                  <span className="welcome__mural-title" title={p.title}>{p.title}</span>
                   <span className="welcome__mural-body">{p.body}</span>
                   {p.kind === 'application' && p.closesAt && (
                     <span className="welcome__mural-meta">Candidaturas até {formatDate(p.closesAt)}</span>

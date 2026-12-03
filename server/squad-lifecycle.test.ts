@@ -38,7 +38,8 @@ test('accepting reserves the last seat until the invite is confirmed exactly onc
 
 test('a late invitation cannot reactivate an ended project', async () => {
   await acceptApplication('u6', 'app-u2', { feedback: 'Atende aos critérios de back-end e tem testes no PR de entrada.' })
-  await endProject('u6', 'p1')
+  // The staff ends it; the captain only asks (requestProjectEnd).
+  await endProject('u1', 'p1')
   await expect(inviteAccepted('app-u2')).rejects.toThrow()
   expect(db.get().memberships.some((m) => m.projectId === 'p1' && m.userId === 'u2' && !m.leftAt)).toBe(false)
 })
@@ -108,7 +109,6 @@ test('each role criterion of a new project carries a validation focus of its own
     name: 'Carrinho',
     goal: 'Carrinho que guarda os itens entre sessões e mostra o total.',
     acceptanceCriteria: ['Itens continuam no carrinho depois de sair'],
-    evaluationCriteria: [{ competency: 'Testes', description: 'Cobre o carrinho com testes.' }],
     stack: 'Laravel',
     expectedLevel: ['junior' as const],
     repositoryMode: 'create' as const,

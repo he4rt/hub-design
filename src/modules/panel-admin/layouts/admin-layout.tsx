@@ -2,6 +2,8 @@ import { useTransition } from 'react'
 import {
   BadgeCheck,
   GitPullRequest,
+  Inbox,
+  SlidersHorizontal,
   House,
   ListChecks,
   LogOut,
@@ -17,9 +19,12 @@ import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-route
 import { BrandMark } from '@/components/brand-mark'
 import { SidebarFooter, SidebarGroup, SidebarGroups, SidebarNav, SidebarTop } from '@/components/sidebar-nav'
 import { Avatar } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { logout } from '@/modules/panel-admin/features/auth/actions'
 import { useAdmin } from '@/modules/panel-admin/hooks/use-admin'
+import { useDb } from '@/mocks/db'
+import { pendingStaffRequests } from '@/mocks/squads'
 import './admin-layout.css'
 
 /** Signed-in area of /admin; without an admin session it sends to the admin login. */
@@ -28,6 +33,8 @@ export function AdminLayout() {
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
   const [loggingOut, startLogout] = useTransition()
+  const state = useDb((s) => s)
+  const requests = pendingStaffRequests(state)
 
   if (!admin) return <Navigate to={`/admin/login?redirect=${encodeURIComponent(pathname + search)}`} replace />
 
@@ -56,6 +63,15 @@ export function AdminLayout() {
             <NavLink to="/admin/squads/entry-tests" className="sidebar-nav__item">
               <GitPullRequest size={18} aria-hidden />
               <span>Testes de entrada</span>
+            </NavLink>
+            <NavLink to="/admin/squads/requests" className="sidebar-nav__item">
+              <Inbox size={18} aria-hidden />
+              <span>Pedidos</span>
+              {requests > 0 && <Badge variant="count" aria-label={`${requests} pendentes`}>{requests}</Badge>}
+            </NavLink>
+            <NavLink to="/admin/squads/rules" className="sidebar-nav__item">
+              <SlidersHorizontal size={18} aria-hidden />
+              <span>Regras dos squads</span>
             </NavLink>
           </SidebarGroup>
           <SidebarGroup label="Validação">

@@ -15,16 +15,15 @@ import { FEEDBACK_TOPICS } from '@/lib/feedback-topics'
 import { GITHUB_ORG } from '@/lib/github'
 import { db, type MockDb, type RoleId, type StartingPoint } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
-import { activeProject, LEVEL_LABELS, SQUAD_ROLE_LABELS } from '@/mocks/squads'
+import { activeProject, carryCandidates, closeProjectState, LEVEL_LABELS, previousProject, ruleValue, SQUAD_ROLE_LABELS } from '@/mocks/squads'
 import { Count, FlowField, FlowSection } from '@/modules/panel-app/components/flow-field'
 import { useSquadPage } from '../../hooks/use-squad-page'
-import { createSquadProject, endProject, ROLE_CRITERIA_MAX, SQUAD_MAX_PEOPLE } from '../actions'
+import { createSquadProject } from '../actions'
 import '../../components/squad-page.css'
 import './create.css'
 
 type Text = { rowId: string; text: string }
 type Criterion = Text & { topic: string }
-type Evaluation = { rowId: string; competency: string; description: string }
 
 const row = () => crypto.randomUUID()
 const blank = (): Text[] => [{ rowId: row(), text: '' }]
@@ -39,7 +38,12 @@ const SIZES: { id: string; label: string; text: string; seats: Partial<Record<Ro
   { id: 'quinteto', label: 'Quinteto', text: 'Um produto pequeno.', seats: { 'back-end': 2, 'front-end': 2 } },
   { id: 'grande', label: 'Grande', text: 'Frentes em paralelo. Exige mais de você para acompanhar todo mundo.', seats: { 'back-end': 3, 'front-end': 3 } },
 ]
-const sizeOf = (seats: Record<RoleId, number>) => SIZES.find((s) => ROLE_IDS.every((r) => (s.seats[r] ?? 0) === seats[r]))?.id ?? ''
+/** The size counts the carried people too: their seats plus the open ones. */
+const sizeOf = (seats: Record<RoleId, number>, carried: Record<RoleId, number>) =>
+  SIZES.find((s) => ROLE_IDS.every((r) => (s.seats[r] ?? 0) === seats[r] + carried[r]))?.id ?? ''
+
+/** The captain's choice for one person of the previous project; unset until they pick. */
+type Carry = { continues: boolean | null; feedback: string }
 
 /** The squad's latest ended project with criteria for the role: the captain can start from them. */
 function previousCriteria(state: MockDb, squadId: string, roleId: RoleId) {
@@ -66,7 +70,6 @@ export default function Create() {
   const [name, setName] = useState('')
   const [goal, setGoal] = useState('')
   const [acceptance, setAcceptance] = useState<Text[]>(blank)
-  const [evaluation, setEvaluation] = useState<Evaluation[]>([{ rowId: row(), competency: '', description: '' }])
   const [stack, setStack] = useState('')
   const [levels, setLevels] = useState<StartingPoint[]>(['junior'])
   const [seats, setSeats] = useState<Record<RoleId, number>>({ ...NO_SEATS, 'back-end': 2, 'front-end': 2 })
@@ -75,9 +78,18 @@ export default function Create() {
   const [closesOn, setClosesOn] = useState(inAWeek)
   const [repositoryMode, setRepositoryMode] = useState<'create' | 'link'>('create')
   const [repository, setRepository] = useState(`${GITHUB_ORG}/`)
+  const [carry, setCarry] = useState<Record<string, Carry>>({})
 
+  // The rules in force now: a new project uses them.
+  const SQUAD_MAX_PEOPLE = ruleValue(state, 'squad_max_people')
+  const ROLE_CRITERIA_MAX = ruleValue(state, 'role_criteria_max')
+  const candidates = squad ? carryCandidates(state, squad.id) : []
+  const previous = squad ? previousProject(state, squad.id) : undefined
+  const choiceOf = (id: string): Carry => carry[id] ?? { continues: null, feedback: '' }
+  const carried = candidates.filter((m) => choiceOf(m.id).continues === true)
+  const carriedByRole = Object.fromEntries(ROLE_IDS.map((r) => [r, carried.filter((m) => m.roleId === r).length])) as Record<RoleId, number>
   const open = ROLE_IDS.filter((r) => seats[r] > 0)
-  const people = 1 + open.reduce((sum, r) => sum + seats[r], 0)
+  const people = 1 + carried.length + open.reduce((sum, r) => sum + seats[r], 0)
 
   const [result, submit, pending] = useActionState(async () => {
     try {
@@ -85,7 +97,6 @@ export default function Create() {
         name,
         goal,
         acceptanceCriteria: acceptance.map((a) => a.text),
-        evaluationCriteria: evaluation.map(({ competency, description }) => ({ competency, description })),
         stack,
         expectedLevel: levels,
         roles: open.map((id) => ({ id, seats: seats[id], criteria: criteria[id].map(({ text, topic }) => ({ text, topic })) })),
@@ -93,6 +104,10 @@ export default function Create() {
         criteriaConfirmed,
         repositoryMode,
         repository,
+        carry: candidates.flatMap((m) => {
+          const choice = choiceOf(m.id)
+          return choice.continues === null ? [] : [{ membershipId: m.id, continues: choice.continues, feedback: choice.feedback }]
+        }),
       })
       navigate(`/app/squads/${squad?.slug}`)
       return null
@@ -106,9 +121,22 @@ export default function Create() {
   useDebugActions('Novo projeto (capitão)', [
     { label: 'Entrar como Rafael (capitão)', run: () => db.set((s) => ({ ...s, session: { userId: 'u6' } })) },
     {
-      label: 'Encerrar o projeto atual',
-      description: 'Sem projeto ativo, o capitão pode criar o próximo.',
-      run: () => project && endProject(userId, project.id),
+      label: 'Staff encerra o projeto atual',
+      description: 'Sem projeto ativo, o capitão pode criar o próximo e escolher quem segue.',
+      run: () => project && db.set((s) => closeProjectState(s, project.id, 'u1', Date.now())),
+    },
+    {
+      label: 'Todos seguem',
+      run: () => setCarry(Object.fromEntries(candidates.map((m) => [m.id, { continues: true, feedback: '' }]))),
+    },
+    {
+      label: 'Ninguém segue, com retorno',
+      run: () =>
+        setCarry(Object.fromEntries(candidates.map((m) => [m.id, { continues: false, feedback: 'Suas entregas foram boas; neste projeto preciso de outra função.' }]))),
+    },
+    {
+      label: 'Não segue sem retorno (erro esperado)',
+      run: () => setCarry(Object.fromEntries(candidates.map((m) => [m.id, { continues: false, feedback: '' }]))),
     },
     {
       label: 'Preencher válido',
@@ -116,7 +144,6 @@ export default function Create() {
         setName('Avaliações')
         setGoal('Avaliações de produto com nota, comentário e moderação antes de publicar.')
         setAcceptance([{ rowId: row(), text: 'Avaliação só de quem comprou o produto' }, { rowId: row(), text: 'Comentário passa pela moderação antes de aparecer' }])
-        setEvaluation([{ rowId: row(), competency: 'Testes automatizados', description: 'Cobre a regra de quem pode avaliar.' }])
         setStack('Laravel, Livewire, Pest')
         setSeats({ ...NO_SEATS, 'back-end': 2, 'front-end': 1 })
         setCriteria({
@@ -130,6 +157,12 @@ export default function Create() {
         setRepositoryMode('create')
         setRepository(`${GITHUB_ORG}/loja-avaliacoes`)
         setCriteriaConfirmed(true)
+        // The first person continues; the others do not, with the captain's feedback.
+        setCarry(
+          Object.fromEntries(
+            candidates.map((m, i) => [m.id, i === 0 ? { continues: true, feedback: '' } : { continues: false, feedback: 'Boas entregas no checkout; este projeto precisa de outra função.' }]),
+          ),
+        )
       },
     },
     { label: 'Nove pessoas (erro esperado)', run: () => setSeats({ ...NO_SEATS, 'back-end': 4, 'front-end': 4 }) },
@@ -208,31 +241,47 @@ export default function Create() {
             </Button>
           </FlowSection>
 
-          <FlowSection id="evaluation-title" title="Critérios de avaliação" hint="As competências que o validador avalia. O membro escolhe uma ao pedir validação.">
-            <ul className="project-new__list">
-              {evaluation.map((c, i) => (
-                <li key={c.rowId} data-pair>
-                  <Input aria-label={`Competência ${i + 1}`} placeholder="Competência" value={c.competency} onChange={(e) => setEvaluation(updateList(evaluation, c.rowId, { competency: e.target.value }))} />
-                  <Input aria-label={`O que se espera ver, competência ${i + 1}`} placeholder="O que se espera ver" value={c.description} onChange={(e) => setEvaluation(updateList(evaluation, c.rowId, { description: e.target.value }))} />
-                  {evaluation.length > 1 && (
-                    <Button type="button" variant="ghost" size="sm" aria-label="Remover" onClick={() => setEvaluation(evaluation.filter((x) => x.rowId !== c.rowId))}>
-                      <X size={16} aria-hidden />
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="project-new__add"
-              onClick={() => setEvaluation([...evaluation, { rowId: row(), competency: '', description: '' }])}
+          {candidates.length > 0 && (
+            <FlowSection
+              id="carry-title"
+              title="Quem segue"
+              note="obrigatório"
+              hint={`Do ${previous?.name}, escolha pessoa por pessoa quem segue, com a mesma função.`}
             >
-              <Plus size={14} aria-hidden />
-              Adicionar competência
-            </Button>
-          </FlowSection>
+              <ul className="project-new__carry">
+                {candidates.map((m) => {
+                  const person = state.users.find((u) => u.id === m.userId)
+                  const choice = choiceOf(m.id)
+                  const set = (patch: Partial<Carry>) => setCarry({ ...carry, [m.id]: { ...choice, ...patch } })
+                  return (
+                    <li key={m.id}>
+                      <div className="project-new__carry-head">
+                        <span className="project-new__carry-name" title={person?.name}>
+                          {person?.name ?? 'Membro removido'}
+                          <span className="squad-page__muted"> {m.roleId ? SQUAD_ROLE_LABELS[m.roleId] : 'Sem função'}</span>
+                        </span>
+                        <ToggleGroup
+                          type="single"
+                          aria-label={`${person?.name} segue no projeto novo?`}
+                          value={choice.continues === null ? '' : choice.continues ? 'yes' : 'no'}
+                          onValueChange={(v) => v && set({ continues: v === 'yes' })}
+                        >
+                          <ToggleGroupItem value="yes">Segue</ToggleGroupItem>
+                          <ToggleGroupItem value="no">Não segue</ToggleGroupItem>
+                        </ToggleGroup>
+                      </div>
+                      {choice.continues === false && (
+                        <FlowField id={`carry-${m.id}`} label={`Retorno para ${person?.name ?? 'a pessoa'}`} hint="Só a pessoa lê. Ao menos 30 caracteres." count={<Count value={choice.feedback} max={500} />}>
+                          <Textarea id={`carry-${m.id}`} maxLength={500} value={choice.feedback} onChange={(e) => set({ feedback: e.target.value })} />
+                        </FlowField>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+              <p className="squad-page__muted">Quem segue tem {ruleValue(state, 'continue_days')} dias para dizer que não continua.</p>
+            </FlowSection>
+          )}
 
           <FlowSection
             id="seats-title"
@@ -244,10 +293,11 @@ export default function Create() {
               type="single"
               variant="chips"
               aria-label="Tamanho"
-              value={sizeOf(seats)}
+              value={sizeOf(seats, carriedByRole)}
               onValueChange={(id) => {
                 const size = SIZES.find((s) => s.id === id)
-                if (size) setSeats({ ...NO_SEATS, ...size.seats })
+                // The size counts whoever continues; it only fills the seats that are missing.
+                if (size) setSeats(Object.fromEntries(ROLE_IDS.map((r) => [r, Math.max(0, (size.seats[r] ?? 0) - carriedByRole[r])])) as Record<RoleId, number>)
               }}
             >
               {SIZES.map((s) => (
@@ -409,6 +459,12 @@ export default function Create() {
                   {people} de {SQUAD_MAX_PEOPLE}
                 </dd>
               </div>
+              {candidates.length > 0 && (
+                <div>
+                  <dt>Seguem</dt>
+                  <dd className="project-new__num">{carried.length} de {candidates.length}</dd>
+                </div>
+              )}
               <div>
                 <dt>Lugares livres</dt>
                 <dd>{open.length ? open.map((r) => `${seats[r]} ${SQUAD_ROLE_LABELS[r]}`).join(', ') : 'Nenhum'}</dd>

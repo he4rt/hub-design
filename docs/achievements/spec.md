@@ -15,8 +15,9 @@ público, do Feed e da autenticação.
   vagas sai de uma checklist de evidência, que ainda espera decisão (ver "Acesso à área de vagas").
 - **Apurada pela plataforma.** O membro não pede, não edita e não apaga. Só a administração concede as
   conquistas manuais, sempre com motivo.
-- **Privada por padrão.** O membro escolhe quais aparecem no perfil público. Uma conquista ligada a algo
-  privado (validação, entrega, recusa) só aparece quando o registro de origem está publicado.
+- **Segue a origem** (decidido em 03/12). Não há botão de ocultar: a conquista aparece sozinha quando o
+  registro de origem está visível e some quando ele é escondido. "Objetivo definido" fica só com a pessoa,
+  porque o objetivo é privado. Conquistas que revelam uma recusa não existem.
 - **Sem comparação.** Nada de contagem pública, ranking, raridade ("3% dos membros têm") ou nível numérico.
 - **Visão comunidade.** No perfil, as conquistas ficam numa seção própria, fora da trajetória, e nunca vão
   para empresas junto de uma candidatura.

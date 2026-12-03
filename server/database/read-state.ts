@@ -233,6 +233,7 @@ function readShowcaseProjects(): ShowcaseProject[] {
     aboutSource: p.about_source,
     commercial: bool(p.commercial),
     sharedOnFeed: bool(p.shared_on_feed),
+    shownOnProfile: bool(p.shown_on_profile),
     github: repository
       ? {
           fullName: repository.full_name,
@@ -519,7 +520,6 @@ export function readState(): MockDb {
     events: all<R>('SELECT * FROM analytics_events ORDER BY id DESC').map((e) => ({ event: e.event, props: JSON.parse(e.props), at: e.at })),
     profiles: readProfiles(),
     profileRevisions: all<R>('SELECT * FROM profile_revisions ORDER BY rowid').map((r) => ({ id: r.id, userId: r.user_id, actorId: r.actor_id, collection: r.collection, recordId: r.record_id, operation: r.operation, snapshot: JSON.parse(r.snapshot), at: r.at })),
-    achievementChoices: all<R>('SELECT * FROM achievement_choices ORDER BY rowid').map((c) => ({ userId: c.user_id, key: c.key })),
     skillMatrices: readSkillMatrices(),
     discussions: readDiscussions(),
     showcaseProjects: readShowcaseProjects(),
@@ -556,6 +556,10 @@ export function readState(): MockDb {
       leftReason: m.left_reason,
       leavesAt: m.leaves_at ?? null,
       shownOnProfile: bool(m.shown_on_profile),
+      carriedFromId: m.carried_from_id ?? null,
+      continueUntil: m.continue_until ?? null,
+      nextProjectId: m.next_project_id ?? null,
+      exitFeedback: m.exit_feedback ?? null,
     })),
     entryTests: all<R>('SELECT * FROM entry_tests ORDER BY rowid').map((t) => ({
       userId: t.user_id,
@@ -583,6 +587,24 @@ export function readState(): MockDb {
       detail: l.detail,
       reason: l.reason,
       at: l.at,
+    })),
+    squadRules: all<R>('SELECT * FROM squad_rules ORDER BY key').map((r) => ({
+      key: r.key, value: r.value, updatedBy: r.updated_by, reason: r.reason, updatedAt: r.updated_at,
+    })),
+    squadRuleChanges: all<R>('SELECT * FROM squad_rule_changes ORDER BY at, rowid').map((c) => ({
+      id: c.id, key: c.key, from: c.from_value, to: c.to_value, actorId: c.actor_id, reason: c.reason, at: c.at,
+    })),
+    projectEndRequests: all<R>('SELECT * FROM project_end_requests ORDER BY rowid').map((r) => ({
+      id: r.id,
+      projectId: r.project_id,
+      requestedBy: r.requested_by,
+      reason: r.reason,
+      archiveRepository: bool(r.archive_repository),
+      status: r.status,
+      decidedBy: r.decided_by,
+      decidedAt: r.decided_at,
+      refusalReason: r.refusal_reason,
+      createdAt: r.created_at,
     })),
     githubSync: {
       repositories: all<R>('SELECT full_name FROM github_repositories ORDER BY position').map((r) => r.full_name),

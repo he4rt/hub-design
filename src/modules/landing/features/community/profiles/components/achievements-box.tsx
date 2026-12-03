@@ -25,7 +25,7 @@ export function AchievementsBox({
     <section className="public-profile-page__section achievements-box" aria-labelledby="achievements-box-title">
       <header className="achievements-box__header">
         <h2 id="achievements-box-title">Conquistas</h2>
-        {items.length > SHOWN && <AllAchievementsDialog items={items} firstName={firstName} ownerId={ownerId} />}
+        {items.length > SHOWN && <AllAchievementsDialog items={items} firstName={firstName} />}
       </header>
       {items.length > 0 ? (
         <ul className="achievements-box__grid">
@@ -33,7 +33,7 @@ export function AchievementsBox({
             .slice(0, SHOWN)
             .map((item) => (
               <li key={item.achievement.id}>
-                <AchievementMedal item={item} size="sm" ownerId={ownerId} />
+                <AchievementMedal item={item} size="sm" />
               </li>
             ))}
         </ul>

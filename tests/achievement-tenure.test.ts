@@ -20,7 +20,7 @@ test('one month means 30 elapsed days from onboarding, not a short calendar mont
   const joined = '2026-02-01T12:00:00.000Z'
   expect(achievements(joined, '2026-03-03T11:59:59.999Z')).toEqual([])
   expect(achievements(joined, '2026-03-03T12:00:00.000Z')).toMatchObject([
-    { key: 'one-month-hub', unlockedAt: '2026-03-03T12:00:00.000Z', source: 'platform', isPublic: false },
+    { key: 'one-month-hub', unlockedAt: '2026-03-03T12:00:00.000Z', source: 'platform', isPublic: true },
   ])
 })
 
@@ -34,7 +34,7 @@ test('six months and one year unlock at the onboarding anniversary and preserve 
   expect(achievements(joined, '2026-11-22T08:30:00.000Z')).toEqual(atAnniversary)
 })
 
-test('calculation changes neither persisted facts nor visibility choices', () => {
+test('calculation changes neither persisted facts nor the state', () => {
   const state = structuredClone(seedState)
   const before = structuredClone(state)
   const first = memberAchievements(state, state.users[0].id, Date.parse('2026-11-22'))

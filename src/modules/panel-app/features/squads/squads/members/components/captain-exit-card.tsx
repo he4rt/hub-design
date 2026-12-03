@@ -6,9 +6,9 @@ import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useNow } from '@/hooks/use-now'
-import type { Squad } from '@/mocks/db'
+import { useDb, type Squad } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
-import { CAPTAIN_EXIT_NOTICE_DAYS, dayOf, formatDate } from '@/mocks/squads'
+import { dayOf, formatDate, ruleValue } from '@/mocks/squads'
 import { announceCaptainExit } from '../actions'
 import './captain-exit-card.css'
 
@@ -22,7 +22,9 @@ const DAY = 24 * 60 * 60 * 1000
 export function CaptainExitCard({ squad, userId, captainName }: { squad: Squad; userId: string; captainName: string }) {
   const now = useNow()
   const mine = squad.captainId === userId
-  const [leavesAt, setLeavesAt] = useState(() => dayOf(now + CAPTAIN_EXIT_NOTICE_DAYS * DAY))
+  // The recommended notice is a squad rule (Regras dos squads).
+  const notice = useDb((s) => ruleValue(s, 'captain_exit_notice_days'))
+  const [leavesAt, setLeavesAt] = useState(() => dayOf(now + notice * DAY))
   const [confirming, setConfirming] = useState(false)
   const [error, submit, pending] = useActionState(async () => {
     try {
@@ -55,7 +57,7 @@ export function CaptainExitCard({ squad, userId, captainName }: { squad: Squad; 
     <Card className="captain-exit-card" aria-label="Saída do capitão">
       <h2>Sair da capitania</h2>
       <p className="captain-exit-card__text">
-        Avise o dia em que você sai. Recomendamos {CAPTAIN_EXIT_NOTICE_DAYS} dias de aviso; se precisar, escolha um dia mais próximo. Até
+        Avise o dia em que você sai. Recomendamos {notice} dias de aviso; se precisar, escolha um dia mais próximo. Até
         lá, você continua como capitão. Depois de avisar, o dia não muda.
       </p>
       <form id="captain-exit" action={submit} className="captain-exit-card__form">

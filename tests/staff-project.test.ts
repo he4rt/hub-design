@@ -17,7 +17,6 @@ test("the staff creates a project with the captain's model, at most 8 people and
     name: 'Bot de avisos',
     goal: 'Bot que avisa no Discord quando sai validação, entrega ou projeto novo no Hub.',
     acceptanceCriteria: ['Aviso chega em até 1 minuto'],
-    evaluationCriteria: [{ competency: 'Integração com APIs', description: 'Trata falha e limite de requisições.' }],
     stack: 'TypeScript, discord.js',
     expectedLevel: ['junior' as const],
     repositoryMode: 'create' as const,
@@ -44,4 +43,6 @@ test("the staff creates a project with the captain's model, at most 8 people and
   expect(created.applicationQuestions.map((q) => [q.text, q.required])).toEqual([['Quantas horas por semana você consegue dedicar?', false]])
   expect(created.applicationWindow).not.toBeNull()
   expect(db.get().squads.find((s) => s.id === 's3')!.captainId).toBe('u7')
+  // Projects no longer have evaluation criteria (Dandan, 03/12).
+  expect(created.evaluationCriteria).toEqual([])
 })

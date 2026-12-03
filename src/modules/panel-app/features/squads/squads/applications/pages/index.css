@@ -1,0 +1,75 @@
+.applications-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* The people, one per row with a line between them; the selected row is tinted. */
+.ui-card.applications-page__list {
+  gap: 0;
+  max-height: 70dvh;
+  overflow-y: auto;
+  padding: var(--space-1) 0;
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li + li {
+    border-top: 1px solid var(--border);
+  }
+
+  button {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    min-width: 0;
+    padding: var(--space-3) var(--space-4);
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background var(--dur-fast) var(--ease-out);
+
+    &:hover {
+      background: var(--surface-2);
+    }
+
+    &[aria-current] {
+      background: var(--brand-soft);
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: inset 0 0 0 2px var(--focus);
+    }
+  }
+}
+
+.applications-page__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+
+  .ui-badge {
+    flex: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .ui-card.applications-page__list {
+    max-height: 40dvh;
+  }
+}
+
+.applications-page > .ui-tabs__list {
+  align-self: flex-start;
+}

@@ -124,7 +124,8 @@ export function applyAsValidator(userId: string, input: ValidatorApplicationInpu
         description: null,
         startedAt: new Date().toISOString().slice(0, 10),
         endedAt: null,
-        visibility: 'community' as const,
+        // Role and employer of a validator always show (PRODUCT.md), so this record is born public.
+        visibility: 'public' as const,
       }]
       db.set((s) => ({
         ...s,

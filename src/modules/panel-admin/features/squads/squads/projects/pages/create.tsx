@@ -20,10 +20,8 @@ import {
   AVAILABILITY_QUESTION,
   dayOf,
   findSquadBySlug,
-  lastClosingDay,
   LEVEL_LABELS,
-  ROLE_CRITERIA_MAX,
-  SQUAD_MAX_PEOPLE,
+  ruleValue,
   SQUAD_ROLE_LABELS,
 } from '@/mocks/squads'
 import { useAdmin } from '@/modules/panel-admin/hooks/use-admin'
@@ -33,7 +31,6 @@ import './create.css'
 
 type Text = { rowId: string; text: string }
 type Criterion = Text & { topic: string }
-type Evaluation = { rowId: string; competency: string; description: string }
 
 const row = () => crypto.randomUUID()
 const blankCriterion = (): Criterion[] => [{ rowId: row(), text: '', topic: '' }]
@@ -71,12 +68,15 @@ export default function Create() {
   const captain = useDb((s) => s.users.find((u) => u.id === squad?.captainId))
   const projects = useDb((s) => s.projects)
   const repositories = useDb((s) => s.githubSync.repositories)
+  // The rules in force now: a new project uses them.
+  const SQUAD_MAX_PEOPLE = useDb((s) => ruleValue(s, 'squad_max_people'))
+  const ROLE_CRITERIA_MAX = useDb((s) => ruleValue(s, 'role_criteria_max'))
+  const windowMaxDays = useDb((s) => ruleValue(s, 'application_window_max_days'))
   // The day the page opened: the window's default end and its limit, read once.
   const [now] = useState(() => Date.now())
   const [name, setName] = useState('')
   const [goal, setGoal] = useState('')
   const [acceptance, setAcceptance] = useState<Text[]>(() => [{ rowId: row(), text: '' }])
-  const [evaluation, setEvaluation] = useState<Evaluation[]>(() => [{ rowId: row(), competency: '', description: '' }])
   const [stack, setStack] = useState('')
   const [levels, setLevels] = useState<StartingPoint[]>(['junior'])
   const [seats, setSeats] = useState<Record<RoleId, number>>({ ...NO_SEATS, 'back-end': 2, 'front-end': 2 })
@@ -97,7 +97,6 @@ export default function Create() {
         name,
         goal,
         acceptanceCriteria: acceptance.map((a) => a.text),
-        evaluationCriteria: evaluation.map(({ competency, description }) => ({ competency, description })),
         stack,
         expectedLevel: levels,
         roles: open.map((id) => ({ id, seats: seats[id], criteria: criteria[id].map(({ text, topic }) => ({ text, topic })) })),
@@ -122,7 +121,6 @@ export default function Create() {
         setName('Bot de avisos')
         setGoal('Bot que avisa no Discord quando sai validação, entrega ou projeto novo no Hub.')
         setAcceptance([{ rowId: row(), text: 'Aviso chega em até 1 minuto' }, { rowId: row(), text: 'Membro escolhe quais avisos recebe' }])
-        setEvaluation([{ rowId: row(), competency: 'Integração com APIs', description: 'Trata falha e limite de requisições.' }])
         setStack('TypeScript, discord.js')
         setSeats({ ...NO_SEATS, 'back-end': 2, 'front-end': 1 })
         setCriteria({
@@ -202,38 +200,6 @@ export default function Create() {
           <div>
             <Button type="button" variant="secondary" size="sm" onClick={() => setAcceptance([...acceptance, { rowId: row(), text: '' }])}>
               Adicionar critério
-            </Button>
-          </div>
-        </Card>
-        <Card>
-          <CardHeader>
-            <h2>Critérios de avaliação</h2>
-          </CardHeader>
-          <p className="project-create__muted">As competências que o validador avalia. O membro escolhe uma ao pedir validação.</p>
-          {evaluation.map((c, i) => (
-            <div key={c.rowId} className="project-create__evaluation">
-              <Input
-                aria-label={`Competência ${i + 1}`}
-                placeholder="Competência"
-                value={c.competency}
-                onChange={(e) => setEvaluation(updateList(evaluation, c.rowId, { competency: e.target.value }))}
-              />
-              <Input
-                aria-label={`Descrição da competência ${i + 1}`}
-                placeholder="O que se espera ver"
-                value={c.description}
-                onChange={(e) => setEvaluation(updateList(evaluation, c.rowId, { description: e.target.value }))}
-              />
-              {evaluation.length > 1 && (
-                <Button type="button" variant="ghost" size="sm" onClick={() => setEvaluation(evaluation.filter((x) => x.rowId !== c.rowId))}>
-                  Remover
-                </Button>
-              )}
-            </div>
-          ))}
-          <div>
-            <Button type="button" variant="secondary" size="sm" onClick={() => setEvaluation([...evaluation, { rowId: row(), competency: '', description: '' }])}>
-              Adicionar competência
             </Button>
           </div>
         </Card>
@@ -405,7 +371,7 @@ export default function Create() {
             label="Candidaturas abertas até"
             hint="Abrem quando o projeto é criado e ficam abertas por no máximo 30 dias. Fecham antes se chegarem a 3 por lugar livre, até 15."
           >
-            <Input id="closes-on" type="date" min={dayOf(now)} max={lastClosingDay(now)} value={closesOn} onChange={(e) => setClosesOn(e.target.value)} className="project-create__date" />
+            <Input id="closes-on" type="date" min={dayOf(now)} max={dayOf(now + windowMaxDays * 86_400_000)} value={closesOn} onChange={(e) => setClosesOn(e.target.value)} className="project-create__date" />
           </Field>
           <p className="project-create__muted">Perguntas extras, opcionais: os critérios decidem quem é apto. A de disponibilidade vem sugerida.</p>
           {questions.map((q, i) => (

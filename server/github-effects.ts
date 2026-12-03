@@ -41,9 +41,11 @@ export function enqueueGithubEffects(call: Call, before: MockDb, after: MockDb) 
       jobs.enqueue('access', `access:${project.id}:${crypto.randomUUID()}`, { projectId: project.id })
     }
     if (previous?.status !== 'ended' && project.status === 'ended') {
-      // Compatibility: endProject(actor,project,{archiveRepository}) or third boolean.
+      // A request the staff approved carries the captain's choice; otherwise endProject(actor,project,{archiveRepository}) or a third boolean.
+      const approved = (after.projectEndRequests ?? []).find((r) => r.projectId === project.id && r.status === 'approved' && before.projectEndRequests?.find((b) => b.id === r.id)?.status === 'pending')
       const option = call.args[2]
-      saveResource(`closure:${project.id}`, { archive: typeof option === 'boolean' ? option : !!(option as { archiveRepository?: boolean } | undefined)?.archiveRepository })
+      const archive = call.export === 'decideProjectEnd' && approved ? approved.archiveRepository : typeof option === 'boolean' ? option : !!(option as { archiveRepository?: boolean } | undefined)?.archiveRepository
+      saveResource(`closure:${project.id}`, { archive })
     }
   }
   for (const delivery of after.deliveries) {
@@ -165,7 +167,7 @@ export function readmeContent(state: MockDb, projectId: string, current: string)
   const text = (value: string) => value.replaceAll('<!--', '&lt;!--').replaceAll('-->', '--&gt;')
   const credits = state.deliveries.filter((d) => d.projectId === projectId && d.status === 'accepted')
     .map((d) => `### ${text(d.title)}\n${d.credits.map((c) => `- ${text(state.users.find((u) => u.id === c.userId)?.name ?? c.userId)}: ${text(c.part)}`).join('\n')}`).join('\n\n')
-  const block = `<!-- hub:project:start -->\n## Objetivo\n${text(project.goal)}\n\n## Critérios de aceite\n${project.acceptanceCriteria.map((c) => `- ${text(c.text)}`).join('\n')}\n\n## Critérios de avaliação\n${project.evaluationCriteria.map((c) => `- ${text(c.competency)}: ${text(c.description)}`).join('\n')}\n\n## Quem fez\n${credits}\n<!-- hub:project:end -->`
+  const block = `<!-- hub:project:start -->\n## Objetivo\n${text(project.goal)}\n\n## Critérios de aceite\n${project.acceptanceCriteria.map((c) => `- ${text(c.text)}`).join('\n')}\n\n## Quem fez\n${credits}\n<!-- hub:project:end -->`
   return current.includes('<!-- hub:project:start -->')
     ? current.replace(/<!-- hub:project:start -->[\s\S]*?<!-- hub:project:end -->/, block)
     : `${current.trimEnd()}\n\n${block}\n`

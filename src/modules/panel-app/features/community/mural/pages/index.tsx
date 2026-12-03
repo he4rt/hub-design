@@ -6,6 +6,7 @@ import { BrandMark } from '@/components/brand-mark'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { HelpPopover } from '@/components/ui/help-popover'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
@@ -30,9 +31,10 @@ type Notice = { tone: 'success' | 'error'; text: string }
 /** Public official page: today's highlights, the filters, then the posts in one timeline, newest first; a pinned post leads it. */
 export default function Mural() {
   const posts = useDb((s) => s.muralPosts)
-  // The WhatsApp group is the official community: its invite shows to everyone who reads the Mural.
-  const whatsapp = useDb((s) => s.communitySettings.whatsappInviteUrl)
+  // The WhatsApp group is the official community: its invite shows only to members who are logged in.
+  const invite = useDb((s) => s.communitySettings.whatsappInviteUrl)
   const account = useAccount()
+  const whatsapp = account ? invite : null
   const userId = account?.id ?? null
   const staff = canPublishMural(account)
   const now = useNow()
@@ -107,7 +109,11 @@ export default function Mural() {
           <PopoverContent align="end" className="mural__notifications" aria-label="Preferências de notificações"><MuralNotifications userId={account.id} /></PopoverContent>
         </Popover></div>}
         <div className="mural__mark"><BrandMark to="/app/mural" name="He4rt Developers" iconOnly /></div>
-        <div className="mural__heading"><h1>He4rt Developers</h1><Badge variant="neutral">Perfil oficial</Badge></div>
+        <div className="mural__heading"><h1>He4rt Developers</h1><Badge variant="neutral">Perfil oficial</Badge><HelpPopover label="Dúvidas sobre o Mural" items={[
+          { question: 'Quem publica aqui?', answer: 'Só a staff, sempre como He4rt Developers.' },
+          { question: 'Posso comentar?', answer: 'Não. Membros reagem às publicações; a conversa acontece nos canais da comunidade.' },
+          { question: 'Onde está o grupo do WhatsApp?', answer: 'O convite aparece aqui para quem entrou no Hub.' },
+        ]} /></div>
         <p className="mural__description">Mural da comunidade: novidades, comunicados, candidaturas e eventos.</p>
         <div className="mural__bottom">
           <nav aria-label="Links da comunidade">

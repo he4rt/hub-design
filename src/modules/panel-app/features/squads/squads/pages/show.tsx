@@ -11,16 +11,28 @@ import { Button } from '@/components/ui/button'
 import { Avatar } from '@/components/ui/avatar'
 import { Card } from '@/components/ui/card'
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog'
+import { HelpPopover } from '@/components/ui/help-popover'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
+import { useNow } from '@/hooks/use-now'
 import { db } from '@/mocks/db'
-import { dayOf, formatDate, INVITE_DAYS, isStalled, MEMBER_EXIT_NOTICE_DAYS, SQUAD_ROLE_LABELS } from '@/mocks/squads'
+import {
+  canDeclineContinuation,
+  closeProjectState,
+  dayOf,
+  formatDate,
+  INVITE_DAYS,
+  isStalled,
+  pendingEndRequest,
+  ruleValue,
+  SQUAD_ROLE_LABELS,
+} from '@/mocks/squads'
 import { DecideNow } from '../components/decide-now'
 import { SquadTabs } from '../components/squad-tabs'
 import { useSquadPage } from '../hooks/use-squad-page'
 import { announceCaptainExit, canLeave, cancelLeaveSquad, leaveSquad } from '../members/actions'
 import { CaptainExitCard } from '../members/components/captain-exit-card'
-import { endProject } from '../projects/actions'
+import { declineContinuation, requestProjectEnd } from '../projects/actions'
 import '../components/squad-page.css'
 import './show.css'
 
@@ -32,7 +44,11 @@ export default function Show() {
   const { state, userId, squad, project, manager, member } = useSquadPage()
   const { run, pending, error } = useActionRunner()
   const [confirmingLeave, setConfirmingLeave] = useState(false)
-  
+  const [confirmingDecline, setConfirmingDecline] = useState(false)
+  const now = useNow()
+  const mine = state.memberships.find((m) => m.squadId === squad?.id && m.userId === userId && m.leftAt === null)
+  const endRequest = pendingEndRequest(state, project?.id)
+
   useDebugActions('Meu squad', [
     { label: 'Entrar como Ana (membro)', run: () => db.set((s) => ({ ...s, session: { userId: 'u2' } })) },
     { label: 'Entrar como Rafael (capitão)', run: () => db.set((s) => ({ ...s, session: { userId: 'u6' } })) },
@@ -59,8 +75,38 @@ export default function Show() {
         run: () => db.set((s) => ({ ...s, applications: s.applications.map((x) => (x.id === a.id ? { ...x, invitedAt: new Date(Date.now() - (INVITE_DAYS + 1) * 86_400_000).toISOString() } : x)) })),
       })),
     {
-      label: 'Encerrar o projeto (capitão cria o próximo)',
-      run: () => project && run(() => endProject(userId, project.id)),
+      label: 'Capitão pede o encerramento à staff',
+      run: () => project && run(() => requestProjectEnd(userId, project.id, { reason: 'O checkout está pronto e entregue.', archiveRepository: false })),
+    },
+    {
+      label: 'Staff recusa o pedido de encerramento',
+      description: 'O que decideProjectEnd grava; o capitão só pede de novo em 7 dias.',
+      run: () =>
+        db.set((s) => ({
+          ...s,
+          projectEndRequests: s.projectEndRequests.map((r) =>
+            r.id === endRequest?.id ? { ...r, status: 'refused' as const, decidedBy: 'u1', decidedAt: new Date().toISOString(), refusalReason: 'Ainda falta o critério de testes do cupom.' } : r,
+          ),
+        })),
+    },
+    {
+      label: 'Staff encerra o projeto (capitão cria o próximo)',
+      run: () => project && db.set((s) => closeProjectState(s, project.id, 'u1', Date.now())),
+    },
+    {
+      label: 'Segui no projeto novo (aviso por 3 dias)',
+      description: 'Marca a participação atual como levada pelo capitão do projeto anterior.',
+      run: () =>
+        db.set((s) => ({
+          ...s,
+          memberships: s.memberships.map((m) =>
+            m.id === mine?.id ? { ...m, carriedFromId: s.memberships.find((x) => x.userId === userId && x.squadId === m.squadId && x.leftAt)?.id ?? m.id, continueUntil: new Date(Date.now() + ruleValue(state, 'continue_days') * 86_400_000).toISOString() } : m,
+          ),
+        })),
+    },
+    {
+      label: 'Acabar o prazo do "Não vou continuar"',
+      run: () => db.set((s) => ({ ...s, memberships: s.memberships.map((m) => (m.id === mine?.id ? { ...m, continueUntil: new Date(Date.now() - 60_000).toISOString() } : m)) })),
     },
   ])
 
@@ -71,7 +117,7 @@ export default function Show() {
   const projectIds = new Set(state.projects.filter((p) => p.squadId === squad.id).map((p) => p.id))
   const myDeliveries = state.deliveries.filter((d) => projectIds.has(d.projectId) && d.credits.some((c) => c.userId === userId))
   const log = state.squadLog.filter((e) => e.squadId === squad.id)
-  const membership = state.memberships.find((m) => m.squadId === squad.id && m.userId === userId && m.leftAt === null)
+  const membership = mine
   const captain = state.users.find((u) => u.id === squad.captainId)
   const canAskValidation = myDeliveries.some((d) => d.status === 'accepted')
   const pastProjects = state.projects
@@ -145,6 +191,41 @@ export default function Show() {
         {/* The project at a glance and the actions on it, fixed beside the reading column. */}
         <aside className="my-squad__side" aria-label="Projeto">
           {manager && <DecideNow state={state} squad={squad} project={project} userId={userId} />}
+          {membership && canDeclineContinuation(membership, now) && (
+            <Card className="my-squad__continue" aria-label="Projeto novo">
+              <p className="my-squad__notice">
+                Você segue no {project?.name}, com a mesma função.
+                <HelpPopover
+                  label="Dúvidas sobre seguir no projeto novo"
+                  items={[
+                    { question: 'Preciso confirmar?', answer: `Não. Sem resposta até ${formatDate(membership.continueUntil)}, você continua.` },
+                    { question: 'E se eu não quiser continuar?', answer: 'Use "Não vou continuar". O lugar fica livre e o que você fez continua no histórico.' },
+                  ]}
+                />
+              </p>
+              <Button variant="secondary" size="sm" disabled={pending} onClick={() => setConfirmingDecline(true)}>
+                Não vou continuar
+              </Button>
+              <Dialog open={confirmingDecline} onOpenChange={(open) => !pending && setConfirmingDecline(open)}>
+                <DialogContent
+                  title={`Não continuar no ${project?.name}?`}
+                  description="Você sai do projeto novo e o lugar fica livre. O que você fez continua no histórico."
+                  footer={
+                    <>
+                      <DialogClose asChild>
+                        <Button variant="secondary" disabled={pending}>
+                          Cancelar
+                        </Button>
+                      </DialogClose>
+                      <Button variant="danger" loading={pending} onClick={() => run(() => declineContinuation(userId, membership.id).finally(() => setConfirmingDecline(false)))}>
+                        Não vou continuar
+                      </Button>
+                    </>
+                  }
+                />
+              </Dialog>
+            </Card>
+          )}
           <Card className="my-squad__card">
             <h2>{project ? project.name : 'Sem projeto ativo'}</h2>
             {project && <p className="squad-page__muted">{project.goal}</p>}
@@ -185,10 +266,15 @@ export default function Show() {
             {isStalled(state, squad.id) && (
               <p className="squad-page__muted">O projeto está parado até um capitão novo assumir. Nada do que o time fez se perde.</p>
             )}
-            {/* Without a project, the captain creates the next one (ADR-0003). */}
-            {manager && !project && (
-              <p className="squad-page__muted">O squad está sem projeto. Crie o próximo e abra as candidaturas.</p>
+            {!project && (
+              <p className="my-squad__notice">
+                Squad inativo, sem projeto agora.
+                <HelpPopover label="Dúvidas sobre squad inativo">
+                  <p>Um squad nunca é encerrado, e o histórico continua aqui.</p>
+                </HelpPopover>
+              </p>
             )}
+            {endRequest && <p className="squad-page__muted">Encerramento pedido, esperando a staff.</p>}
             <div className="my-squad__actions">
               {manager && !project && (
                 <Button asChild>
@@ -224,14 +310,14 @@ export default function Show() {
           )}
           {membership && canLeave(squad.captainId, userId) && !membership.leavesAt && (
             <div className="my-squad__leave">
-              <p className="squad-page__muted">Ao sair, você tem {MEMBER_EXIT_NOTICE_DAYS} dias para repensar. O que você fez continua no histórico.</p>
+              <p className="squad-page__muted">Ao sair, você tem {ruleValue(state, 'member_exit_notice_days')} dias para repensar. O que você fez continua no histórico.</p>
               <Button variant="danger" size="sm" disabled={pending} onClick={() => setConfirmingLeave(true)}>
                 Sair do squad
               </Button>
               <Dialog open={confirmingLeave} onOpenChange={(open) => !pending && setConfirmingLeave(open)}>
                 <DialogContent
                   title={`Sair de ${squad.name}?`}
-                  description={`Você tem ${MEMBER_EXIT_NOTICE_DAYS} dias para repensar e cancelar. Até lá, continua no squad e com acesso ao repositório. Depois, perde o acesso e o lugar no projeto fica livre. O que você fez continua no histórico.`}
+                  description={`Você tem ${ruleValue(state, 'member_exit_notice_days')} dias para repensar e cancelar. Até lá, continua no squad e com acesso ao repositório. Depois, perde o acesso e o lugar no projeto fica livre. O que você fez continua no histórico.`}
                   footer={
                     <>
                       <DialogClose asChild>

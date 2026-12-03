@@ -231,7 +231,7 @@ test('ending a project ends its open applications without a decision: nobody ref
       { ...open, id: 'e2', userId: 'u10', status: 'waitlisted' as const, waitlistedAt: '2026-11-02T00:00:00Z' },
     ],
   }))
-  await endProject('u6', 'p1', { archiveRepository: false })
+  await endProject('u1', 'p1', { archiveRepository: false })
   for (const id of ['e1', 'e2']) expect(db.get().applications.find((a) => a.id === id)).toMatchObject({ status: 'ended', decision: null })
   // The squad's next project: the ended application does not hold the person back.
   db.set((s) => ({ ...s, projects: [...s.projects, { ...project('p1'), id: 'p9', slug: 'proximo', status: 'active' as const, endedAt: null }] }))

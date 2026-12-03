@@ -100,6 +100,7 @@ export function startShowcaseDraft(userId: string, area: ShowcaseArea) {
       helpRequests: [],
       commercial: false,
       sharedOnFeed: false,
+      shownOnProfile: true,
       createdAt: now,
       updatedAt: now,
       publishedAt: null,
@@ -193,6 +194,17 @@ export function publishShowcaseProject(userId: string, draftId: string, sharedOn
     saveProject({ ...draft, slug, sharedOnFeed, publishedAt: now, updatedAt: now })
     track('showcase_project_published', { area: draft.area, helpRequests: draft.helpRequests.length, sharedOnFeed })
     return { slug }
+  })
+}
+
+/** The author chooses whether a published project shows on their profile; it stays in the Showcase. */
+export function setShowcaseShownOnProfile(userId: string, projectId: string, shown: boolean) {
+  return mockAction('panel-app.showcase.profile.update', { userId, projectId, shown }, () => {
+    const project = db.get().showcaseProjects.find((p) => p.id === projectId && p.publishedAt)
+    if (!project) throw new MockError('Este projeto não está publicado.')
+    if (project.authorId !== userId) throw new MockError('Só quem publicou escolhe se o projeto aparece no perfil.')
+    saveProject({ ...project, shownOnProfile: shown })
+    return { shown }
   })
 }
 

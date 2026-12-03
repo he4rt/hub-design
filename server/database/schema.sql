@@ -208,14 +208,6 @@ CREATE TABLE technical_evidences (
 );
 CREATE INDEX technical_evidences_user_id_index ON technical_evidences (user_id);
 
--- Achievements are computed from the facts (src/mocks/achievements.ts), never stored. Only the
--- member's choice to show one on the profile is.
-CREATE TABLE achievement_choices (
-  user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-  key TEXT NOT NULL,
-  PRIMARY KEY (user_id, key)
-);
-
 -- Matriz: the member's self-assessment of the skills of their areas. Only the member reads it.
 CREATE TABLE skill_matrices (
   user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
@@ -487,6 +479,8 @@ CREATE TABLE showcase_projects (
   commercial INTEGER NOT NULL DEFAULT 0,
   -- Shared in the Feed too, by the author's choice when publishing.
   shared_on_feed INTEGER NOT NULL DEFAULT 0 CHECK (shared_on_feed IN (0, 1)),
+  -- A published project shows on the author's profile unless they choose "Não mostrar no perfil".
+  shown_on_profile INTEGER NOT NULL DEFAULT 1 CHECK (shown_on_profile IN (0, 1)),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   published_at TEXT,
@@ -622,6 +616,7 @@ CREATE TABLE project_acceptance_criteria (
   PRIMARY KEY (project_id, id)
 );
 
+-- Deprecated: projects no longer have evaluation criteria; kept for old validation requests (criterion_id).
 CREATE TABLE project_evaluation_criteria (
   project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
   id TEXT NOT NULL,
@@ -688,7 +683,14 @@ CREATE TABLE squad_memberships (
   -- The day the member said they leave; they can cancel until then.
   leaves_at TEXT,
   -- Off when it starts: nothing private is published by itself.
-  shown_on_profile INTEGER NOT NULL DEFAULT 0 CHECK (shown_on_profile IN (0, 1))
+  shown_on_profile INTEGER NOT NULL DEFAULT 0 CHECK (shown_on_profile IN (0, 1)),
+  -- The captain carried this person over from the previous project: that project's membership.
+  carried_from_id TEXT REFERENCES squad_memberships (id),
+  -- Until when a carried person can say they will not continue; without an answer, they continue.
+  continue_until TEXT,
+  -- On an ended project's membership the captain did not carry: the next project, and the captain's private feedback.
+  next_project_id TEXT REFERENCES projects (id),
+  exit_feedback TEXT
 );
 CREATE UNIQUE INDEX squad_memberships_one_active ON squad_memberships (project_id, user_id) WHERE left_at IS NULL;
 
@@ -863,7 +865,8 @@ CREATE TABLE squad_log_entries (
   project_id TEXT REFERENCES projects (id),
   kind TEXT NOT NULL CHECK (kind IN (
     'project-started', 'project-ended', 'member-joined', 'member-left', 'member-removed',
-    'member-reassigned', 'captain-changed', 'captain-leaving', 'member-leaving', 'delivery-accepted'
+    'member-reassigned', 'captain-changed', 'captain-leaving', 'member-leaving', 'member-carried',
+    'project-end-requested', 'project-end-refused', 'delivery-accepted'
   )),
   actor_id TEXT NOT NULL REFERENCES users (id),
   subject_id TEXT REFERENCES users (id),
@@ -872,6 +875,44 @@ CREATE TABLE squad_log_entries (
   at TEXT NOT NULL
 );
 CREATE INDEX squad_log_entries_squad_id_index ON squad_log_entries (squad_id, at);
+
+-- The captain asks the staff to end the project; the staff approves or refuses with a reason.
+CREATE TABLE project_end_requests (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL REFERENCES projects (id),
+  requested_by TEXT NOT NULL REFERENCES users (id),
+  reason TEXT NOT NULL,
+  archive_repository INTEGER NOT NULL DEFAULT 0 CHECK (archive_repository IN (0, 1)),
+  status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'refused')),
+  decided_by TEXT REFERENCES users (id),
+  decided_at TEXT,
+  refusal_reason TEXT,
+  created_at TEXT NOT NULL,
+  CHECK (status <> 'refused' OR refusal_reason IS NOT NULL)
+);
+-- One pending request per project.
+CREATE UNIQUE INDEX project_end_requests_one_pending ON project_end_requests (project_id) WHERE status = 'pending';
+
+-- Regras dos squads: one value for every squad. Only the super admin changes one, with a reason.
+CREATE TABLE squad_rules (
+  key TEXT PRIMARY KEY,
+  value INTEGER NOT NULL CHECK (value > 0),
+  updated_by TEXT NOT NULL REFERENCES users (id),
+  reason TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+-- Every change of a rule; a process uses the value in force when it started.
+CREATE TABLE squad_rule_changes (
+  id TEXT PRIMARY KEY,
+  key TEXT NOT NULL,
+  from_value INTEGER NOT NULL,
+  to_value INTEGER NOT NULL CHECK (to_value > 0),
+  actor_id TEXT NOT NULL REFERENCES users (id),
+  reason TEXT NOT NULL,
+  at TEXT NOT NULL
+);
+CREATE INDEX squad_rule_changes_key_index ON squad_rule_changes (key, at);
 
 -- Single-row state of the GitHub App sync.
 CREATE TABLE github_sync_state (

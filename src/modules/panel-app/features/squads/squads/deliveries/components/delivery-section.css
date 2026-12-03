@@ -1,0 +1,30 @@
+.delivery-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.delivery-section__head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.delivery-section__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+
+  h2 {
+    min-width: 0;
+    font: var(--text-subheading);
+  }
+}
+
+.delivery-section__subtitle {
+  color: var(--text-muted);
+  font: var(--text-body);
+}

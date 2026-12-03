@@ -193,3 +193,27 @@
   color: var(--text-muted);
   font: var(--text-caption);
 }
+
+/* A short notice with its help button on the same line. */
+.my-squad__notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--text-body);
+}
+
+/* "Você segue no projeto novo": a decision of the member, with the warning border like Decidir agora. */
+.ui-card.my-squad__continue {
+  gap: var(--space-3);
+  border-color: var(--warning-text);
+
+  .my-squad__notice {
+    color: var(--text);
+  }
+
+  > .ui-button {
+    align-self: flex-start;
+  }
+}

@@ -14,6 +14,9 @@ export const squadsSeed: Pick<
   | 'boardItems'
   | 'deliveries'
   | 'squadLog'
+  | 'projectEndRequests'
+  | 'squadRules'
+  | 'squadRuleChanges'
   | 'githubSync'
   | 'validatorApplications'
   | 'validators'
@@ -65,11 +68,8 @@ export const squadsSeed: Pick<
         { id: 'ac2', text: 'Cupom aplicado com o desconto mostrado antes de fechar o pedido' },
         { id: 'ac3', text: 'Testes automatizados cobrindo frete e cupom' },
       ],
-      evaluationCriteria: [
-        { id: 'ec1', competency: 'Testes automatizados', description: 'Escreve testes que pegam regressões reais.' },
-        { id: 'ec2', competency: 'Revisão de código', description: 'Revisa e responde revisões com clareza.' },
-        { id: 'ec3', competency: 'Comunicação no time', description: 'Mantém o board e o time atualizados.' },
-      ],
+      // Deprecated: projects no longer have evaluation criteria. Kept only because the old validation request vr1 points to ec1.
+      evaluationCriteria: [{ id: 'ec1', competency: 'Testes automatizados', description: 'Escreve testes que pegam regressões reais.' }],
       stack: ['Laravel', 'Livewire', 'Pest'],
       expectedLevel: ['junior', 'mid'],
       seats: 5,
@@ -116,10 +116,7 @@ export const squadsSeed: Pick<
         { id: 'ac1', text: 'Busca por nome com resultado em menos de um segundo' },
         { id: 'ac2', text: 'Filtro por categoria refletido na URL' },
       ],
-      evaluationCriteria: [
-        { id: 'ec1', competency: 'Modelagem de dados', description: 'Modela tabelas e índices para a busca.' },
-        { id: 'ec2', competency: 'Acessibilidade', description: 'Componentes navegáveis por teclado.' },
-      ],
+      evaluationCriteria: [],
       stack: ['Laravel', 'Livewire'],
       expectedLevel: ['junior'],
       seats: 4,
@@ -139,9 +136,7 @@ export const squadsSeed: Pick<
       name: 'Calendário',
       goal: 'Calendário público das calls diárias e eventos da comunidade.',
       acceptanceCriteria: [{ id: 'ac1', text: 'Eventos exportáveis para Google Agenda e iCal' }],
-      evaluationCriteria: [
-        { id: 'ec1', competency: 'Integração com APIs', description: 'Integra serviços externos com tratamento de falha.' },
-      ],
+      evaluationCriteria: [],
       stack: ['TypeScript', 'React'],
       expectedLevel: ['junior', 'mid'],
       seats: 4,
@@ -277,6 +272,9 @@ export const squadsSeed: Pick<
       createdAt: '2026-11-14T12:00:00Z',
     },
   ],
+  projectEndRequests: [],
+  squadRules: [],
+  squadRuleChanges: [],
   squadLog: [
     log('l1', 's2', 'p2', 'project-started', 'u8', null, 'Calendário', '2025-11-15T12:00:00Z'),
     log('l11', 's2', 'p2', 'captain-changed', 'u8', 'u1', null, '2025-11-15T12:00:00Z'),

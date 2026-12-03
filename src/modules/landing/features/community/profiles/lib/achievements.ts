@@ -22,19 +22,14 @@ export const groupLabels: Record<AchievementGroup, string> = {
 }
 
 /**
- * What the reader may see: others get only what the member chose to show (and, for a private
- * achievement, whose origin is public); the owner sees every unlocked one, marked. Catalog order.
+ * What the reader may see: others get only achievements whose origin is visible; the owner sees every
+ * unlocked one, the hidden ones marked. Catalog order.
  */
 export function shownAchievements(achievements: MemberAchievement[], isOwner: boolean): ShownAchievement[] {
   return achievementCatalog.flatMap((definition) => {
     const achievement = achievements.find((item) => item.key === definition.key && item.revokedAt === null)
     if (!achievement) return []
-    const privateReason =
-      definition.private && !achievement.originPublic
-        ? 'Ela vem de um registro privado e aparece no perfil quando você publicar esse registro.'
-        : !achievement.isPublic
-          ? 'Você ocultou esta conquista do seu perfil.'
-          : null
+    const privateReason = achievement.isPublic ? null : 'Aparece quando o registro de origem estiver visível.'
     if (privateReason && !isOwner) return []
     return [{ achievement, definition, privateReason }]
   })

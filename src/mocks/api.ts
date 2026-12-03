@@ -124,7 +124,6 @@ const KEYS: Partial<Record<keyof MockDb, string[]>> = {
   muralReads: ['userId'],
   muralNotificationOptOuts: ['userId', 'kind'],
   skillMatrices: ['userId'],
-  achievementChoices: ['userId', 'key'],
   passwordResets: ['token'],
 }
 

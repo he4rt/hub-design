@@ -1,0 +1,110 @@
+/* Small round icon button beside a heading; the hit area grows to 40px without moving the heading. */
+.ui-help-popover__trigger {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  vertical-align: middle;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+
+  &:hover,
+  &[data-state='open'] {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+.ui-help-popover {
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(360px, calc(100vw - 2 * var(--space-4)));
+  max-height: min(var(--radix-popover-content-available-height), 70dvh);
+  padding: var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  font: var(--text-body);
+  box-shadow: var(--shadow-float);
+  transform-origin: var(--radix-popover-content-transform-origin);
+  animation: ui-overlay-in var(--dur-medium) var(--ease-out);
+
+  &[data-state='closed'] {
+    animation: ui-overlay-out var(--dur-fast) var(--ease-in) both;
+  }
+
+  /* Radix focuses the panel on open; the focus ring stays on the controls inside it. */
+  &:focus-visible {
+    outline: none;
+  }
+
+  a {
+    color: var(--brand-text);
+  }
+
+  p {
+    overflow-wrap: anywhere;
+  }
+}
+
+.ui-help-popover__title {
+  font: var(--text-body-strong);
+}
+
+/* Questions and answers: the question strong, the answer muted below, a line between pairs. */
+.ui-help-popover__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+
+  > div {
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--border);
+
+    &:first-child {
+      padding-top: 0;
+    }
+
+    &:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+  }
+
+  dt {
+    font: var(--text-body-strong);
+  }
+
+  dd {
+    margin: var(--space-1) 0 0;
+    color: var(--text-muted);
+    font: var(--text-body);
+    overflow-wrap: anywhere;
+  }
+}

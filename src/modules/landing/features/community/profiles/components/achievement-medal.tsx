@@ -1,11 +1,7 @@
 import { EyeOff } from 'lucide-react'
-import { FormMessage } from '@/components/form-message'
-import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { useActionRunner } from '@/hooks/use-action-runner'
 import { formatMonth } from '@/lib/dates'
-import { updateAchievementVisibility } from '../actions'
 import type { ShownAchievement } from '../lib/achievements'
 import './achievement-medal.css'
 
@@ -16,17 +12,11 @@ import './achievement-medal.css'
 export function AchievementMedal({
   item,
   size = 'md',
-  ownerId = null,
 }: {
   item: ShownAchievement
   size?: 'sm' | 'md'
-  /** The owner reading as themselves: the popover offers to show or hide the achievement. */
-  ownerId?: string | null
 }) {
   const { achievement, definition, privateReason } = item
-  const { run, pending, error } = useActionRunner()
-  // A private achievement shows only once the record that unlocked it is public.
-  const blocked = definition.private && !achievement.originPublic
   const manual = achievement.source === 'administration'
 
   return (
@@ -56,20 +46,6 @@ export function AchievementMedal({
           <Callout icon={<EyeOff size={16} aria-hidden />}>
             <strong>Privada.</strong> {privateReason}
           </Callout>
-        )}
-        {ownerId && (
-          <>
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={pending}
-              disabled={!achievement.isPublic && blocked}
-              onClick={() => run(() => updateAchievementVisibility(ownerId, achievement.key, !achievement.isPublic))}
-            >
-              {achievement.isPublic ? 'Esconder do perfil' : 'Mostrar no perfil'}
-            </Button>
-            <FormMessage tone="error">{error}</FormMessage>
-          </>
         )}
       </PopoverContent>
     </Popover>

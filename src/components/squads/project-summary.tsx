@@ -1,11 +1,11 @@
-import { Award, CircleCheck } from 'lucide-react'
+import { CircleCheck } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import type { Project } from '@/mocks/db'
 import { LEVEL_LABELS } from '@/mocks/squads'
 import './project-summary.css'
 
 /**
- * What every project carries from its creation: goal, acceptance and evaluation criteria, stack and level.
+ * What every project carries from its creation: goal, acceptance criteria, stack and level.
  * `part` splits it for a page that puts something between the two: `intro` is the goal with the stack and
  * level, `details` the criteria and the GitHub references, `criteria` the criteria alone.
  */
@@ -39,21 +39,6 @@ export function ProjectSummary({ project, part }: { project: Project; part?: 'in
                 <li key={c.id}>
                   <CircleCheck size={16} aria-hidden className="project-summary__icon" />
                   <span>{c.text}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-          <section>
-            <h3>Critérios de avaliação</h3>
-            <p className="project-summary__hint">Onde o seu trabalho pode ser validado.</p>
-            <ul className="project-summary__list">
-              {project.evaluationCriteria.map((c) => (
-                <li key={c.id}>
-                  <Award size={16} aria-hidden className="project-summary__icon" />
-                  <span>
-                    <strong>{c.competency}</strong>
-                    <span className="project-summary__muted">{c.description}</span>
-                  </span>
                 </li>
               ))}
             </ul>

@@ -79,7 +79,7 @@ export const achievementCatalog: AchievementDefinition[] = [
   def(6, 'page-live', 'arrival', 'www', 'Página no ar', 'Publicou o perfil pela primeira vez.', { event: 'profile_published' }),
   def(7, 'about-me', 'arrival', 'md', 'Sobre mim', 'Escreveu o texto "Sobre" do perfil.', { event: 'profile_about_saved' }),
   def(8, 'living-resume', 'arrival', 'url', 'Currículo vivo', 'Copiou o link do perfil público pela primeira vez.', { event: 'profile_link_copied' }),
-  def(9, 'objective-set', 'arrival', '→', 'Objetivo definido', 'Escolheu o objetivo e uma área.', { event: 'onboarding_step_completed' }),
+  def(9, 'objective-set', 'arrival', '→', 'Objetivo definido', 'Escolheu o objetivo e uma área.', { event: 'onboarding_step_completed', private: true }),
 
   // 2. Trajectory
   def(10, 'first-record', 'trajectory', 'c1', 'Primeiro commit da trajetória', 'Fez o primeiro registro na trajetória.', { event: 'trajectory_record_added' }),
@@ -230,7 +230,8 @@ const rules: Record<string, (f: Facts, state: MockDb, userId: string) => { at: s
     return { at: f.github && linkedin ? [f.github.linkedAt, linkedin.linkedAt].sort()[1] : null }
   },
   'email-verified': (f) => ({ at: f.user?.emailVerifiedAt ?? null }),
-  'objective-set': (f) => ({ at: f.user?.objective && f.user.areas.length > 0 ? f.user.onboardedAt : null }),
+  // The objective is private (03/12): the achievement stays with the member.
+  'objective-set': (f) => ({ at: f.user?.objective && f.user.areas.length > 0 ? f.user.onboardedAt : null, public: false }),
   'first-record': (f) => ({
     at: first([
       ...(f.profile?.knowledge.map((k) => k.declaredAt) ?? []),
@@ -316,10 +317,9 @@ const tenure: [string, number][] = [
   ['one-year-hub', 12],
 ]
 
-/** The member's unlocked achievements, computed now; `isPublic` is the member's own choice. */
+/** The member's unlocked achievements, computed now; `isPublic` follows the visibility of the origin. */
 export function memberAchievements(state: MockDb, userId: string, now: number): MemberAchievement[] {
   const facts = factsOf(state, userId)
-  const shown = new Set(state.achievementChoices.filter((c) => c.userId === userId).map((c) => c.key))
   const unlocked: { key: string; at: string; public: boolean }[] = []
   for (const [key, rule] of Object.entries(rules)) {
     const { at, public: isPublicFact } = rule(facts, state, userId)
@@ -341,7 +341,8 @@ export function memberAchievements(state: MockDb, userId: string, now: number): 
     source: 'platform',
     grantReason: null,
     originPublic,
-    isPublic: shown.has(key),
+    // No hide button (03/12): an achievement shows wherever its origin is visible.
+    isPublic: originPublic,
     revokedAt: null,
   }))
 }

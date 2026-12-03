@@ -7,6 +7,7 @@ import { StateChip } from '@/components/state-chip'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { Card } from '@/components/ui/card'
+import { HelpPopover } from '@/components/ui/help-popover'
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { GITHUB_ORG } from '@/lib/github'
@@ -16,6 +17,7 @@ import { errorMessage } from '@/mocks/mock-action'
 import { INVITE_DAYS, OFFER_DAYS, SQUAD_ROLE_LABELS, formatDate, inviteEndsAt, offerEndsAt, waitingList } from '@/mocks/squads'
 import { ExploreTabs } from '@/modules/panel-app/components/explore-tabs'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
+import { useNow } from '@/hooks/use-now'
 import { canDeclineInvite, canWithdraw, confirmOffer, withdrawApplication } from '../actions'
 import './index.css'
 
@@ -27,6 +29,7 @@ export default function Index() {
   const sent = params.get('enviada') === '1'
   const state = useDb((s) => s)
   const [error, setError] = useState<string | null>(null)
+  const now = useNow()
   const [pending, startTransition] = useTransition()
   // The application the member is about to withdraw, confirmed in a dialog: withdrawing is final.
   const [withdrawing, setWithdrawing] = useState<string | null>(null)
@@ -85,12 +88,24 @@ export default function Index() {
     <div className="my-applications">
       {/* No path above the title: the tabs are the way back, and they stay put when switching pages. */}
       <ExploreTabs>
-        <PageHeader title="Minhas candidaturas" description="Acompanhe suas candidaturas e leia o retorno do capitão." />
+        <PageHeader
+          title="Minhas candidaturas"
+          status={
+            <HelpPopover
+              label="Dúvidas sobre as candidaturas"
+              items={[
+                { question: 'Quantas posso enviar?', answer: 'Uma por projeto. Você pode desistir até confirmar o lugar.' },
+                { question: 'Quando recebo retorno?', answer: 'O capitão confere os critérios, e todo mundo recebe retorno antes de o projeto começar.' },
+                { question: 'O que é a lista de espera?', answer: `Você atende aos critérios, mas faltou lugar. Quando um abrir, ele é oferecido a você, e você tem ${OFFER_DAYS} dias para confirmar.` },
+                { question: 'E o convite do GitHub?', answer: `Depois do aceite, a organização ${GITHUB_ORG} manda um convite. Sua participação é confirmada quando você aceita. Se o prazo vencer, o lugar pode ir para a lista de espera.` },
+              ]}
+            />
+          }
+          description="Acompanhe suas candidaturas e leia o retorno do capitão."
+        />
       </ExploreTabs>
       <Callout icon={<ShieldCheck size={16} aria-hidden />}>
-        {sent
-          ? 'Candidatura enviada. O capitão confere os critérios, e todo mundo recebe retorno antes de o projeto começar.'
-          : 'Uma candidatura por projeto. Você pode desistir até confirmar o lugar.'}
+        {sent ? 'Candidatura enviada. Você recebe retorno antes de o projeto começar.' : 'Uma candidatura por projeto. Você pode desistir até confirmar o lugar.'}
       </Callout>
       <Card>
         {mine.length === 0 ? (
@@ -118,13 +133,13 @@ export default function Index() {
                   </p>
                   {app.status === 'waitlisted' && (
                     <p className="my-applications__text my-applications__num">
-                      Você é a {waitingList(state, app.projectId).findIndex((a) => a.id === app.id) + 1}ª na lista de espera. Você atende aos critérios; faltou lugar. Quando um lugar abrir, ele é oferecido a você, e você tem {OFFER_DAYS} dias para confirmar.
+                      Você é a {waitingList(state, app.projectId).findIndex((a) => a.id === app.id) + 1}ª na lista de espera. Faltou lugar, não algo em você.
                     </p>
                   )}
                   {app.status === 'offered' && app.offeredAt && (
                     <div className="my-applications__feedback">
                       <p className="my-applications__text">
-                        Um lugar abriu para você. Confirme até {formatDate(offerEndsAt(app.offeredAt))}; depois disso, você volta ao fim da lista de espera.
+                        Um lugar abriu para você. Confirme até {formatDate(offerEndsAt(app.offeredAt))}.
                       </p>
                       <div className="my-applications__actions">
                         <Button size="sm" loading={pending} onClick={() => run(() => confirmOffer(account?.id ?? '', app.id))}>
@@ -134,15 +149,19 @@ export default function Index() {
                     </div>
                   )}
                   {app.status === 'accepted' && app.githubInvite === 'pending' && (
-                    <div className="my-applications__feedback">
-                      <div>
-                        <p className="my-applications__text">
-                          Aceite o convite da organização {GITHUB_ORG} no GitHub. Sua participação será confirmada após a sincronização do convite.
+                    <div className="my-applications__invite">
+                      <div className="my-applications__invite-text">
+                        <p className="my-applications__invite-title">Falta aceitar o convite do GitHub</p>
+                        <p className="my-applications__muted my-applications__num">
+                          {app.invitedAt
+                            ? inviteEndsAt(app.invitedAt) <= new Date(now).toISOString()
+                              ? `O prazo venceu em ${formatDate(inviteEndsAt(app.invitedAt))}. O capitão decide se reenvia.`
+                              : `Aceite até ${formatDate(inviteEndsAt(app.invitedAt))} para garantir o lugar.`
+                            : `Convite da organização ${GITHUB_ORG}.`}
                         </p>
-                        {app.invitedAt && <p className="my-applications__text my-applications__num">Aceite até {formatDate(inviteEndsAt(app.invitedAt))}. Depois disso, o lugar pode ir para a lista de espera.</p>}
                       </div>
                       <div className="my-applications__actions">
-                        <Button asChild variant="secondary" size="sm">
+                        <Button asChild size="sm">
                           <a href={`https://github.com/orgs/${GITHUB_ORG}/invitation`} target="_blank" rel="noreferrer">Ver convite no GitHub</a>
                         </Button>
                         <Button variant="secondary" size="sm" disabled={pending} onClick={() => setWithdrawing(app.id)}>

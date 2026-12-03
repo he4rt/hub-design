@@ -319,6 +319,12 @@ export function viewState(context: Context): MockDb {
     feedBookmarks: state.feedBookmarks.filter((b) => b.userId === me),
     skillMatrices: state.skillMatrices.filter((m) => m.userId === me),
     applications: state.applications.filter((a) => !!me && (a.userId === me || manages(a.projectId))),
+    // The captain's feedback to whoever was not carried is private to that person and the captain.
+    memberships: state.memberships.map((m) => (m.userId === me || manages(m.projectId) ? m : { ...m, exitFeedback: null })),
+    projectEndRequests: (state.projectEndRequests ?? []).filter((r) => manages(r.projectId)),
+    // Everyone reads the rules (the screens compute with them); who changed one and why is for the staff.
+    squadRules: (state.squadRules ?? []).map((r) => ({ ...r, updatedBy: '', reason: '' })),
+    squadRuleChanges: (state.squadRuleChanges ?? []).map((c) => ({ ...c, actorId: '', reason: '' })),
     entryTests: state.entryTests.filter((t) => t.userId === me || published.has(t.userId) || state.applications.some((a) => a.userId === t.userId && manages(a.projectId))),
     boardItems: state.boardItems.filter((b) => manages(b.projectId) || participates(b.projectId)),
     deliveries: state.deliveries.flatMap((d) => {

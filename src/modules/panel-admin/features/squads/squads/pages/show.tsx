@@ -10,17 +10,20 @@ import { Button } from '@/components/ui/button'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardHeader } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Combobox } from '@/components/ui/combobox'
+import { HelpPopover } from '@/components/ui/help-popover'
 import { Input } from '@/components/ui/input'
 import { TrailLog, TrailLogItem } from '@/components/ui/trail-log'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { db, useDb, type SquadLogEntry } from '@/mocks/db'
 import { projectProvisioned } from '@/mocks/github'
-import { activeMemberships, activeProject, findSquadBySlug, formatDate, isSuperAdmin, LOG_LABELS } from '@/mocks/squads'
+import { activeMemberships, activeProject, findSquadBySlug, formatDate, isSuperAdmin, LOG_LABELS, pendingEndRequest } from '@/mocks/squads'
 import { useAdmin } from '@/modules/panel-admin/hooks/use-admin'
-import { canCreateProject, changeCaptain, reassignMember, removeMember } from '../actions'
+import { canCreateProject, changeCaptain, closeProject, decideProjectEnd, reassignMember, removeMember } from '../actions'
 import { CaptainField } from '../components/captain-field'
+import { EndRequestDecision } from '../components/end-request-decision'
 import './show.css'
 
 /** Dot color of each log entry: accepted in success, joined or started in movement, the rest as past. */
@@ -34,6 +37,9 @@ const LOG_TONES: Record<SquadLogEntry['kind'], 'success' | 'move' | 'past'> = {
   'captain-changed': 'move',
   'captain-leaving': 'past',
   'member-leaving': 'past',
+  'member-carried': 'move',
+  'project-end-requested': 'move',
+  'project-end-refused': 'past',
   'delivery-accepted': 'success',
 }
 
@@ -47,6 +53,8 @@ export default function Show() {
   const [captainId, setCaptainId] = useState<string | null>(null)
   const [reason, setReason] = useState('')
   const [target, setTarget] = useState('')
+  const [refusal, setRefusal] = useState('')
+  const [archive, setArchive] = useState(false)
 
   useDebugActions('Squad (admin)', [
     {
@@ -62,6 +70,23 @@ export default function Show() {
       run: () => db.set((s) => ({ ...s, adminSession: { userId: 'u8' } })),
     },
     { label: 'Entrar como Daniel (super admin)', run: () => db.set((s) => ({ ...s, adminSession: { userId: 'u1' } })) },
+    {
+      label: 'Capitão pede o encerramento',
+      description: 'O que requestProjectEnd grava, como se o capitão pedisse em Meu squad.',
+      run: () => {
+        const p = activeProject(state, squad?.id ?? '')
+        if (!p || !squad?.captainId) return
+        db.set((s) => ({
+          ...s,
+          projectEndRequests: [
+            ...s.projectEndRequests,
+            { id: crypto.randomUUID().slice(-12), projectId: p.id, requestedBy: squad.captainId!, reason: 'O checkout está pronto e entregue.', archiveRepository: false, status: 'pending', decidedBy: null, decidedAt: null, refusalReason: null, createdAt: new Date().toISOString() },
+          ],
+        }))
+      },
+    },
+    { label: 'Preencher motivo da recusa', run: () => setRefusal('Ainda falta o critério de testes do cupom.') },
+    { label: 'Recusa curta (erro esperado)', run: () => setRefusal('Não.') },
   ])
 
   if (!squad || !admin) return <NotFound />
@@ -71,6 +96,7 @@ export default function Show() {
   const members = project ? activeMemberships(state, project.id) : []
   const otherSquads = state.squads.filter((s) => s.id !== squad.id && activeProject(state, s.id)?.status === 'active')
   const canChangeCaptain = !squad.captainLeavesAt && (!squad.captainId || superAdmin)
+  const endRequest = pendingEndRequest(state, project?.id)
 
   const captain = state.users.find((u) => u.id === squad.captainId)
   const userName = (id: string | null) => state.users.find((u) => u.id === id)?.name ?? 'Membro removido'
@@ -108,9 +134,49 @@ export default function Show() {
         {project ? (
           <ProjectSummary project={project} />
         ) : (
-          <p className="admin-squad__muted">O squad está inativo. Encaminhe um projeto para ativá-lo.</p>
+          <p className="admin-squad__muted">Squad inativo, sem projeto agora.</p>
         )}
       </Card>
+
+      {project?.status === 'active' && (
+        <Card className={endRequest ? 'admin-squad__end-request' : undefined}>
+          <CardHeader>
+            <h2>{endRequest ? 'Pedido de encerramento' : 'Encerrar projeto'}</h2>
+            <HelpPopover
+              label="Dúvidas sobre o encerramento"
+              items={[
+                { question: 'Quem pede?', answer: 'O capitão pede o encerramento com um motivo; a staff aprova ou recusa.' },
+                { question: 'Aprovar', answer: 'O projeto termina, o squad fica inativo e candidaturas abertas se encerram sem recusa.' },
+                { question: 'Recusar', answer: 'Exige um motivo, que o capitão lê. Ele pode pedir de novo 7 dias depois.' },
+              ]}
+            />
+          </CardHeader>
+          {endRequest ? (
+            <EndRequestDecision
+              request={endRequest}
+              requesterName={userName(endRequest.requestedBy)}
+              refusal={refusal}
+              onRefusalChange={setRefusal}
+              pending={pending}
+              onDecide={(decision) =>
+                run(() => decideProjectEnd(admin.id, endRequest.id, { decision, reason: decision === 'refused' ? refusal : '' }), decision === 'refused' ? 'Pedido recusado.' : 'Projeto encerrado.')
+              }
+            />
+          ) : (
+            <>
+              <label className="admin-squad__check">
+                <Checkbox checked={archive} onCheckedChange={(v) => setArchive(v === true)} disabled={pending} />
+                Arquivar também o repositório no GitHub
+              </label>
+              <div className="admin-squad__actions">
+                <Button variant="danger" loading={pending} onClick={() => run(() => closeProject(admin.id, project.id, { archiveRepository: archive }), 'Projeto encerrado.')}>
+                  Encerrar projeto
+                </Button>
+              </div>
+            </>
+          )}
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -129,7 +195,7 @@ export default function Show() {
           <div className="admin-squad__form">
             <CaptainField value={captainId} onChange={setCaptainId} />
             {squad.captainId && (
-              <Field id="captain-reason" label="Motivo da troca" hint="Fica no log do squad.">
+              <Field id="captain-reason" label="Motivo da troca (obrigatório)" hint="Fica no histórico do squad para a staff.">
                 <Input id="captain-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
               </Field>
             )}
@@ -137,7 +203,7 @@ export default function Show() {
               <Button
                 variant="secondary"
                 loading={pending}
-                disabled={!captainId}
+                disabled={!captainId || (!!squad.captainId && reason.trim().length < 10)}
                 onClick={() => run(() => changeCaptain(admin.id, squad.id, captainId ?? '', reason), 'Capitão atualizado.')}
               >
                 {squad.captainId ? 'Trocar capitão' : 'Alocar capitão'}

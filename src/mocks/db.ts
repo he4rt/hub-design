@@ -157,6 +157,7 @@ export type Project = {
   name: string
   goal: string
   acceptanceCriteria: AcceptanceCriterion[]
+  /** @deprecated Projects no longer have evaluation criteria; read only for old validation requests (`criterionId`). */
   evaluationCriteria: EvaluationCriterion[]
   stack: string[]
   expectedLevel: StartingPoint[]
@@ -201,6 +202,36 @@ export type SquadMembership = {
    * the squad log keeps it either way, but nothing private is published by itself.
    */
   shownOnProfile: boolean
+  /** Set when the captain carried this person over from the previous project: that project's membership. */
+  carriedFromId?: string | null
+  /** Until when a carried person can say "Não vou continuar"; without an answer, they continue. */
+  continueUntil?: string | null
+  /** On the membership of an ended project, for whoever the captain did not carry: the next project's id. */
+  nextProjectId?: string | null
+  /** The captain's private feedback to whoever was not carried; only that person, the captain and the staff read it. */
+  exitFeedback?: string | null
+}
+
+/**
+ * The captain asks the staff to end the project; the staff approves (the project ends) or refuses with a
+ * reason, and after a refusal the captain asks again only PROJECT_END_RETRY_DAYS later.
+ */
+/** The value a squad rule has now (Regras dos squads); a rule without a row uses its default. */
+export type SquadRule = { key: string; value: number; updatedBy: string; reason: string; updatedAt: string }
+/** Every change of a squad rule. A process uses the value in force when it started. */
+export type SquadRuleChange = { id: string; key: string; from: number; to: number; actorId: string; reason: string; at: string }
+
+export type ProjectEndRequest = {
+  id: string
+  projectId: string
+  requestedBy: string
+  reason: string
+  archiveRepository: boolean
+  status: 'pending' | 'approved' | 'refused'
+  decidedBy: string | null
+  decidedAt: string | null
+  refusalReason: string | null
+  createdAt: string
 }
 
 /** One per member: a pull request to a He4rt repository, merged by someone from the staff. */
@@ -306,6 +337,9 @@ export type SquadLogKind =
   | 'captain-changed'
   | 'captain-leaving'
   | 'member-leaving'
+  | 'member-carried'
+  | 'project-end-requested'
+  | 'project-end-refused'
   | 'delivery-accepted'
 
 /** Permanent record of what the squad did, project by project. */
@@ -675,6 +709,8 @@ export type ShowcaseProject = {
    * dated by its publication. Its feedback stays in the Showcase. Off by default.
    */
   sharedOnFeed: boolean
+  /** Published projects show on the author's profile; the author can choose "Não mostrar no perfil". */
+  shownOnProfile: boolean
 }
 
 /** The repository behind a Desenvolvimento project, as read when the member picked it. */
@@ -987,8 +1023,6 @@ export type MockDb = {
   events: AnalyticsEvent[]
   profiles: MemberProfile[]
   profileRevisions: ProfileRevision[]
-  /** Achievements each member chose to show on the profile. */
-  achievementChoices: { userId: string; key: string }[]
   skillMatrices: SkillMatrix[]
   discussions: Discussion[]
   showcaseProjects: ShowcaseProject[]
@@ -1003,6 +1037,9 @@ export type MockDb = {
   boardItems: BoardItem[]
   deliveries: SquadDelivery[]
   squadLog: SquadLogEntry[]
+  projectEndRequests: ProjectEndRequest[]
+  squadRules: SquadRule[]
+  squadRuleChanges: SquadRuleChange[]
   githubSync: GithubSync
   validatorApplications: ValidatorApplication[]
   validators: Validator[]
@@ -1756,11 +1793,6 @@ const seed: MockDb = {
     },
   ],
   skillMatrices: [],
-  achievementChoices: [
-    ...['git-init', 'remote-added', 'profile-complete', 'first-record', 'basement-student', 'dear-diary', 'on-display', 'merged', 'in-squad', 'first-delivery', 'technical-delivery', 'pair-programming', 'one-year-hub'].map((key) => ({ userId: 'u2', key })),
-    ...['git-init', 'remote-added', 'in-squad', 'captain', 'code-review', 'one-year-hub'].map((key) => ({ userId: 'u6', key })),
-    ...['validator', 'first-validation-given'].map((key) => ({ userId: 'u9', key })),
-  ],
   discussions: [
     {
       id: 'project-help-pp1',

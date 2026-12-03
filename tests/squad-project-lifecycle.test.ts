@@ -1,0 +1,121 @@
+import { afterEach, beforeEach, expect, test } from 'bun:test'
+
+// Run the public action handlers against an in-memory store only, never the API/database.
+Object.assign(globalThis, { __HUB_SERVER__: true, window: { matchMedia: () => ({ matches: false }) } })
+const { db, seedState } = await import('@/mocks/db')
+const { dayOf, carryCandidates } = await import('@/mocks/squads')
+const { changeCaptain, closeProject, decideProjectEnd } = await import('@/modules/panel-admin/features/squads/squads/actions')
+const { createSquadProject, declineContinuation, endProject, requestProjectEnd } = await import('@/modules/panel-app/features/squads/squads/projects/actions')
+
+const DAY = 24 * 60 * 60 * 1000
+
+// Loja Comunitária (s1): Rafael (u6) captain of Checkout (p1), with Ana (u2) and Lucas (u7) in Back-end.
+beforeEach(() => db.set(() => structuredClone(seedState)))
+afterEach(() => db.reset())
+
+const project = (id: string) => db.get().projects.find((p) => p.id === id)!
+const events = (name: string) => db.get().events.filter((e) => e.event === name)
+
+const nextProject = (carry: { membershipId: string; continues: boolean; feedback: string }[], roles = [{ id: 'front-end' as const, seats: 1, criteria: [{ text: 'Escreve teste de componente', topic: 'Testes' }] }]) => ({
+  name: 'Avaliações',
+  goal: 'Avaliações de produto com nota, comentário e moderação antes de publicar.',
+  acceptanceCriteria: ['Avaliação só de quem comprou o produto'],
+  stack: 'Laravel',
+  expectedLevel: ['junior' as const],
+  repositoryMode: 'create' as const,
+  repository: 'he4rt/loja-avaliacoes',
+  roles,
+  closesOn: dayOf(Date.now() + 7 * DAY),
+  criteriaConfirmed: true,
+  carry,
+})
+
+test('the captain picks who continues: carried people keep their role and seat and can decline for 3 days; the others get the feedback', async () => {
+  await closeProject('u8', 'p1', { archiveRepository: false })
+  const [ana, lucas] = ['u2', 'u7'].map((id) => carryCandidates(db.get(), 's1').find((m) => m.userId === id)!)
+  expect(ana && lucas).toBeTruthy()
+
+  await expect(createSquadProject('u6', 's1', nextProject([{ membershipId: ana.id, continues: true, feedback: '' }]))).rejects.toThrow('segue no projeto novo')
+  await expect(createSquadProject('u6', 's1', nextProject([
+    { membershipId: ana.id, continues: true, feedback: '' },
+    { membershipId: lucas.id, continues: false, feedback: 'Valeu.' },
+  ]))).rejects.toThrow('ao menos 30 caracteres')
+  // Below 8 people, the new project opens at least one seat.
+  await expect(createSquadProject('u6', 's1', nextProject([
+    { membershipId: ana.id, continues: true, feedback: '' },
+    { membershipId: lucas.id, continues: false, feedback: 'Boas entregas; este projeto precisa de outra função.' },
+  ], []))).rejects.toThrow('Abra ao menos um lugar')
+
+  const { projectId } = await createSquadProject('u6', 's1', nextProject([
+    { membershipId: ana.id, continues: true, feedback: '' },
+    { membershipId: lucas.id, continues: false, feedback: 'Boas entregas; este projeto precisa de outra função.' },
+  ]))
+  const created = project(projectId)
+  // Captain + Ana (carried, Back-end) + 1 open Front-end seat.
+  expect(created.seats).toBe(3)
+  expect(created.roles.map((r) => [r.id, r.seats])).toEqual([['front-end', 1], ['back-end', 1]])
+  const carried = db.get().memberships.find((m) => m.projectId === projectId && m.userId === 'u2')!
+  expect(carried).toMatchObject({ roleId: 'back-end', leftAt: null, carriedFromId: ana.id })
+  expect(db.get().memberships.find((m) => m.id === lucas.id)).toMatchObject({ nextProjectId: projectId, exitFeedback: 'Boas entregas; este projeto precisa de outra função.' })
+  expect(db.get().memberships.some((m) => m.projectId === projectId && m.userId === 'u7')).toBe(false)
+  expect(events('squad_project_members_carried')[0].props).toMatchObject({ carried: 1, notCarried: 1 })
+
+  // "Não vou continuar": only the person, within the 3 days.
+  await expect(declineContinuation('u7', carried.id)).rejects.toThrow()
+  await declineContinuation('u2', carried.id)
+  expect(db.get().memberships.find((m) => m.id === carried.id)).toMatchObject({ leftReason: 'Não vai continuar' })
+  expect(events('squad_continuation_declined')).toHaveLength(1)
+})
+
+test('after the 3 days a carried person simply continues', async () => {
+  await closeProject('u8', 'p1', { archiveRepository: false })
+  const ana = carryCandidates(db.get(), 's1').find((m) => m.userId === 'u2')!
+  const lucas = carryCandidates(db.get(), 's1').find((m) => m.userId === 'u7')!
+  const { projectId } = await createSquadProject('u6', 's1', nextProject([
+    { membershipId: ana.id, continues: true, feedback: '' },
+    { membershipId: lucas.id, continues: true, feedback: '' },
+  ]))
+  const carried = db.get().memberships.find((m) => m.projectId === projectId && m.userId === 'u2')!
+  db.set((s) => ({ ...s, memberships: s.memberships.map((m) => (m.id === carried.id ? { ...m, continueUntil: new Date(Date.now() - 1000).toISOString() } : m)) }))
+  await expect(declineContinuation('u2', carried.id)).rejects.toThrow('O prazo')
+  expect(db.get().memberships.find((m) => m.id === carried.id)!.leftAt).toBeNull()
+})
+
+test('the captain asks the staff to end the project; a refusal needs a reason and holds a new request for 7 days', async () => {
+  await expect(endProject('u6', 'p1', { archiveRepository: false })).rejects.toThrow('pede o encerramento à staff')
+  await expect(requestProjectEnd('u6', 'p1', { reason: 'Acabou.', archiveRepository: true })).rejects.toThrow('10 caracteres')
+  const { requestId } = await requestProjectEnd('u6', 'p1', { reason: 'O checkout está pronto e entregue.', archiveRepository: true })
+  await expect(requestProjectEnd('u6', 'p1', { reason: 'O checkout está pronto e entregue.', archiveRepository: true })).rejects.toThrow('espera a staff')
+
+  await expect(decideProjectEnd('u6', requestId, { decision: 'refused', reason: 'Ainda falta o cupom.' })).rejects.toThrow('staff')
+  await expect(decideProjectEnd('u8', requestId, { decision: 'refused', reason: 'Não.' })).rejects.toThrow('10 caracteres')
+  await decideProjectEnd('u8', requestId, { decision: 'refused', reason: 'Ainda falta o critério de testes do cupom.' })
+  expect(project('p1').status).toBe('active')
+  await expect(requestProjectEnd('u6', 'p1', { reason: 'Agora o cupom tem testes.', archiveRepository: false })).rejects.toThrow('pedir de novo')
+
+  // Seven days later the captain asks again, and the staff approves: the project ends.
+  db.set((s) => ({ ...s, projectEndRequests: s.projectEndRequests.map((r) => ({ ...r, decidedAt: new Date(Date.now() - 7 * DAY - 1000).toISOString() })) }))
+  const again = await requestProjectEnd('u6', 'p1', { reason: 'Agora o cupom tem testes.', archiveRepository: false })
+  await decideProjectEnd('u8', again.requestId, { decision: 'approved', reason: '' })
+  expect(project('p1').status).toBe('ended')
+  expect(db.get().squads.find((s) => s.id === 's1')!.status).toBe('inactive')
+  expect(db.get().projectEndRequests.find((r) => r.id === again.requestId)).toMatchObject({ status: 'approved', decidedBy: 'u8' })
+  expect(events('squad_project_end_refused')).toHaveLength(1)
+  expect(events('squad_project_end_approved')).toHaveLength(1)
+  expect(events('squad_project_closed')).toHaveLength(1)
+})
+
+test('replacing the captain needs a reason, which closes the old captain\'s participation and stays in the log', async () => {
+  await expect(changeCaptain('u8', 's1', 'u2', 'Pediu para sair da liderança.')).rejects.toThrow('super admin')
+  await expect(changeCaptain('u1', 's1', 'u2', '')).rejects.toThrow('motivo')
+  const reason = 'Rafael pediu para deixar a liderança por falta de tempo.'
+  await changeCaptain('u1', 's1', 'u2', reason)
+  expect(db.get().squads.find((s) => s.id === 's1')!.captainId).toBe('u2')
+  const old = db.get().memberships.find((m) => m.projectId === 'p1' && m.userId === 'u6')!
+  expect(old.leftAt).not.toBeNull()
+  expect(old.leftReason).toBe(reason)
+  const log = db.get().squadLog.filter((e) => e.squadId === 's1')
+  expect(log.some((e) => e.kind === 'member-left' && e.subjectId === 'u6' && e.reason === reason)).toBe(true)
+  expect(log.some((e) => e.kind === 'captain-changed' && e.subjectId === 'u2' && e.reason === reason)).toBe(true)
+  expect(events('squad_captain_changed')[0].props).toMatchObject({ kind: 'replaced' })
+})
