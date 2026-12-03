@@ -168,7 +168,10 @@ export type Project = {
   reservedByRole?: Partial<Record<RoleId, number>>
   /** Derived by the API: applications sent while the window is open, which can close it. */
   windowApplications?: number
-  /** Questions of the old application form; projects with roles use criteria instead. */
+  /**
+   * The captain's open questions. Projects from before roles decide by them; on projects with roles the
+   * criteria decide, and the questions are optional extras, such as availability.
+   */
   applicationQuestions: ApplicationQuestion[]
   /** Seats by role, besides the captain's. Empty on projects created before roles existed. */
   roles: ProjectRole[]

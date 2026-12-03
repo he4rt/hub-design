@@ -43,3 +43,14 @@
     text-decoration-color: currentColor;
   }
 }
+
+.decide-now__mono {
+  font-family: var(--font-mono);
+}
+
+/* What is missing, under the delivery: read as text, not as part of the link. */
+.decide-now__detail {
+  display: block;
+  color: var(--text-muted);
+  font: var(--text-caption);
+}

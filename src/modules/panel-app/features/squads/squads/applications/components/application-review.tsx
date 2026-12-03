@@ -95,6 +95,20 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
               </div>,
             ]
           })}
+          {application.answers.length > 0 && (
+            <div className="application-review__answer">
+              <p className="squad-page__muted">Perguntas do capitão</p>
+              {project?.applicationQuestions.map((q) => {
+                const answer = application.answers.find((x) => x.questionId === q.id)?.answer
+                return answer ? (
+                  <div key={q.id}>
+                    <p className="squad-page__muted">{q.text}</p>
+                    <p className="squad-page__text">{answer}</p>
+                  </div>
+                ) : null
+              })}
+            </div>
+          )}
         </section>
       ) : (
         <section className="application-review__section">

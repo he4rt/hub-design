@@ -98,6 +98,7 @@ function RoleForm({ state, project, squadSlug, userId }: { state: MockDb; projec
   const [secondRoleId, setSecondRoleId] = useState<RoleId | null>(null)
   const [conduct, setConduct] = useState(false)
   const [answers, setAnswers] = useState<Answers>({})
+  const [replies, setReplies] = useState<Record<string, string>>({})
 
   const role = project.roles.find((r) => r.id === roleId)
   const second = project.roles.find((r) => r.id === secondRoleId && r.id !== roleId)
@@ -109,6 +110,7 @@ function RoleForm({ state, project, squadSlug, userId }: { state: MockDb; projec
         roleId,
         secondRoleId: second?.id ?? null,
         acceptConduct: conduct,
+        answers: Object.entries(replies).map(([questionId, answer]) => ({ questionId, answer })),
         evidence: asked.flatMap((r) =>
           r.criteria.flatMap((c) => {
             const a = answers[key(r.id, c.id)]
@@ -304,6 +306,27 @@ function RoleForm({ state, project, squadSlug, userId }: { state: MockDb; projec
             </ul>
           </section>
         ))}
+
+        {role && project.applicationQuestions.length > 0 && (
+          <section className="application-form__section">
+            <CardHeader>
+              <h2>4. Perguntas do capitão</h2>
+            </CardHeader>
+            <p className="application-form__muted">O que os critérios não cobrem. Não contam para ser apta ou apto.</p>
+            {project.applicationQuestions.map((q) => (
+              <Field key={q.id} id={q.id} label={q.text} hint={q.required ? undefined : 'Opcional'}>
+                <Textarea
+                  id={q.id}
+                  rows={2}
+                  required={q.required}
+                  value={replies[q.id] ?? ''}
+                  aria-invalid={result?.field === q.id || undefined}
+                  onChange={(e) => setReplies((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                />
+              </Field>
+            ))}
+          </section>
+        )}
       </Card>
 
       <FormMessage tone="error">{result?.error}</FormMessage>

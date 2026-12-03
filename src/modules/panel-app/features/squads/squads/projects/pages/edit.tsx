@@ -70,6 +70,12 @@ export default function Edit() {
           <CardHeader>
             <h2>Perguntas da candidatura</h2>
           </CardHeader>
+          {project.roles.length > 0 && (
+            <p className="squad-page__muted">
+              Opcionais. Quem entra é decidido pelos critérios de cada função; as perguntas servem para o que os critérios não
+              cobrem, como a disponibilidade.
+            </p>
+          )}
           {rows.map((row, i) => (
             <div key={row.rowId} className="project-settings__question">
               <Input

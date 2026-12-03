@@ -81,8 +81,8 @@ export function createSquadProject(actorId: string, squadId: string, input: NewP
           id,
           repository,
           seats: people,
-          // Projects with roles take criteria instead of questions.
-          applicationQuestions: [],
+          // The criteria decide who is apt; questions are the captain's optional extras. Availability is suggested.
+          applicationQuestions: [{ id: newId(), text: AVAILABILITY_QUESTION, required: false }],
           roles: withCriteria,
           applicationWindow: { opensAt: now.toISOString(), closesAt: closesAt.toISOString() },
         },
@@ -109,6 +109,8 @@ export function reopenApplications(actorId: string, projectId: string, closesOn:
     }))
   })
 }
+
+export const AVAILABILITY_QUESTION = 'Quantas horas por semana você consegue dedicar?'
 
 export type ProjectSettings = { seats: number; questions: (ApplicationQuestion & { rowId?: string })[] }
 
@@ -137,7 +139,8 @@ export function updateProjectSettings(actorId: string, projectId: string, input:
     const questions = input.questions
       .map(({ id, text, required }) => ({ id: id || newId(), text: text.trim(), required }))
       .filter((q) => q.text)
-    if (questions.length === 0) throw new MockError('Inclua ao menos uma pergunta.', 'questions')
+    // Without roles, the questions are the whole application; with roles, the criteria are, and questions are optional.
+    if (questions.length === 0 && project.roles.length === 0) throw new MockError('Inclua ao menos uma pergunta.', 'questions')
     questions.forEach((q) => requireText(q.text, 10, 'Cada pergunta precisa de ao menos 10 caracteres.', 'questions'))
     db.set((s) => ({
       ...s,

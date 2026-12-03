@@ -5,6 +5,8 @@ import { formatDate, offerEndsAt, waitingList } from '@/mocks/squads'
 import { canOffer } from '../applications/actions'
 import './decide-now.css'
 
+const listNames = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} e ${names.at(-1)}`)
+
 type Item = { key: string; text: React.ReactNode; to?: string }
 
 /**
@@ -26,9 +28,26 @@ export function DecideNow({ state, squad, project, userId }: { state: MockDb; sq
     ...(pendingApps.length > 0
       ? [{ key: 'apps', text: <>{pendingApps.length === 1 ? '1 candidatura para conferir.' : `${pendingApps.length} candidaturas para conferir.`}</>, to: `${base}/applications` }]
       : []),
-    ...(deliveries.length > 0
-      ? [{ key: 'deliveries', text: <>{deliveries.length === 1 ? '1 entrega para completar.' : `${deliveries.length} entregas para completar.`}</>, to: `${base}/deliveries` }]
-      : []),
+    // One line per delivery: which one, and what keeps it from being accepted.
+    ...deliveries.map((d) => {
+      const missing = d.credits.filter((c) => !c.part).map((c) => name(c.userId))
+      const ref = d.evidence[0]?.ref
+      return {
+        key: `delivery-${d.id}`,
+        text: (
+          <>
+            Entrega <strong>{d.title}</strong>
+            {ref && <span className="decide-now__mono"> ({ref})</span>}
+            <span className="decide-now__detail">
+              {missing.length > 0
+                ? `Recebeu merge, mas falta a parte de ${listNames(missing)} em "Quem fez o quê". Escreva a parte e aceite.`
+                : 'Recebeu merge e espera o seu aceite.'}
+            </span>
+          </>
+        ),
+        to: `${base}/deliveries/${d.id}`,
+      }
+    }),
     ...offers.map((a) => ({ key: `offered-${a.id}`, text: <><strong>{name(a.userId)}</strong> tem até {formatDate(offerEndsAt(a.offeredAt!))} para confirmar o lugar.</> })),
     ...leaving.map((m) => ({ key: `leaving-${m.id}`, text: <><strong>{name(m.userId)}</strong> sai em {formatDate(m.leavesAt)}. Até lá, o lugar continua ocupado.</> })),
   ]

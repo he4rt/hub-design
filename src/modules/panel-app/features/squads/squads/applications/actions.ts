@@ -15,7 +15,7 @@ import {
 export type ApplicationAnswer = { questionId: string; answer: string }
 
 export type ApplicationInput = {
-  /** Projects from before roles: the captain's questions. */
+  /** The captain's questions: the whole form on projects from before roles, optional extras on the others. */
   answers?: ApplicationAnswer[]
   roleId?: RoleId | null
   secondRoleId?: RoleId | null
@@ -42,14 +42,15 @@ export function applyToProject(userId: string, projectId: string, input: Applica
     const now = new Date().toISOString()
 
     let fields: { answers: ApplicationAnswer[]; roleId: RoleId | null; secondRoleId: RoleId | null; evidence: CriterionEvidence[] }
-    if (project.roles.length === 0) {
-      const answers = input.answers ?? []
-      const cleaned = project.applicationQuestions.map((question) => {
-        const answer = answers.find((a) => a.questionId === question.id)?.answer.trim() ?? ''
+    const answers = project.applicationQuestions
+      .map((question) => {
+        const answer = input.answers?.find((a) => a.questionId === question.id)?.answer.trim() ?? ''
         if (question.required) requireText(answer, 10, 'Responda com pelo menos 10 caracteres.', question.id)
         return { questionId: question.id, answer }
       })
-      fields = { answers: cleaned.filter((a) => a.answer), roleId: null, secondRoleId: null, evidence: [] }
+      .filter((a) => a.answer)
+    if (project.roles.length === 0) {
+      fields = { answers, roleId: null, secondRoleId: null, evidence: [] }
     } else {
       if (!user?.codeOfConductAcceptedAt && !input.acceptConduct) {
         throw new MockError('Aceite o código de conduta para se candidatar.', 'conduct')
@@ -75,7 +76,7 @@ export function applyToProject(userId: string, projectId: string, input: Applica
           return { roleId: r.id, criterionId: c.id, met: given.met, text }
         }),
       )
-      fields = { answers: [], roleId: role.id, secondRoleId: second?.id ?? null, evidence }
+      fields = { answers, roleId: role.id, secondRoleId: second?.id ?? null, evidence }
     }
 
     const id = newId()
@@ -84,7 +85,7 @@ export function applyToProject(userId: string, projectId: string, input: Applica
       users: s.users.map((u) => (u.id === userId && !u.codeOfConductAcceptedAt && input.acceptConduct ? { ...u, codeOfConductAcceptedAt: now } : u)),
       applications: [
         ...s.applications,
-        { id, projectId, userId, ...fields, status: 'pending', notes: null, decision: null, githubInvite: 'not-needed', createdAt: now },
+        { id, projectId, userId, ...fields, status: 'pending', decision: null, githubInvite: 'not-needed', createdAt: now },
       ],
     }))
     track('squad_application_submitted', { userId, projectId })

@@ -191,7 +191,10 @@ uma **vacancy**.
 
 ### Candidatura
 
-1. O capitão define as perguntas da candidatura e os lugares do projeto.
+1. O capitão define os lugares e os critérios de cada função. Perguntas abertas são opcionais (decidido
+   em 03/12): servem para o que os critérios não cobrem, como a disponibilidade, que o Hub já sugere ao
+   criar o projeto, e não contam para a pessoa ser apta. Nos projetos antigos, sem funções, as perguntas
+   são a candidatura inteira.
 2. O membro com teste aprovado se candidata respondendo às perguntas. Uma candidatura `pending` por
    projeto; ele pode desistir enquanto estiver `pending`.
 3. Na aba **Candidaturas**, o capitão vê as evidências por critério (ou as respostas, nos projetos
