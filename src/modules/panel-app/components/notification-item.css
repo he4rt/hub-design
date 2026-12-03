@@ -72,3 +72,20 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* In the bell's popover: smaller text and less room per item, so three fit without taking the screen. */
+.notification-bell__popover {
+  .notification-item__link {
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+
+  .notification-item__title,
+  [data-unread] .notification-item__title {
+    font: var(--text-caption);
+  }
+
+  [data-unread] .notification-item__title {
+    font-weight: 600;
+  }
+}

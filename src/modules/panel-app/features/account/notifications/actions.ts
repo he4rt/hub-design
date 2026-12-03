@@ -2,7 +2,7 @@ import { db } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
 
 /** How many notifications the bell lists; the page has the full history. */
-export const BELL_SIZE = 5
+export const BELL_SIZE = 3
 
 /** Opening a notification marks it read. Only its own user reads it. */
 export function readNotification(userId: string, notificationId: string) {

@@ -11,7 +11,7 @@
 }
 
 .ui-popover.notification-bell__popover {
-  width: min(360px, calc(100vw - 2 * var(--space-4)));
+  width: min(320px, calc(100vw - 2 * var(--space-4)));
   max-height: min(var(--radix-popover-content-available-height), 560px);
   padding: var(--space-4) var(--space-3) var(--space-3);
   /* Header and footer stay; only the list scrolls. */
