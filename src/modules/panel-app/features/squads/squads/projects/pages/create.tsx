@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDebugActions } from '@/debug/use-debug-actions'
+import { FEEDBACK_TOPICS } from '@/lib/feedback-topics'
 import { GITHUB_ORG } from '@/lib/github'
 import { db, type RoleId, type StartingPoint } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
@@ -21,19 +22,21 @@ import '../../components/squad-page.css'
 import './create.css'
 
 type Text = { rowId: string; text: string }
+type Criterion = Text & { topic: string }
 type Evaluation = { rowId: string; competency: string; description: string }
 
 const row = () => crypto.randomUUID()
 const blank = (): Text[] => [{ rowId: row(), text: '' }]
-const ROLE_IDS: RoleId[] = ['back-end', 'front-end', 'full-stack', 'mobile']
-const NO_SEATS: Record<RoleId, number> = { 'back-end': 0, 'front-end': 0, 'full-stack': 0, mobile: 0 }
+const blankCriterion = (): Criterion[] => [{ rowId: row(), text: '', topic: '' }]
+const ROLE_IDS: RoleId[] = ['back-end', 'front-end', 'mobile']
+const NO_SEATS: Record<RoleId, number> = { 'back-end': 0, 'front-end': 0, mobile: 0 }
 
 /** Project sizes: the size counts everyone, the captain included, and fills the open seats by role. */
 const SIZES: { id: string; label: string; text: string; seats: Partial<Record<RoleId, number>> }[] = [
-  { id: 'dupla', label: 'Dupla', text: 'Uma correção, uma lib pequena ou um estudo em par.', seats: { 'full-stack': 1 } },
+  { id: 'dupla', label: 'Dupla', text: 'Uma correção, uma lib pequena ou um estudo em par.', seats: { 'back-end': 1 } },
   { id: 'trio', label: 'Trio', text: 'Uma feature de ponta a ponta.', seats: { 'back-end': 1, 'front-end': 1 } },
   { id: 'quinteto', label: 'Quinteto', text: 'Um produto pequeno.', seats: { 'back-end': 2, 'front-end': 2 } },
-  { id: 'grande', label: 'Grande', text: 'Frentes em paralelo. Exige mais de você para acompanhar todo mundo.', seats: { 'back-end': 3, 'front-end': 2, 'full-stack': 1 } },
+  { id: 'grande', label: 'Grande', text: 'Frentes em paralelo. Exige mais de você para acompanhar todo mundo.', seats: { 'back-end': 3, 'front-end': 3 } },
 ]
 const sizeOf = (seats: Record<RoleId, number>) => SIZES.find((s) => ROLE_IDS.every((r) => (s.seats[r] ?? 0) === seats[r]))?.id ?? ''
 
@@ -58,7 +61,7 @@ export default function Create() {
   const [stack, setStack] = useState('')
   const [levels, setLevels] = useState<StartingPoint[]>(['junior'])
   const [seats, setSeats] = useState<Record<RoleId, number>>({ ...NO_SEATS, 'back-end': 2, 'front-end': 2 })
-  const [criteria, setCriteria] = useState<Record<RoleId, Text[]>>(() => ({ 'back-end': blank(), 'front-end': blank(), 'full-stack': blank(), mobile: blank() }))
+  const [criteria, setCriteria] = useState<Record<RoleId, Criterion[]>>(() => ({ 'back-end': blankCriterion(), 'front-end': blankCriterion(), mobile: blankCriterion() }))
   const [closesOn, setClosesOn] = useState(inAWeek)
   const [repositoryMode, setRepositoryMode] = useState<'create' | 'link'>('create')
   const [repository, setRepository] = useState(`${GITHUB_ORG}/`)
@@ -75,7 +78,7 @@ export default function Create() {
         evaluationCriteria: evaluation.map(({ competency, description }) => ({ competency, description })),
         stack,
         expectedLevel: levels,
-        roles: open.map((id) => ({ id, seats: seats[id], criteria: criteria[id].map((c) => c.text) })),
+        roles: open.map((id) => ({ id, seats: seats[id], criteria: criteria[id].map(({ text, topic }) => ({ text, topic })) })),
         closesOn,
         repositoryMode,
         repository,
@@ -106,17 +109,19 @@ export default function Create() {
         setStack('Laravel, Livewire, Pest')
         setSeats({ ...NO_SEATS, 'back-end': 2, 'front-end': 1 })
         setCriteria({
-          'back-end': [{ rowId: row(), text: 'Modela regra de negócio com teste em Pest' }, { rowId: row(), text: 'Revisa o PR de outra pessoa' }],
-          'front-end': [{ rowId: row(), text: 'Monta telas em Livewire a partir do design' }],
-          'full-stack': blank(),
-          mobile: blank(),
+          'back-end': [
+            { rowId: row(), text: 'Modela regra de negócio com teste em Pest', topic: 'Regras de negócio' },
+            { rowId: row(), text: 'Revisa o PR de outra pessoa', topic: 'Estrutura e arquitetura' },
+          ],
+          'front-end': [{ rowId: row(), text: 'Monta telas em Livewire a partir do design', topic: 'Layout e hierarquia' }],
+          mobile: blankCriterion(),
         })
         setRepositoryMode('create')
         setRepository(`${GITHUB_ORG}/loja-avaliacoes`)
       },
     },
     { label: 'Nove pessoas (erro esperado)', run: () => setSeats({ ...NO_SEATS, 'back-end': 4, 'front-end': 4 }) },
-    { label: 'Função aberta sem critério (erro esperado)', run: () => setCriteria((c) => ({ ...c, 'back-end': blank() })) },
+    { label: 'Função aberta sem critério (erro esperado)', run: () => setCriteria((c) => ({ ...c, 'back-end': blankCriterion() })) },
   ])
 
   if (!squad) return <NotFound />
@@ -261,6 +266,16 @@ export default function Create() {
             title="O que você confere em cada função"
             hint={`Até ${ROLE_CRITERIA_MAX} por função, que dê para conferir num PR ou numa resposta. A pessoa é apta com metade deles. O piso da staff (teste de entrada, GitHub e código de conduta) o Hub confere sozinho.`}
           >
+            <Card variant="inset" className="project-new__guide" aria-label="Como escrever um critério">
+              <p>
+                <strong>Vale</strong> o que dá para ver num PR ou repositório: &quot;Escreve teste de componente&quot;, &quot;Explica as
+                escolhas no PR&quot;.
+              </p>
+              <p>
+                <strong>Não vale</strong> anos de experiência, formação, empresa ou traço pessoal (&quot;É dedicado&quot;). O critério
+                avalia o trabalho, não a pessoa.
+              </p>
+            </Card>
             {open.length === 0 && <p className="squad-page__muted">Abra um lugar para escrever os critérios da função.</p>}
             {open.map((r) => (
               <div key={r} className="project-new__role">
@@ -287,6 +302,20 @@ export default function Create() {
                           <X size={16} aria-hidden />
                         </Button>
                       )}
+                      <ToggleGroup
+                        type="single"
+                        variant="chips"
+                        className="project-new__topics"
+                        aria-label={`Foco do critério ${i + 1} de ${SQUAD_ROLE_LABELS[r]}`}
+                        value={c.topic}
+                        onValueChange={(topic) => topic && setCriteria({ ...criteria, [r]: updateList(criteria[r], c.rowId, { topic }) })}
+                      >
+                        {FEEDBACK_TOPICS[r].map((topic) => (
+                          <ToggleGroupItem key={topic} value={topic}>
+                            {topic}
+                          </ToggleGroupItem>
+                        ))}
+                      </ToggleGroup>
                     </li>
                   ))}
                 </ul>
@@ -296,7 +325,7 @@ export default function Create() {
                   size="sm"
                   className="project-new__add"
                   disabled={criteria[r].length >= ROLE_CRITERIA_MAX}
-                  onClick={() => setCriteria({ ...criteria, [r]: [...criteria[r], ...blank()] })}
+                  onClick={() => setCriteria({ ...criteria, [r]: [...criteria[r], ...blankCriterion()] })}
                 >
                   <Plus size={14} aria-hidden />
                   Adicionar critério

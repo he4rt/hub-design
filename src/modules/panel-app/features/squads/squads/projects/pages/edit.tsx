@@ -11,10 +11,10 @@ import { Input } from '@/components/ui/input'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { db } from '@/mocks/db'
-import { errorMessage } from '@/mocks/mock-action'
-import { activeMemberships, reservedSeats } from '@/mocks/squads'
+import { errorMessage, MockError } from '@/mocks/mock-action'
+import { activeMemberships, reservedSeats, roleFreeSeats, SQUAD_ROLE_LABELS } from '@/mocks/squads'
 import { useSquadPage } from '../../hooks/use-squad-page'
-import { endProject, updateProjectSettings } from '../actions'
+import { endProject, SQUAD_MAX_PEOPLE, updateProjectSettings } from '../actions'
 import '../../components/squad-page.css'
 import './edit.css'
 
@@ -27,6 +27,9 @@ export default function Edit() {
   const { state, userId, squad, manager } = useSquadPage()
   const project = state.projects.find((p) => p.squadId === squad?.id && p.slug === projectSlug)
   const [seats, setSeats] = useState(String(project?.seats ?? 0))
+  const [roleSeats, setRoleSeats] = useState<Record<string, string>>(() =>
+    Object.fromEntries((project?.roles ?? []).map((r) => [r.id, String(r.seats)])),
+  )
   const [archiveRepository, setArchiveRepository] = useState(false)
   const [rows, setRows] = useState<Row[]>(() =>
     (project?.applicationQuestions ?? []).map((q) => ({ ...q, rowId: crypto.randomUUID() })),
@@ -37,16 +40,18 @@ export default function Edit() {
     try {
       await updateProjectSettings(userId, project?.id ?? '', {
         seats: Number(seats),
+        roles: project?.roles.map((r) => ({ id: r.id, seats: Number(roleSeats[r.id]) })),
         questions: rows.map(({ id, text, required }) => ({ id, text, required })),
       })
-      return { tone: 'success' as const, text: 'Salvo.' }
+      return { tone: 'success' as const, text: 'Salvo.', field: undefined }
     } catch (e) {
-      return { tone: 'error' as const, text: errorMessage(e) }
+      return { tone: 'error' as const, text: errorMessage(e), field: e instanceof MockError ? e.field : undefined }
     }
   }, null)
 
-  useDebugActions('Perguntas e lugares', [
-    { label: 'Lugares abaixo dos membros (erro esperado)', run: () => setSeats('1') },
+  useDebugActions('Formulário de candidatura', [
+    { label: 'Lugares abaixo dos membros (erro esperado)', run: () => (project?.roles.length ? setRoleSeats(Object.fromEntries(project.roles.map((r) => [r.id, '1']))) : setSeats('1')) },
+    { label: 'Passar de 8 pessoas (erro esperado)', run: () => setRoleSeats(Object.fromEntries((project?.roles ?? []).map((r) => [r.id, '5']))) },
     { label: 'Entrar como Rafael (capitão)', run: () => db.set((s) => ({ ...s, session: { userId: 'u6' } })) },
   ])
 
@@ -60,13 +65,45 @@ export default function Edit() {
         path={[{ to: `/app/squads/${squad.slug}`, label: 'Meu squad' }]}
         kind="Configurar projeto"
         title={project.name}
-        description="Lugares e perguntas do projeto."
+        description="Lugares por função e perguntas da candidatura."
       />
       <Card>
         <form action={submit} className="project-settings">
-          <Field id="seats" label="Lugares" hint={`${activeMemberships(state, project.id).length} membros ativos, você incluído; ${project.reservedSeats ?? reservedSeats(state, project.id)} convites reservados.`}>
-            <Input id="seats" type="number" min={1} max={12} value={seats} onChange={(e) => setSeats(e.target.value)} className="project-settings__seats" />
-          </Field>
+          {project.roles.length > 0 ? (
+            <>
+              <CardHeader>
+                <h2>Lugares por função</h2>
+              </CardHeader>
+              <p className="squad-page__muted squad-page__num">
+                Até {SQUAD_MAX_PEOPLE} pessoas com você. Hoje: {1 + project.roles.reduce((sum, r) => sum + (Number(roleSeats[r.id]) || 0), 0)}.
+              </p>
+              <div className="project-settings__roles">
+                {project.roles.map((r) => (
+                  <Field
+                    key={r.id}
+                    id={`seats-${r.id}`}
+                    label={SQUAD_ROLE_LABELS[r.id]}
+                    hint={<span className="squad-page__num">{r.seats - roleFreeSeats(state, project, r.id)} ocupados ou reservados</span>}
+                  >
+                    <Input
+                      id={`seats-${r.id}`}
+                      type="number"
+                      min={1}
+                      max={SQUAD_MAX_PEOPLE - 1}
+                      value={roleSeats[r.id] ?? ''}
+                      aria-invalid={result?.tone === 'error' && result.field === `seats-${r.id}` ? true : undefined}
+                      onChange={(e) => setRoleSeats((prev) => ({ ...prev, [r.id]: e.target.value }))}
+                      className="project-settings__seats"
+                    />
+                  </Field>
+                ))}
+              </div>
+            </>
+          ) : (
+            <Field id="seats" label="Lugares" hint={`${activeMemberships(state, project.id).length} membros ativos, você incluído; ${project.reservedSeats ?? reservedSeats(state, project.id)} convites reservados.`}>
+              <Input id="seats" type="number" min={1} max={SQUAD_MAX_PEOPLE} value={seats} onChange={(e) => setSeats(e.target.value)} className="project-settings__seats" />
+            </Field>
+          )}
           <CardHeader>
             <h2>Perguntas da candidatura</h2>
           </CardHeader>

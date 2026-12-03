@@ -326,8 +326,6 @@ function Roles({ project }: { project: Project }) {
   const state = useDb((s) => s)
   const roles = project.roles.filter((role) => roleFreeSeats(state, project, role.id) > 0)
   if (roles.length === 0) return null
-  const roleIds = project.roles.map((r) => r.id)
-  const fullStackNote = !roleIds.includes('full-stack') && (roleIds.includes('front-end') || roleIds.includes('back-end'))
   return (
     <section className="squad-show__section" aria-labelledby="roles-title">
       <h2 id="roles-title">O que o capitão confere</h2>
@@ -342,18 +340,12 @@ function Roles({ project }: { project: Project }) {
             </div>
             <ul className="squad-show__criteria">
               {role.criteria.map((c) => (
-                <li key={c.id}>{c.text}</li>
+                <li key={c.id}>{c.text} {c.topic && <Badge variant="comp">{c.topic}</Badge>}</li>
               ))}
             </ul>
           </li>
         ))}
       </ul>
-      {fullStackNote && (
-        <p className="squad-show__muted">
-          Full-stack pode ocupar um lugar de Back-end ou Front-end quando a fila dessa função está vazia, conferido pelos
-          critérios do lugar.
-        </p>
-      )}
     </section>
   )
 }

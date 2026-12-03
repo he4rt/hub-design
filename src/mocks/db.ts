@@ -140,8 +140,10 @@ export type EvaluationCriterion = { id: string; competency: string; description:
 export type ApplicationQuestion = { id: string; text: string; required: boolean }
 
 /** The roles of the v1. A captain and a subcaptain are responsibilities, not roles. */
-export type RoleId = 'back-end' | 'front-end' | 'full-stack' | 'mobile'
-export type RoleCriterion = { id: string; text: string }
+/** Squad roles. No Full-stack: whoever does both picks one and the other as second option. */
+export type RoleId = 'back-end' | 'front-end' | 'mobile'
+/** `topic` is one of FEEDBACK_TOPICS of the role's area, as in the validation; null on criteria from before it. */
+export type RoleCriterion = { id: string; text: string; topic: string | null }
 /** A role of a project: its seats and up to five criteria; an applicant is apt with half of them, rounded up. */
 export type ProjectRole = { id: RoleId; seats: number; criteria: RoleCriterion[] }
 /** When the captain takes applications. It closes by itself when full: three per free seat, up to 15. */

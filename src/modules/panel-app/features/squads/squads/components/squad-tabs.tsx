@@ -54,9 +54,6 @@ export function SquadTabs({
                 )}
               </NavLink>
             </TabsTrigger>
-            <TabsTrigger value="members" asChild>
-              <NavLink to={`${base}/members`}>Membros</NavLink>
-            </TabsTrigger>
           </>
         )}
       </TabsList>

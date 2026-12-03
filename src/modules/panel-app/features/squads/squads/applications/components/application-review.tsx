@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { Field } from '@/components/field'
 import { FormMessage } from '@/components/form-message'
 import { StateChip } from '@/components/state-chip'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
@@ -87,7 +88,7 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
                   const e = application.evidence.find((x) => x.roleId === role.id && x.criterionId === c.id)
                   return (
                     <div key={c.id}>
-                      <p className="squad-page__muted">{c.text}</p>
+                      <p className="squad-page__muted">{c.text} {c.topic && <Badge variant="comp">{c.topic}</Badge>}</p>
                       <p className="squad-page__text">{e?.met ? e.text : 'Ainda não tem.'}</p>
                     </div>
                   )

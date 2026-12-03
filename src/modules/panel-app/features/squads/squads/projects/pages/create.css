@@ -178,3 +178,14 @@
 .project-new__submit.ui-button {
   width: 100%;
 }
+
+.ui-card.project-new__guide {
+  gap: var(--space-2);
+  font: var(--text-body);
+}
+
+/* The criterion's focus, under its text: the same focuses the validation uses. */
+.project-new__topics {
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+}

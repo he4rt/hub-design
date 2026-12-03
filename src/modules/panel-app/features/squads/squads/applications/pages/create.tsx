@@ -5,6 +5,7 @@ import { FormMessage } from '@/components/form-message'
 import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
 import { ProjectSummary } from '@/components/squads/project-summary'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -277,7 +278,7 @@ function RoleForm({ state, project, squadSlug, userId }: { state: MockDb; projec
                 return (
                   <li key={c.id}>
                     <div className="application-form__criterion">
-                      <span className="application-form__criterion-text">{c.text}</span>
+                      <span className="application-form__criterion-text">{c.text} {c.topic && <Badge variant="comp">{c.topic}</Badge>}</span>
                       <ToggleGroup
                         type="single"
                         value={a.met === null ? '' : a.met ? 'met' : 'not-yet'}

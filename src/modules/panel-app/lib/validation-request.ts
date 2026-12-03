@@ -1,4 +1,5 @@
-import type { ValidationArea, ValidationRequestBrief } from '@/mocks/db'
+import { FEEDBACK_TOPICS } from '@/lib/feedback-topics'
+import type { ValidationRequestBrief } from '@/mocks/db'
 
 export const CONTRIBUTION_KINDS = [
   { value: 'interface', label: 'Interface', description: 'Telas, componentes e interações' },
@@ -8,13 +9,6 @@ export const CONTRIBUTION_KINDS = [
   { value: 'planning', label: 'Planejamento', description: 'Requisitos e decisões da solução' },
   { value: 'other', label: 'Outra contribuição', description: 'Conte sua participação abaixo' },
 ]
-
-/** Feedback topics stay within the approved development areas. */
-export const FEEDBACK_TOPICS: Record<ValidationArea, string[]> = {
-  'front-end': ['Layout e hierarquia', 'Organização de componentes', 'Acessibilidade', 'Estado e dados', 'Microanimações', 'Testes', 'Outro foco'],
-  'back-end': ['Estrutura e arquitetura', 'APIs e integrações', 'Modelagem de dados', 'Regras de negócio', 'Segurança', 'Testes', 'Outro foco'],
-  mobile: ['Layout e navegação', 'Organização de componentes', 'Acessibilidade', 'Estado e dados', 'Desempenho', 'Testes', 'Outro foco'],
-}
 
 /** Shared by the form and the action; no write is accepted on UI checks alone. */
 export function requestBriefError(brief: ValidationRequestBrief | undefined | null): string | null {

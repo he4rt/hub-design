@@ -95,7 +95,6 @@ export function freeSeats(state: MockDb, project: Project): number {
 export const SQUAD_ROLE_LABELS: Record<RoleId, string> = {
   'front-end': 'Front-end',
   'back-end': 'Back-end',
-  'full-stack': 'Full-stack',
   mobile: 'Mobile',
 }
 

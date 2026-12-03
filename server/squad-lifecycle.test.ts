@@ -4,7 +4,7 @@ import { db, seedState } from '@/mocks/db'
 import { inviteAccepted, entryTestOpened, entryTestClosed, boardItemSynced, boardItemMoved, pullRequestMerged, sweep } from '@/mocks/github'
 import { acceptApplication } from '@/modules/panel-app/features/squads/squads/applications/actions'
 import { acceptDelivery, returnDelivery } from '@/modules/panel-app/features/squads/squads/deliveries/actions'
-import { endProject, updateProjectSettings } from '@/modules/panel-app/features/squads/squads/projects/actions'
+import { createSquadProject, endProject, updateProjectSettings } from '@/modules/panel-app/features/squads/squads/projects/actions'
 import { freeSeats } from '@/mocks/squads'
 
 beforeEach(() => {
@@ -12,7 +12,9 @@ beforeEach(() => {
   state.applications = []
   state.memberships = state.memberships.filter((m) => m.projectId !== 'p1' || m.userId === 'u6')
   const project = state.projects.find((p) => p.id === 'p1')!
+  // A project from before roles: one number of seats.
   project.seats = 2
+  project.roles = []
   for (const userId of ['u2', 'u3']) {
     state.applications.push({ id: `app-${userId}`, userId, projectId: 'p1', status: 'pending', answers: [], roleId: null, secondRoleId: null, evidence: [], decision: null, githubInvite: 'not-needed', createdAt: new Date().toISOString() })
   }
@@ -71,4 +73,53 @@ test('sweeps and replay do not resubmit returned work, and accepting keeps the e
     { decision: 'returned', actorId: 'u6', reason },
     { decision: 'accepted', actorId: 'u6' },
   ])
+})
+
+test('on a project with roles, the captain sets seats by role, never below who holds one nor over 8 people', async () => {
+  const state = structuredClone(seedState)
+  state.applications = []
+  state.memberships = state.memberships.filter((m) => m.projectId !== 'p1' || m.userId === 'u6')
+  state.memberships.push({ ...state.memberships.find((m) => m.userId === 'u6' && m.projectId === 'p1')!, id: 'm-fe', userId: 'u2', roleId: 'front-end' })
+  db.set(() => state)
+  const settings = (frontEnd: number, backEnd: number) => ({
+    seats: 0,
+    roles: [{ id: 'front-end' as const, seats: frontEnd }, { id: 'back-end' as const, seats: backEnd }],
+    questions: [],
+  })
+  await expect(updateProjectSettings('u6', 'p1', settings(0, 2))).rejects.toThrow('Front-end precisa de ao menos 1 lugar')
+  state.memberships.push({ ...state.memberships.find((m) => m.userId === 'u2')!, id: 'm-fe2', userId: 'u3' })
+  db.set(() => state)
+  await expect(updateProjectSettings('u6', 'p1', settings(1, 2))).rejects.toThrow('Front-end não pode ficar abaixo de 2')
+  await expect(updateProjectSettings('u6', 'p1', settings(4, 4))).rejects.toThrow('até 8 pessoas')
+  await updateProjectSettings('u6', 'p1', settings(3, 4))
+  const saved = db.get().projects.find((p) => p.id === 'p1')!
+  expect(saved.roles.map((r) => [r.id, r.seats])).toEqual([['front-end', 3], ['back-end', 4]])
+  // The captain plus the seats of each role; the questions became optional with roles.
+  expect(saved.seats).toBe(8)
+  expect(saved.applicationQuestions).toEqual([])
+})
+
+test('each role criterion of a new project carries a validation focus of its own area', async () => {
+  const state = structuredClone(seedState)
+  state.projects = state.projects.map((p) => (p.id === 'p1' ? { ...p, status: 'ended' as const } : p))
+  db.set(() => state)
+  const closesOn = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10)
+  const project = (topic: string) => ({
+    name: 'Carrinho',
+    goal: 'Carrinho que guarda os itens entre sessões e mostra o total.',
+    acceptanceCriteria: ['Itens continuam no carrinho depois de sair'],
+    evaluationCriteria: [{ competency: 'Testes', description: 'Cobre o carrinho com testes.' }],
+    stack: 'Laravel',
+    expectedLevel: ['junior' as const],
+    repositoryMode: 'create' as const,
+    repository: 'he4rt/loja-carrinho',
+    roles: [{ id: 'front-end' as const, seats: 1, criteria: [{ text: 'Escreve teste de componente', topic }] }],
+    closesOn,
+  })
+  await expect(createSquadProject('u6', 's1', project(''))).rejects.toThrow('Escolha o foco')
+  // A back-end focus does not fit a front-end criterion.
+  await expect(createSquadProject('u6', 's1', project('Regras de negócio'))).rejects.toThrow('Escolha o foco')
+  await createSquadProject('u6', 's1', project('Testes'))
+  const created = db.get().projects.find((p) => p.slug === 'carrinho')!
+  expect(created.roles[0].criteria.map((c) => c.topic)).toEqual(['Testes'])
 })

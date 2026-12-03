@@ -1,21 +1,6 @@
 import { db } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
-import { activeProject, appendLog, canManageSquad, dayOf, formatDate, isCaptain, MEMBER_EXIT_NOTICE_DAYS, moderate } from '@/mocks/squads'
-
-export function updateResponsibilities(actorId: string, membershipId: string, responsibilities: string) {
-  return mockAction('panel-app.squads.members.update', { membershipId, responsibilities }, () => {
-    const state = db.get()
-    const m = state.memberships.find((x) => x.id === membershipId && x.leftAt === null)
-    if (!m) throw new MockError('Participação não encontrada.')
-    if (!canManageSquad(state, m.squadId, actorId)) throw new MockError('Só o capitão edita as responsabilidades.')
-    const text = responsibilities.trim()
-    moderate(text)
-    db.set((s) => ({
-      ...s,
-      memberships: s.memberships.map((x) => (x.id === membershipId ? { ...x, responsibilities: text } : x)),
-    }))
-  })
-}
+import { activeProject, appendLog, dayOf, formatDate, isCaptain, MEMBER_EXIT_NOTICE_DAYS } from '@/mocks/squads'
 
 export function canLeave(captainId: string | null, userId: string): boolean {
   return captainId !== userId

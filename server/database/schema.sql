@@ -652,7 +652,7 @@ CREATE TABLE project_application_questions (
 -- Seats by role, besides the captain's. Captain and subcaptain are responsibilities, not roles.
 CREATE TABLE project_roles (
   project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
-  role TEXT NOT NULL CHECK (role IN ('back-end', 'front-end', 'full-stack', 'mobile')),
+  role TEXT NOT NULL CHECK (role IN ('back-end', 'front-end', 'mobile')),
   seats INTEGER NOT NULL CHECK (seats > 0),
   position INTEGER NOT NULL,
   PRIMARY KEY (project_id, role)
@@ -664,6 +664,8 @@ CREATE TABLE project_role_criteria (
   role TEXT NOT NULL,
   id TEXT NOT NULL,
   text TEXT NOT NULL,
+  -- One of the validation focuses of the role's area; null on criteria from before it.
+  topic TEXT,
   position INTEGER NOT NULL,
   PRIMARY KEY (project_id, role, id),
   FOREIGN KEY (project_id, role) REFERENCES project_roles (project_id, role) ON DELETE CASCADE
@@ -689,7 +691,7 @@ CREATE TABLE squad_memberships (
   user_id TEXT NOT NULL REFERENCES users (id),
   responsibilities TEXT NOT NULL,
   -- The role of the seat; null for the captain and for participations from before roles.
-  role TEXT CHECK (role IN ('back-end', 'front-end', 'full-stack', 'mobile')),
+  role TEXT CHECK (role IN ('back-end', 'front-end', 'mobile')),
   joined_at TEXT NOT NULL,
   left_at TEXT,
   left_reason TEXT,
@@ -723,8 +725,8 @@ CREATE TABLE squad_applications (
   waitlisted_at TEXT,
   offered_at TEXT,
   -- Null on applications from before roles.
-  role TEXT CHECK (role IN ('back-end', 'front-end', 'full-stack', 'mobile')),
-  second_role TEXT CHECK (second_role IN ('back-end', 'front-end', 'full-stack', 'mobile')),
+  role TEXT CHECK (role IN ('back-end', 'front-end', 'mobile')),
+  second_role TEXT CHECK (second_role IN ('back-end', 'front-end', 'mobile')),
   -- The one written feedback of the decision, seen by the member, the captain and the staff.
   decision_feedback TEXT,
   decided_by TEXT REFERENCES users (id),

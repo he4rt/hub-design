@@ -290,7 +290,7 @@ function readProjects(): Project[] {
     roles: (roles.get(p.id) ?? []).map((r) => ({
       id: r.role,
       seats: r.seats,
-      criteria: (roleCriteria.get(p.id) ?? []).filter((c) => c.role === r.role).map((c) => ({ id: c.id, text: c.text })),
+      criteria: (roleCriteria.get(p.id) ?? []).filter((c) => c.role === r.role).map((c) => ({ id: c.id, text: c.text, topic: c.topic ?? null })),
     })),
     applicationWindow: p.window_opens_at ? { opensAt: p.window_opens_at, closesAt: p.window_closes_at } : null,
     repository: p.repository_full_name ? { fullName: p.repository_full_name, url: p.repository_url } : null,

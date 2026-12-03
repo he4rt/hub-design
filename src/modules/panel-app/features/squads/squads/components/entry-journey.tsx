@@ -31,9 +31,9 @@ export function EntryJourney({ state, userId }: { state: MockDb; userId: string 
         : { tone: 'success', title: 'Teste de entrada aprovado', meta: `Merged em ${formatDate(test.approvedAt)}. Vale para qualquer squad.` }
 
   const applicationStep: Step = !approved
-    ? { tone: 'past', title: 'Candidatura', meta: 'Com o teste aprovado, você escolhe um projeto e responde às perguntas do capitão.' }
+    ? { tone: 'past', title: 'Candidatura', meta: 'Com o teste aprovado, você escolhe um projeto e uma função e mostra o que já fez em cada critério.' }
     : !app
-      ? { tone: 'move', title: 'Candidatura', meta: 'Escolha um projeto com lugar livre e responda às perguntas do capitão.' }
+      ? { tone: 'move', title: 'Candidatura', meta: 'Escolha um projeto e uma função com lugar livre e mostre o que já fez em cada critério.' }
       : app.status === 'pending'
         ? { tone: 'move', title: 'Candidatura enviada', meta: `${where}. O capitão responde a todas, aceitando ou explicando o porquê.` }
         : app.status === 'declined'
@@ -78,7 +78,7 @@ export function EntryJourney({ state, userId }: { state: MockDb; userId: string 
                   label: 'Ler o retorno',
                   to: '/app/squads/applications',
                 }
-              : { text: 'Escolha um projeto e responda às perguntas do capitão.', label: 'Ver squads ativos', to: '/squads?status=active' }
+              : { text: 'Escolha um projeto e uma função, e mostre o que já fez em cada critério.', label: 'Ver squads ativos', to: '/squads?status=active' }
 
   return (
     <Card>

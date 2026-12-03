@@ -1,3 +1,4 @@
+import { FEEDBACK_TOPICS } from '@/lib/feedback-topics'
 import { track } from '@/mocks/analytics'
 import { db, newId, type ApplicationQuestion, type RoleId } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
@@ -12,6 +13,7 @@ import {
   reopenBlocker,
   requireText,
   reservedSeats,
+  roleFreeSeats,
   SQUAD_ROLE_LABELS,
   type ProjectBaseInput,
 } from '@/mocks/squads'
@@ -23,7 +25,7 @@ export const ROLE_CRITERIA_MAX = 5
 
 export type NewProjectInput = ProjectBaseInput & {
   /** The open seats by role, each with the criteria the captain checks. */
-  roles: { id: RoleId; seats: number; criteria: string[] }[]
+  roles: { id: RoleId; seats: number; criteria: { text: string; topic: string }[] }[]
   /** The last day of the application window, `YYYY-MM-DD`; it opens when the project is created. */
   closesOn: string
 }
@@ -55,13 +57,18 @@ export function createSquadProject(actorId: string, squadId: string, input: NewP
     }
     const withCriteria = roles.map((r) => {
       const label = SQUAD_ROLE_LABELS[r.id]
-      const criteria = r.criteria.map((c) => c.trim()).filter(Boolean)
+      const criteria = r.criteria.map((c) => ({ text: c.text.trim(), topic: c.topic })).filter((c) => c.text)
       if (criteria.length === 0) throw new MockError(`Inclua ao menos um critério de ${label}.`, 'criteria')
       if (criteria.length > ROLE_CRITERIA_MAX) throw new MockError(`Até ${ROLE_CRITERIA_MAX} critérios em ${label}.`, 'criteria')
       return {
         id: r.id,
         seats: r.seats,
-        criteria: criteria.map((text) => ({ id: newId(), text: requireText(text, 10, `Cada critério de ${label} precisa de ao menos 10 caracteres.`, 'criteria') })),
+        criteria: criteria.map((c) => {
+          const text = requireText(c.text, 10, `Cada critério de ${label} precisa de ao menos 10 caracteres.`, 'criteria')
+          // The same focuses the validation uses, so the captain and the validator name the same competency.
+          if (!FEEDBACK_TOPICS[r.id].includes(c.topic)) throw new MockError(`Escolha o foco de "${text}".`, 'criteria')
+          return { id: newId(), text, topic: c.topic }
+        }),
       }
     })
 
@@ -112,7 +119,13 @@ export function reopenApplications(actorId: string, projectId: string, closesOn:
 
 export const AVAILABILITY_QUESTION = 'Quantas horas por semana você consegue dedicar?'
 
-export type ProjectSettings = { seats: number; questions: (ApplicationQuestion & { rowId?: string })[] }
+export type ProjectSettings = {
+  /** Projects from before roles: one number of seats. */
+  seats: number
+  /** Projects with roles: the seats of each role; the project's seats become these plus the captain. */
+  roles?: { id: RoleId; seats: number }[]
+  questions: (ApplicationQuestion & { rowId?: string })[]
+}
 
 function managed(actorId: string, projectId: string) {
   const state = db.get()
@@ -131,11 +144,31 @@ export function updateProjectSettings(actorId: string, projectId: string, input:
     const { project, state } = managed(actorId, projectId)
     if (!canManageSquad(state, project.squadId, actorId)) throw new MockError('Só o capitão ou o super admin configuram as candidaturas.')
     if (project.status !== 'active') throw new MockError('O projeto não está ativo.')
-    const members = activeMemberships(state, project.id).length + reservedSeats(state, project.id)
-    if (!Number.isInteger(input.seats) || input.seats < members) {
-      throw new MockError(`Os lugares não podem ficar abaixo dos ${members} membros e convites reservados.`, 'seats')
+    let seats = input.seats
+    let roles = project.roles
+    if (project.roles.length > 0) {
+      roles = project.roles.map((role) => {
+        const next = input.roles?.find((r) => r.id === role.id)?.seats ?? role.seats
+        const label = SQUAD_ROLE_LABELS[role.id]
+        if (!Number.isInteger(next) || next < 0) throw new MockError('Os lugares são números inteiros.', `seats-${role.id}`)
+        // A role cannot drop below who holds a seat in it or has one reserved.
+        const held = role.seats - roleFreeSeats(state, project, role.id)
+        // A role open in the project keeps at least one seat; its criteria stay with it.
+        if (next < 1) throw new MockError(`${label} precisa de ao menos 1 lugar.`, `seats-${role.id}`)
+        if (next < held) throw new MockError(`${label} não pode ficar abaixo de ${held}: quem já está ou tem lugar reservado.`, `seats-${role.id}`)
+        return { ...role, seats: next }
+      })
+      seats = 1 + roles.reduce((sum, r) => sum + r.seats, 0)
+      if (seats > SQUAD_MAX_PEOPLE) {
+        throw new MockError(`Um squad tem até ${SQUAD_MAX_PEOPLE} pessoas com você. Feche ${seats - SQUAD_MAX_PEOPLE === 1 ? '1 lugar' : `${seats - SQUAD_MAX_PEOPLE} lugares`}.`, 'seats')
+      }
+    } else {
+      const members = activeMemberships(state, project.id).length + reservedSeats(state, project.id)
+      if (!Number.isInteger(seats) || seats < members) {
+        throw new MockError(`Os lugares não podem ficar abaixo dos ${members} membros e convites reservados.`, 'seats')
+      }
+      if (seats > SQUAD_MAX_PEOPLE) throw new MockError(`Um squad tem até ${SQUAD_MAX_PEOPLE} pessoas.`, 'seats')
     }
-    if (input.seats > 12) throw new MockError('Um squad tem no máximo 12 lugares.', 'seats')
     const questions = input.questions
       .map(({ id, text, required }) => ({ id: id || newId(), text: text.trim(), required }))
       .filter((q) => q.text)
@@ -144,7 +177,7 @@ export function updateProjectSettings(actorId: string, projectId: string, input:
     questions.forEach((q) => requireText(q.text, 10, 'Cada pergunta precisa de ao menos 10 caracteres.', 'questions'))
     db.set((s) => ({
       ...s,
-      projects: s.projects.map((p) => (p.id === projectId ? { ...p, seats: input.seats, applicationQuestions: questions } : p)),
+      projects: s.projects.map((p) => (p.id === projectId ? { ...p, seats, roles, applicationQuestions: questions } : p)),
     }))
   })
 }

@@ -344,7 +344,7 @@ function writeSquads(state: MockDb) {
     const project_id = p.id
     p.roles.forEach((r, position) => {
       insert('project_roles', { project_id, role: r.id, seats: r.seats, position })
-      r.criteria.forEach((c, i) => insert('project_role_criteria', { project_id, role: r.id, id: c.id, text: c.text, position: i }))
+      r.criteria.forEach((c, i) => insert('project_role_criteria', { project_id, role: r.id, id: c.id, text: c.text, topic: c.topic ?? null, position: i }))
     })
     p.acceptanceCriteria.forEach((c, position) => insert('project_acceptance_criteria', { project_id, id: c.id, text: c.text, position }))
     p.evaluationCriteria.forEach((c, position) =>

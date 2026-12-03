@@ -195,6 +195,11 @@ export default function Show() {
                   <Link to={`/app/validation/requests/create?squad=${squad.slug}`}>Pedir validação</Link>
                 </Button>
               )}
+              {manager && project && (
+                <Button asChild variant="secondary">
+                  <Link to={`/app/squads/${squad.slug}/projects/${project.slug}/edit`}>Formulário de candidatura</Link>
+                </Button>
+              )}
               <Button asChild variant="secondary">
                 <Link to={`/squads/${squad.slug}`}>Página pública</Link>
               </Button>
