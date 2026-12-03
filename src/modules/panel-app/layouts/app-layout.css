@@ -38,7 +38,8 @@
 
 .app-layout__who {
   display: flex;
-  flex: 1;
+  /* The whole first row beside the avatar, so the name and the handle show in full; the icons go below. */
+  flex: 1 1 calc(100% - 64px);
   flex-direction: column;
   min-width: 0;
 }
@@ -61,8 +62,7 @@
 }
 
 .app-layout__logout {
-  flex-basis: 100%;
-  justify-content: flex-start;
+  margin-left: auto;
 }
 
 .app-layout__content {
@@ -80,6 +80,7 @@
 @media (min-width: 768px) {
   .app-layout[data-collapsed] .app-layout__logout {
     flex-basis: auto;
+    margin-left: 0;
     justify-content: center;
 
     span {
@@ -102,6 +103,7 @@
 
   .app-layout__logout {
     flex-basis: auto;
+    margin-left: 0;
 
     /* Icon only in the top bar; the button keeps its aria-label. */
     span {

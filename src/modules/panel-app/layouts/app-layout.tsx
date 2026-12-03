@@ -187,8 +187,7 @@ export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
           <Avatar src={account.photoUrl} name={account.name} size="md" tone="ink" />
           <span className="app-layout__who sidebar-nav__hide-collapsed sidebar-nav__hide-mobile">
             <span className="app-layout__user" title={account.name}>
-              {/* The first name fits beside the icons; the full name is in the title and in the handle below. */}
-              {account.name.split(' ')[0]}
+              {account.name}
             </span>
             {github && <span className="app-layout__handle">@{github}</span>}
           </span>
