@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { Megaphone, Pin } from 'lucide-react'
+import { Megaphone } from 'lucide-react'
 import { StateChip } from '@/components/state-chip'
 import { Card } from '@/components/ui/card'
 import { useNow } from '@/hooks/use-now'
@@ -37,7 +37,6 @@ export function MuralHighlightList({ posts }: { posts: MuralPost[] }) {
                 <span className="mural-highlight-list__text">
                   <span className="mural-highlight-list__kind">
                     {KIND_LABELS[p.kind]}
-                    {p.pinnedAt && <span><Pin size={13} aria-hidden /> Fixado</span>}
                   </span>
                   <span className="mural-highlight-list__title" title={p.title}>{p.title}</span>
                   {p.kind !== 'application' && <span className="mural-highlight-list__body">{p.body}</span>}

@@ -87,7 +87,8 @@ export function MuralPostCard({
             <p className="mural-post__author">He4rt Developers <Badge variant="neutral">Oficial</Badge></p>
             <p className="mural-post__meta">
               <span className="mural-post__kind">{KIND_LABELS[post.kind]}</span>
-              {post.pinnedAt && (
+              {/* Pinning is the staff's tool: readers just see the notice on top, without a label. */}
+              {staff && post.pinnedAt && (
                 <span className="mural-post__pinned">
                   <Pin size={13} aria-hidden /> Fixado
                 </span>
