@@ -13,7 +13,6 @@ function membership(userId: string, project: Pick<Project, 'id' | 'squadId'>, jo
     squadId: project.squadId,
     projectId: project.id,
     userId,
-    responsibilities: 'Participação gerada pelo debug.',
     roleId: null,
     joinedAt: at(joinedAt),
     leftAt: leftAt && at(leftAt),

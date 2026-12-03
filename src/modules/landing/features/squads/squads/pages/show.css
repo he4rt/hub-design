@@ -461,7 +461,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Without responsibilities each row is one line: the name centered on the face. */
+/* Each row is one line, the name and the role: centered on the face. */
 .squad-show__people .member-list__item {
   align-items: center;
 }

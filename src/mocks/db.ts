@@ -191,7 +191,6 @@ export type SquadMembership = {
   projectId: string
   userId: string
   /** What this member answered for, as the captain registered it. */
-  responsibilities: string
   /** The role of the seat; null for the captain and for participations from before roles. */
   roleId: RoleId | null
   joinedAt: string

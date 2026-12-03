@@ -8,6 +8,7 @@ import { migrateMural } from './migrate-mural'
 import { migrateProfileAbout } from './migrate-profile-about'
 import { migrateProfileCover } from './migrate-profile-cover'
 import { migrateReactions } from './migrate-reactions'
+import { migrateResponsibilities } from './migrate-responsibilities'
 import { migrateSpokenLanguages } from './migrate-spoken-languages'
 
 const DATABASE_PATH = process.env.DB_PATH ?? new URL('./hub.sqlite', import.meta.url).pathname
@@ -24,7 +25,7 @@ function open(): Database {
   // A fresh database has no tables yet: the seed creates them from the schema.
   if (database.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users'").get()) {
     // Data migrations read old columns and values, so they run before the schema sync drops them.
-    for (const migrate of [migrateProfileAbout, migrateFeed, migrateProfileCover, migrateFeedRemoval, migrateSpokenLanguages, migrateMural, migrateReactions])
+    for (const migrate of [migrateProfileAbout, migrateFeed, migrateProfileCover, migrateFeedRemoval, migrateSpokenLanguages, migrateMural, migrateReactions, migrateResponsibilities])
       migrate(database)
     migrateSchema(database)
   }
@@ -68,6 +69,9 @@ const DROPPED: Record<string, Record<string, string>> = {
     notes_improvements: 'BACKFILL: decision_feedback',
     notes_author_id: 'the captain who decides signs the feedback (decided_by)',
     notes_updated_at: 'replaced by decided_at',
+  },
+  squad_memberships: {
+    responsibilities: 'moved to the squad log by migrateResponsibilities, as the detail of "Entrou no squad"',
   },
 }
 

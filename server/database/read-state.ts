@@ -550,7 +550,6 @@ export function readState(): MockDb {
       squadId: m.squad_id,
       projectId: m.project_id,
       userId: m.user_id,
-      responsibilities: m.responsibilities,
       roleId: m.role,
       joinedAt: m.joined_at,
       leftAt: m.left_at,

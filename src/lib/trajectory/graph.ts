@@ -1,6 +1,7 @@
 import type { MemberProfile, Visibility, Project, Squad, SquadDelivery, SquadMembership, TechnicalEvidence, Validation } from '@/mocks/db'
 import { formatMonth, formatPeriod } from '@/lib/dates'
 import { evidenceRef } from '@/lib/evidence'
+import { SQUAD_ROLE_LABELS } from '@/mocks/squads'
 import { canSee, type Viewer } from './visibility'
 
 /** The member's records that carry their own visibility. */
@@ -252,7 +253,8 @@ export function trajectoryGraph(
           title: first ? `Entrou no squad ${name}` : `Entrou no projeto ${project.name}`,
           // Only the captain is named: the profile does not split the team by stack.
           badge: { text: stay.squad?.captainId === userId ? `Capitão de ${project.name}` : project.name, mono: false },
-          detail: `${formatPeriod(membership.joinedAt, end)}. ${membership.responsibilities}`,
+          // The person's role in the project; the captain is named in the badge.
+          detail: `${formatPeriod(membership.joinedAt, end)}.${membership.roleId ? ` ${SQUAD_ROLE_LABELS[membership.roleId]}.` : ''}`,
           origin: '',
           project: projectLink(project),
         }

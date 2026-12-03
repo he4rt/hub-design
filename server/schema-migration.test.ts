@@ -1,6 +1,7 @@
 import { test, expect } from 'bun:test'
 import { Database } from 'bun:sqlite'
 import { mkdirSync, rmSync } from 'node:fs'
+import { migrateResponsibilities } from './database/migrate-responsibilities'
 
 /**
  * A database created before Validators must open with the current code and keep its rows: the API
@@ -56,6 +57,32 @@ if (process.env.HUB_SCHEMA_MIGRATION_CHILD !== '1') test('refuses to drop a colu
     for (const suffix of ['', '-wal', '-shm']) rmSync(path + suffix, { force: true })
   }
 }, 120_000)
+
+if (process.env.HUB_SCHEMA_MIGRATION_CHILD !== '1') test('moves each written responsibility to the squad log before the column is dropped', () => {
+  const db = new Database(':memory:')
+  db.run('CREATE TABLE squads (id TEXT PRIMARY KEY, captain_id TEXT)')
+  db.run('CREATE TABLE squad_memberships (id TEXT, squad_id TEXT, project_id TEXT, user_id TEXT, responsibilities TEXT NOT NULL, joined_at TEXT)')
+  db.run('CREATE TABLE squad_log_entries (id TEXT PRIMARY KEY, squad_id TEXT, project_id TEXT, kind TEXT, actor_id TEXT, subject_id TEXT, detail TEXT, reason TEXT, at TEXT)')
+  db.run("INSERT INTO squads VALUES ('s1', 'u6')")
+  db.run(`INSERT INTO squad_memberships VALUES
+    ('m-empty', 's1', 'p1', 'u2', 'Cálculo de frete.', '2026-09-05'),
+    ('m-none', 's1', 'p1', 'u7', 'Cupons de desconto.', '2026-09-08'),
+    ('m-other', 's1', 'p1', 'u3', 'Busca.', '2026-09-09'),
+    ('m-blank', 's1', 'p1', 'u4', '  ', '2026-09-10')`)
+  db.run(`INSERT INTO squad_log_entries (id, squad_id, project_id, kind, actor_id, subject_id, detail, at) VALUES
+    ('l-empty', 's1', 'p1', 'member-joined', 'u6', 'u2', NULL, '2026-09-05'),
+    ('l-other', 's1', 'p1', 'member-joined', 'u6', 'u3', 'Veio do squad Agenda.', '2026-09-09'),
+    ('l-left', 's1', 'p1', 'member-left', 'u7', 'u7', NULL, '2026-10-01')`)
+  migrateResponsibilities(db)
+  const joined = Object.fromEntries((db.query("SELECT subject_id, detail, actor_id FROM squad_log_entries WHERE kind = 'member-joined'").all() as { subject_id: string; detail: string; actor_id: string }[]).map((r) => [r.subject_id, r]))
+  expect(joined.u2.detail).toBe('Cálculo de frete.')
+  // No "Entrou no squad" yet: one is created, by the captain, so the text is not lost.
+  expect(joined.u7).toEqual({ subject_id: 'u7', detail: 'Cupons de desconto.', actor_id: 'u6' })
+  // An existing detail is kept, with the responsibility after it.
+  expect(joined.u3.detail).toBe('Veio do squad Agenda. Busca.')
+  expect(joined.u4).toBeUndefined()
+  expect((db.query("SELECT detail FROM squad_log_entries WHERE id = 'l-left'").get() as { detail: null }).detail).toBeNull()
+})
 
 type Snapshot = Record<string, { columns: string[]; rows: Record<string, unknown>[] }>
 

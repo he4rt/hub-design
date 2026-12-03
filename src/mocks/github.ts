@@ -99,7 +99,6 @@ export function inviteAccepted(applicationId: string) {
           squadId: project.squadId,
           projectId: project.id,
           userId: app.userId,
-          responsibilities: '',
           roleId: app.roleId,
           joinedAt: now,
           leftAt: null,
@@ -305,7 +304,7 @@ export function projectProvisioned(projectId: string, board?: { number: number; 
         squad?.captainId && !s.memberships.some((m) => m.projectId === projectId && m.userId === squad.captainId)
           ? [
               ...s.memberships,
-              { id: newId(), squadId: project.squadId, projectId, userId: squad.captainId, responsibilities: 'Capitão.', roleId: null, joinedAt: now, leftAt: null, leftReason: null, leavesAt: null, shownOnProfile: false },
+              { id: newId(), squadId: project.squadId, projectId, userId: squad.captainId, roleId: null, joinedAt: now, leftAt: null, leftReason: null, leavesAt: null, shownOnProfile: false },
             ]
           : s.memberships,
     }))

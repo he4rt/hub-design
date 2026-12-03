@@ -156,25 +156,25 @@ export const squadsSeed: Pick<
     },
   ],
   memberships: [
-    { ...membership('m1', 's1', 'p1', 'u6', '2026-09-01T12:00:00Z', 'Capitão: organiza o board e revisa os PRs.'), shownOnProfile: true },
-    { ...membership('m2', 's1', 'p1', 'u2', '2026-09-05T12:00:00Z', 'Cálculo de frete e testes do checkout.'), roleId: 'back-end', shownOnProfile: true },
-    { ...membership('m3', 's1', 'p1', 'u7', '2026-09-08T12:00:00Z', 'Cupons de desconto.'), roleId: 'back-end' },
+    { ...membership('m1', 's1', 'p1', 'u6', '2026-09-01T12:00:00Z'), shownOnProfile: true },
+    { ...membership('m2', 's1', 'p1', 'u2', '2026-09-05T12:00:00Z'), roleId: 'back-end', shownOnProfile: true },
+    { ...membership('m3', 's1', 'p1', 'u7', '2026-09-08T12:00:00Z'), roleId: 'back-end' },
     {
-      ...membership('m4', 's1', 'p0', 'u6', '2026-03-10T12:00:00Z', 'Capitão.'),
+      ...membership('m4', 's1', 'p0', 'u6', '2026-03-10T12:00:00Z'),
       shownOnProfile: true,
       leftAt: '2026-07-30T12:00:00Z',
     },
     {
-      ...membership('m5', 's1', 'p0', 'u10', '2026-03-12T12:00:00Z', 'Filtros e acessibilidade do catálogo.'),
+      ...membership('m5', 's1', 'p0', 'u10', '2026-03-12T12:00:00Z'),
       roleId: 'front-end',
       leftAt: '2026-07-30T12:00:00Z',
     },
     {
-      ...membership('m6', 's2', 'p2', 'u1', '2025-11-15T12:00:00Z', 'Capitão.'),
+      ...membership('m6', 's2', 'p2', 'u1', '2025-11-15T12:00:00Z'),
       leftAt: '2026-02-28T12:00:00Z',
     },
     {
-      ...membership('m7', 's2', 'p2', 'u10', '2025-11-20T12:00:00Z', 'Exportação para Google Agenda.'),
+      ...membership('m7', 's2', 'p2', 'u10', '2025-11-20T12:00:00Z'),
       leftAt: '2026-02-28T12:00:00Z',
     },
   ],
@@ -282,15 +282,15 @@ export const squadsSeed: Pick<
   squadLog: [
     log('l1', 's2', 'p2', 'project-started', 'u8', null, 'Calendário', '2025-11-15T12:00:00Z'),
     log('l11', 's2', 'p2', 'captain-changed', 'u8', 'u1', null, '2025-11-15T12:00:00Z'),
-    log('l2', 's2', 'p2', 'member-joined', 'u1', 'u10', null, '2025-11-20T12:00:00Z'),
+    log('l2', 's2', 'p2', 'member-joined', 'u1', 'u10', 'Exportação para Google Agenda.', '2025-11-20T12:00:00Z'),
     log('l3', 's2', 'p2', 'project-ended', 'u1', null, 'Calendário', '2026-02-28T12:00:00Z'),
     log('l4', 's1', 'p0', 'project-started', 'u8', null, 'Catálogo', '2026-03-10T12:00:00Z'),
     log('l12', 's1', 'p0', 'captain-changed', 'u8', 'u6', null, '2026-03-10T12:00:00Z'),
-    log('l5', 's1', 'p0', 'member-joined', 'u6', 'u10', null, '2026-03-12T12:00:00Z'),
+    log('l5', 's1', 'p0', 'member-joined', 'u6', 'u10', 'Filtros e acessibilidade do catálogo.', '2026-03-12T12:00:00Z'),
     log('l6', 's1', 'p0', 'project-ended', 'u6', null, 'Catálogo', '2026-07-30T12:00:00Z'),
     log('l7', 's1', 'p1', 'project-started', 'u8', null, 'Checkout', '2026-09-01T12:00:00Z'),
-    log('l8', 's1', 'p1', 'member-joined', 'u6', 'u2', null, '2026-09-05T12:00:00Z'),
-    log('l9', 's1', 'p1', 'member-joined', 'u6', 'u7', null, '2026-09-08T12:00:00Z'),
+    log('l8', 's1', 'p1', 'member-joined', 'u6', 'u2', 'Cálculo de frete e testes do checkout.', '2026-09-05T12:00:00Z'),
+    log('l9', 's1', 'p1', 'member-joined', 'u6', 'u7', 'Cupons de desconto.', '2026-09-08T12:00:00Z'),
     log('l10', 's1', 'p1', 'delivery-accepted', 'u6', 'u2', 'Calcular frete por CEP', '2026-10-02T12:00:00Z'),
   ],
   githubSync: {
@@ -418,8 +418,8 @@ export const squadsSeed: Pick<
   contestations: [],
 }
 
-function membership(id: string, squadId: string, projectId: string, userId: string, joinedAt: string, responsibilities: string) {
-  return { id, squadId, projectId, userId, responsibilities, roleId: null, joinedAt, leftAt: null, leftReason: null, leavesAt: null, shownOnProfile: false } as SquadMembership
+function membership(id: string, squadId: string, projectId: string, userId: string, joinedAt: string) {
+  return { id, squadId, projectId, userId, roleId: null, joinedAt, leftAt: null, leftReason: null, leavesAt: null, shownOnProfile: false } as SquadMembership
 }
 
 function entryTest(

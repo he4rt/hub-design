@@ -689,7 +689,6 @@ CREATE TABLE squad_memberships (
   squad_id TEXT NOT NULL REFERENCES squads (id),
   project_id TEXT NOT NULL REFERENCES projects (id),
   user_id TEXT NOT NULL REFERENCES users (id),
-  responsibilities TEXT NOT NULL,
   -- The role of the seat; null for the captain and for participations from before roles.
   role TEXT CHECK (role IN ('back-end', 'front-end', 'mobile')),
   joined_at TEXT NOT NULL,

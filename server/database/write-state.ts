@@ -362,7 +362,6 @@ function writeSquads(state: MockDb) {
       squad_id: m.squadId,
       project_id: m.projectId,
       user_id: m.userId,
-      responsibilities: m.responsibilities,
       role: m.roleId,
       joined_at: m.joinedAt,
       left_at: m.leftAt,
