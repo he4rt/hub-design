@@ -438,32 +438,23 @@
   }
 }
 
-/* People by role, in the same label column as the project: the role and its seats, then its people. */
-.squad-show__people {
-  > div {
-    align-items: start;
-    padding: var(--space-4) 0;
+/* The crest beside the name, on the band; it drops above the name on a phone. */
+.squad-hero__identity {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-5);
+  min-width: 0;
+
+  > .page-header {
+    flex: 1;
+    min-width: 0;
   }
 
-  dt {
-    display: flex;
+  @media (width < 600px) {
     flex-direction: column;
-    gap: var(--space-1);
+    align-items: flex-start;
+    gap: var(--space-4);
   }
-}
-
-.squad-show__people-role {
-  color: var(--text);
-  font: var(--text-body-strong);
-}
-
-.squad-show__people-seats {
-  font-variant-numeric: tabular-nums;
-}
-
-/* Each row is one line, the name and the role: centered on the face. */
-.squad-show__people .member-list__item {
-  align-items: center;
 }
 
 /* The short notice with its help button on the same line. */

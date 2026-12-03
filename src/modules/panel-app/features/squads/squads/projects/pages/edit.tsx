@@ -7,14 +7,13 @@ import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { HelpPopover } from '@/components/ui/help-popover'
 import { Input } from '@/components/ui/input'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { useNow } from '@/hooks/use-now'
 import { db } from '@/mocks/db'
 import { errorMessage, MockError } from '@/mocks/mock-action'
-import { activeMemberships, endRequestBlocker, isStaff, reservedSeats, roleFreeSeats, ruleAt, ruleValue, SQUAD_ROLE_LABELS } from '@/mocks/squads'
+import { activeMemberships, endRequestBlocker, isStaff, reservedSeats, roleFreeSeats, ruleAt, SQUAD_ROLE_LABELS } from '@/mocks/squads'
 import { useSquadPage } from '../../hooks/use-squad-page'
 import { endProject, requestProjectEnd, updateProjectSettings } from '../actions'
 import '../../components/squad-page.css'
@@ -165,14 +164,6 @@ export default function Edit() {
         <Card>
           <CardHeader>
             <h2>Encerrar projeto</h2>
-            <HelpPopover
-              label="Dúvidas sobre encerrar o projeto"
-              items={[
-                { question: 'Quem encerra?', answer: 'O capitão pede, com o motivo, e a staff aprova ou recusa. A staff também pode encerrar direto.' },
-                { question: 'O que acontece?', answer: 'O squad fica inativo, candidaturas e convites pendentes se encerram e os acessos saem. O histórico fica.' },
-                { question: 'E se a staff recusar?', answer: `Você lê o motivo em Meu squad e pode pedir de novo ${ruleValue(state, 'end_request_retry_days')} dias depois.` },
-              ]}
-            />
           </CardHeader>
           {staff ? (
             <>

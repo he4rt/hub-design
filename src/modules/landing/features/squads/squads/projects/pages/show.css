@@ -1,0 +1,110 @@
+/* Pessoas: who, their role under the name, and what they delivered beside it. A hairline between people. */
+.project-people {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The page on the opening's content edge, the reading column kept narrow. */
+.squad-show.project-show {
+  max-width: calc(1240px + 2 * var(--space-8));
+
+  > .squad-show__main {
+    max-width: 880px;
+  }
+}
+
+.project-people__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--border);
+
+  &:first-child {
+    padding-top: 0;
+    border-top: none;
+  }
+
+  /* With deliveries: the person on the left, what they delivered on the right. */
+  [data-parts] > & {
+    grid-template-columns: auto minmax(0, 220px) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  /* On a phone: the face and the name on one line, the deliveries under them. */
+  @media (width < 600px) {
+    [data-parts] > & {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .project-people__parts {
+      grid-column: 2;
+    }
+  }
+}
+
+.project-people__who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.project-people__name {
+  min-height: 24px;
+  font: var(--text-body-strong);
+
+  a,
+  span {
+    display: block;
+    overflow: hidden;
+    color: var(--text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.project-people__role {
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+.project-people__parts {
+  min-width: 0;
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+}
+
+.project-people__delivery {
+  font: var(--text-body-strong);
+}
+
+.project-people__part {
+  color: var(--text-muted);
+  font: var(--text-body);
+}
+
+.project-people__more {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font: var(--text-body);
+}

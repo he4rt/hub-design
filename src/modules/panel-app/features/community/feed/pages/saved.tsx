@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { Lock, Search } from 'lucide-react'
+import { Bookmark, Lock, Search } from 'lucide-react'
 import { FormMessage } from '@/components/form-message'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
@@ -95,13 +95,21 @@ export default function Saved() {
       <FormMessage tone={notice?.tone ?? 'success'}>{notice?.text}</FormMessage>
       {shown.length === 0 ? (
         <div className="saved__empty">
-          <p>Nada salvo ainda. No Feed, toque em Salvar nas publicações que quer ler de novo.</p>
-          <Button asChild variant="secondary">
-            <Link to="/app">Ir para o Feed</Link>
+          <Bookmark size={20} aria-hidden />
+          <p className="saved__empty-title">Nada salvo ainda</p>
+          <p>Toque em Salvar numa publicação do Feed e ela fica aqui para ler de novo.</p>
+          <Button asChild>
+            <Link to="/app">Abrir o Feed</Link>
           </Button>
         </div>
       ) : found.length === 0 ? (
-        <p className="saved__empty">Nenhuma publicação salva encontrada para "{query.trim()}".</p>
+        <div className="saved__empty">
+          <p className="saved__empty-title">Nada encontrado para "{query.trim()}"</p>
+          <p>A busca olha o texto da publicação e o nome de quem escreveu.</p>
+          <Button variant="secondary" onClick={() => setParams({}, { replace: true, preventScrollReset: true })}>
+            Limpar a busca
+          </Button>
+        </div>
       ) : (
         <ol className="saved__list">
           {found.map((post) => {

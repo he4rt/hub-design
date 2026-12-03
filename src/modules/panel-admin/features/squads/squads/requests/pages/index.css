@@ -81,3 +81,21 @@
 .staff-requests__num {
   font-variant-numeric: tabular-nums;
 }
+
+.staff-requests__decision-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  p {
+    margin: 0;
+    font: var(--text-body);
+    overflow-wrap: anywhere;
+  }
+}
+
+.staff-requests__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

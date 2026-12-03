@@ -14,7 +14,7 @@
   }
 }
 
-/* Steps on the left, the member's PR on the right. */
+/* The member's test on the left, how it works on the right. */
 .entry-test__grid {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
@@ -22,9 +22,124 @@
   gap: var(--space-5);
 }
 
+/* The test's state in the Matriz's quiet stepper: three named steps, a line above each. */
+.entry-test__steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding-top: var(--space-2);
+    border-top: 2px solid var(--border);
+    transition: border-color var(--dur-medium) var(--ease-out);
+
+    &[data-state='done'] {
+      border-top-color: var(--brand-soft-border);
+    }
+
+    &[data-state='current'] {
+      border-top-color: var(--brand);
+    }
+  }
+
+  @media (width < 600px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.entry-test__step-name {
+  color: var(--text-muted);
+  font: var(--text-caption);
+
+  [data-state='current'] > &,
+  .entry-test__how & {
+    color: var(--text);
+    font-weight: 600;
+  }
+}
+
+.entry-test__step-text {
+  font: var(--text-body);
+
+  [data-state='upcoming'] > & {
+    color: var(--text-muted);
+  }
+}
+
+/* The PR the Hub found: the GitHub reference in mono, its title under it. */
+.entry-test__pr {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+/* The one next action: what happens now, then the button. */
+.entry-test__next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+
+  p {
+    flex: 1 1 240px;
+    min-width: 0;
+    color: var(--text-muted);
+    font: var(--text-body);
+  }
+}
+
+/* How it works: three numbered steps, text with a hairline between them. */
+.entry-test__how {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: var(--text-body);
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--border);
+
+    &:first-child {
+      padding-top: 0;
+      border-top: none;
+    }
+  }
+
+  p:not(.entry-test__step-name) {
+    color: var(--text-muted);
+  }
+}
+
 .entry-test__mono {
+  color: var(--brand-text);
   font: var(--text-mono);
   overflow-wrap: anywhere;
+}
+
+.entry-test__pr > .entry-test__mono,
+.entry-test__repo {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .entry-test__title {

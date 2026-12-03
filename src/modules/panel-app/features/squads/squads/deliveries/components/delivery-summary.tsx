@@ -1,48 +1,54 @@
+import { Avatar } from '@/components/ui/avatar'
 import type { MockDb, SquadDelivery } from '@/mocks/db'
-import { DecisionList, GithubEvidence } from './delivery-parts'
+import { prRoles } from '../lib/people'
+import { DecisionHistory, GithubFacts } from './delivery-parts'
 import { DeliverySection } from './delivery-section'
 import './delivery-review.css'
 
 const COLLABORATION = { individual: 'Individual', pair: 'Em dupla', group: 'Em grupo' } as const
 
-/** A decided delivery, to read: GitHub, who did what, how they worked and the decisions, each in its section. */
+/** A decided delivery, to read: GitHub, who did what and how, and the decisions. */
 export function DeliverySummary({ state, delivery }: { state: MockDb; delivery: SquadDelivery }) {
-  const name = (id: string) => state.users.find((u) => u.id === id)?.name ?? '?'
+  const user = (id: string) => state.users.find((u) => u.id === id)
+  const roleOf = prRoles(state, delivery)
   return (
     <div className="delivery-review">
-      <DeliverySection id={`github-${delivery.id}`} title="No GitHub" subtitle="O PR e as revisões desta tarefa.">
-        <GithubEvidence delivery={delivery} />
+      <DeliverySection id={`github-${delivery.id}`} title="No GitHub">
+        <GithubFacts state={state} delivery={delivery} />
       </DeliverySection>
 
-      <DeliverySection id={`credits-${delivery.id}`} title="Quem fez o quê" subtitle="A parte de cada pessoa, como ficou registrada.">
-        <ul className="delivery-review__rows">
-          {delivery.credits.map((c) => (
-            <li key={c.userId} className="delivery-review__credit">
-              <span className="delivery-review__label">{name(c.userId)}</span>
-              <span className="squad-page__text">{c.part || 'Sem parte registrada.'}</span>
-            </li>
-          ))}
+      <DeliverySection id={`credits-${delivery.id}`} title="Quem fez o quê" subtitle={`${COLLABORATION[delivery.collaboration]}.`}>
+        <ul className="delivery-credits" aria-label="Parte de cada pessoa">
+          {delivery.credits.map((c) => {
+            const person = user(c.userId)?.name ?? '?'
+            const role = roleOf(c.userId)
+            return (
+              <li key={c.userId} className="delivery-credits__row" data-readonly>
+                <div className="delivery-credits__who">
+                  <Avatar src={user(c.userId)?.photoUrl ?? null} name={person} size="sm" />
+                  <span className="delivery-credits__name">
+                    <span className="delivery-review__label" title={person}>
+                      {person}
+                    </span>
+                    {role && <span className="squad-page__muted">{role}</span>}
+                  </span>
+                </div>
+                <div className="delivery-credits__part">
+                  <p className={c.part ? 'squad-page__text' : 'squad-page__muted'}>{c.part || 'Sem crédito nesta entrega.'}</p>
+                </div>
+              </li>
+            )
+          })}
         </ul>
+        {delivery.context && (
+          <p className="squad-page__text delivery-review__context">
+            <span className="delivery-review__label">Contexto do capitão: </span>
+            {delivery.context}
+          </p>
+        )}
       </DeliverySection>
 
-      <DeliverySection id={`collab-${delivery.id}`} title="Colaboração" subtitle="Vem de quem escreveu o PR.">
-        <ul className="delivery-review__rows">
-          <li className="delivery-review__credit">
-            <span className="delivery-review__label">Como foi feita</span>
-            <span>{COLLABORATION[delivery.collaboration]}</span>
-          </li>
-          {delivery.context && (
-            <li className="delivery-review__credit">
-              <span className="delivery-review__label">Contexto do capitão</span>
-              <span className="squad-page__text">{delivery.context}</span>
-            </li>
-          )}
-        </ul>
-      </DeliverySection>
-
-      <DeliverySection id={`history-${delivery.id}`} title="Histórico de decisões" subtitle="Cada decisão fica registrada.">
-        <DecisionList state={state} delivery={delivery} />
-      </DeliverySection>
+      <DecisionHistory state={state} delivery={delivery} defaultOpen />
     </div>
   )
 }

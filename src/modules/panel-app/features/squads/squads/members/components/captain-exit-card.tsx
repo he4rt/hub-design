@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label'
 import { useNow } from '@/hooks/use-now'
 import { useDb, type Squad } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
-import { dayOf, formatDate, ruleValue } from '@/mocks/squads'
+import { dayOf, formatDate, openCaptainInvitation, ruleValue, subcaptainOf } from '@/mocks/squads'
 import { announceCaptainExit } from '../actions'
 import './captain-exit-card.css'
 
@@ -24,6 +24,12 @@ export function CaptainExitCard({ squad, userId, captainName }: { squad: Squad; 
   const mine = squad.captainId === userId
   // The recommended notice is a squad rule (Regras dos squads).
   const notice = useDb((s) => ruleValue(s, 'captain_exit_notice_days'))
+  // Who takes over on the exit day: the successor the staff picked, else the subcaptain, else nobody yet.
+  const successor = useDb((s) => {
+    const invitation = openCaptainInvitation(s, squad.id)
+    const id = invitation?.status === 'scheduled' ? invitation.userId : subcaptainOf(s, squad)
+    return id ? s.users.find((u) => u.id === id)?.name : undefined
+  })
   const [leavesAt, setLeavesAt] = useState(() => dayOf(now + notice * DAY))
   const [confirming, setConfirming] = useState(false)
   const [error, submit, pending] = useActionState(async () => {
@@ -44,8 +50,7 @@ export function CaptainExitCard({ squad, userId, captainName }: { squad: Squad; 
           {mine ? 'Você' : captainName} sai do squad em {formatDate(squad.captainLeavesAt)}
         </h2>
         <p className="captain-exit-card__text">
-          Até lá, {mine ? 'você continua' : 'continua'} como capitão e ninguém assume o lugar. Nesse dia, a staff aloca o novo capitão. Até
-          ele assumir, o squad fica inativo e o projeto para, sem perder nada do que o time fez.
+          {successor ? `Nesse dia, ${successor} assume.` : 'Nesse dia, o squad espera a staff alocar o novo capitão.'}
         </p>
         {mine && <p className="captain-exit-card__text">Se mudar de ideia, fale com a staff.</p>}
       </Card>
@@ -78,7 +83,7 @@ export function CaptainExitCard({ squad, userId, captainName }: { squad: Squad; 
       <Dialog open={confirming} onOpenChange={(open) => !pending && setConfirming(open)}>
         <DialogContent
           title={`Sair do squad em ${formatDate(leavesAt)}?`}
-          description="Depois de avisar, o dia não muda. O squad inteiro vê a data, e a staff aloca o novo capitão nesse dia. Se mudar de ideia, fale com a staff."
+          description="Depois de avisar, o dia não muda. Nesse dia, o subcapitão ou o sucessor da staff assume. Se mudar de ideia, fale com a staff."
           footer={
             <>
               <DialogClose asChild>

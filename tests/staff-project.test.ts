@@ -5,6 +5,7 @@ Object.assign(globalThis, { __HUB_SERVER__: true, window: { matchMedia: () => ({
 const { db, seedState } = await import('@/mocks/db')
 const { dayOf } = await import('@/mocks/squads')
 const { createProject } = await import('@/modules/panel-admin/features/squads/squads/actions')
+const { acceptCaptainInvitation } = await import('@/modules/panel-app/features/squads/squads/actions')
 
 afterEach(() => db.reset())
 
@@ -19,6 +20,7 @@ test("the staff creates a project with the captain's model, at most 8 people and
     acceptanceCriteria: ['Aviso chega em até 1 minuto'],
     stack: 'TypeScript, discord.js',
     expectedLevel: ['junior' as const],
+  durationWeeks: 8,
     repositoryMode: 'create' as const,
     repository: 'he4rt/hub-bot',
     roles: [
@@ -42,6 +44,10 @@ test("the staff creates a project with the captain's model, at most 8 people and
   expect(created.roles.map((r) => [r.id, r.seats, r.criteria[0].topic])).toEqual([['back-end', 2, 'APIs e integrações'], ['front-end', 1, 'Layout e hierarquia']])
   expect(created.applicationQuestions.map((q) => [q.text, q.required])).toEqual([['Quantas horas por semana você consegue dedicar?', false]])
   expect(created.applicationWindow).not.toBeNull()
+  // The captain is invited and takes over when they accept.
+  const invitation = db.get().captainInvitations.find((i) => i.squadId === 's3' && i.status === 'pending')!
+  expect(invitation.userId).toBe('u7')
+  await acceptCaptainInvitation('u7', invitation.id)
   expect(db.get().squads.find((s) => s.id === 's3')!.captainId).toBe('u7')
   // Projects no longer have evaluation criteria (Dandan, 03/12).
   expect(created.evaluationCriteria).toEqual([])

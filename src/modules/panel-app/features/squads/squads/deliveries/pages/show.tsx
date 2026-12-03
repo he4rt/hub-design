@@ -7,6 +7,8 @@ import { useDebugActions } from '@/debug/use-debug-actions'
 import { db } from '@/mocks/db'
 import { formatDate } from '@/mocks/squads'
 import { useSquadPage } from '../../hooks/use-squad-page'
+import { onlyCaptain } from '../actions'
+import { names } from '../lib/people'
 import { DeliveryReview } from '../components/delivery-review'
 import { DeliverySummary } from '../components/delivery-summary'
 import '../../components/squad-page.css'
@@ -30,6 +32,14 @@ export default function Show() {
             run: () => db.set((s) => ({ ...s, deliveries: s.deliveries.map((d) => (d.id === delivery.id ? { ...d, status: 'pending' as const, decidedAt: null, decidedBy: null, credits: d.credits.map((c) => ({ ...c, part: '' })) } : d)) })),
           },
           {
+            label: 'Pôr esta entrega como pendente, faltando só a última parte',
+            run: () => db.set((s) => ({ ...s, deliveries: s.deliveries.map((d) => (d.id === delivery.id ? { ...d, status: 'pending' as const, decidedAt: null, decidedBy: null, credits: d.credits.map((c, i, all) => ({ ...c, part: i === all.length - 1 ? '' : c.part || 'Implementou a regra do cupom e os testes.' })) } : d)) })),
+          },
+          {
+            label: 'Pôr esta entrega como pendente, com todas as partes (merge de outra pessoa)',
+            run: () => db.set((s) => ({ ...s, deliveries: s.deliveries.map((d) => (d.id === delivery.id ? { ...d, status: 'pending' as const, decidedAt: null, decidedBy: null, credits: d.credits.map((c) => ({ ...c, part: c.part || 'Implementou a regra do cupom e os testes.' })) } : d)) })),
+          },
+          {
             label: 'Pôr uma devolução anterior no histórico',
             run: () => db.set((s) => ({ ...s, deliveries: s.deliveries.map((d) => (d.id === delivery.id ? { ...d, returnedReason: 'Faltaram os testes do cupom expirado.', decisions: [...(d.decisions ?? []), { id: crypto.randomUUID(), decision: 'returned' as const, actorId: 'u6', reason: 'Faltaram os testes do cupom expirado.', at: new Date(Date.now() - 86_400_000).toISOString() }] } : d)) })),
           },
@@ -40,9 +50,18 @@ export default function Show() {
   if (!squad || !delivery || project?.squadId !== squad.id) return <NotFound />
   if (!manager) return <Navigate to={`/app/squads/${squad.slug}`} replace />
 
-  const when = delivery.status === 'pending' || !delivery.decidedAt
-    ? `Chegou em ${formatDate(delivery.createdAt)}.`
-    : `${delivery.status === 'accepted' ? 'Aceita' : 'Devolvida'} em ${formatDate(delivery.decidedAt)}.`
+  // One line with why the delivery waits, or when it was decided.
+  const captainId = squad.captainId
+  const missing = delivery.credits.filter((c) => !c.part).map((c) => state.users.find((u) => u.id === c.userId)?.name ?? '?')
+  const status = delivery.status !== 'pending'
+    ? `${delivery.status === 'accepted' ? 'Aceita' : 'Devolvida'} em ${formatDate(delivery.decidedAt ?? delivery.createdAt)}.`
+    : project?.status !== 'active'
+      ? 'O projeto não está ativo.'
+      : missing.length > 0
+        ? `Falta a parte de ${names(missing)}.`
+        : onlyCaptain(captainId, delivery.credits)
+          ? 'PR seu, ainda sem a aprovação de outra pessoa do time.'
+          : 'O merge não foi feito por você. Confira e decida.'
 
   return (
     <div className="squad-page">
@@ -52,10 +71,10 @@ export default function Show() {
           Entregas para revisar
         </Link>
         <PageHeader
-          kind={issue ? `Tarefa #${issue.number}` : 'Entrega'}
+          kind={`${issue ? `Tarefa #${issue.number}` : 'Entrega'}${project ? ` do projeto ${project.name}` : ''}`}
           title={delivery.title}
           status={<StateChip entity="delivery" state={delivery.status} />}
-          description={`${project?.name ? `Projeto ${project.name}. ` : ''}${when}`}
+          description={status}
         />
       </div>
       {delivery.status === 'pending' ? (

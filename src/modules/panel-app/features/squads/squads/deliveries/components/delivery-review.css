@@ -1,4 +1,4 @@
-/* The sections of a delivery page, each its own card, apart by the page gap. */
+/* The sections of a delivery page, in the order of the decision: read, complete, decide. */
 .delivery-review {
   display: flex;
   flex-direction: column;
@@ -7,46 +7,62 @@
   max-width: 800px;
 }
 
-.delivery-review__credits {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
+.delivery-review__label {
+  font: var(--text-body-strong);
 }
 
-/* Rows with a line between them, as every list in the Hub. */
-.delivery-review__rows {
-  display: flex;
-  flex-direction: column;
+.delivery-review__context {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+/* What GitHub says: label and value pairs as plain text, with a line between rows; nothing looks like a field. */
+.delivery-facts {
+  display: grid;
+  grid-template-columns: minmax(120px, 160px) minmax(0, 1fr);
   margin: 0;
-  padding: 0;
-  list-style: none;
 
-  > li {
-    padding: var(--space-3) 0;
-    border-bottom: 1px solid var(--border);
+  > div {
+    display: contents;
+  }
 
-    &:first-child {
-      padding-top: 0;
-    }
+  dt,
+  dd {
+    min-width: 0;
+    padding: var(--space-2) 0;
+    font: var(--text-body);
+  }
 
-    &:last-child {
-      padding-bottom: 0;
-      border-bottom: none;
-    }
+  dt {
+    color: var(--text-muted);
+  }
+
+  > div:not(:first-child) > * {
+    border-top: 1px solid var(--border);
+  }
+
+  > div:first-child > * {
+    padding-top: 0;
+  }
+
+  > div:last-child > * {
+    padding-bottom: 0;
+  }
+
+  dd {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+    overflow-wrap: anywhere;
   }
 }
 
-.delivery-review__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-4);
-  min-width: 0;
+.delivery-facts__none {
+  color: var(--text-muted);
 }
 
-.delivery-review__ref {
+.delivery-facts__ref {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -57,32 +73,171 @@
 
   span {
     overflow: hidden;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
     text-overflow: ellipsis;
+    text-underline-offset: 3px;
     white-space: nowrap;
+    transition: text-decoration-color var(--dur-fast) var(--ease-out);
   }
 
   &:hover span {
-    text-decoration: underline;
-    text-underline-offset: 3px;
+    text-decoration-color: currentColor;
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-radius: var(--radius-sm);
+    box-shadow: var(--focus-ring);
   }
 }
 
-.delivery-review__credit {
-  display: grid;
-  grid-template-columns: minmax(140px, 200px) minmax(0, 1fr);
-  gap: var(--space-1) var(--space-4);
-  min-width: 0;
-}
-
-.delivery-review__decision {
+/* One person per row: who, their part (a field when it is missing or being edited), and the row's control. */
+.delivery-credits {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.delivery-credits__row {
+  display: grid;
+  grid-template-columns: minmax(160px, 220px) minmax(0, 1fr) 112px;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  min-width: 0;
+  min-height: calc(var(--control-h) + var(--space-3) * 2);
+  padding: var(--space-3) 0;
+
+  & + & {
+    border-top: 1px solid var(--border);
+  }
+
+  &:first-child {
+    padding-top: 0;
+    min-height: calc(var(--control-h) + var(--space-3));
+  }
+
+  &:last-child {
+    padding-bottom: 0;
+    min-height: calc(var(--control-h) + var(--space-3));
+  }
+
+  &[data-readonly] {
+    grid-template-columns: minmax(160px, 220px) minmax(0, 1fr);
+  }
+}
+
+.delivery-credits__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   min-width: 0;
 }
 
-.delivery-review__label {
+.delivery-credits__name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.delivery-credits__part {
+  min-width: 0;
+}
+
+.delivery-credits__end {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* The decision: two outcomes side by side, then what the chosen one needs and its button. */
+.ui-radio-cards.delivery-decision__choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.delivery-decision__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  animation: delivery-decision-in var(--dur-medium) var(--ease-out);
+}
+
+/* One line that says what the button will do, or why it cannot; the line is kept even when short. */
+.delivery-decision__note {
+  min-height: 21px;
+  color: var(--text-muted);
+  font: var(--text-body);
+}
+
+@keyframes delivery-decision-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* Decisions so far, closed under one line. */
+.delivery-history {
+  border-top: 1px solid var(--border);
+}
+
+.delivery-history__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
   font: var(--text-body-strong);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+.delivery-history__chevron {
+  color: var(--text-muted);
+  transition: transform var(--dur-medium) var(--ease-out);
+
+  [data-state='open'] > & {
+    transform: rotate(180deg);
+  }
+}
+
+.delivery-history__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0 0 var(--space-2);
+  list-style: none;
+
+  > li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: var(--space-3) 0;
+
+    & + li {
+      border-top: 1px solid var(--border);
+    }
+  }
 }
 
 .delivery-back {
@@ -108,7 +263,32 @@
 }
 
 @media (max-width: 767px) {
-  .delivery-review__credit {
+  .delivery-facts {
     grid-template-columns: minmax(0, 1fr);
+
+    dt {
+      padding-bottom: 0;
+    }
+
+    dd {
+      padding-top: 2px;
+    }
+
+    > div:not(:first-child) > dd {
+      border-top: none;
+    }
+  }
+
+  /* The person on top; the part and its control below, side by side. */
+  .delivery-credits__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    .delivery-credits__who {
+      grid-column: 1 / -1;
+    }
+
+    &[data-readonly] {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 }

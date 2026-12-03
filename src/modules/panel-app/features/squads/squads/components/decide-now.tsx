@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import type { MockDb, Project, Squad } from '@/mocks/db'
 import { useNow } from '@/hooks/use-now'
-import { SQUAD_ROLE_LABELS, canDeclineContinuation, endRequestAgainAt, formatDate, inviteEndsAt, inviteExpired, lastEndRefusal, offerEndsAt, pendingEndRequest, recentRuleChanges, ruleDefinition, waitingList } from '@/mocks/squads'
+import { SQUAD_ROLE_LABELS, canDeclineContinuation, hasInactivityNotice, endRequestAgainAt, formatDate, inviteEndsAt, inviteExpired, lastEndRefusal, offerEndsAt, pendingEndRequest, recentRuleChanges, ruleDefinition, waitingList } from '@/mocks/squads'
 import { canOffer } from '../applications/actions'
 import './decide-now.css'
 
@@ -27,6 +27,7 @@ export function DecideNow({ state, squad, project, userId }: { state: MockDb; sq
   const expiredInvites = apps.filter((a) => inviteExpired(a, now))
   const deliveries = state.deliveries.filter((d) => d.projectId === project?.id && d.status === 'pending')
   const leaving = state.memberships.filter((m) => m.squadId === squad.id && m.leftAt === null && m.leavesAt && m.userId !== userId)
+  const inactive = state.memberships.filter((m) => m.projectId === project?.id && m.userId !== userId && hasInactivityNotice(state, m))
   const continuing = state.memberships.filter((m) => m.projectId === project?.id && canDeclineContinuation(m, now))
   const endRequest = pendingEndRequest(state, project?.id)
   const refusal = lastEndRefusal(state, project?.id)
@@ -88,6 +89,7 @@ export function DecideNow({ state, squad, project, userId }: { state: MockDb; sq
     }),
     ...offers.map((a) => ({ key: `offered-${a.id}`, text: <><strong>{name(a.userId)}</strong> tem até {formatDate(offerEndsAt(a.offeredAt!))} para confirmar o lugar.</> })),
     ...continuing.map((m) => ({ key: `continue-${m.id}`, text: <><strong>{name(m.userId)}</strong> segue no projeto novo e pode desistir até {formatDate(m.continueUntil)}.</> })),
+    ...inactive.map((m) => ({ key: `inactive-${m.id}`, text: <><strong>{name(m.userId)}</strong> está sem atividade e recebeu o aviso para continuar ou sair.</> })),
     ...leaving.map((m) => ({ key: `leaving-${m.id}`, text: <><strong>{name(m.userId)}</strong> sai em {formatDate(m.leavesAt)}. Até lá, o lugar continua ocupado.</> })),
   ]
   if (items.length === 0) return null

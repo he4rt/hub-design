@@ -207,16 +207,6 @@ uma tela, e o `.md` e o `.preview.html` de cada componente em `docs/design-syste
   Componentes de `ui/` usam o prefixo `ui-`.
 - Estados vêm dos atributos do Radix (`[data-state='checked']`) ou de `data-*` próprios.
 
-## Texto na tela
-
-- Curto e direto. Aviso, estado vazio, subtítulo e descrição de seção têm uma frase com o fato e, se
-  houver, a ação. Nada de explicar a regra no corpo da tela.
-- Explicação (regra, motivo, "como funciona", o que acontece depois) vai para um FAQ atrás do ícone de
-  interrogação, com `<HelpPopover>` (`src/components/ui/help-popover.tsx`), ao lado do título da seção.
-- Ex.: em vez de "Este squad está inativo: não há projeto encaminhado agora. Um squad nunca é encerrado,
-  e o log e o histórico dos membros continuam aqui.", escreva "Squad inativo, sem projeto agora." e
-  deixe o resto no FAQ.
-
 ## Layout estável
 
 Nada pisca, pula, corta ou se reorganiza no primeiro carregamento, na navegação nem depois de uma ação.

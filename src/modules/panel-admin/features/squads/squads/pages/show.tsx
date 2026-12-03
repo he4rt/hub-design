@@ -5,23 +5,22 @@ import { FormMessage } from '@/components/form-message'
 import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
 import { ProjectSummary } from '@/components/squads/project-summary'
+import { SquadCrest } from '@/components/squads/squad-crest'
 import { StateChip } from '@/components/state-chip'
 import { Button } from '@/components/ui/button'
 import { Avatar } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
 import { Card, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Combobox } from '@/components/ui/combobox'
-import { HelpPopover } from '@/components/ui/help-popover'
 import { Input } from '@/components/ui/input'
 import { TrailLog, TrailLogItem } from '@/components/ui/trail-log'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { db, useDb, type SquadLogEntry } from '@/mocks/db'
 import { projectProvisioned } from '@/mocks/github'
-import { activeMemberships, activeProject, findSquadBySlug, formatDate, isSuperAdmin, LOG_LABELS, pendingEndRequest } from '@/mocks/squads'
+import { activeMemberships, activeProject, dayOf, findSquadBySlug, formatDate, isSuperAdmin, LOG_LABELS, openCaptainInvitation, pendingEndRequest, SQUAD_ROLE_LABELS, subcaptainOf } from '@/mocks/squads'
 import { useAdmin } from '@/modules/panel-admin/hooks/use-admin'
-import { canCreateProject, changeCaptain, closeProject, decideProjectEnd, reassignMember, removeMember } from '../actions'
+import { cancelCaptainInvitation, canCreateProject, changeCaptain, closeProject, decideProjectEnd, reassignMember, removeMember } from '../actions'
 import { CaptainField } from '../components/captain-field'
 import { EndRequestDecision } from '../components/end-request-decision'
 import './show.css'
@@ -40,6 +39,12 @@ const LOG_TONES: Record<SquadLogEntry['kind'], 'success' | 'move' | 'past'> = {
   'member-carried': 'move',
   'project-end-requested': 'move',
   'project-end-refused': 'past',
+  'captain-invited': 'move',
+  'captain-declined': 'past',
+  'subcaptain-vote-opened': 'move',
+  'subcaptain-changed': 'move',
+  'project-extended': 'past',
+  'crest-changed': 'past',
   'delivery-accepted': 'success',
 }
 
@@ -86,6 +91,20 @@ export default function Show() {
       },
     },
     { label: 'Preencher motivo da recusa', run: () => setRefusal('Ainda falta o critério de testes do cupom.') },
+    {
+      label: 'Capitão avisa a saída para daqui a 3 dias',
+      description: 'A staff pode escolher o sucessor, que assume nesse dia.',
+      run: () => db.set((s) => ({ ...s, squads: s.squads.map((q) => (q.id === squad?.id && q.captainId ? { ...q, captainLeavesAt: dayOf(Date.now() + 3 * 86_400_000) } : q)) })),
+    },
+    {
+      label: 'Convidado recusa o convite (vai para Pedidos)',
+      description: 'O que declineCaptainInvitation grava, como se a pessoa recusasse no Hub.',
+      run: () =>
+        db.set((s) => ({
+          ...s,
+          captainInvitations: s.captainInvitations.map((i) => (i.squadId === squad?.id && i.status === 'pending' ? { ...i, status: 'declined' as const, decidedAt: new Date().toISOString() } : i)),
+        })),
+    },
     { label: 'Recusa curta (erro esperado)', run: () => setRefusal('Não.') },
   ])
 
@@ -95,7 +114,11 @@ export default function Show() {
   const project = activeProject(state, squad.id)
   const members = project ? activeMemberships(state, project.id) : []
   const otherSquads = state.squads.filter((s) => s.id !== squad.id && activeProject(state, s.id)?.status === 'active')
-  const canChangeCaptain = !squad.captainLeavesAt && (!squad.captainId || superAdmin)
+  const invitation = openCaptainInvitation(state, squad.id)
+  // During the captain's exit notice any staff picks the successor; replacing a sitting captain is the super admin's.
+  const canChangeCaptain = !invitation && (!squad.captainId || !!squad.captainLeavesAt || superAdmin)
+  const replacing = !!squad.captainId && !squad.captainLeavesAt
+  const subcaptainId = subcaptainOf(state, squad)
   const endRequest = pendingEndRequest(state, project?.id)
 
   const captain = state.users.find((u) => u.id === squad.captainId)
@@ -110,17 +133,11 @@ export default function Show() {
           kind="Gestão do squad"
           title={squad.name}
           description={squad.description}
+          status={squad.crest ? <SquadCrest crest={squad.crest} size="sm" /> : undefined}
           actions={
-            <span className="admin-squad__actions">
-              <Button asChild variant="secondary">
-                <Link to={`/squads/${squad.slug}`}>Página pública</Link>
-              </Button>
-              {canCreateProject(squad.id) && (
-                <Button asChild>
-                  <Link to={`/admin/squads/${squad.slug}/projects/create`}>Novo projeto</Link>
-                </Button>
-              )}
-            </span>
+            <Button asChild variant="secondary">
+              <Link to={`/squads/${squad.slug}`}>Página pública</Link>
+            </Button>
           }
         />
         <FormMessage tone={error ? 'error' : 'success'}>{error ?? success}</FormMessage>
@@ -131,25 +148,31 @@ export default function Show() {
           <h2 className="admin-squad__truncate">{project ? project.name : 'Sem projeto ativo'}</h2>
           {project ? <StateChip entity="project" state={project.status} /> : <StateChip entity="squad" state={squad.status} />}
         </CardHeader>
-        {project ? (
-          <ProjectSummary project={project} />
-        ) : (
-          <p className="admin-squad__muted">Squad inativo, sem projeto agora.</p>
-        )}
+        {/* An inactive squad: one line with the reason and the action that changes it. */}
+        {!squad.captainId && !invitation ? (
+          <div className="admin-squad__inactive">
+            <p>Inativo, sem capitão.</p>
+            <Button asChild>
+              <a href="#captain">Alocar capitão</a>
+            </Button>
+          </div>
+        ) : !project ? (
+          <div className="admin-squad__inactive">
+            <p>Inativo, sem projeto.</p>
+            {canCreateProject(squad.id) && (
+              <Button asChild>
+                <Link to={`/admin/squads/${squad.slug}/projects/create`}>Novo projeto</Link>
+              </Button>
+            )}
+          </div>
+        ) : null}
+        {project && <ProjectSummary project={project} />}
       </Card>
 
       {project?.status === 'active' && (
         <Card className={endRequest ? 'admin-squad__end-request' : undefined}>
           <CardHeader>
             <h2>{endRequest ? 'Pedido de encerramento' : 'Encerrar projeto'}</h2>
-            <HelpPopover
-              label="Dúvidas sobre o encerramento"
-              items={[
-                { question: 'Quem pede?', answer: 'O capitão pede o encerramento com um motivo; a staff aprova ou recusa.' },
-                { question: 'Aprovar', answer: 'O projeto termina, o squad fica inativo e candidaturas abertas se encerram sem recusa.' },
-                { question: 'Recusar', answer: 'Exige um motivo, que o capitão lê. Ele pode pedir de novo 7 dias depois.' },
-              ]}
-            />
           </CardHeader>
           {endRequest ? (
             <EndRequestDecision
@@ -180,7 +203,7 @@ export default function Show() {
 
       <Card>
         <CardHeader>
-          <h2>Capitão</h2>
+          <h2 id="captain">Capitão</h2>
           {!captain && <StateChip entity="squad" state="vacancy" />}
         </CardHeader>
         {captain ? (
@@ -189,12 +212,26 @@ export default function Show() {
             <span className="admin-squad__name">{captain.name}</span>
           </div>
         ) : (
-          <p className="admin-squad__muted">O squad está sem capitão. Aloque alguém com o GitHub vinculado.</p>
+          <p className="admin-squad__muted">Sem capitão.</p>
+        )}
+        {subcaptainId && <p className="admin-squad__muted">Subcapitão: {userName(subcaptainId)}.</p>}
+        {squad.captainLeavesAt && <p className="admin-squad__muted">Sai em {formatDate(squad.captainLeavesAt)}.</p>}
+        {invitation && (
+          <div className="admin-squad__inactive">
+            <p>
+              {invitation.status === 'scheduled'
+                ? `${userName(invitation.userId)} aceitou e assume em ${formatDate(invitation.startsOn)}.`
+                : `Convite enviado a ${userName(invitation.userId)} em ${formatDate(invitation.createdAt)}, esperando resposta.`}
+            </p>
+            <Button variant="secondary" size="sm" disabled={pending} onClick={() => run(() => cancelCaptainInvitation(admin.id, invitation.id), 'Convite cancelado.')}>
+              Cancelar convite
+            </Button>
+          </div>
         )}
         {canChangeCaptain ? (
           <div className="admin-squad__form">
             <CaptainField value={captainId} onChange={setCaptainId} />
-            {squad.captainId && (
+            {replacing && (
               <Field id="captain-reason" label="Motivo da troca (obrigatório)" hint="Fica no histórico do squad para a staff.">
                 <Input id="captain-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
               </Field>
@@ -203,28 +240,24 @@ export default function Show() {
               <Button
                 variant="secondary"
                 loading={pending}
-                disabled={!captainId || (!!squad.captainId && reason.trim().length < 10)}
-                onClick={() => run(() => changeCaptain(admin.id, squad.id, captainId ?? '', reason), 'Capitão atualizado.')}
+                disabled={!captainId || (replacing && reason.trim().length < 10)}
+                onClick={() => run(() => changeCaptain(admin.id, squad.id, captainId ?? '', reason), 'Convite enviado.')}
               >
-                {squad.captainId ? 'Trocar capitão' : 'Alocar capitão'}
+                {squad.captainLeavesAt ? 'Escolher sucessor' : squad.captainId ? 'Trocar capitão' : 'Alocar capitão'}
               </Button>
             </div>
           </div>
-        ) : squad.captainLeavesAt ? (
-          <p className="admin-squad__muted">
-            Avisou que sai em {formatDate(squad.captainLeavesAt)}. Até lá, continua capitão; aloque o novo capitão a partir desse dia.
-          </p>
-        ) : (
+        ) : invitation ? null : (
           <p className="admin-squad__muted">Trocar o capitão é com o super admin.</p>
         )}
       </Card>
 
       <Card>
         <CardHeader>
-          <h2>Membros ({members.length})</h2>
+          <h2>Pessoas ({members.length})</h2>
         </CardHeader>
         {members.length === 0 ? (
-          <p className="admin-squad__muted">Nenhum membro ativo.</p>
+          <p className="admin-squad__muted">Ninguém no projeto agora.</p>
         ) : (
           <>
             {superAdmin && (
@@ -255,9 +288,10 @@ export default function Show() {
                         <span className="admin-squad__name" title={user?.name}>
                           {user?.name}
                         </span>
-                        <span className="admin-squad__caption">No squad desde {formatDate(m.joinedAt)}.</span>
+                        <span className="admin-squad__caption">
+                          {m.userId === squad.captainId ? 'Capitão' : m.userId === subcaptainId ? 'Subcapitão' : m.roleId ? SQUAD_ROLE_LABELS[m.roleId] : 'Sem função'}
+                        </span>
                       </div>
-                      {m.userId === squad.captainId && <Badge>Capitão</Badge>}
                     </div>
                     {superAdmin && (
                       <div className="admin-squad__actions">

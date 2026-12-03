@@ -24,8 +24,8 @@
 
   button {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
+    align-items: flex-start;
+    gap: var(--space-3);
     width: 100%;
     min-width: 0;
     padding: var(--space-3) var(--space-4);
@@ -43,6 +43,13 @@
 
     &[aria-current] {
       background: var(--brand-soft);
+
+      /* The avatar shares the row's tint; the surface and a border keep its circle visible. */
+      .ui-avatar {
+        outline: 1px solid var(--border-strong);
+        outline-offset: -1px;
+        background: var(--surface);
+      }
     }
 
     &:focus-visible {
@@ -52,16 +59,20 @@
   }
 }
 
-.applications-page__top {
+.applications-page__text {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   min-width: 0;
 
-  .ui-badge {
-    flex: none;
+  > * {
+    max-width: 100%;
   }
+}
+
+.applications-page__state {
+  margin-top: var(--space-1);
 }
 
 @media (max-width: 767px) {

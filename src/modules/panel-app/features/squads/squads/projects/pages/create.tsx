@@ -15,7 +15,7 @@ import { FEEDBACK_TOPICS } from '@/lib/feedback-topics'
 import { GITHUB_ORG } from '@/lib/github'
 import { db, type MockDb, type RoleId, type StartingPoint } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
-import { activeProject, carryCandidates, closeProjectState, LEVEL_LABELS, previousProject, ruleValue, SQUAD_ROLE_LABELS } from '@/mocks/squads'
+import { activeProject, carryCandidates, closeProjectState, LEVEL_LABELS, previousProject, PROJECT_DURATIONS, ruleValue, SQUAD_ROLE_LABELS } from '@/mocks/squads'
 import { Count, FlowField, FlowSection } from '@/modules/panel-app/components/flow-field'
 import { useSquadPage } from '../../hooks/use-squad-page'
 import { createSquadProject } from '../actions'
@@ -72,6 +72,7 @@ export default function Create() {
   const [acceptance, setAcceptance] = useState<Text[]>(blank)
   const [stack, setStack] = useState('')
   const [levels, setLevels] = useState<StartingPoint[]>(['junior'])
+  const [durationWeeks, setDurationWeeks] = useState(8)
   const [seats, setSeats] = useState<Record<RoleId, number>>({ ...NO_SEATS, 'back-end': 2, 'front-end': 2 })
   const [criteria, setCriteria] = useState<Record<RoleId, Criterion[]>>(() => ({ 'back-end': blankCriterion(), 'front-end': blankCriterion(), mobile: blankCriterion() }))
   const [criteriaConfirmed, setCriteriaConfirmed] = useState(false)
@@ -101,6 +102,7 @@ export default function Create() {
         expectedLevel: levels,
         roles: open.map((id) => ({ id, seats: seats[id], criteria: criteria[id].map(({ text, topic }) => ({ text, topic })) })),
         closesOn,
+        durationWeeks,
         criteriaConfirmed,
         repositoryMode,
         repository,
@@ -210,6 +212,15 @@ export default function Create() {
             </FlowField>
             <FlowField id="stack" label="Stack" hint="Separe por vírgula.">
               <Input id="stack" value={stack} onChange={(e) => setStack(e.target.value)} />
+            </FlowField>
+            <FlowField id="duration" label="Duração prevista" group>
+              <ToggleGroup type="single" variant="chips" aria-label="Duração prevista" value={String(durationWeeks)} onValueChange={(v) => v && setDurationWeeks(Number(v))}>
+                {PROJECT_DURATIONS.map((w) => (
+                  <ToggleGroupItem key={w} value={String(w)}>
+                    {w} semanas
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
             </FlowField>
             <FlowField id="levels" label="Nível esperado" group>
               <ToggleGroup type="multiple" variant="chips" value={levels} onValueChange={(v) => setLevels(v as StartingPoint[])}>

@@ -106,6 +106,8 @@ export function inviteAccepted(applicationId: string) {
           leavesAt: null,
           // A squad participation shows on the profile by default; the member hides it in settings.
           shownOnProfile: true,
+          // Activity counts from the day they joined.
+          lastActiveAt: now,
         },
       ],
     }))

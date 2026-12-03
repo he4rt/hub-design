@@ -11,6 +11,9 @@ import {
   canManageSquad,
   closeProjectState,
   endRequestBlocker,
+  EXTENSION_WEEKS,
+  extensionBlocker,
+  extensionNeedsStaff,
   githubHandle,
   isCaptain,
   isStaff,
@@ -226,5 +229,38 @@ export function declineContinuation(userId: string, membershipId: string) {
     }))
     appendLog({ squadId: m.squadId, projectId: m.projectId, kind: 'member-left', actorId: userId, subjectId: userId, detail: 'não vai continuar' })
     track('squad_continuation_declined', { squadId: m.squadId, projectId: m.projectId, userId })
+  })
+}
+
+/**
+ * The captain extends the project's deadline. The first ones (rule `extensions_without_staff`) are theirs
+ * alone; the next one is a request the staff decides in Pedidos. Every extension goes to the log.
+ */
+export function extendProject(actorId: string, projectId: string, input: { weeks: number; reason: string }) {
+  return mockAction('panel-app.squads.projects.extensions.store', { projectId, ...input }, () => {
+    const state = db.get()
+    const project = state.projects.find((p) => p.id === projectId)
+    if (!project) throw new MockError('Projeto não encontrado.')
+    if (!isCaptain(state.squads.find((s) => s.id === project.squadId), actorId)) throw new MockError('Só o capitão estende o prazo.')
+    const blocker = extensionBlocker(state, project)
+    if (blocker) throw new MockError(blocker)
+    if (!(EXTENSION_WEEKS as readonly number[]).includes(input.weeks)) throw new MockError('Estenda de 1 a 4 semanas.', 'weeks')
+    const reason = requireText(input.reason ?? '', 10, 'Diga em ao menos 10 caracteres por que o prazo muda.', 'reason')
+    const staffDecides = extensionNeedsStaff(state, project)
+    const at = new Date().toISOString()
+    const id = newId()
+    db.set((s) => ({
+      ...s,
+      projectExtensions: [
+        ...s.projectExtensions,
+        {
+          id, projectId, weeks: input.weeks, reason, requestedBy: actorId,
+          status: staffDecides ? 'pending' : 'approved', decidedBy: staffDecides ? null : actorId, decidedAt: staffDecides ? null : at, refusalReason: null, createdAt: at,
+        },
+      ],
+    }))
+    if (!staffDecides) appendLog({ squadId: project.squadId, projectId, kind: 'project-extended', actorId, detail: `${input.weeks} ${input.weeks === 1 ? 'semana' : 'semanas'}`, reason })
+    track('squad_project_extended', { projectId, weeks: input.weeks, staff: staffDecides })
+    return { pending: staffDecides }
   })
 }

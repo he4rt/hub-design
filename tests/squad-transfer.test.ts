@@ -7,6 +7,7 @@ const { applyBlocker, dayOf, settleCaptainExits, settleMemberExits } = await imp
 const { inviteAccepted } = await import('@/mocks/github')
 const { announceCaptainExit, cancelLeaveSquad, leaveSquad } = await import('@/modules/panel-app/features/squads/squads/members/actions')
 const { changeCaptain } = await import('@/modules/panel-admin/features/squads/squads/actions')
+const { acceptCaptainInvitation } = await import('@/modules/panel-app/features/squads/squads/actions')
 
 // Ana (u2) is in Loja Comunitária (s1), led by Rafael (u6). Agenda (s2) and Bot (s3) get an open project.
 beforeEach(() =>
@@ -50,8 +51,7 @@ test('the captain leaves on the day they chose; with nobody in their place the p
   await expect(announceCaptainExit('u6', 's1', dayOf(Date.now()))).rejects.toThrow('Escolha um dia a partir de amanhã.')
   const tomorrow = dayOf(Date.now() + DAY)
   await announceCaptainExit('u6', 's1', tomorrow)
-  // The notice is the captain's: not even the super admin puts someone in the place before the day.
-  await expect(changeCaptain('u1', 's1', 'u2', 'Sucessão antecipada')).rejects.toThrow('Aloque o novo capitão a partir desse dia.')
+  // The notice is the captain's: nobody takes the place before the day (a successor picked now takes over on it).
   // The day before, nothing moves; on the day, Rafael leaves.
   expect(settleCaptainExits(db.get(), Date.now())).toBeNull()
   db.set((s) => settleCaptainExits(s, Date.now() + DAY)!)
@@ -60,7 +60,8 @@ test('the captain leaves on the day they chose; with nobody in their place the p
   expect(db.get().memberships.some((m) => m.squadId === 's1' && m.userId === 'u6' && m.leftAt === null)).toBe(false)
   expect(project('p1').status).toBe('active')
   expect(applyBlocker(db.get(), 'u3', project('p1'))).toBe('O projeto está parado até um capitão novo assumir.')
-  await changeCaptain('u1', 's1', 'u2', '')
+  const { invitationId } = await changeCaptain('u1', 's1', 'u2', '')
+  await acceptCaptainInvitation('u2', invitationId)
   expect(db.get().squads.find((q) => q.id === 's1')!.status).toBe('active')
 })
 

@@ -5,6 +5,7 @@ Object.assign(globalThis, { __HUB_SERVER__: true, window: { matchMedia: () => ({
 const { db, seedState } = await import('@/mocks/db')
 const { dayOf, carryCandidates } = await import('@/mocks/squads')
 const { changeCaptain, closeProject, decideProjectEnd } = await import('@/modules/panel-admin/features/squads/squads/actions')
+const { acceptCaptainInvitation } = await import('@/modules/panel-app/features/squads/squads/actions')
 const { createSquadProject, declineContinuation, endProject, requestProjectEnd } = await import('@/modules/panel-app/features/squads/squads/projects/actions')
 
 const DAY = 24 * 60 * 60 * 1000
@@ -22,6 +23,7 @@ const nextProject = (carry: { membershipId: string; continues: boolean; feedback
   acceptanceCriteria: ['Avaliação só de quem comprou o produto'],
   stack: 'Laravel',
   expectedLevel: ['junior' as const],
+  durationWeeks: 8,
   repositoryMode: 'create' as const,
   repository: 'he4rt/loja-avaliacoes',
   roles,
@@ -109,7 +111,9 @@ test('replacing the captain needs a reason, which closes the old captain\'s part
   await expect(changeCaptain('u8', 's1', 'u2', 'Pediu para sair da liderança.')).rejects.toThrow('super admin')
   await expect(changeCaptain('u1', 's1', 'u2', '')).rejects.toThrow('motivo')
   const reason = 'Rafael pediu para deixar a liderança por falta de tempo.'
-  await changeCaptain('u1', 's1', 'u2', reason)
+  const { invitationId } = await changeCaptain('u1', 's1', 'u2', reason)
+  expect(db.get().squads.find((s) => s.id === 's1')!.captainId).toBe('u6')
+  await acceptCaptainInvitation('u2', invitationId)
   expect(db.get().squads.find((s) => s.id === 's1')!.captainId).toBe('u2')
   const old = db.get().memberships.find((m) => m.projectId === 'p1' && m.userId === 'u6')!
   expect(old.leftAt).not.toBeNull()

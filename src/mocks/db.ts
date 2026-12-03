@@ -4,6 +4,7 @@ import { withCompleteness } from './profile-completeness'
 import { REPOSITORIES } from './repositories'
 import { showcaseSeed } from './showcase-seed'
 import { squadsSeed } from './squads-seed'
+import type { Crest } from '@/lib/squad-crest'
 
 /** Providers that sign a member in. */
 export type SocialProvider = 'discord' | 'github' | 'google'
@@ -129,6 +130,60 @@ export type Squad = {
   captainLeavesAt: string | null
   status: 'active' | 'inactive'
   createdAt: string
+  /** Shape, symbol and color, chosen by the staff; the captain can change it. Null on old squads. */
+  crest?: Crest | null
+  /** Elected by the squad or invited by the captain; takes over on the captain's exit day. */
+  subcaptainId?: string | null
+  /** Whom the captain invited as subcaptain when the vote elected nobody; they accept or decline. */
+  subcaptainInviteeId?: string | null
+  /** When the current captain took over: the subcaptain vote opens by itself 14 days later. Null on old data. */
+  captainSince?: string | null
+}
+
+/**
+ * The staff allocates a captain by invitation: the person accepts (and leaves their current squad) or
+ * declines (the allocation goes back to the staff in Pedidos). `startsOn` is the exit day of a captain on
+ * notice: an accepted invitation is `scheduled` until that day.
+ */
+export type CaptainInvitation = {
+  id: string
+  squadId: string
+  userId: string
+  invitedBy: string
+  reason: string | null
+  startsOn: string | null
+  status: 'pending' | 'scheduled' | 'accepted' | 'declined' | 'cancelled'
+  createdAt: string
+  decidedAt: string | null
+}
+
+/** A captain's extension of the project's deadline. The first ones are the captain's; the next is a request to the staff. */
+export type ProjectExtension = {
+  id: string
+  projectId: string
+  weeks: number
+  reason: string
+  requestedBy: string
+  status: 'approved' | 'pending' | 'refused'
+  decidedBy: string | null
+  decidedAt: string | null
+  refusalReason: string | null
+  createdAt: string
+}
+
+/** The squad's vote for subcaptain: sign-up, then yes or no on each candidate. Ballots stay secret; no score is shown. */
+export type SubcaptainVote = {
+  id: string
+  squadId: string
+  openedAt: string
+  /** Null when it opened by itself. */
+  openedBy: string | null
+  signupEndsAt: string
+  votingEndsAt: string
+  status: 'open' | 'closed'
+  electedId: string | null
+  candidates: { userId: string; signedAt: string }[]
+  ballots: { voterId: string; candidateId: string; yes: boolean }[]
 }
 
 export type AcceptanceCriterion = { id: string; text: string }
@@ -182,6 +237,8 @@ export type Project = {
   status: 'provisioning' | 'active' | 'ended'
   startedAt: string | null
   endedAt: string | null
+  /** Planned duration in weeks (4, 6, 8 or 12), counted from the start. Null on old projects. */
+  durationWeeks?: number | null
 }
 
 export type SquadMembership = {
@@ -210,6 +267,10 @@ export type SquadMembership = {
   nextProjectId?: string | null
   /** The captain's private feedback to whoever was not carried; only that person, the captain and the staff read it. */
   exitFeedback?: string | null
+  /** Last activity the Hub recorded (joining, "continuar"); board items and deliveries count too. Null on old data: not tracked. */
+  lastActiveAt?: string | null
+  /** When the Hub asked the person, after days without activity, to continue or leave. */
+  inactivityNoticeAt?: string | null
 }
 
 /**
@@ -338,6 +399,12 @@ export type SquadLogKind =
   | 'captain-leaving'
   | 'member-leaving'
   | 'member-carried'
+  | 'captain-invited'
+  | 'captain-declined'
+  | 'subcaptain-vote-opened'
+  | 'subcaptain-changed'
+  | 'project-extended'
+  | 'crest-changed'
   | 'project-end-requested'
   | 'project-end-refused'
   | 'delivery-accepted'
@@ -1040,6 +1107,9 @@ export type MockDb = {
   projectEndRequests: ProjectEndRequest[]
   squadRules: SquadRule[]
   squadRuleChanges: SquadRuleChange[]
+  captainInvitations: CaptainInvitation[]
+  projectExtensions: ProjectExtension[]
+  subcaptainVotes: SubcaptainVote[]
   githubSync: GithubSync
   validatorApplications: ValidatorApplication[]
   validators: Validator[]

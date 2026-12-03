@@ -23,6 +23,10 @@ export function SquadTabs({ squad }: { squad: Squad }) {
         <TabsTrigger value="board" asChild>
           <NavLink to={`${base}/board`}>Board</NavLink>
         </TabsTrigger>
+        {/* The squad's past projects and log. */}
+        <TabsTrigger value="history" asChild>
+          <NavLink to={`${base}/history`}>Histórico</NavLink>
+        </TabsTrigger>
       </TabsList>
     </Tabs>
   )

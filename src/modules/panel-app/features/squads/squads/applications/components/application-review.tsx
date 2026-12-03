@@ -1,4 +1,4 @@
-import { ExternalLink, History } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import { useActionState, useState } from 'react'
 import { Link } from 'react-router'
 import { Field } from '@/components/field'
@@ -6,12 +6,13 @@ import { FormMessage } from '@/components/form-message'
 import { StateChip } from '@/components/state-chip'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Callout } from '@/components/ui/callout'
+import { Avatar } from '@/components/ui/avatar'
 import { Card } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
+import { AREAS } from '@/lib/member-profile'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useNow } from '@/hooks/use-now'
-import { INVITE_DAYS, LEVEL_LABELS, OFFER_DAYS, SQUAD_ROLE_LABELS, canResendInvite, criteriaNeeded, formatDate, inviteEndsAt, inviteExpired, offerEndsAt, waitingList } from '@/mocks/squads'
+import { LEVEL_LABELS, SQUAD_ROLE_LABELS, canResendInvite, criteriaNeeded, formatDate, inviteEndsAt, inviteExpired, offerEndsAt, ruleValue, waitingList } from '@/mocks/squads'
 import type { MockDb, SquadApplication } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
 import { acceptApplication, aptness, evidenceLinkLabel, canAccept, canOffer, canWaitlist, declineApplication, FEEDBACK_MIN, offerSeat, releaseInviteSeat, resendInvite, waitlistApplication, type CriterionCheck } from '../actions'
@@ -75,23 +76,35 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
   const position = waitingList(state, application.projectId).findIndex((a) => a.id === application.id) + 1
 
   const level = user?.startingPoint ? LEVEL_LABELS[user.startingPoint] : null
-  const languages = user?.languages.join(', ')
+  const areas = (user?.areas ?? []).map((a) => AREAS.find((x) => x.value === a)?.label ?? a)
+  const github = user?.linkedAccounts?.find((l) => l.provider === 'github')?.handle
+  const squadName = (id: string) => state.squads.find((s) => s.id === id)?.name ?? 'Squad'
+  const currentSquads = [...new Set(pastSquads.filter((m) => !m.leftAt).map((m) => squadName(m.squadId)))]
+  const previousSquads = [...new Set(pastSquads.filter((m) => m.leftAt).map((m) => squadName(m.squadId)))].filter((n) => !currentSquads.includes(n))
+  const validations = state.validations.filter((v) => v.memberId === application.userId && v.status === 'recorded' && v.published).length
+  const answered = (project?.applicationQuestions ?? []).flatMap((q) => {
+    const answer = application.answers.find((x) => x.questionId === q.id)?.answer
+    return application.roleId && !answer ? [] : [{ id: q.id, question: q.text, answer: answer || 'Sem resposta.' }]
+  })
 
   return (
     <div className="application-review">
-      <header className="squad-page__row">
+      <header className="application-review__person">
+        <Avatar src={user?.photoUrl ?? null} name={user?.name ?? '?'} size="xl" />
         <div className="application-review__who">
-          <h2 className="application-review__name" title={user?.name}>
-            {user?.name}
-          </h2>
-          {(level || languages) && (
-            <p className="squad-page__muted">
-              {[level && `Ponto de partida: ${level}.`, languages && `Linguagens: ${languages}.`].filter(Boolean).join(' ')}
-            </p>
-          )}
+          <div className="application-review__title">
+            <h2 className="application-review__name" title={user?.name}>
+              {user?.name}
+            </h2>
+            {expired ? <Badge variant="warning">Convite venceu</Badge> : <StateChip entity="application" state={application.status} />}
+          </div>
+          <p className="squad-page__muted">@{user?.username}</p>
+          <p className="application-review__applied squad-page__num">
+            {role ? `Candidatura para ${SQUAD_ROLE_LABELS[role.id]}` : 'Candidatura'} em {formatDate(application.createdAt)}.
+          </p>
         </div>
         {user?.published && (
-          <Button asChild variant="secondary" size="sm">
+          <Button asChild variant="secondary" size="sm" className="application-review__profile">
             <Link to={`/members/${user.username}`} target="_blank">
               Ver perfil
             </Link>
@@ -99,138 +112,172 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
         )}
       </header>
 
-      {earlier.map((a) => (
-        <Callout key={a.id} variant="warning" icon={<History size={16} aria-hidden />} className="application-review__earlier">
-          <p>
-            Já se candidatou a {state.projects.find((p) => p.id === a.projectId)?.name ?? 'outro projeto'} em {formatDate(a.createdAt)}: <StateChip entity="application" state={a.status} />
-          </p>
-          {a.decision ? (
-            <p className="application-review__earlier-feedback">Retorno dado: {a.decision.feedback}</p>
-          ) : (
-            <p>Sem retorno escrito naquela vez.</p>
-          )}
-        </Callout>
-      ))}
+      <dl className="application-review__facts">
+        {level && (
+          <div>
+            <dt>Ponto de partida</dt>
+            <dd>{level}</dd>
+          </div>
+        )}
+        {areas.length > 0 && (
+          <div>
+            <dt>Áreas</dt>
+            <dd>
+              {areas.map((a) => (
+                <Badge key={a} variant="comp">
+                  {a}
+                </Badge>
+              ))}
+            </dd>
+          </div>
+        )}
+        {(user?.languages?.length ?? 0) > 0 && (
+          <div>
+            <dt>Linguagens</dt>
+            <dd>{user?.languages.join(', ')}</dd>
+          </div>
+        )}
+        {github && (
+          <div>
+            <dt>GitHub</dt>
+            <dd>
+              <EvidenceLink url={`https://github.com/${github}`} label={github} />
+            </dd>
+          </div>
+        )}
+        <div>
+          <dt>Na He4rt desde</dt>
+          <dd className="squad-page__num">{formatDate(user?.createdAt)}</dd>
+        </div>
+        <div>
+          <dt>Teste de entrada</dt>
+          <dd>
+            {test ? (
+              <>
+                <EvidenceLink url={test.pullRequest.url} label={`${test.pullRequest.repository}#${test.pullRequest.number}`} />
+                <span className="squad-page__muted squad-page__num">
+                  {test.status === 'approved' && test.approvedAt ? `Aprovado em ${formatDate(test.approvedAt)}.` : test.status === 'open' ? 'Aguardando revisão.' : 'Fechado sem merge.'}
+                </span>
+              </>
+            ) : (
+              <span className="squad-page__muted">Não encontrado.</span>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>Squads</dt>
+          <dd>
+            {currentSquads.length === 0 && previousSquads.length === 0
+              ? 'Primeiro squad.'
+              : [currentSquads.length > 0 && `Agora em ${currentSquads.join(', ')}.`, previousSquads.length > 0 && `Antes em ${previousSquads.join(', ')}.`].filter(Boolean).join(' ')}
+          </dd>
+        </div>
+        {validations > 0 && (
+          <div>
+            <dt>Validações</dt>
+            <dd className="squad-page__num">{validations === 1 ? '1 publicada no perfil.' : `${validations} publicadas no perfil.`}</dd>
+          </div>
+        )}
+        {user?.bio && (
+          <div>
+            <dt>Bio</dt>
+            <dd className="squad-page__text">{user.bio}</dd>
+          </div>
+        )}
+      </dl>
+      {!user?.published && <p className="squad-page__muted">Perfil privado: áreas, linguagens e bio ficam com a pessoa.</p>}
 
-      {application.roleId ? (
-        <>
-          {role && (
-            <section className="application-review__section" aria-labelledby={`criteria-${role.id}`}>
-              <div className="application-review__section-head">
-                <h3 id={`criteria-${role.id}`}>Critérios de {SQUAD_ROLE_LABELS[role.id]}</h3>
-                <p className="application-review__caption application-review__num">
-                  {confirmedCount} de {role.criteria.length} conferidos. Apta com {criteriaNeeded(role)}.
-                </p>
-              </div>
-              <ul className="application-review__criteria">
-                {role.criteria.map((c) => {
-                  const e = application.evidence.find((x) => x.roleId === role.id && x.criterionId === c.id)
-                  const verdict = check(role.id, c.id)
-                  return (
-                    <li key={c.id} className="application-review__criterion">
-                      <div className="application-review__criterion-body">
-                        <p className="application-review__criterion-title">{c.text}</p>
-                        {c.topic && <Badge variant="comp">{c.topic}</Badge>}
-                        {e?.met ? (
-                          <div className="application-review__evidence">
-                            {e.url && <EvidenceLink url={e.url} />}
-                            <p>{e.text}</p>
-                          </div>
-                        ) : (
-                          <p className="application-review__caption">A pessoa ainda não tem esta evidência.</p>
-                        )}
-                      </div>
-                      <div className="application-review__verdict">
-                        {checking && e?.met ? (
-                          <ToggleGroup
-                            type="single"
-                            aria-label={`Conferir: ${c.text}`}
-                            value={verdict === undefined ? '' : verdict ? 'yes' : 'no'}
-                            onValueChange={(v) => v && setCheck(role.id, c.id, v === 'yes')}
-                          >
-                            <ToggleGroupItem value="yes">Confere</ToggleGroupItem>
-                            <ToggleGroupItem value="no">Não confere</ToggleGroupItem>
-                          </ToggleGroup>
-                        ) : checking ? (
-                          <Badge variant="neutral">Sem evidência</Badge>
-                        ) : (
-                          e?.confirmed != null && <Badge variant={e.confirmed ? 'success' : 'neutral'}>{e.confirmed ? 'Confere' : 'Não confere'}</Badge>
-                        )}
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-            </section>
-          )}
-          {application.answers.length > 0 && (
-            <section className="application-review__section" aria-labelledby="questions-title">
-              <div className="application-review__section-head">
-                <div>
-                  <h3 id="questions-title">Perguntas do capitão</h3>
-                  <p className="application-review__caption">Não contam para ser apta ou apto.</p>
-                </div>
-              </div>
-              <dl className="application-review__questions">
-                {project?.applicationQuestions.map((q) => {
-                  const answer = application.answers.find((x) => x.questionId === q.id)?.answer
-                  return answer ? (
-                    <div key={q.id}>
-                      <dt>{q.text}</dt>
-                      <dd>{answer}</dd>
+      {role && (
+        <section className="application-review__section" aria-labelledby={`criteria-${application.id}`}>
+          <div className="application-review__section-head">
+            <h3 id={`criteria-${application.id}`}>O que a pessoa mostrou</h3>
+            <p className="application-review__caption application-review__num">
+              Critérios de {SQUAD_ROLE_LABELS[role.id]}: {confirmedCount} de {role.criteria.length} conferidos; apta com {criteriaNeeded(role)}.
+            </p>
+          </div>
+          <ul className="application-review__criteria">
+            {role.criteria.map((c) => {
+              const e = application.evidence.find((x) => x.roleId === role.id && x.criterionId === c.id)
+              const verdict = check(role.id, c.id)
+              return (
+                <li key={c.id} className="application-review__criterion">
+                  <div className="application-review__criterion-body">
+                    <div className="application-review__criterion-head">
+                      <p className="application-review__criterion-title">{c.text}</p>
+                      {c.topic && <Badge variant="comp">{c.topic}</Badge>}
                     </div>
-                  ) : null
-                })}
-              </dl>
-            </section>
-          )}
-        </>
-      ) : (
+                    {e?.met ? (
+                      <div className="application-review__evidence">
+                        {e.url ? <EvidenceLink url={e.url} /> : <span className="application-review__caption">Sem link.</span>}
+                        <p>{e.text}</p>
+                      </div>
+                    ) : (
+                      <p className="application-review__caption">Ainda sem evidência.</p>
+                    )}
+                  </div>
+                  <div className="application-review__verdict">
+                    {checking && e?.met ? (
+                      <ToggleGroup
+                        type="single"
+                        aria-label={`Conferir: ${c.text}`}
+                        value={verdict === undefined ? '' : verdict ? 'yes' : 'no'}
+                        onValueChange={(v) => v && setCheck(role.id, c.id, v === 'yes')}
+                      >
+                        <ToggleGroupItem value="yes">Confere</ToggleGroupItem>
+                        <ToggleGroupItem value="no">Não confere</ToggleGroupItem>
+                      </ToggleGroup>
+                    ) : checking ? (
+                      <Badge variant="neutral">Sem evidência</Badge>
+                    ) : (
+                      e?.confirmed != null && <Badge variant={e.confirmed ? 'success' : 'neutral'}>{e.confirmed ? 'Confere' : 'Não confere'}</Badge>
+                    )}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+
+      {answered.length > 0 && (
         <section className="application-review__section" aria-labelledby={`answers-${application.id}`}>
           <div className="application-review__section-head">
-            <h3 id={`answers-${application.id}`}>Respostas</h3>
+            <h3 id={`answers-${application.id}`}>{application.roleId ? 'Respostas às suas perguntas' : 'Respostas'}</h3>
+            {application.roleId && <p className="application-review__caption">Opcionais; não contam para ser apta.</p>}
           </div>
           <dl className="application-review__questions">
-            {project?.applicationQuestions.map((q) => (
-              <div key={q.id}>
-                <dt>{q.text}</dt>
-                <dd>{application.answers.find((a) => a.questionId === q.id)?.answer || 'Sem resposta.'}</dd>
+            {answered.map((a) => (
+              <div key={a.id}>
+                <dt>{a.question}</dt>
+                <dd>{a.answer}</dd>
               </div>
             ))}
           </dl>
         </section>
       )}
 
-      <section className="application-review__section" aria-labelledby={`trajectory-${application.id}`}>
-        <div className="application-review__section-head">
-          <h3 id={`trajectory-${application.id}`}>Trajetória no Hub</h3>
-        </div>
-        <dl className="application-review__questions">
-          <div>
-            <dt>Teste de entrada</dt>
-            <dd>
-              {test ? (
-                <span className="application-review__test">
-                  <EvidenceLink url={test.pullRequest.url} label={`${test.pullRequest.repository}#${test.pullRequest.number}`} />
-                  <span className="application-review__caption">{test.approvedAt ? `Merged em ${formatDate(test.approvedAt)}.` : 'Ainda sem merge.'}</span>
-                </span>
-              ) : (
-                'Teste de entrada não encontrado.'
-              )}
-            </dd>
+      {earlier.length > 0 && (
+        <section className="application-review__section" aria-labelledby={`earlier-${application.id}`}>
+          <div className="application-review__section-head">
+            <h3 id={`earlier-${application.id}`}>Candidaturas anteriores a este squad ({earlier.length})</h3>
           </div>
-          <div>
-            <dt>Squads anteriores</dt>
-            <dd>{pastSquads.length === 0 ? 'Primeiro squad.' : `${pastSquads.map((m) => state.squads.find((s) => s.id === m.squadId)?.name).join(', ')}.`}</dd>
-          </div>
-          {user?.bio && (
-            <div>
-              <dt>Bio</dt>
-              <dd>{user.bio}</dd>
-            </div>
-          )}
-        </dl>
-      </section>
+          <ul className="application-review__earlier">
+            {earlier.map((a) => (
+              <li key={a.id}>
+                <div className="application-review__earlier-head">
+                  <span className="squad-page__num">
+                    {state.projects.find((p) => p.id === a.projectId)?.name ?? 'Projeto'}, em {formatDate(a.createdAt)}.
+                  </span>
+                  <StateChip entity="application" state={a.status} />
+                </div>
+                <p className={a.decision ? 'squad-page__text' : 'application-review__caption'}>
+                  {a.decision ? `Retorno: ${a.decision.feedback}` : 'Sem retorno escrito.'}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {decided ? (
         <form action={decide} className="application-review__form">
@@ -243,9 +290,7 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
               </p>
             </div>
           ) : (
-            <div className="squad-page__chips">
-              <StateChip entity="application" state={application.status} />
-              <span className="squad-page__muted squad-page__num">
+            <p className="squad-page__muted squad-page__num">
                 {application.status === 'offered' && application.offeredAt &&
                   `Lugar reservado até ${formatDate(offerEndsAt(application.offeredAt))}, esperando a pessoa confirmar.`}
                 {application.status === 'accepted' &&
@@ -255,8 +300,10 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
                       ? `Convite do GitHub pendente. Lugar reservado até ${formatDate(inviteEndsAt(application.invitedAt))}.`
                       : 'Convite do GitHub pendente.')}
                 {application.status === 'invite-expired' && 'O convite do GitHub não foi aceito, e o lugar ficou livre.'}
-              </span>
-            </div>
+                {application.status === 'declined' && 'Recusada com o retorno abaixo.'}
+                {application.status === 'withdrawn' && 'A pessoa desistiu da candidatura.'}
+                {application.status === 'ended' && 'O projeto acabou antes da decisão.'}
+            </p>
           )}
           {expired && (
             <>
@@ -271,7 +318,9 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
                 </Button>
               </div>
               <p className="squad-page__muted">
-                {resendable ? `Reenviar reserva o lugar por mais ${INVITE_DAYS} dias. Liberar passa o lugar para a lista de espera.` : 'Já reenviado uma vez. Liberar passa o lugar para a lista de espera.'}
+                {resendable
+                  ? `Reenviar reserva o lugar por mais ${ruleValue(state, 'invite_days')} dias. Liberar passa o lugar para a lista de espera.`
+                  : `Já reenviado ${application.inviteResends === 1 ? 'uma vez' : `${application.inviteResends ?? 0} vezes`}. Liberar passa o lugar para a lista de espera.`}
               </p>
               <FormMessage tone="error">{decisionResult?.text}</FormMessage>
             </>
@@ -288,7 +337,7 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
             </Button>
             <span className="squad-page__muted squad-page__num">
               {offerable
-                ? `${position}ª na lista de espera. A pessoa tem ${OFFER_DAYS} dias para confirmar.`
+                ? `${position}ª na lista de espera. A pessoa tem ${ruleValue(state, 'offer_days')} dias para confirmar.`
                 : `${position}ª na lista de espera. O lugar vai para ela quando abrir.`}
             </span>
           </div>
@@ -310,22 +359,21 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
             <Textarea
               id="feedback"
               value={feedback}
-              placeholder="O que ela já atende, o que faltou e o que fortalecer. Fale do que observou, não da pessoa."
+              placeholder="O que já atende, o que faltou e o que fortalecer."
               onChange={(e) => setFeedback(e.target.value)}
             />
           </Field>
-          {checking && (
-            <p className="squad-page__muted squad-page__num">
-              {apt === null
-                ? 'Confira cada critério para decidir.'
-                : apt
-                  ? acceptable
-                    ? 'Atende aos critérios: aceite com o retorno.'
-                    : 'Atende aos critérios, mas não há lugar livre: ela vai para a lista de espera. Faltou lugar, não algo nela.'
-                  : 'Ainda não atende aos critérios: recuse com o retorno, dizendo o que faltou.'}
-            </p>
-          )}
-          <FormMessage tone="error">{decisionResult?.text}</FormMessage>
+          <p className="application-review__note squad-page__num">
+            {checking && apt === null
+              ? 'Confira cada critério com evidência para decidir.'
+              : !feedbackReady
+                ? 'Escreva o retorno para decidir.'
+                : checking && !apt
+                  ? 'Não atende aos critérios: recuse com o retorno.'
+                  : acceptable
+                    ? checking ? 'Apta: aceite com o retorno.' : 'Aceite ou recuse com o retorno.'
+                    : 'Sem lugar livre: quem é apta vai para a lista de espera.'}
+          </p>
           <div className="squad-page__actions">
             {acceptable ? (
               <Button type="submit" name="intent" value="accept" loading={deciding} disabled={!feedbackReady || apt !== true}>
@@ -340,7 +388,7 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
               Recusar
             </Button>
           </div>
-          {!checking && !acceptable && <p className="squad-page__muted">Sem lugar livre. Apta, ela espera na fila; faltou lugar, não algo nela.</p>}
+          <FormMessage tone="error">{decisionResult?.text}</FormMessage>
         </form>
       )}
     </div>

@@ -5,14 +5,14 @@ import { PageHeader } from '@/components/page-header'
 import { MemberList } from '@/components/squads/member-list'
 import { PastProjects } from '@/components/squads/past-projects'
 import { ProjectSummary } from '@/components/squads/project-summary'
+import { SquadCrest } from '@/components/squads/squad-crest'
 import { SquadLog } from '@/components/squads/squad-log'
 import { StateChip } from '@/components/state-chip'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Callout } from '@/components/ui/callout'
-import { HelpPopover } from '@/components/ui/help-popover'
 import { useDebugActions } from '@/debug/use-debug-actions'
-import { db, useDb, type Project, type SquadApplication, type SquadMembership } from '@/mocks/db'
+import { db, useDb, type Project, type SquadApplication } from '@/mocks/db'
 import {
   LEVEL_LABELS,
   SQUAD_ROLE_LABELS,
@@ -140,13 +140,16 @@ export default function Show() {
       <section className="squad-hero" data-band="ink">
         <ScatterGrid />
         <div className="squad-hero__inner">
-          <PageHeader
-            path={[{ to: '/squads', label: 'Squads' }]}
-            kind="Página do squad"
-            title={squad.name}
-            description={squad.description}
-            status={<StateChip entity="squad" state={squad.status} />}
-          />
+          <div className="squad-hero__identity">
+            {squad.crest && <SquadCrest crest={squad.crest} size="lg" />}
+            <PageHeader
+              path={[{ to: '/squads', label: 'Squads' }]}
+              kind="Página do squad"
+              title={squad.name}
+              description={squad.description}
+              status={<StateChip entity="squad" state={squad.status} />}
+            />
+          </div>
           {/* The squad at a glance, like the side facts of a repository: a label over each value. */}
           {project && (
             <dl className="squad-hero__facts">
@@ -246,28 +249,8 @@ export default function Show() {
               {participant && (
                 <section className="squad-show__section" aria-labelledby="people-title">
                   <h2 id="people-title">Pessoas</h2>
-                  {/* By role, the captain first: who answers for what in the team. */}
-                  <dl className="squad-show__facts squad-show__people">
-                    {peopleByRole(project, memberships, squad.captainId).map((group) => (
-                      <div key={group.key}>
-                        <dt>
-                          <span className="squad-show__people-role">{group.label}</span>
-                          {group.seats !== null && (
-                            <span className="squad-show__people-seats">
-                              {group.members.length} de {group.seats} {group.seats === 1 ? 'lugar' : 'lugares'}
-                            </span>
-                          )}
-                        </dt>
-                        <dd>
-                          {group.members.length > 0 ? (
-                            <MemberList memberships={group.members} users={state.users} captainIds={[]} roles={false} />
-                          ) : (
-                            <p className="squad-show__muted">Ninguém nesta função ainda.</p>
-                          )}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
+                  {/* The captain first, each role under the name: who answers for what in the team. */}
+                  <MemberList memberships={memberships} users={state.users} captainIds={squad.captainId ? [squad.captainId] : []} />
                 </section>
               )}
             </>
@@ -275,9 +258,6 @@ export default function Show() {
             <Callout>
               <span className="squad-show__inactive">
                 Squad inativo, sem projeto agora.
-                <HelpPopover label="Dúvidas sobre squad inativo">
-                  <p>Um squad nunca é encerrado, e o histórico continua aqui.</p>
-                </HelpPopover>
               </span>
             </Callout>
           )}
@@ -303,23 +283,6 @@ export default function Show() {
       </div>
     </div>
   )
-}
-
-/** The project's people grouped by role: the captain, each role of the project, then seats without one. */
-function peopleByRole(project: Project, memberships: SquadMembership[], captainId: string | null) {
-  const captain = memberships.filter((m) => m.userId === captainId)
-  const rest = memberships.filter((m) => m.userId !== captainId)
-  const roleIds = [...new Set([...project.roles.map((r) => r.id), ...rest.flatMap((m) => (m.roleId ? [m.roleId] : []))])]
-  return [
-    ...(captain.length > 0 ? [{ key: 'captain', label: 'Capitão', seats: null, members: captain }] : []),
-    ...roleIds.map((id) => ({
-      key: id,
-      label: SQUAD_ROLE_LABELS[id],
-      seats: project.roles.find((r) => r.id === id)?.seats ?? null,
-      members: rest.filter((m) => m.roleId === id),
-    })),
-    ...(rest.some((m) => !m.roleId) ? [{ key: 'none', label: 'Sem função definida', seats: null, members: rest.filter((m) => !m.roleId) }] : []),
-  ]
 }
 
 /**

@@ -41,6 +41,15 @@ export default function Index() {
     { label: 'Entrar como Pedro (candidatura pendente)', run: () => signIn('u5') },
     { label: 'Entrar como Letícia (recusada com retorno)', run: () => signIn('u10') },
     {
+      label: 'Sem GitHub vinculado',
+      description: 'Tira o GitHub da conta atual.',
+      run: () =>
+        db.set((s) => ({
+          ...s,
+          users: s.users.map((u) => (u.id === userId ? { ...u, linkedAccounts: u.linkedAccounts.filter((a) => a.provider !== 'github') } : u)),
+        })),
+    },
+    {
       label: 'Sem teste de entrada',
       description: 'Apaga o teste da conta atual.',
       run: () => db.set((s) => ({ ...s, entryTests: s.entryTests.filter((t) => t.userId !== userId) })),

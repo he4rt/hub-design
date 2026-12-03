@@ -17,6 +17,9 @@ export const squadsSeed: Pick<
   | 'projectEndRequests'
   | 'squadRules'
   | 'squadRuleChanges'
+  | 'captainInvitations'
+  | 'projectExtensions'
+  | 'subcaptainVotes'
   | 'githubSync'
   | 'validatorApplications'
   | 'validators'
@@ -34,6 +37,7 @@ export const squadsSeed: Pick<
       captainLeavesAt: null,
       status: 'active',
       createdAt: '2026-03-02T12:00:00Z',
+      crest: { shape: 'shield', symbol: 'braces', color: 1 },
     },
     {
       id: 's2',
@@ -44,6 +48,7 @@ export const squadsSeed: Pick<
       captainLeavesAt: null,
       status: 'inactive',
       createdAt: '2025-11-10T12:00:00Z',
+      crest: { shape: 'banner', symbol: 'compass', color: 3 },
     },
     {
       id: 's3',
@@ -54,6 +59,7 @@ export const squadsSeed: Pick<
       captainLeavesAt: null,
       status: 'inactive',
       createdAt: '2026-08-20T12:00:00Z',
+      crest: { shape: 'hexagon', symbol: 'bolt', color: 2 },
     },
   ],
   projects: [
@@ -105,6 +111,7 @@ export const squadsSeed: Pick<
       status: 'active',
       startedAt: '2026-09-01T12:00:00Z',
       endedAt: null,
+      durationWeeks: 12,
     },
     {
       id: 'p0',
@@ -275,6 +282,12 @@ export const squadsSeed: Pick<
   projectEndRequests: [],
   squadRules: [],
   squadRuleChanges: [],
+  captainInvitations: [],
+  // Checkout got one extension from its captain; its end date counts it.
+  projectExtensions: [
+    { id: 'ext1', projectId: 'p1', weeks: 4, reason: 'O cupom precisou de uma revisão de regras com a loja.', requestedBy: 'u6', status: 'approved', decidedBy: 'u6', decidedAt: '2026-11-10T12:00:00Z', refusalReason: null, createdAt: '2026-11-10T12:00:00Z' },
+  ],
+  subcaptainVotes: [],
   squadLog: [
     log('l1', 's2', 'p2', 'project-started', 'u8', null, 'Calendário', '2025-11-15T12:00:00Z'),
     log('l11', 's2', 'p2', 'captain-changed', 'u8', 'u1', null, '2025-11-15T12:00:00Z'),

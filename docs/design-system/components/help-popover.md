@@ -1,6 +1,6 @@
 # HelpPopover
 
-A explicação de uma tela fica atrás de um botão de interrogação (`CircleHelp`, 16px) ao lado do título, nunca em parágrafos longos na tela. A tela guarda uma linha curta que a pessoa usa; o porquê e o como vão para o popover, em perguntas e respostas.
+Um botão de interrogação (`CircleHelp`, 16px) ao lado de um título, com perguntas e respostas sobre uma regra que a pessoa precisa entender, como a trajetória ou as candidaturas. Use só onde faz sentido; a maioria das telas não precisa.
 
 - Use ao lado do título da página (no `status` do `PageHeader`) ou do título de uma seção.
 - Conteúdo: título opcional e uma lista `items` de pergunta e resposta (pergunta em `body-strong`, resposta em `text-muted`, um fio `border` entre pares), ou `children` livre.

@@ -4,7 +4,6 @@ import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
 import { StateChip } from '@/components/state-chip'
 import { Card } from '@/components/ui/card'
-import { HelpPopover } from '@/components/ui/help-popover'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { db, newId } from '@/mocks/db'
@@ -82,16 +81,6 @@ export default function Index() {
         <PageHeader
           path={[{ to: `/app/squads/${squad.slug}`, label: squad.name }]}
           title="Entregas para revisar"
-          status={
-            <HelpPopover
-              label="Dúvidas sobre as entregas"
-              items={[
-                { question: 'Quando uma entrega é aceita sozinha?', answer: 'Quando você faz o merge do PR na main e o "Quem fez o quê" do PR já diz a parte de cada pessoa.' },
-                { question: 'Por que uma fica pendente?', answer: 'Faltou completar algo, como a parte de alguém no "Quem fez o quê", ou o merge foi de outra pessoa.' },
-                { question: 'E a entrega só minha?', answer: 'É aceita no GitHub, pela aprovação de outra pessoa do time no PR.' },
-              ]}
-            />
-          }
           description={project ? `Projeto atual: ${project.name}. As mais recentes primeiro.` : 'Sem projeto ativo.'}
         />
       </div>

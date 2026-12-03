@@ -111,6 +111,7 @@ const STATES = {
     pending: ['warning', 'Pendente'],
     approved: ['success', 'Aprovado'],
     refused: ['neutral', 'Recusado'],
+    resolved: ['neutral', 'Resolvido'],
   },
   'mural-publication': {
     draft: ['neutral', 'Rascunho'],
@@ -135,7 +136,7 @@ type States = {
   'mural-event': 'soon' | 'today' | 'live' | 'past'
   'mural-application': 'upcoming' | 'open' | 'closing-today' | 'closed'
   'mural-publication': 'draft' | 'scheduled' | 'unpublished'
-  'staff-request': 'pending' | 'approved' | 'refused'
+  'staff-request': 'pending' | 'approved' | 'refused' | 'resolved'
   'application-window': 'upcoming' | 'open' | 'closing-today' | 'closed' | 'paused'
 }
 

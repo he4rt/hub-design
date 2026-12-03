@@ -10,10 +10,13 @@
   --profile-inset: calc(var(--space-5) + 1px);
 }
 
-/* Tabs on the card's inner edge, each line as wide as its label, like the content below. */
+/*
+ * One column edge for the whole page: the header card's content, the tabs with their line, and the
+ * content below all start and end on the card's inner edge. Only the card's own border sits outside it.
+ */
 .public-profile-page__tabs.ui-tabs__list {
   gap: var(--space-6);
-  padding-inline: var(--profile-inset);
+  margin-inline: var(--profile-inset);
 
   .ui-tabs__trigger {
     height: 46px;
@@ -155,4 +158,9 @@
 
 .public-profile-page__side h2 {
   font: var(--text-subheading);
+}
+
+/* The avatar's ring is the card's color: pull it out by its width so the photo itself starts on the edge. */
+.public-profile-page .profile-header__avatar.ui-avatar {
+  margin-left: -4px;
 }

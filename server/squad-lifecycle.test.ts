@@ -111,6 +111,7 @@ test('each role criterion of a new project carries a validation focus of its own
     acceptanceCriteria: ['Itens continuam no carrinho depois de sair'],
     stack: 'Laravel',
     expectedLevel: ['junior' as const],
+    durationWeeks: 8,
     repositoryMode: 'create' as const,
     repository: 'he4rt/loja-carrinho',
     roles: [{ id: 'front-end' as const, seats: 1, criteria: [{ text: 'Escreve teste de componente', topic }] }],

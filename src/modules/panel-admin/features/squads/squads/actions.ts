@@ -9,6 +9,9 @@ import {
   formatDate,
   freeSeats,
   githubHandle,
+  logEntry,
+  openCaptainInvitation,
+  requireCrest,
   isStaff,
   isSuperAdmin,
   projectBase,
@@ -39,7 +42,7 @@ function requireGithub(userId: string) {
   if (!githubHandle(user)) throw new MockError('O capitão precisa ter o GitHub vinculado.', 'captain')
 }
 
-export function createSquad(actorId: string, input: { name: string; description: string; captainId: string }) {
+export function createSquad(actorId: string, input: { name: string; description: string; captainId: string; crest: unknown }) {
   return mockAction('panel-admin.squads.store', input, () => {
     staff(actorId)
     const name = requireText(input.name, 3, 'O nome precisa de ao menos 3 caracteres.', 'name')
@@ -48,13 +51,17 @@ export function createSquad(actorId: string, input: { name: string; description:
     if (RESERVED_SQUAD_SLUGS.includes(slug)) throw new MockError('Este nome é reservado. Escolha outro.', 'name')
     if (db.get().squads.some((s) => s.slug === slug)) throw new MockError('Já existe um squad com este nome.', 'name')
     if (input.captainId) requireGithub(input.captainId)
+    const crest = requireCrest(input.crest)
     const id = newId()
+    const at = new Date().toISOString()
     db.set((s) => ({
       ...s,
-      squads: [
-        ...s.squads,
-        { id, slug, name, description, captainId: input.captainId || null, captainLeavesAt: null, status: 'inactive', createdAt: new Date().toISOString() },
-      ],
+      squads: [...s.squads, { id, slug, name, description, captainId: null, captainLeavesAt: null, status: 'inactive', createdAt: at, crest }],
+      // The captain is invited: they accept or decline in the Hub.
+      captainInvitations: input.captainId
+        ? [...s.captainInvitations, { id: newId(), squadId: id, userId: input.captainId, invitedBy: actorId, reason: null, startsOn: null, status: 'pending', createdAt: at, decidedAt: null }]
+        : s.captainInvitations,
+      squadLog: input.captainId ? [...s.squadLog, logEntry({ squadId: id, projectId: null, kind: 'captain-invited', actorId, subjectId: input.captainId })] : s.squadLog,
     }))
     track('squad_created', { squadId: id, withCaptain: !!input.captainId })
     return { slug }
@@ -91,17 +98,26 @@ export function createProject(actorId: string, squadId: string, input: ProjectIn
       .map((q) => q.trim())
       .filter(Boolean)
       .map((q) => ({ id: newId(), text: requireText(q, 10, 'Cada pergunta precisa de ao menos 10 caracteres.', 'questions'), required: false }))
-    const captainId = input.captainId || squad.captainId || ''
+    const invited = openCaptainInvitation(state, squadId)
+    const captainId = input.captainId || squad.captainId || invited?.userId || ''
     requireGithub(captainId)
+    if (!squad.captainId && invited && invited.userId !== captainId) {
+      throw new MockError(`O squad espera a resposta de ${userName(state, invited.userId)}. Cancele o convite antes de convidar outra pessoa.`, 'captain')
+    }
     if (squad.captainId && captainId !== squad.captainId) {
       throw new MockError('Troque o capitão na gestão do squad, com motivo, antes de criar o projeto.', 'captain')
     }
     const repository = projectRepository(state, input)
 
     const id = newId()
+    const at = new Date().toISOString()
+    // A vacancy's captain is invited: the project waits for the answer to have a captain.
+    const invite = !squad.captainId && !invited
     db.set((s) => ({
       ...s,
-      squads: s.squads.map((sq) => (sq.id === squadId ? { ...sq, captainId } : sq)),
+      captainInvitations: invite
+        ? [...s.captainInvitations, { id: newId(), squadId, userId: captainId, invitedBy: actorId, reason: null, startsOn: null, status: 'pending', createdAt: at, decidedAt: null }]
+        : s.captainInvitations,
       projects: [
         ...s.projects,
         {
@@ -115,54 +131,76 @@ export function createProject(actorId: string, squadId: string, input: ProjectIn
         },
       ],
     }))
-    if (squad.captainId !== captainId) {
-      appendLog({ squadId, projectId: id, kind: 'captain-changed', actorId, subjectId: captainId })
-    }
+    if (invite) appendLog({ squadId, projectId: id, kind: 'captain-invited', actorId, subjectId: captainId })
     track('squad_project_created', { squadId, projectId: id, repositoryMode: input.repositoryMode })
     return { projectId: id }
   })
 }
 
 /**
- * Staff allocates a captain to a vacancy; replacing a captain is the super admin's, always with a reason
- * ("a troca precisa de motivo"). The old captain's participation closes with that reason, in the log.
+ * The staff allocates a captain by invitation: the person accepts or declines in the Hub. Replacing a sitting
+ * captain is the super admin's, always with a reason (\"a troca precisa de motivo\"). During a captain's exit
+ * notice any staff picks the successor, who takes over on the exit day.
  */
 export function changeCaptain(actorId: string, squadId: string, captainId: string, reason: string) {
   return mockAction('panel-admin.squads.captain.update', { squadId, captainId, reason }, () => {
     staff(actorId)
-    const squad = db.get().squads.find((s) => s.id === squadId)
+    const state = db.get()
+    const squad = state.squads.find((s) => s.id === squadId)
     if (!squad) throw new MockError('Squad não encontrado.')
-    // Nobody takes the place of a captain on notice before the day they said they leave.
-    if (squad.captainLeavesAt) {
-      throw new MockError(`${userName(db.get(), squad.captainId)} é capitão até ${formatDate(squad.captainLeavesAt)}. Aloque o novo capitão a partir desse dia.`)
-    }
-    if (squad.captainId) superAdmin(actorId)
+    const successor = !!squad.captainLeavesAt
+    if (squad.captainId && !successor) superAdmin(actorId)
     if (squad.captainId === captainId) throw new MockError('Esta pessoa já é a capitã.', 'captain')
     requireGithub(captainId)
-    const text = squad.captainId ? requireText(reason, 10, 'A troca precisa de motivo, com ao menos 10 caracteres.', 'reason') : reason.trim() || null
-    const previousId = squad.captainId
-    const project = activeProject(db.get(), squadId)
-    if (project && !activeMemberships(db.get(), project.id).some((m) => m.userId === captainId) && freeSeats(db.get(), project) <= 0) {
+    if (openCaptainInvitation(state, squadId)) throw new MockError('O squad já espera a resposta de um convite para capitão.', 'captain')
+    const text = squad.captainId && !successor ? requireText(reason, 10, 'A troca precisa de motivo, com ao menos 10 caracteres.', 'reason') : reason.trim() || null
+    const project = activeProject(state, squadId)
+    if (!squad.captainId && project && !activeMemberships(state, project.id).some((m) => m.userId === captainId) && freeSeats(state, project) <= 0) {
       throw new MockError('Não há lugar livre para o novo capitão. Ajuste os lugares antes.', 'captain')
     }
+    const id = newId()
+    db.set((s) => ({
+      ...s,
+      captainInvitations: [
+        ...s.captainInvitations,
+        { id, squadId, userId: captainId, invitedBy: actorId, reason: text, startsOn: squad.captainLeavesAt, status: 'pending', createdAt: new Date().toISOString(), decidedAt: null },
+      ],
+    }))
+    appendLog({ squadId, projectId: project?.id ?? null, kind: 'captain-invited', actorId, subjectId: captainId, detail: successor ? `assume em ${formatDate(squad.captainLeavesAt)}` : null, reason: text })
+    track('squad_captain_invited', { squadId, kind: successor ? 'successor' : squad.captainId ? 'replacement' : 'vacancy' })
+    return { invitationId: id }
+  })
+}
+
+/** The staff withdraws an invitation nobody answered yet, to invite someone else. */
+export function cancelCaptainInvitation(actorId: string, invitationId: string) {
+  return mockAction('panel-admin.squads.captain-invitations.destroy', { invitationId }, () => {
+    staff(actorId)
+    const invitation = db.get().captainInvitations.find((i) => i.id === invitationId)
+    if (!invitation || (invitation.status !== 'pending' && invitation.status !== 'scheduled')) throw new MockError('Este convite não está aberto.')
+    db.set((s) => ({ ...s, captainInvitations: s.captainInvitations.map((i) => (i.id === invitationId ? { ...i, status: 'cancelled' as const, decidedAt: new Date().toISOString() } : i)) }))
+  })
+}
+
+/** The staff decides a captain's extension beyond the ones they make alone; approving adds the weeks. */
+export function decideProjectExtension(actorId: string, extensionId: string, input: { decision: 'approved' | 'refused'; reason: string }) {
+  return mockAction('panel-admin.squads.projects.extensions.update', { extensionId, ...input }, () => {
+    staff(actorId)
+    const state = db.get()
+    const extension = state.projectExtensions.find((e) => e.id === extensionId)
+    if (!extension || extension.status !== 'pending') throw new MockError('Este pedido já foi decidido.')
+    const project = state.projects.find((p) => p.id === extension.projectId)
+    if (!project || project.status !== 'active') throw new MockError('O projeto não está ativo.')
+    const refusal = input.decision === 'refused' ? requireText(input.reason ?? '', 10, 'Diga ao capitão o motivo da recusa, com ao menos 10 caracteres.', 'refusal') : null
     const now = new Date().toISOString()
     db.set((s) => ({
       ...s,
-      // A stalled project starts again with its new captain.
-      squads: s.squads.map((sq) => (sq.id === squadId ? { ...sq, captainId, status: project ? 'active' : sq.status } : sq)),
-      memberships: [
-        // The replaced captain leaves the squad, with the reason of the change.
-        ...s.memberships.map((m) => (previousId && m.squadId === squadId && m.userId === previousId && m.leftAt === null ? { ...m, leftAt: now, leftReason: text } : m)),
-        ...(project && !s.memberships.some((m) => m.projectId === project.id && m.userId === captainId && m.leftAt === null)
-          ? [{ id: newId(), squadId, projectId: project.id, userId: captainId, roleId: null, joinedAt: now, leftAt: null, leftReason: null, leavesAt: null, shownOnProfile: true }]
-          : []),
-      ],
+      projectExtensions: s.projectExtensions.map((e) => (e.id === extensionId ? { ...e, status: input.decision, decidedBy: actorId, decidedAt: now, refusalReason: refusal } : e)),
     }))
-    if (previousId) {
-      appendLog({ squadId, projectId: project?.id ?? null, kind: 'member-left', actorId, subjectId: previousId, detail: 'deixou de ser capitão', reason: text })
+    if (input.decision === 'approved') {
+      appendLog({ squadId: project.squadId, projectId: project.id, kind: 'project-extended', actorId, detail: `${extension.weeks} ${extension.weeks === 1 ? 'semana' : 'semanas'}, aprovada pela staff`, reason: extension.reason })
     }
-    appendLog({ squadId, projectId: project?.id ?? null, kind: 'captain-changed', actorId, subjectId: captainId, reason: text })
-    track('squad_captain_changed', { squadId, kind: previousId ? 'replaced' : 'allocated' })
+    track('squad_project_extension_decided', { projectId: project.id, decision: input.decision })
   })
 }
 

@@ -3,42 +3,49 @@ import { Link, Navigate } from 'react-router'
 import { FormMessage } from '@/components/form-message'
 import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
-import { PastProjects } from '@/components/squads/past-projects'
 import { ProjectSummary } from '@/components/squads/project-summary'
-import { SquadLog } from '@/components/squads/squad-log'
+import { SquadCrest } from '@/components/squads/squad-crest'
 import { StateChip } from '@/components/state-chip'
 import { Button } from '@/components/ui/button'
 import { Avatar } from '@/components/ui/avatar'
 import { Card } from '@/components/ui/card'
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog'
-import { HelpPopover } from '@/components/ui/help-popover'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { useNow } from '@/hooks/use-now'
-import { db } from '@/mocks/db'
+import { db, newId } from '@/mocks/db'
 import {
   canDeclineContinuation,
   closeProjectState,
   dayOf,
   formatDate,
+  hasInactivityNotice,
+  inactiveDays,
   INVITE_DAYS,
   isStalled,
+  myCaptainInvitations,
   pendingEndRequest,
+  pendingExtension,
+  projectEndsAt,
   ruleValue,
   SQUAD_ROLE_LABELS,
 } from '@/mocks/squads'
+import { CaptainInvitationCard } from '../components/captain-invitation-card'
+import { CrestDialog } from '../components/crest-dialog'
 import { DecideNow } from '../components/decide-now'
 import { SquadTabs } from '../components/squad-tabs'
 import { useSquadPage } from '../hooks/use-squad-page'
-import { announceCaptainExit, canLeave, cancelLeaveSquad, leaveSquad } from '../members/actions'
+import { announceCaptainExit, canLeave, cancelLeaveSquad, confirmActivity, leaveSquad, openSubcaptainVote } from '../members/actions'
 import { CaptainExitCard } from '../members/components/captain-exit-card'
+import { SubcaptainCard } from '../members/components/subcaptain-card'
 import { declineContinuation, requestProjectEnd } from '../projects/actions'
+import { ExtendProject } from '../projects/components/extend-project'
 import '../components/squad-page.css'
 import './show.css'
 
 /**
- * "Meu squad", in the shape of the squad's public page: who is in the project, what it delivers and the
- * history on the left; the project and its actions on the right. The board and my deliveries have their own tab.
+ * "Meu squad", in the shape of the squad's public page: who is in the project and what it delivers on the
+ * left; the project and its actions on the right. The board and the history have their own tabs.
  */
 export default function Show() {
   const { state, userId, squad, project, manager, member } = useSquadPage()
@@ -48,6 +55,22 @@ export default function Show() {
   const now = useNow()
   const mine = state.memberships.find((m) => m.squadId === squad?.id && m.userId === userId && m.leftAt === null)
   const endRequest = pendingEndRequest(state, project?.id)
+  const DAY = 86_400_000
+  /** Moves the person's last activity in the project back, as if they had done nothing for `days`. */
+  const ageActivity = (days: number) =>
+    db.set((s) => {
+      const m = s.memberships.find((x) => x.id === mine?.id)
+      if (!m) return s
+      const at = new Date(Date.now() - days * DAY).toISOString()
+      const theirs = (b: (typeof s.boardItems)[number]) =>
+        b.assigneeIds.includes(m.userId) || b.pullRequests.some((pr) => pr.authorId === m.userId || pr.coAuthorIds.includes(m.userId))
+      return {
+        ...s,
+        memberships: s.memberships.map((x) => (x.id === m.id ? { ...x, lastActiveAt: at, inactivityNoticeAt: null } : x)),
+        boardItems: s.boardItems.map((b) => (b.projectId === m.projectId && b.updatedAt > at && theirs(b) ? { ...b, updatedAt: at } : b)),
+        deliveries: s.deliveries.map((d) => (d.projectId === m.projectId && d.createdAt > at && d.credits.some((c) => c.userId === m.userId) ? { ...d, createdAt: at } : d)),
+      }
+    })
 
   useDebugActions('Meu squad', [
     { label: 'Entrar como Ana (membro)', run: () => db.set((s) => ({ ...s, session: { userId: 'u2' } })) },
@@ -105,6 +128,82 @@ export default function Show() {
         })),
     },
     {
+      label: '11 dias sem atividade (aviso: continuar ou sair)',
+      description: 'Como membro, não como capitão. Muda a última atividade no projeto.',
+      run: () => ageActivity(11),
+    },
+    {
+      label: '21 dias sem atividade (lugar fica livre)',
+      description: 'Como membro. O lugar vai para a lista de espera; o histórico continua.',
+      run: () => ageActivity(21),
+    },
+    {
+      label: 'Staff convida você para capitão de outro squad',
+      run: () =>
+        db.set((s) => {
+          const other = s.squads.find((q) => q.id !== squad?.id && !q.captainId) ?? s.squads.find((q) => q.id !== squad?.id)
+          if (!other) return s
+          const at = new Date().toISOString()
+          return {
+            ...s,
+            captainInvitations: [
+              ...s.captainInvitations.map((i) => (i.squadId === other.id && i.status === 'pending' ? { ...i, status: 'cancelled' as const } : i)),
+              { id: newId(), squadId: other.id, userId, invitedBy: 'u1', reason: null, startsOn: other.captainLeavesAt, status: 'pending' as const, createdAt: at, decidedAt: null },
+            ],
+          }
+        }),
+    },
+    {
+      label: 'Capitão abre a votação de subcapitão',
+      run: () => squad && run(() => openSubcaptainVote(userId, squad.id)),
+    },
+    {
+      label: 'Ana se inscreve e as inscrições acabam (vota-se)',
+      run: () =>
+        db.set((s) => ({
+          ...s,
+          subcaptainVotes: s.subcaptainVotes.map((v) =>
+            v.squadId === squad?.id && v.status === 'open'
+              ? {
+                  ...v,
+                  candidates: v.candidates.some((c) => c.userId === 'u2') ? v.candidates : [...v.candidates, { userId: 'u2', signedAt: new Date().toISOString() }],
+                  signupEndsAt: new Date(Date.now() - 60_000).toISOString(),
+                  votingEndsAt: new Date(Date.now() + 7 * DAY).toISOString(),
+                }
+              : v,
+          ),
+        })),
+    },
+    {
+      label: 'Acabar a votação (apura sim e não)',
+      run: () => db.set((s) => ({ ...s, subcaptainVotes: s.subcaptainVotes.map((v) => (v.squadId === squad?.id && v.status === 'open' ? { ...v, signupEndsAt: new Date(Date.now() - 2 * 60_000).toISOString(), votingEndsAt: new Date(Date.now() - 60_000).toISOString() } : v)) })),
+    },
+    {
+      label: 'Passar o prazo de abrir a votação (abre sozinha)',
+      run: () => db.set((s) => ({ ...s, squads: s.squads.map((q) => (q.id === squad?.id ? { ...q, captainSince: new Date(Date.now() - 15 * DAY).toISOString(), subcaptainId: null } : q)), subcaptainVotes: s.subcaptainVotes.filter((v) => v.squadId !== squad?.id) })),
+    },
+    {
+      label: 'Ana vira subcapitã',
+      run: () => db.set((s) => ({ ...s, squads: s.squads.map((q) => (q.id === squad?.id ? { ...q, subcaptainId: 'u2', subcaptainInviteeId: null } : q)) })),
+    },
+    {
+      label: 'Capitão usa as extensões sem a staff',
+      description: 'A próxima extensão vira pedido à staff, em Pedidos.',
+      run: () =>
+        db.set((s) => {
+          const at = new Date().toISOString()
+          const used = s.projectExtensions.filter((e) => e.projectId === project?.id && e.status === 'approved').length
+          const missing = Math.max(0, ruleValue(s, 'extensions_without_staff') - used)
+          return {
+            ...s,
+            projectExtensions: [
+              ...s.projectExtensions,
+              ...Array.from({ length: missing }, () => ({ id: newId(), projectId: project?.id ?? '', weeks: 1, reason: 'Extensão de exemplo do debug.', requestedBy: squad?.captainId ?? userId, status: 'approved' as const, decidedBy: squad?.captainId ?? userId, decidedAt: at, refusalReason: null, createdAt: at })),
+            ],
+          }
+        }),
+    },
+    {
       label: 'Acabar o prazo do "Não vou continuar"',
       run: () => db.set((s) => ({ ...s, memberships: s.memberships.map((m) => (m.id === mine?.id ? { ...m, continueUntil: new Date(Date.now() - 60_000).toISOString() } : m)) })),
     },
@@ -112,17 +211,18 @@ export default function Show() {
 
   if (!squad) return <NotFound />
   // Who is not in the squad reads its public page.
-  if (!member && !manager) return <Navigate to={`/squads/${squad.slug}`} replace />
+  // The person invited as captain reads Meu squad to answer the invitation.
+  const invited = myCaptainInvitations(state, userId).some((i) => i.squadId === squad.id)
+  if (!member && !manager && !invited) return <Navigate to={`/squads/${squad.slug}`} replace />
 
   const projectIds = new Set(state.projects.filter((p) => p.squadId === squad.id).map((p) => p.id))
   const myDeliveries = state.deliveries.filter((d) => projectIds.has(d.projectId) && d.credits.some((c) => c.userId === userId))
-  const log = state.squadLog.filter((e) => e.squadId === squad.id)
   const membership = mine
   const captain = state.users.find((u) => u.id === squad.captainId)
   const canAskValidation = myDeliveries.some((d) => d.status === 'accepted')
-  const pastProjects = state.projects
-    .filter((p) => p.squadId === squad.id && p.status === 'ended')
-    .sort((a, b) => (b.endedAt ?? '').localeCompare(a.endedAt ?? ''))
+  const endsAt = project ? projectEndsAt(state, project) : null
+  const extension = pendingExtension(state, project?.id)
+  const inactivity = membership && hasInactivityNotice(state, membership) ? inactiveDays(state, membership, now) : null
   // The captain first, then the others in the order they joined.
   const people = (project ? state.memberships.filter((m) => m.projectId === project.id && m.leftAt === null) : [])
     .flatMap((m) => {
@@ -138,7 +238,12 @@ export default function Show() {
           kind="Meu squad"
           title={squad.name}
           description={squad.description}
-          status={<StateChip entity="squad" state={squad.status} />}
+          status={
+            <>
+              {squad.crest && <SquadCrest crest={squad.crest} size="sm" />}
+              <StateChip entity="squad" state={squad.status} />
+            </>
+          }
         />
         <SquadTabs squad={squad} />
       </div>
@@ -174,34 +279,31 @@ export default function Show() {
               <ProjectSummary project={project} part="criteria" />
             </section>
           )}
-
-          {pastProjects.length > 0 && (
-            <section className="my-squad__section" aria-labelledby="past-title">
-              <h2 id="past-title">Projetos anteriores</h2>
-              <PastProjects squadSlug={squad.slug} projects={pastProjects} memberships={state.memberships} users={state.users} log={state.squadLog} />
-            </section>
-          )}
-
-          <section className="my-squad__section" aria-labelledby="log-title">
-            <h2 id="log-title">Histórico</h2>
-            <SquadLog entries={log} projects={state.projects} users={state.users} />
-          </section>
         </main>
 
         {/* The project at a glance and the actions on it, fixed beside the reading column. */}
         <aside className="my-squad__side" aria-label="Projeto">
+          <CaptainInvitationCard state={state} userId={userId} />
           {manager && <DecideNow state={state} squad={squad} project={project} userId={userId} />}
+          {membership && inactivity !== null && (
+            <Card className="my-squad__continue" aria-label="Atividade">
+              <p className="my-squad__notice">Sem atividade no {project?.name} há {inactivity} dias. Você continua?</p>
+              <div className="my-squad__buttons">
+                <Button variant="secondary" size="sm" loading={pending} onClick={() => run(() => confirmActivity(userId, squad.id))}>
+                  Vou continuar
+                </Button>
+                {!membership.leavesAt && (
+                  <Button variant="secondary" size="sm" disabled={pending} onClick={() => setConfirmingLeave(true)}>
+                    Sair do squad
+                  </Button>
+                )}
+              </div>
+            </Card>
+          )}
           {membership && canDeclineContinuation(membership, now) && (
             <Card className="my-squad__continue" aria-label="Projeto novo">
               <p className="my-squad__notice">
-                Você segue no {project?.name}, com a mesma função.
-                <HelpPopover
-                  label="Dúvidas sobre seguir no projeto novo"
-                  items={[
-                    { question: 'Preciso confirmar?', answer: `Não. Sem resposta até ${formatDate(membership.continueUntil)}, você continua.` },
-                    { question: 'E se eu não quiser continuar?', answer: 'Use "Não vou continuar". O lugar fica livre e o que você fez continua no histórico.' },
-                  ]}
-                />
+                Você segue no {project?.name}, com a mesma função. Sem resposta até {formatDate(membership.continueUntil)}, continua.
               </p>
               <Button variant="secondary" size="sm" disabled={pending} onClick={() => setConfirmingDecline(true)}>
                 Não vou continuar
@@ -262,6 +364,18 @@ export default function Show() {
                   <dd>{formatDate(project.startedAt)}</dd>
                 </div>
               )}
+              {project?.durationWeeks && (
+                <div>
+                  <dt>Duração prevista</dt>
+                  <dd>{project.durationWeeks} semanas</dd>
+                </div>
+              )}
+              {endsAt && (
+                <div>
+                  <dt>Termina em</dt>
+                  <dd>{formatDate(endsAt)}</dd>
+                </div>
+              )}
             </dl>
             {isStalled(state, squad.id) && (
               <p className="squad-page__muted">O projeto está parado até um capitão novo assumir. Nada do que o time fez se perde.</p>
@@ -269,12 +383,10 @@ export default function Show() {
             {!project && (
               <p className="my-squad__notice">
                 Squad inativo, sem projeto agora.
-                <HelpPopover label="Dúvidas sobre squad inativo">
-                  <p>Um squad nunca é encerrado, e o histórico continua aqui.</p>
-                </HelpPopover>
               </p>
             )}
             {endRequest && <p className="squad-page__muted">Encerramento pedido, esperando a staff.</p>}
+            {extension && <p className="squad-page__muted">Extensão de {extension.weeks} {extension.weeks === 1 ? 'semana' : 'semanas'} pedida, esperando a staff.</p>}
             <div className="my-squad__actions">
               {manager && !project && (
                 <Button asChild>
@@ -292,11 +404,14 @@ export default function Show() {
                   <Link to={`/app/squads/${squad.slug}/projects/${project.slug}/edit`}>Formulário de candidatura</Link>
                 </Button>
               )}
+              {project && squad.captainId === userId && <ExtendProject state={state} project={project} userId={userId} />}
+              {manager && <CrestDialog squad={squad} userId={userId} />}
               <Button asChild variant="secondary">
                 <Link to={`/squads/${squad.slug}`}>Página pública</Link>
               </Button>
             </div>
           </Card>
+          {member && <SubcaptainCard state={state} squad={squad} userId={userId} />}
           {captain && <CaptainExitCard squad={squad} userId={userId} captainName={captain.name} />}
           {membership && canLeave(squad.captainId, userId) && membership.leavesAt && (
             <div className="my-squad__leave">

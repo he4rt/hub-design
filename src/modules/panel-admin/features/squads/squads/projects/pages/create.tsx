@@ -21,6 +21,7 @@ import {
   dayOf,
   findSquadBySlug,
   LEVEL_LABELS,
+  PROJECT_DURATIONS,
   ruleValue,
   SQUAD_ROLE_LABELS,
 } from '@/mocks/squads'
@@ -79,6 +80,7 @@ export default function Create() {
   const [acceptance, setAcceptance] = useState<Text[]>(() => [{ rowId: row(), text: '' }])
   const [stack, setStack] = useState('')
   const [levels, setLevels] = useState<StartingPoint[]>(['junior'])
+  const [durationWeeks, setDurationWeeks] = useState(8)
   const [seats, setSeats] = useState<Record<RoleId, number>>({ ...NO_SEATS, 'back-end': 2, 'front-end': 2 })
   const [criteria, setCriteria] = useState<Record<RoleId, Criterion[]>>(() => ({ 'back-end': blankCriterion(), 'front-end': blankCriterion(), mobile: blankCriterion() }))
   const [criteriaConfirmed, setCriteriaConfirmed] = useState(false)
@@ -101,6 +103,7 @@ export default function Create() {
         expectedLevel: levels,
         roles: open.map((id) => ({ id, seats: seats[id], criteria: criteria[id].map(({ text, topic }) => ({ text, topic })) })),
         closesOn,
+        durationWeeks,
         criteriaConfirmed,
         questions: questions.map((q) => q.text),
         captainId: squad?.captainId ?? captainId ?? '',
@@ -209,6 +212,15 @@ export default function Create() {
           </CardHeader>
           <Field id="stack" label="Stack" hint="Separe por vírgula.">
             <Input id="stack" value={stack} onChange={(e) => setStack(e.target.value)} />
+          </Field>
+          <Field id="duration" label="Duração prevista">
+            <ToggleGroup type="single" variant="chips" aria-label="Duração prevista" value={String(durationWeeks)} onValueChange={(v) => v && setDurationWeeks(Number(v))}>
+              {PROJECT_DURATIONS.map((w) => (
+                <ToggleGroupItem key={w} value={String(w)}>
+                  {w} semanas
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
           </Field>
           <Field id="levels" label="Nível esperado">
             <ToggleGroup id="levels" type="multiple" variant="chips" value={levels} onValueChange={(v) => setLevels(v as StartingPoint[])}>

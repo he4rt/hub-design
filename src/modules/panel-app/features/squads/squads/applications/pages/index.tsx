@@ -4,12 +4,12 @@ import { PageHeader } from '@/components/page-header'
 import { StateChip } from '@/components/state-chip'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
-import { HelpPopover } from '@/components/ui/help-popover'
+import { Avatar } from '@/components/ui/avatar'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useNow } from '@/hooks/use-now'
 import { db, newId, type SquadApplication } from '@/mocks/db'
-import { INVITE_DAYS, formatDate, inviteExpired } from '@/mocks/squads'
+import { SQUAD_ROLE_LABELS, formatDate, inviteExpired, ruleValue } from '@/mocks/squads'
 import { useSquadPage } from '../../hooks/use-squad-page'
 import { ApplicationReview } from '../components/application-review'
 import { ReopenWindow } from '../components/reopen-window'
@@ -82,6 +82,34 @@ export default function Index() {
           ],
         })),
     },
+    {
+      label: 'Letícia se candidata a Front-end, com evidências',
+      description: 'Três critérios com link e texto, um ainda sem evidência, e uma resposta opcional.',
+      run: () =>
+        db.set((s) => ({
+          ...s,
+          applications: [
+            ...s.applications,
+            {
+              id: newId(),
+              projectId: project?.id ?? 'p1',
+              userId: 'u10',
+              answers: [{ questionId: 'q1', answer: 'Quero praticar revisão de código e testes de interface com o time.' }],
+              roleId: 'front-end' as const,
+              evidence: [
+                { roleId: 'front-end' as const, criterionId: 'fe1', met: true, text: 'Montei a tela de agenda do squad anterior a partir do Figma.', url: 'https://github.com/he4rt/agenda/pull/12', confirmed: null },
+                { roleId: 'front-end' as const, criterionId: 'fe2', met: true, text: 'Revisei a acessibilidade do formulário de inscrição.', url: 'https://github.com/he4rt/agenda/pull/18', confirmed: null },
+                { roleId: 'front-end' as const, criterionId: 'fe3', met: true, text: 'Escrevi os testes de componente do calendário.', url: 'https://leticia.dev/testes-calendario', confirmed: null },
+                { roleId: 'front-end' as const, criterionId: 'fe4', met: false, text: '', url: null, confirmed: null },
+              ],
+              status: 'pending' as const,
+              decision: null,
+              githubInvite: 'not-needed' as const,
+              createdAt: new Date().toISOString(),
+            },
+          ],
+        })),
+    },
     { label: 'Ver as respondidas', run: () => setParams({ filtro: 'respondidas' }, { replace: true }) },
     { label: 'Ver as que aguardam decisão', run: () => setParams({}, { replace: true }) },
     {
@@ -92,7 +120,7 @@ export default function Index() {
       .filter((a) => a.projectId === project?.id && a.status === 'accepted' && a.githubInvite === 'pending')
       .map((a) => ({
         label: `Vencer o convite de ${state.users.find((u) => u.id === a.userId)?.name ?? 'alguém'}`,
-        run: () => db.set((s) => ({ ...s, applications: s.applications.map((x) => (x.id === a.id ? { ...x, invitedAt: new Date(Date.now() - (INVITE_DAYS + 1) * 86_400_000).toISOString() } : x)) })),
+        run: () => db.set((s) => ({ ...s, applications: s.applications.map((x) => (x.id === a.id ? { ...x, invitedAt: new Date(Date.now() - (ruleValue(s, 'invite_days') + 1) * 86_400_000).toISOString() } : x)) })),
       })),
     { label: 'Esvaziar as candidaturas', run: () => db.set((s) => ({ ...s, applications: s.applications.filter((a) => a.projectId !== project?.id) })) },
     { label: 'Entrar como Rafael (capitão)', run: () => db.set((s) => ({ ...s, session: { userId: 'u6' } })) },
@@ -128,18 +156,7 @@ export default function Index() {
         <PageHeader
           path={[{ to: `/app/squads/${squad.slug}`, label: squad.name }]}
           title="Candidaturas recebidas"
-          status={
-            <HelpPopover
-              label="Dúvidas sobre as candidaturas"
-              items={[
-                { question: 'Como decido?', answer: 'Confira cada critério da função com a evidência que a pessoa mandou. Apta com o mínimo de critérios, ela pode entrar.' },
-                { question: 'Preciso escrever retorno?', answer: 'Sim, em toda decisão, até no aceite. A pessoa lê: diga o que ela já atende, o que faltou e o que fortalecer.' },
-                { question: 'E se não houver lugar?', answer: 'Quem é apto vai para a lista de espera. Faltou lugar, não algo na pessoa.' },
-                { question: 'Onde ficam as respondidas?', answer: 'No filtro Respondidas. Quem se candidatou antes aparece uma vez só, com o retorno anterior no painel.' },
-              ]}
-            />
-          }
-          description={project ? `Projeto atual: ${project.name}. Você decide quem entra.` : 'Sem projeto ativo.'}
+          description={project ? 'Confira os critérios e decida com um retorno.' : 'Sem projeto ativo.'}
         />
       </div>
       {project && <ReopenWindow state={state} project={project} actorId={userId} />}
@@ -160,8 +177,8 @@ export default function Index() {
               <Card className="applications-page__list" aria-label="Candidaturas">
                 <ul>
                   {apps.map((a) => {
-                    const applicant = state.users.find((u) => u.id === a.userId)?.name
-                    const before = state.applications.some((x) => x.userId === a.userId && x.id !== a.id && x.createdAt < a.createdAt && state.projects.some((p) => p.id === x.projectId && p.squadId === squad.id))
+                    const applicant = state.users.find((u) => u.id === a.userId)
+                    const role = a.roleId ? SQUAD_ROLE_LABELS[a.roleId] : null
                     return (
                       <li key={a.id}>
                         <button
@@ -169,14 +186,18 @@ export default function Index() {
                           aria-current={a.id === selected?.id || undefined}
                           onClick={() => choose({ filtro: filterParam, application: a.id })}
                         >
-                          <span className="applications-page__top">
-                            <span className="squad-page__name" title={applicant}>
-                              {applicant}
+                          <Avatar src={applicant?.photoUrl ?? null} name={applicant?.name ?? '?'} size="md" />
+                          <span className="applications-page__text">
+                            <span className="squad-page__name" title={applicant?.name}>
+                              {applicant?.name}
                             </span>
-                            {inviteExpired(a, now) ? <Badge variant="warning">Convite venceu</Badge> : <StateChip entity="application" state={a.status} />}
-                          </span>
-                          <span className="squad-page__muted squad-page__num">
-                            Enviada em {formatDate(a.createdAt)}.{before && ' Já se candidatou antes.'}
+                            <span className="squad-page__muted squad-page__num">
+                              {role ? `${role}, ` : ''}
+                              {formatDate(a.createdAt)}
+                            </span>
+                            <span className="applications-page__state">
+                              {inviteExpired(a, now) ? <Badge variant="warning">Convite venceu</Badge> : <StateChip entity="application" state={a.status} />}
+                            </span>
                           </span>
                         </button>
                       </li>

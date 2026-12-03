@@ -14,7 +14,7 @@ import { GITHUB_ORG } from '@/lib/github'
 import { db, useDb } from '@/mocks/db'
 import { inviteAccepted } from '@/mocks/github'
 import { errorMessage } from '@/mocks/mock-action'
-import { INVITE_DAYS, OFFER_DAYS, SQUAD_ROLE_LABELS, formatDate, inviteEndsAt, offerEndsAt, waitingList } from '@/mocks/squads'
+import { SQUAD_ROLE_LABELS, formatDate, inviteEndsAt, offerEndsAt, ruleValue, waitingList } from '@/mocks/squads'
 import { ExploreTabs } from '@/modules/panel-app/components/explore-tabs'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
 import { useNow } from '@/hooks/use-now'
@@ -62,7 +62,7 @@ export default function Index() {
       run: () => db.set((s) => ({ ...s, applications: s.applications.map((a) => (a.userId === account?.id && a.status === 'pending' ? { ...a, status: 'waitlisted', waitlistedAt: new Date().toISOString() } : a)) })),
     },
     {
-      label: 'Lugar oferecido a mim (3 dias)',
+      label: `Lugar oferecido a mim (${ruleValue(state, 'offer_days')} dias)`,
       run: () => db.set((s) => ({ ...s, applications: s.applications.map((a) => (a.userId === account?.id && (a.status === 'pending' || a.status === 'waitlisted') ? { ...a, status: 'offered', offeredAt: new Date().toISOString() } : a)) })),
     },
     {
@@ -73,12 +73,12 @@ export default function Index() {
       },
     },
     {
-      label: `Vencer o convite do GitHub (${INVITE_DAYS + 1} dias atrás)`,
+      label: `Vencer o convite do GitHub (${ruleValue(state, 'invite_days') + 1} dias atrás)`,
       run: () =>
         db.set((s) => ({
           ...s,
           applications: s.applications.map((a) =>
-            a.userId === account?.id && canDeclineInvite(a) ? { ...a, invitedAt: new Date(Date.now() - (INVITE_DAYS + 1) * 86_400_000).toISOString() } : a,
+            a.userId === account?.id && canDeclineInvite(a) ? { ...a, invitedAt: new Date(Date.now() - (ruleValue(s, 'invite_days') + 1) * 86_400_000).toISOString() } : a,
           ),
         })),
     },
@@ -96,7 +96,7 @@ export default function Index() {
               items={[
                 { question: 'Quantas posso enviar?', answer: 'Uma por projeto. Você pode desistir até confirmar o lugar.' },
                 { question: 'Quando recebo retorno?', answer: 'O capitão confere os critérios, e todo mundo recebe retorno antes de o projeto começar.' },
-                { question: 'O que é a lista de espera?', answer: `Você atende aos critérios, mas faltou lugar. Quando um abrir, ele é oferecido a você, e você tem ${OFFER_DAYS} dias para confirmar.` },
+                { question: 'O que é a lista de espera?', answer: `Você atende aos critérios, mas faltou lugar. Quando um abrir, ele é oferecido a você, e você tem ${ruleValue(state, 'offer_days')} dias para confirmar.` },
                 { question: 'E o convite do GitHub?', answer: `Depois do aceite, a organização ${GITHUB_ORG} manda um convite. Sua participação é confirmada quando você aceita. Se o prazo vencer, o lugar pode ir para a lista de espera.` },
               ]}
             />

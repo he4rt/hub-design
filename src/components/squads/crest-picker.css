@@ -1,0 +1,16 @@
+/* The crest on the left, the three choices on the right; stacked on a phone. */
+.crest-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.crest-picker__groups {
+  display: flex;
+  flex: 1 1 280px;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}

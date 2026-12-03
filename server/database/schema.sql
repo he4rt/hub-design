@@ -579,6 +579,15 @@ CREATE TABLE squads (
   captain_id TEXT REFERENCES users (id),
   -- The day the captain said they leave; on that day they leave the squad.
   captain_leaves_at TEXT,
+  -- When the current captain took over: the subcaptain vote opens by itself 14 days later.
+  captain_since TEXT,
+  -- Elected by the squad or invited by the captain; takes over on the captain's exit day.
+  subcaptain_id TEXT REFERENCES users (id),
+  subcaptain_invitee_id TEXT REFERENCES users (id),
+  -- The crest: shape, symbol and color, chosen by the staff; the captain can change it.
+  crest_shape TEXT CHECK (crest_shape IN ('shield', 'banner', 'hexagon', 'diamond', 'circle')),
+  crest_symbol TEXT,
+  crest_color INTEGER CHECK (crest_color BETWEEN 1 AND 7),
   status TEXT NOT NULL CHECK (status IN ('active', 'inactive')),
   created_at TEXT NOT NULL
 );
@@ -602,6 +611,8 @@ CREATE TABLE projects (
   -- When the captain takes applications; it also closes when full (3 per free seat, up to 15).
   window_opens_at TEXT,
   window_closes_at TEXT,
+  -- Planned duration in weeks, counted from the start; extensions add to it.
+  duration_weeks INTEGER CHECK (duration_weeks IN (4, 6, 8, 12)),
   UNIQUE (squad_id, slug)
 );
 -- At most one project of a squad is not ended.
@@ -690,7 +701,11 @@ CREATE TABLE squad_memberships (
   continue_until TEXT,
   -- On an ended project's membership the captain did not carry: the next project, and the captain's private feedback.
   next_project_id TEXT REFERENCES projects (id),
-  exit_feedback TEXT
+  exit_feedback TEXT,
+  -- Last activity the Hub recorded; board items and deliveries count too. Null on old data: not tracked.
+  last_active_at TEXT,
+  -- When the Hub asked the person, after days without activity, to continue or leave.
+  inactivity_notice_at TEXT
 );
 CREATE UNIQUE INDEX squad_memberships_one_active ON squad_memberships (project_id, user_id) WHERE left_at IS NULL;
 
@@ -866,7 +881,8 @@ CREATE TABLE squad_log_entries (
   kind TEXT NOT NULL CHECK (kind IN (
     'project-started', 'project-ended', 'member-joined', 'member-left', 'member-removed',
     'member-reassigned', 'captain-changed', 'captain-leaving', 'member-leaving', 'member-carried',
-    'project-end-requested', 'project-end-refused', 'delivery-accepted'
+    'project-end-requested', 'project-end-refused', 'captain-invited', 'captain-declined',
+    'subcaptain-vote-opened', 'subcaptain-changed', 'project-extended', 'crest-changed', 'delivery-accepted'
   )),
   actor_id TEXT NOT NULL REFERENCES users (id),
   subject_id TEXT REFERENCES users (id),
@@ -913,6 +929,67 @@ CREATE TABLE squad_rule_changes (
   at TEXT NOT NULL
 );
 CREATE INDEX squad_rule_changes_key_index ON squad_rule_changes (key, at);
+
+-- The staff allocates a captain by invitation; the person accepts or declines. A scheduled invitation
+-- takes over on starts_on, the exit day of a captain on notice.
+CREATE TABLE squad_captain_invitations (
+  id TEXT PRIMARY KEY,
+  squad_id TEXT NOT NULL REFERENCES squads (id),
+  user_id TEXT NOT NULL REFERENCES users (id),
+  invited_by TEXT NOT NULL REFERENCES users (id),
+  reason TEXT,
+  starts_on TEXT,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'scheduled', 'accepted', 'declined', 'cancelled')),
+  created_at TEXT NOT NULL,
+  decided_at TEXT
+);
+-- One open invitation per squad.
+CREATE UNIQUE INDEX squad_captain_invitations_one_open ON squad_captain_invitations (squad_id) WHERE status IN ('pending', 'scheduled');
+
+-- Extensions of a project's deadline: the captain's own, or a request the staff decides.
+CREATE TABLE project_extensions (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL REFERENCES projects (id),
+  weeks INTEGER NOT NULL CHECK (weeks BETWEEN 1 AND 4),
+  reason TEXT NOT NULL,
+  requested_by TEXT NOT NULL REFERENCES users (id),
+  status TEXT NOT NULL CHECK (status IN ('approved', 'pending', 'refused')),
+  decided_by TEXT REFERENCES users (id),
+  decided_at TEXT,
+  refusal_reason TEXT,
+  created_at TEXT NOT NULL,
+  CHECK (status <> 'refused' OR refusal_reason IS NOT NULL)
+);
+CREATE UNIQUE INDEX project_extensions_one_pending ON project_extensions (project_id) WHERE status = 'pending';
+
+-- The squad's vote for subcaptain. Ballots are secret and no score is shown.
+CREATE TABLE squad_subcaptain_votes (
+  id TEXT PRIMARY KEY,
+  squad_id TEXT NOT NULL REFERENCES squads (id),
+  opened_at TEXT NOT NULL,
+  -- Null when it opened by itself.
+  opened_by TEXT REFERENCES users (id),
+  signup_ends_at TEXT NOT NULL,
+  voting_ends_at TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('open', 'closed')),
+  elected_id TEXT REFERENCES users (id)
+);
+CREATE UNIQUE INDEX squad_subcaptain_votes_one_open ON squad_subcaptain_votes (squad_id) WHERE status = 'open';
+
+CREATE TABLE squad_subcaptain_candidates (
+  vote_id TEXT NOT NULL REFERENCES squad_subcaptain_votes (id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users (id),
+  signed_at TEXT NOT NULL,
+  PRIMARY KEY (vote_id, user_id)
+);
+
+CREATE TABLE squad_subcaptain_ballots (
+  vote_id TEXT NOT NULL REFERENCES squad_subcaptain_votes (id) ON DELETE CASCADE,
+  candidate_id TEXT NOT NULL REFERENCES users (id),
+  voter_id TEXT NOT NULL REFERENCES users (id),
+  yes INTEGER NOT NULL CHECK (yes IN (0, 1)),
+  PRIMARY KEY (vote_id, candidate_id, voter_id)
+);
 
 -- Single-row state of the GitHub App sync.
 CREATE TABLE github_sync_state (

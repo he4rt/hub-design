@@ -1,8 +1,7 @@
-import { Braces, Castle, Compass, Flame, GitBranch, Star, Terminal, Zap, type LucideIcon } from 'lucide-react'
-
 /*
- * Crest of a squad (design POC, hypothesis H8): a shape and a line symbol in one of the metro colors that
- * the design system gives squad branches in the trajectory.
+ * Crest of a squad: a shape and a line symbol in one of the metro colors that the design system gives
+ * squad branches in the trajectory. Ids and labels only, so the API validates a crest without React;
+ * `src/components/squads/squad-crest.tsx` draws it.
  */
 
 export const CREST_SHAPES = [
@@ -13,16 +12,16 @@ export const CREST_SHAPES = [
   { id: 'circle', label: 'Círculo', d: 'M24 6A22 22 0 1 1 23.99 6Z' },
 ] as const
 
-export const CREST_SYMBOLS: { id: string; label: string; Icon: LucideIcon }[] = [
-  { id: 'braces', label: 'Chaves', Icon: Braces },
-  { id: 'terminal', label: 'Terminal', Icon: Terminal },
-  { id: 'branch', label: 'Branch', Icon: GitBranch },
-  { id: 'bolt', label: 'Raio', Icon: Zap },
-  { id: 'flame', label: 'Chama', Icon: Flame },
-  { id: 'compass', label: 'Bússola', Icon: Compass },
-  { id: 'tower', label: 'Torre', Icon: Castle },
-  { id: 'star', label: 'Estrela', Icon: Star },
-]
+export const CREST_SYMBOLS = [
+  { id: 'braces', label: 'Chaves' },
+  { id: 'terminal', label: 'Terminal' },
+  { id: 'branch', label: 'Branch' },
+  { id: 'bolt', label: 'Raio' },
+  { id: 'flame', label: 'Chama' },
+  { id: 'compass', label: 'Bússola' },
+  { id: 'tower', label: 'Torre' },
+  { id: 'star', label: 'Estrela' },
+] as const
 
 /** The metro colors of the trajectory: the squad's branch in the Graph uses the same one. */
 export const CREST_COLORS = [
@@ -36,6 +35,14 @@ export const CREST_COLORS = [
 ] as const
 
 export type Crest = { shape: (typeof CREST_SHAPES)[number]['id']; symbol: string; color: number }
+
+/** The crest a new squad starts with in the form. */
+export const DEFAULT_CREST: Crest = { shape: 'shield', symbol: 'braces', color: 1 }
+
+export function isCrest(value: unknown): value is Crest {
+  const c = value as Crest | null
+  return !!c && CREST_SHAPES.some((s) => s.id === c.shape) && CREST_SYMBOLS.some((s) => s.id === c.symbol) && CREST_COLORS.some((x) => x.id === c.color)
+}
 
 export function crestLabel(crest: Crest) {
   const shape = CREST_SHAPES.find((s) => s.id === crest.shape)?.label ?? ''

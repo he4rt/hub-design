@@ -1,21 +1,23 @@
-import { GitMerge } from 'lucide-react'
-import { ENTRY_TEST_REPOSITORY } from '@/lib/github'
 import { useState, useTransition } from 'react'
 import { Link } from 'react-router'
 import { FormMessage } from '@/components/form-message'
 import { PageHeader } from '@/components/page-header'
 import { StateChip } from '@/components/state-chip'
 import { Button } from '@/components/ui/button'
-import { Callout } from '@/components/ui/callout'
 import { Card, CardHeader } from '@/components/ui/card'
-import { TrailLog, TrailLogItem } from '@/components/ui/trail-log'
 import { useDebugActions } from '@/debug/use-debug-actions'
+import { ENTRY_TEST_REPOSITORY } from '@/lib/github'
 import { db, useDb } from '@/mocks/db'
 import { entryTestClosed, entryTestOpened } from '@/mocks/github'
 import { errorMessage } from '@/mocks/mock-action'
 import { formatDate, githubHandle } from '@/mocks/squads'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
 import './show.css'
+
+type StepState = 'done' | 'current' | 'upcoming'
+type Next = { text: string; label: string; to: string; external?: boolean }
+
+const REPOSITORY_URL = `https://github.com/${ENTRY_TEST_REPOSITORY}`
 
 /**
  * Entry test: a pull request merged into a He4rt repository by someone from
@@ -41,110 +43,114 @@ export default function Show() {
 
   const userId = account?.id ?? ''
   useDebugActions('Teste de entrada', [
+    { label: 'Sem PR', description: 'Apaga o teste da conta atual.', run: () => db.set((s) => ({ ...s, entryTests: s.entryTests.filter((t) => t.userId !== userId) })) },
     { label: 'Abrir PR do teste (webhook)', run: () => run(() => entryTestOpened(userId)) },
     { label: 'Staff faz o merge', run: () => run(() => entryTestClosed(userId, true)) },
     { label: 'Staff fecha sem merge', run: () => run(() => entryTestClosed(userId, false)) },
+    {
+      label: 'Sem GitHub vinculado',
+      description: 'Tira o GitHub da conta atual.',
+      run: () =>
+        db.set((s) => ({
+          ...s,
+          users: s.users.map((u) => (u.id === userId ? { ...u, linkedAccounts: u.linkedAccounts.filter((a) => a.provider !== 'github') } : u)),
+        })),
+    },
     { label: 'Entrar como Gustavo (PR aberto)', run: () => db.set((s) => ({ ...s, session: { userId: 'u11' } })) },
   ])
 
-  const opened = !!test
-  const approved = test?.status === 'approved'
-  const step = (done: boolean, current: boolean) => (done ? 'success' : current ? 'move' : 'past')
+  // The test in three steps: the PR, the staff's review, the merge.
+  const steps: { name: string; state: StepState; text: string }[] = [
+    test
+      ? { name: 'Pull request', state: 'done', text: `Aberto em ${formatDate(test.openedAt)}.` }
+      : { name: 'Pull request', state: 'current', text: github ? 'Nenhum PR encontrado ainda.' : 'Vincule o GitHub primeiro.' },
+    !test
+      ? { name: 'Revisão da staff', state: 'upcoming', text: 'Nos comentários do PR.' }
+      : test.status === 'open'
+        ? { name: 'Revisão da staff', state: 'current', text: 'Aguardando revisão.' }
+        : test.status === 'closed'
+          ? { name: 'Revisão da staff', state: 'current', text: 'Fechado sem merge.' }
+          : { name: 'Revisão da staff', state: 'done', text: test.reviewer ? `Por @${test.reviewer}.` : 'Concluída.' },
+    test?.status === 'approved'
+      ? { name: 'Merge', state: 'done', text: `Em ${formatDate(test.approvedAt)}.` }
+      : { name: 'Merge', state: 'upcoming', text: 'Libera a candidatura.' },
+  ]
+
+  const next: Next = !github
+    ? { text: 'O Hub encontra o seu PR pela conta do GitHub vinculada.', label: 'Vincular o GitHub', to: '/app/settings/profile#linked-accounts' }
+    : !test
+      ? { text: `Faça um fork, um commit e abra um PR com a conta @${github}.`, label: 'Abrir o repositório', to: REPOSITORY_URL, external: true }
+      : test.status === 'open'
+        ? { text: 'Agora é com a staff. A conversa acontece nos comentários do PR.', label: 'Ver o PR no GitHub', to: test.pullRequest.url, external: true }
+        : test.status === 'closed'
+          ? { text: 'Leia os comentários no PR e abra outro quando quiser.', label: 'Ler os comentários', to: test.pullRequest.url, external: true }
+          : { text: 'Vale para qualquer squad, para sempre.', label: 'Ver candidaturas abertas', to: '/app/squads?filtro=abertas' }
 
   return (
     <div className="entry-test">
       <PageHeader path={[{ to: '/app/squads', label: 'Explorar squads' }]} title="Teste de entrada" description="Você faz uma vez e vale para qualquer squad." />
 
-      {approved && test && (
-        <Callout
-          variant="banner"
-          icon={<GitMerge size={22} aria-hidden />}
-          title="Teste de entrada aprovado"
-          action={
-            <Button asChild variant="dark">
-              <a href={test.pullRequest.url} target="_blank" rel="noreferrer">
-                Ver PR no GitHub
-              </a>
-            </Button>
-          }
-        >
-          PR <span className="entry-test__mono">#{test.pullRequest.number}</span> em{' '}
-          <span className="entry-test__mono">{test.pullRequest.repository}</span>, merged por @{test.reviewer} em{' '}
-          {formatDate(test.approvedAt)}. Vale para qualquer squad, para sempre.
-        </Callout>
-      )}
-
       <div className="entry-test__grid">
         <Card>
           <CardHeader>
-            <h2>Como funciona</h2>
-          </CardHeader>
-          <TrailLog>
-            <TrailLogItem
-              tone={step(opened, !opened)}
-              title="Faça um fork de um repositório da He4rt"
-              meta={
-                <>
-                  Por exemplo{' '}
-                  <a href={`https://github.com/${ENTRY_TEST_REPOSITORY}`} target="_blank" rel="noreferrer" className="entry-test__mono">
-                    {ENTRY_TEST_REPOSITORY}
-                  </a>
-                  .
-                </>
-              }
-            />
-            <TrailLogItem
-              tone={step(opened, false)}
-              title="Faça um commit e abra um pull request"
-              meta="Com a conta do GitHub vinculada ao Hub."
-            />
-            <TrailLogItem
-              tone={test?.status === 'closed' ? 'warning' : step(approved, test?.status === 'open')}
-              title="Alguém da staff revisa e faz o merge"
-              meta={
-                test?.status === 'closed'
-                  ? 'O PR foi fechado sem merge. Leia os comentários no PR e abra outro quando quiser.'
-                  : 'A conversa acontece nos comentários do PR.'
-              }
-            />
-            <TrailLogItem tone={step(false, approved)} title="Candidate-se a um projeto" meta="Com o PR merged, os squads ficam abertos para você." />
-          </TrailLog>
-          <p className="entry-test__muted">
-            Não precisa colar link aqui: o Hub encontra o seu PR sozinho. O material de preparação explica o teste em detalhes.
-          </p>
-        </Card>
-
-        <Card>
-          <CardHeader>
             <h2>Seu teste</h2>
-            {test && <StateChip entity="entry-test" state={test.status} />}
+            {test ? <StateChip entity="entry-test" state={test.status} /> : <span className="entry-test__muted">Sem PR</span>}
           </CardHeader>
-          {!test ? (
-            <p className="entry-test__muted">
-              Nenhum PR encontrado da conta <strong>@{github}</strong> em repositórios da He4rt ainda.
-            </p>
-          ) : (
-            <Card variant="inset">
-              <a href={test.pullRequest.url} target="_blank" rel="noreferrer" className="entry-test__mono">
+          <ol className="entry-test__steps" aria-label="Etapas do teste">
+            {steps.map((step) => (
+              <li key={step.name} data-state={step.state} aria-current={step.state === 'current' ? 'step' : undefined}>
+                <p className="entry-test__step-name">{step.name}</p>
+                <p className="entry-test__step-text">{step.text}</p>
+              </li>
+            ))}
+          </ol>
+          {test && (
+            <div className="entry-test__pr">
+              <a href={test.pullRequest.url} target="_blank" rel="noreferrer" className="entry-test__mono" title={`${test.pullRequest.repository}#${test.pullRequest.number}`}>
                 {test.pullRequest.repository}#{test.pullRequest.number}
               </a>
               <p className="entry-test__title" title={test.pullRequest.title}>
                 {test.pullRequest.title}
               </p>
-              <p className="entry-test__muted">
-                Aberto em {formatDate(test.openedAt)}.
-                {approved && ` Merged por @${test.reviewer} em ${formatDate(test.approvedAt)}.`}
-              </p>
-            </Card>
-          )}
-          {approved && (
-            <div>
-              <Button asChild>
-                <Link to="/squads">Ver squads com lugares abertos</Link>
-              </Button>
             </div>
           )}
+          <div className="entry-test__next">
+            <p>{next.text}</p>
+            <Button asChild>
+              {next.external ? (
+                <a href={next.to} target="_blank" rel="noreferrer">
+                  {next.label}
+                </a>
+              ) : (
+                <Link to={next.to}>{next.label}</Link>
+              )}
+            </Button>
+          </div>
           <FormMessage tone="error">{pending ? null : error}</FormMessage>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <h2>Como funciona</h2>
+          </CardHeader>
+          <ol className="entry-test__how">
+            <li>
+              <p className="entry-test__step-name">1. Abra um PR</p>
+              <p>Num repositório da He4rt, com o GitHub vinculado ao Hub. Por exemplo:</p>
+              <a href={REPOSITORY_URL} target="_blank" rel="noreferrer" className="entry-test__mono entry-test__repo" title={ENTRY_TEST_REPOSITORY}>
+                {ENTRY_TEST_REPOSITORY}
+              </a>
+            </li>
+            <li>
+              <p className="entry-test__step-name">2. A staff revisa</p>
+              <p>A conversa acontece nos comentários do PR.</p>
+            </li>
+            <li>
+              <p className="entry-test__step-name">3. Com o merge, candidate-se</p>
+              <p>Os squads ficam abertos para você.</p>
+            </li>
+          </ol>
+          <p className="entry-test__muted">Não precisa colar link aqui: o Hub encontra o seu PR sozinho.</p>
         </Card>
       </div>
     </div>

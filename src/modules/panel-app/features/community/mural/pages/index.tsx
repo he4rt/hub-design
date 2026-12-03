@@ -6,7 +6,6 @@ import { BrandMark } from '@/components/brand-mark'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { HelpPopover } from '@/components/ui/help-popover'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
@@ -109,11 +108,7 @@ export default function Mural() {
           <PopoverContent align="end" className="mural__notifications" aria-label="Preferências de notificações"><MuralNotifications userId={account.id} /></PopoverContent>
         </Popover></div>}
         <div className="mural__mark"><BrandMark to="/app/mural" name="He4rt Developers" iconOnly /></div>
-        <div className="mural__heading"><h1>He4rt Developers</h1><Badge variant="neutral">Perfil oficial</Badge><HelpPopover label="Dúvidas sobre o Mural" items={[
-          { question: 'Quem publica aqui?', answer: 'Só a staff, sempre como He4rt Developers.' },
-          { question: 'Posso comentar?', answer: 'Não. Membros reagem às publicações; a conversa acontece nos canais da comunidade.' },
-          { question: 'Onde está o grupo do WhatsApp?', answer: 'O convite aparece aqui para quem entrou no Hub.' },
-        ]} /></div>
+        <div className="mural__heading"><h1>He4rt Developers</h1><Badge variant="neutral">Perfil oficial</Badge></div>
         <p className="mural__description">Mural da comunidade: novidades, comunicados, candidaturas e eventos.</p>
         <div className="mural__bottom">
           <nav aria-label="Links da comunidade">

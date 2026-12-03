@@ -1,7 +1,8 @@
 import { FEEDBACK_TOPICS } from '@/lib/feedback-topics'
 import { GITHUB_ORG } from '@/lib/github'
 import { slugify } from '@/lib/text'
-import { db, newId, type MockDb, type BoardItem, type ProjectRole, type RoleId, type Squad, type SquadLogEntry, type Project, type SquadApplication, type SquadDelivery, type SquadMembership, type SquadRule, type StartingPoint, type User } from './db'
+import { db, newId, type MockDb, type BoardItem, type ProjectRole, type RoleId, type Squad, type SquadLogEntry, type Project, type SquadApplication, type SquadDelivery, type SquadMembership, type SquadRule, type StartingPoint, type SubcaptainVote, type User } from './db'
+import { isCrest, type Crest } from '@/lib/squad-crest'
 import { track } from './analytics'
 import { MockError } from './mock-action'
 
@@ -62,12 +63,12 @@ export const SQUAD_RULES = [
   { key: 'continue_days', label: 'Prazo para dizer "Não vou continuar"', unit: 'dias', value: 3, min: 1, max: 14, active: true },
   { key: 'end_request_retry_days', label: 'Novo pedido de encerramento depois de uma recusa', unit: 'dias', value: 7, min: 1, max: 30, active: true },
   { key: 'staff_request_days', label: 'Prazo da staff para decidir um pedido', unit: 'dias', value: 3, min: 1, max: 30, active: true },
-  { key: 'extensions_without_staff', label: 'Extensões sem a staff', unit: 'extensões', value: 2, min: 1, max: 5, active: false },
-  { key: 'inactivity_warning_days', label: 'Aviso de inatividade', unit: 'dias', value: 10, min: 1, max: 60, active: false },
-  { key: 'inactivity_free_days', label: 'Lugar livre por inatividade', unit: 'dias', value: 20, min: 1, max: 90, active: false },
-  { key: 'subcaptain_vote_open_days', label: 'Capitão abre a votação de subcapitão', unit: 'dias', value: 14, min: 1, max: 60, active: false },
-  { key: 'subcaptain_signup_days', label: 'Inscrição para subcapitão', unit: 'dias', value: 7, min: 1, max: 30, active: false },
-  { key: 'subcaptain_vote_days', label: 'Votação de subcapitão', unit: 'dias', value: 7, min: 1, max: 30, active: false },
+  { key: 'extensions_without_staff', label: 'Extensões sem a staff', unit: 'extensões', value: 2, min: 1, max: 5, active: true },
+  { key: 'inactivity_warning_days', label: 'Aviso de inatividade', unit: 'dias', value: 10, min: 1, max: 60, active: true },
+  { key: 'inactivity_free_days', label: 'Lugar livre por inatividade', unit: 'dias', value: 20, min: 1, max: 90, active: true },
+  { key: 'subcaptain_vote_open_days', label: 'Capitão abre a votação de subcapitão', unit: 'dias', value: 14, min: 1, max: 60, active: true },
+  { key: 'subcaptain_signup_days', label: 'Inscrição para subcapitão', unit: 'dias', value: 7, min: 1, max: 30, active: true },
+  { key: 'subcaptain_vote_days', label: 'Votação de subcapitão', unit: 'dias', value: 7, min: 1, max: 30, active: true },
   { key: 'contestation_days', label: 'Contestar e responder', unit: 'dias cada', value: 3, min: 1, max: 14, active: false },
 ] as const
 
@@ -378,9 +379,10 @@ export function isStalled(state: MockDb, squadId: string): boolean {
 }
 
 /**
- * On the day the captain said they leave, they leave the squad. Nobody took over, so the squad goes
- * inactive and its project stalls; nothing is ended. Returns null when no captain leaves today.
- * Runs before every read and action, as Laravel's scheduler would.
+ * On the day the captain said they leave, they leave the squad. Whoever the staff allocated for that day
+ * takes over; otherwise the subcaptain does; otherwise the squad goes inactive and its project stalls until
+ * the staff allocates one. Nothing is ended. Returns null when no captain leaves today. Runs before every
+ * read and action, as Laravel's scheduler would.
  */
 export function settleCaptainExits(state: MockDb, now: number): MockDb | null {
   const today = dayOf(now)
@@ -388,7 +390,7 @@ export function settleCaptainExits(state: MockDb, now: number): MockDb | null {
   if (leaving.length === 0) return null
   const at = new Date(now).toISOString()
   const left = (m: SquadMembership) => leaving.some((s) => s.id === m.squadId && s.captainId === m.userId) && m.leftAt === null
-  return {
+  let next: MockDb = {
     ...state,
     squads: state.squads.map((s) => (leaving.includes(s) ? { ...s, captainId: null, captainLeavesAt: null, status: 'inactive' } : s)),
     memberships: state.memberships.map((m) => (left(m) ? { ...m, leftAt: at, leftReason: 'Saída avisada pelo capitão' } : m)),
@@ -401,6 +403,21 @@ export function settleCaptainExits(state: MockDb, now: number): MockDb | null {
       })),
     ],
   }
+  for (const squad of leaving) {
+    const successor = (state.captainInvitations ?? []).find((i) => i.squadId === squad.id && i.status === 'scheduled')
+    const subcaptain = subcaptainOf(state, squad)
+    const takesOver = successor?.userId ?? subcaptain
+    if (!takesOver) continue
+    next = captainTakeover(next, squad.id, takesOver, successor?.invitedBy ?? squad.captainId!, successor?.reason ?? null, now)
+    // The successor took the place; an invitation still waiting for an answer no longer applies.
+    next = {
+      ...next,
+      captainInvitations: (next.captainInvitations ?? []).map((i) =>
+        i.squadId !== squad.id ? i : i.id === successor?.id ? { ...i, status: 'accepted' as const, decidedAt: at } : i.status === 'pending' ? { ...i, status: 'cancelled' as const, decidedAt: at } : i,
+      ),
+    }
+  }
+  return next
 }
 
 /**
@@ -525,6 +542,12 @@ export const LOG_LABELS: Record<SquadLogEntry['kind'], string> = {
   'member-carried': 'Segue no projeto novo',
   'project-end-requested': 'Capitão pediu o encerramento',
   'project-end-refused': 'Encerramento recusado pela staff',
+  'captain-invited': 'Convidado para capitão',
+  'captain-declined': 'Recusou ser capitão',
+  'subcaptain-vote-opened': 'Votação de subcapitão aberta',
+  'subcaptain-changed': 'Novo subcapitão',
+  'project-extended': 'Prazo estendido',
+  'crest-changed': 'Brasão alterado',
   'delivery-accepted': 'Entrega aceita',
 }
 
@@ -550,7 +573,12 @@ export type ProjectBaseInput = {
   expectedLevel: StartingPoint[]
   repositoryMode: 'create' | 'link'
   repository: string
+  /** Planned duration in weeks, one of PROJECT_DURATIONS. */
+  durationWeeks: number
 }
+
+/** Planned durations of a project, in weeks (Regras aprovadas das POCs). */
+export const PROJECT_DURATIONS = [4, 6, 8, 12] as const
 
 /**
  * Checks the standard fields of a new project and returns them as stored. The same rules for the staff
@@ -569,6 +597,7 @@ export function projectBase(state: MockDb, squadId: string, input: ProjectBaseIn
   const stack = input.stack.split(',').map((t) => t.trim()).filter(Boolean)
   if (stack.length === 0) throw new MockError('Informe a stack.', 'stack')
   if (input.expectedLevel.length === 0) throw new MockError('Escolha ao menos um nível.', 'level')
+  if (!(PROJECT_DURATIONS as readonly number[]).includes(input.durationWeeks)) throw new MockError('Escolha a duração: 4, 6, 8 ou 12 semanas.', 'duration')
 
   return {
     squadId,
@@ -580,6 +609,7 @@ export function projectBase(state: MockDb, squadId: string, input: ProjectBaseIn
     evaluationCriteria: [],
     stack,
     expectedLevel: input.expectedLevel,
+    durationWeeks: input.durationWeeks,
     board: null,
     status: 'provisioning' as const,
     startedAt: null,
@@ -754,9 +784,11 @@ export function applyCarry(state: MockDb, projectId: string, decided: ReturnType
     ...state,
     memberships: [
       ...state.memberships.map((m) => (notCarried.has(m.id) ? { ...m, nextProjectId: projectId, exitFeedback: notCarried.get(m.id) ?? null } : m)),
+      // The subcaptain stays in the role without confirming; everyone else has the days to say they will not continue.
       ...carried.map((m) => ({
         id: newId(), squadId: m.squadId, projectId, userId: m.userId, roleId: m.roleId, joinedAt: at, leftAt: null, leftReason: null,
-        leavesAt: null, shownOnProfile: m.shownOnProfile, carriedFromId: m.id, continueUntil: until,
+        leavesAt: null, shownOnProfile: m.shownOnProfile, carriedFromId: m.id,
+        continueUntil: state.squads.some((s) => s.id === m.squadId && s.subcaptainId === m.userId) ? null : until, lastActiveAt: at,
       })),
     ],
     squadLog: [
@@ -824,11 +856,13 @@ export function closeProjectState(state: MockDb, projectId: string, actorId: str
   }
 }
 
-/** The kinds of decision that wait for the staff in Pedidos. Extensions, captain allocation and contestation join here. */
-export type StaffRequestKind = 'project-end'
+/** The kinds of decision that wait for the staff in Pedidos. Contestation joins here when it has a screen. */
+export type StaffRequestKind = 'project-end' | 'project-extension' | 'captain-allocation'
 
 export const STAFF_REQUEST_LABELS: Record<StaffRequestKind, string> = {
   'project-end': 'Encerramento do projeto',
+  'project-extension': 'Extensão do prazo',
+  'captain-allocation': 'Alocar capitão',
 }
 
 /** One row of Pedidos: a view over the typed sources, so each kind keeps its own table and rules. */
@@ -843,7 +877,8 @@ export type StaffRequest = {
   createdAt: string
   /** When the staff should have decided, from the rule in force when it was asked. */
   deadline: string
-  status: 'pending' | 'approved' | 'refused'
+  /** `resolved`: a declined captain invitation after the staff allocated someone else. */
+  status: 'pending' | 'approved' | 'refused' | 'resolved'
   decidedBy: string | null
   decidedAt: string | null
   /** The staff's reason, on a refusal. */
@@ -852,20 +887,309 @@ export type StaffRequest = {
 
 /** Every decision of the staff, the pending ones first and the oldest first. */
 export function staffRequests(state: MockDb): StaffRequest[] {
+  const deadline = (createdAt: string) => new Date(new Date(createdAt).getTime() + ruleAt(state, 'staff_request_days', createdAt) * 86_400_000).toISOString()
   const ends: StaffRequest[] = (state.projectEndRequests ?? []).flatMap((r) => {
     const project = state.projects.find((p) => p.id === r.projectId)
     if (!project) return []
-    const days = ruleAt(state, 'staff_request_days', r.createdAt)
     return [{
       id: r.id, kind: 'project-end' as const, squadId: project.squadId, projectId: r.projectId, requestedBy: r.requestedBy, detail: r.reason,
-      createdAt: r.createdAt, deadline: new Date(new Date(r.createdAt).getTime() + days * 86_400_000).toISOString(),
-      status: r.status, decidedBy: r.decidedBy, decidedAt: r.decidedAt, decision: r.refusalReason,
+      createdAt: r.createdAt, deadline: deadline(r.createdAt), status: r.status, decidedBy: r.decidedBy, decidedAt: r.decidedAt, decision: r.refusalReason,
     }]
   })
-  return ends.sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending') || a.createdAt.localeCompare(b.createdAt))
+  // Only the extensions beyond the captain's own reach the staff.
+  const extensions: StaffRequest[] = (state.projectExtensions ?? []).flatMap((e) => {
+    const project = state.projects.find((p) => p.id === e.projectId)
+    if (!project || e.decidedBy === e.requestedBy) return []
+    return [{
+      id: e.id, kind: 'project-extension' as const, squadId: project.squadId, projectId: e.projectId, requestedBy: e.requestedBy,
+      detail: `${e.weeks} ${e.weeks === 1 ? 'semana' : 'semanas'}: ${e.reason}`, createdAt: e.createdAt, deadline: deadline(e.createdAt),
+      status: e.status, decidedBy: e.decidedBy, decidedAt: e.decidedAt, decision: e.refusalReason,
+    }]
+  })
+  // A declined captain invitation goes back to the staff until someone else is invited.
+  const invitations = state.captainInvitations ?? []
+  const allocations: StaffRequest[] = invitations.filter((i) => i.status === 'declined').map((i) => {
+    // Later in the list on the same millisecond counts as newer too.
+    const newer = invitations.find((x, n) => x !== i && x.squadId === i.squadId && (x.createdAt > i.createdAt || (x.createdAt === i.createdAt && n > invitations.indexOf(i))))
+    const at = i.decidedAt ?? i.createdAt
+    return {
+      id: i.id, kind: 'captain-allocation' as const, squadId: i.squadId, projectId: activeProject(state, i.squadId)?.id ?? null, requestedBy: i.userId,
+      detail: 'Recusou o convite para capitão.', createdAt: at, deadline: deadline(at), status: newer ? 'resolved' as const : 'pending' as const,
+      decidedBy: newer?.invitedBy ?? null, decidedAt: newer?.createdAt ?? null, decision: newer ? `Convite para ${userName(state, newer.userId)}` : null,
+    }
+  })
+  return [...ends, ...extensions, ...allocations].sort(
+    (a, b) => Number(b.status === 'pending') - Number(a.status === 'pending') || a.createdAt.localeCompare(b.createdAt),
+  )
 }
 
 /** How many decisions wait for the staff now: the count beside Pedidos in the menu. */
 export function pendingStaffRequests(state: MockDb): number {
   return staffRequests(state).filter((r) => r.status === 'pending').length
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Captain allocation, by invitation
+// ---------------------------------------------------------------------------------------------------------
+
+/** The invitation the squad waits on: pending an answer, or accepted and scheduled for the captain's exit day. */
+export function openCaptainInvitation(state: MockDb, squadId: string) {
+  return (state.captainInvitations ?? []).find((i) => i.squadId === squadId && (i.status === 'pending' || i.status === 'scheduled'))
+}
+
+/** The invitations waiting for this person's answer. */
+export function myCaptainInvitations(state: MockDb, userId: string) {
+  return (state.captainInvitations ?? []).filter((i) => i.userId === userId && i.status === 'pending')
+}
+
+/**
+ * The person becomes the squad's captain: a replaced captain leaves with the reason; the new one leaves the
+ * squad they were in (one squad at a time) and holds a seat in the active project. Everything goes to the log.
+ */
+export function captainTakeover(state: MockDb, squadId: string, userId: string, actorId: string, reason: string | null, now: number): MockDb {
+  const squad = state.squads.find((s) => s.id === squadId)
+  if (!squad) return state
+  const at = new Date(now).toISOString()
+  const project = activeProject(state, squadId)
+  const previous = squad.captainId && squad.captainId !== userId ? squad.captainId : null
+  const elsewhere = state.memberships.filter((m) => m.userId === userId && m.leftAt === null && m.squadId !== squadId)
+  const hasSeat = !!project && state.memberships.some((m) => m.projectId === project.id && m.userId === userId && m.leftAt === null)
+  const closes = (m: SquadMembership) => m.leftAt === null && ((!!previous && m.squadId === squadId && m.userId === previous) || elsewhere.includes(m))
+  const otherSquads = [...new Set(elsewhere.map((m) => m.squadId))]
+  return {
+    ...state,
+    squads: state.squads.map((s) =>
+      s.id === squadId
+        ? { ...s, captainId: userId, captainSince: at, captainLeavesAt: null, subcaptainId: s.subcaptainId === userId ? null : s.subcaptainId, status: project ? 'active' as const : s.status }
+        : s.captainId === userId
+          ? { ...s, captainId: null, captainLeavesAt: null, status: 'inactive' as const }
+          : s,
+    ),
+    memberships: [
+      ...state.memberships.map((m) => (closes(m) ? { ...m, leftAt: at, leftReason: elsewhere.includes(m) ? `Capitão de ${squad.name}` : (reason ?? 'Troca de capitão') } : m)),
+      ...(project && !hasSeat
+        ? [{ id: newId(), squadId, projectId: project.id, userId, roleId: null, joinedAt: at, leftAt: null, leftReason: null, leavesAt: null, shownOnProfile: true, lastActiveAt: at }]
+        : []),
+    ],
+    squadLog: [
+      ...state.squadLog,
+      ...(previous ? [{ ...logEntry({ squadId, projectId: project?.id ?? null, kind: 'member-left', actorId, subjectId: previous, detail: 'deixou de ser capitão', reason }), at }] : []),
+      ...otherSquads.map((id) => ({
+        ...logEntry({ squadId: id, projectId: elsewhere.find((m) => m.squadId === id)!.projectId, kind: 'member-left', actorId: userId, subjectId: userId, detail: `capitão de ${squad.name}` }),
+        at,
+      })),
+      { ...logEntry({ squadId, projectId: project?.id ?? null, kind: 'captain-changed', actorId, subjectId: userId, reason }), at },
+    ],
+    events: [{ event: 'squad_captain_changed', props: { squadId, kind: previous ? 'replaced' : 'allocated' }, at }, ...state.events],
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Subcaptain and the squad's vote
+// ---------------------------------------------------------------------------------------------------------
+
+/** The squad's subcaptain while they are in it; between projects the role waits for the next one. */
+export function subcaptainOf(state: MockDb, squad: Squad | undefined): string | null {
+  const id = squad?.subcaptainId
+  if (!squad || !id) return null
+  if (!activeProject(state, squad.id)) return id
+  return state.memberships.some((m) => m.squadId === squad.id && m.userId === id && m.leftAt === null) ? id : null
+}
+
+export function openVote(state: MockDb, squadId: string): SubcaptainVote | undefined {
+  return (state.subcaptainVotes ?? []).find((v) => v.squadId === squadId && v.status === 'open')
+}
+
+export function votePhase(vote: SubcaptainVote, now: number): 'signup' | 'voting' {
+  return now < new Date(vote.signupEndsAt).getTime() ? 'signup' : 'voting'
+}
+
+/** Until when the captain opens the vote; then it opens by itself. Null without a date the captain took over. */
+export function voteOpensBy(state: MockDb, squad: Squad): string | null {
+  if (!squad.captainSince) return null
+  return new Date(new Date(squad.captainSince).getTime() + ruleAt(state, 'subcaptain_vote_open_days', squad.captainSince) * 86_400_000).toISOString()
+}
+
+/** Who takes part in the vote: whoever is in the squad's active project. */
+export function squadVoters(state: MockDb, squadId: string): string[] {
+  const project = activeProject(state, squadId)
+  return project ? activeMemberships(state, project.id).map((m) => m.userId) : []
+}
+
+/** Why the vote cannot open now, or null. */
+export function voteBlocker(state: MockDb, squad: Squad): string | null {
+  const project = activeProject(state, squad.id)
+  if (!squad.captainId || !project || project.status !== 'active') return 'A votação precisa de capitão e projeto ativo.'
+  if (subcaptainOf(state, squad)) return 'O squad já tem subcapitão.'
+  if (openVote(state, squad.id)) return 'A votação já está aberta.'
+  if (squad.subcaptainInviteeId) return 'O convite para subcapitão espera resposta.'
+  return null
+}
+
+export function openVoteState(state: MockDb, squadId: string, openedBy: string | null, now: number): MockDb {
+  const at = new Date(now).toISOString()
+  const signupEndsAt = new Date(now + ruleValue(state, 'subcaptain_signup_days') * 86_400_000).toISOString()
+  const votingEndsAt = new Date(new Date(signupEndsAt).getTime() + ruleValue(state, 'subcaptain_vote_days') * 86_400_000).toISOString()
+  const vote: SubcaptainVote = { id: newId(), squadId, openedAt: at, openedBy, signupEndsAt, votingEndsAt, status: 'open', electedId: null, candidates: [], ballots: [] }
+  const actorId = openedBy ?? state.squads.find((s) => s.id === squadId)?.captainId ?? ''
+  return {
+    ...state,
+    subcaptainVotes: [...(state.subcaptainVotes ?? []), vote],
+    squadLog: [...state.squadLog, { ...logEntry({ squadId, projectId: activeProject(state, squadId)?.id ?? null, kind: 'subcaptain-vote-opened', actorId, detail: openedBy ? null : 'abriu sozinha' }), at }],
+  }
+}
+
+/** Yes beats no; the most yes wins, the earliest sign-up on a tie. Nobody else ever sees the count. */
+export function electedOf(vote: SubcaptainVote): string | null {
+  const scored = vote.candidates.map((c) => {
+    const ballots = vote.ballots.filter((b) => b.candidateId === c.userId)
+    return { userId: c.userId, yes: ballots.filter((b) => b.yes).length, no: ballots.filter((b) => !b.yes).length }
+  })
+  return scored.filter((c) => c.yes > c.no).sort((a, b) => b.yes - a.yes)[0]?.userId ?? null
+}
+
+/**
+ * The vote opens by itself when the captain did not open it in time, and closes when its days end (or when
+ * nobody signed up). Returns null when nothing changed. Runs before every read and action.
+ */
+export function settleSubcaptainVotes(state: MockDb, now: number): MockDb | null {
+  let next = state
+  let changed = false
+  const at = new Date(now).toISOString()
+  for (const squad of state.squads) {
+    const opensBy = voteOpensBy(state, squad)
+    const since = squad.captainSince
+    const opened = (state.subcaptainVotes ?? []).some((v) => v.squadId === squad.id && since && v.openedAt >= since)
+    if (opensBy && !opened && new Date(opensBy).getTime() <= now && !voteBlocker(next, squad)) {
+      next = openVoteState(next, squad.id, null, now)
+      changed = true
+    }
+  }
+  for (const vote of next.subcaptainVotes ?? []) {
+    if (vote.status !== 'open') continue
+    const nobody = vote.candidates.length === 0 && new Date(vote.signupEndsAt).getTime() <= now
+    if (!nobody && new Date(vote.votingEndsAt).getTime() > now) continue
+    const elected = electedOf(vote)
+    const squad = next.squads.find((s) => s.id === vote.squadId)
+    next = {
+      ...next,
+      subcaptainVotes: next.subcaptainVotes.map((v) => (v.id === vote.id ? { ...v, status: 'closed' as const, electedId: elected } : v)),
+      squads: next.squads.map((s) => (s.id === vote.squadId && elected ? { ...s, subcaptainId: elected } : s)),
+      squadLog: elected
+        ? [...next.squadLog, { ...logEntry({ squadId: vote.squadId, projectId: activeProject(next, vote.squadId)?.id ?? null, kind: 'subcaptain-changed', actorId: squad?.captainId ?? elected, subjectId: elected, detail: 'eleito pelo squad' }), at }]
+        : next.squadLog,
+    }
+    changed = true
+  }
+  return changed ? next : null
+}
+
+/** The vote closed without anyone elected: the captain invites someone of the squad. */
+export function captainInvitesSubcaptain(state: MockDb, squad: Squad): boolean {
+  if (subcaptainOf(state, squad) || openVote(state, squad.id) || squad.subcaptainInviteeId) return false
+  const last = (state.subcaptainVotes ?? []).filter((v) => v.squadId === squad.id).sort((a, b) => b.openedAt.localeCompare(a.openedAt))[0]
+  return !!last && last.status === 'closed' && !last.electedId
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Activity
+// ---------------------------------------------------------------------------------------------------------
+
+/**
+ * The person's last activity in the project: the last \"continuar\", their board items and pull requests,
+ * their credited deliveries. Null when the participation is not tracked (data from before it).
+ */
+export function lastActivity(state: MockDb, m: SquadMembership): string | null {
+  if (!m.lastActiveAt) return null
+  const items = state.boardItems
+    .filter((b) => b.projectId === m.projectId && (b.assigneeIds.includes(m.userId) || b.pullRequests.some((pr) => pr.authorId === m.userId || pr.coAuthorIds.includes(m.userId))))
+    .map((b) => b.updatedAt)
+  const deliveries = state.deliveries.filter((d) => d.projectId === m.projectId && d.credits.some((c) => c.userId === m.userId)).map((d) => d.createdAt)
+  return [m.lastActiveAt, ...items, ...deliveries].sort().at(-1)!
+}
+
+/** Whole days since the last activity, or null when not tracked. */
+export function inactiveDays(state: MockDb, m: SquadMembership, now: number): number | null {
+  const last = lastActivity(state, m)
+  return last ? Math.floor((now - new Date(last).getTime()) / 86_400_000) : null
+}
+
+/** The person has the inactivity notice open: continue or leave. */
+export function hasInactivityNotice(state: MockDb, m: SquadMembership | undefined): boolean {
+  if (!m || m.leftAt !== null || !m.inactivityNoticeAt) return false
+  const last = lastActivity(state, m)
+  return !!last && m.inactivityNoticeAt >= last
+}
+
+export const INACTIVITY_REASON = 'Lugar livre por inatividade'
+
+/**
+ * No activity for the warning days: the Hub asks the person to continue or leave. For the free days: the
+ * seat is free and goes to the waiting list. Not a punishment; the history stays. The captain is not counted.
+ */
+export function settleInactivity(state: MockDb, now: number): MockDb | null {
+  const warn = ruleValue(state, 'inactivity_warning_days')
+  const free = ruleValue(state, 'inactivity_free_days')
+  const at = new Date(now).toISOString()
+  const freed: SquadMembership[] = []
+  const noticed: SquadMembership[] = []
+  for (const m of state.memberships) {
+    if (m.leftAt !== null || state.squads.some((s) => s.id === m.squadId && s.captainId === m.userId)) continue
+    const days = inactiveDays(state, m, now)
+    if (days === null) continue
+    if (days >= free) freed.push(m)
+    else if (days >= warn && !hasInactivityNotice(state, m)) noticed.push(m)
+  }
+  if (freed.length === 0 && noticed.length === 0) return null
+  return {
+    ...state,
+    memberships: state.memberships.map((m) =>
+      freed.includes(m) ? { ...m, leftAt: at, leftReason: INACTIVITY_REASON } : noticed.includes(m) ? { ...m, inactivityNoticeAt: at } : m,
+    ),
+    squadLog: [
+      ...state.squadLog,
+      ...freed.map((m) => ({ ...logEntry({ squadId: m.squadId, projectId: m.projectId, kind: 'member-left', actorId: m.userId, subjectId: m.userId, detail: 'lugar livre por inatividade' }), at })),
+    ],
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Duration and extensions
+// ---------------------------------------------------------------------------------------------------------
+
+/** The project's planned end: its duration plus the approved extensions, from the start. Null on old projects. */
+export function projectEndsAt(state: MockDb, project: Project): string | null {
+  if (!project.startedAt || !project.durationWeeks) return null
+  const extra = (state.projectExtensions ?? []).filter((e) => e.projectId === project.id && e.status === 'approved').reduce((sum, e) => sum + e.weeks, 0)
+  return new Date(new Date(project.startedAt).getTime() + (project.durationWeeks + extra) * 7 * 86_400_000).toISOString()
+}
+
+/** Weeks an extension can add. */
+export const EXTENSION_WEEKS = [1, 2, 3, 4] as const
+
+export function pendingExtension(state: MockDb, projectId: string | undefined) {
+  return (state.projectExtensions ?? []).find((e) => e.projectId === projectId && e.status === 'pending')
+}
+
+/** The captain's own extensions are used up: the next one is a request to the staff. */
+export function extensionNeedsStaff(state: MockDb, project: Project): boolean {
+  const approved = (state.projectExtensions ?? []).filter((e) => e.projectId === project.id && e.status === 'approved').length
+  return approved >= ruleValue(state, 'extensions_without_staff')
+}
+
+/** Why the captain cannot extend now, or null. */
+export function extensionBlocker(state: MockDb, project: Project | undefined): string | null {
+  if (!project || project.status !== 'active') return 'O projeto não está ativo.'
+  if (!project.durationWeeks) return 'Este projeto não tem duração prevista.'
+  if (pendingExtension(state, project.id)) return 'A extensão pedida espera a staff.'
+  return null
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Crest
+// ---------------------------------------------------------------------------------------------------------
+
+export function requireCrest(value: unknown): Crest {
+  if (!isCrest(value)) throw new MockError('Escolha a forma, o símbolo e a cor do brasão.', 'crest')
+  return { shape: value.shape, symbol: value.symbol, color: value.color }
 }

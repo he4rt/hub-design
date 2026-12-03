@@ -7,7 +7,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader } from '@/components/ui/card'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
-import { HelpPopover } from '@/components/ui/help-popover'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
@@ -15,7 +14,9 @@ import { useNow } from '@/hooks/use-now'
 import { db, useDb } from '@/mocks/db'
 import { formatDate, staffRequests, STAFF_REQUEST_LABELS, userName, type StaffRequest } from '@/mocks/squads'
 import { useAdmin } from '@/modules/panel-admin/hooks/use-admin'
-import { decideProjectEnd } from '../../actions'
+import { Field } from '@/components/field'
+import { Input } from '@/components/ui/input'
+import { decideProjectEnd, decideProjectExtension } from '../../actions'
 import { EndRequestDecision } from '../../components/end-request-decision'
 import './index.css'
 
@@ -45,6 +46,7 @@ export default function Index() {
   const rows = all.filter((r) => (decided ? r.status !== 'pending' : r.status === 'pending'))
   const pendingCount = all.filter((r) => r.status === 'pending').length
   const opened = state.projectEndRequests.find((r) => r.id === openId && r.status === 'pending')
+  const openedExtension = state.projectExtensions.find((e) => e.id === openId && e.status === 'pending')
   const squadOf = (r: StaffRequest) => state.squads.find((s) => s.id === r.squadId)
   const projectOf = (r: StaffRequest) => state.projects.find((p) => p.id === r.projectId)
 
@@ -74,7 +76,27 @@ export default function Index() {
     },
     { label: 'Preencher motivo da recusa', run: () => setRefusal('Ainda falta o critério de testes do cupom.') },
     { label: 'Recusa curta (erro esperado)', run: () => setRefusal('Não.') },
-    { label: 'Esvaziar os pedidos', run: () => db.set((s) => ({ ...s, projectEndRequests: [] })) },
+    {
+      label: 'Capitão pede a terceira extensão',
+      run: () => {
+        const p = state.projects.find((x) => x.status === 'active')
+        const captain = state.squads.find((q) => q.id === p?.squadId)?.captainId
+        if (p && captain && !state.projectExtensions.some((e) => e.projectId === p.id && e.status === 'pending'))
+          db.set((s) => ({
+            ...s,
+            projectExtensions: [...s.projectExtensions, { id: crypto.randomUUID().slice(-12), projectId: p.id, weeks: 2, reason: 'A integração de frete atrasou por causa da API dos Correios.', requestedBy: captain, status: 'pending', decidedBy: null, decidedAt: null, refusalReason: null, createdAt: new Date().toISOString() }],
+          }))
+      },
+    },
+    {
+      label: 'Convidado recusa ser capitão do Bot do Discord',
+      run: () =>
+        db.set((s) => ({
+          ...s,
+          captainInvitations: [...s.captainInvitations, { id: crypto.randomUUID().slice(-12), squadId: 's3', userId: 'u7', invitedBy: 'u8', reason: null, startsOn: null, status: 'declined', createdAt: new Date(Date.now() - 86_400_000).toISOString(), decidedAt: new Date().toISOString() }],
+        })),
+    },
+    { label: 'Esvaziar os pedidos', run: () => db.set((s) => ({ ...s, projectEndRequests: [], projectExtensions: s.projectExtensions.filter((e) => e.status === 'approved'), captainInvitations: [] })) },
   ])
 
   if (!admin) return null
@@ -98,14 +120,6 @@ export default function Index() {
             </ToggleGroupItem>
             <ToggleGroupItem value="decididos">Decididos</ToggleGroupItem>
           </ToggleGroup>
-          <HelpPopover
-            label="Dúvidas sobre os pedidos"
-            items={[
-              { question: 'O que entra aqui?', answer: 'Toda decisão que espera a staff. Hoje, os pedidos de encerramento de projeto feitos pelo capitão.' },
-              { question: 'E o prazo?', answer: 'Conta da data do pedido, pela regra "Prazo da staff para decidir um pedido".' },
-              { question: 'Recusar', answer: 'Exige um motivo, que o capitão lê em Meu squad.' },
-            ]}
-          />
         </CardHeader>
         {rows.length === 0 ? (
           <p className="staff-requests__muted">{decided ? 'Nenhum pedido decidido ainda.' : 'Nenhum pedido esperando a staff.'}</p>
@@ -156,7 +170,12 @@ export default function Index() {
                           : `${userName(state, r.decidedBy)} em ${formatDate(r.decidedAt)}${r.decision ? `: ${r.decision}` : ''}`}
                       </td>
                       <td className="staff-requests__action">
-                        {r.status === 'pending' && (
+                        {r.status === 'pending' && r.kind === 'captain-allocation' && squad && (
+                          <Button asChild variant="secondary" size="sm">
+                            <Link to={`/admin/squads/${squad.slug}#captain`}>Alocar capitão</Link>
+                          </Button>
+                        )}
+                        {r.status === 'pending' && r.kind !== 'captain-allocation' && (
                           <Button
                             variant="secondary"
                             size="sm"
@@ -196,6 +215,37 @@ export default function Index() {
               }
             />
             <FormMessage tone="error">{error}</FormMessage>
+          </DialogContent>
+        )}
+      </Dialog>
+
+      <Dialog open={!!openedExtension} onOpenChange={(o) => !pending && !o && setOpenId(null)}>
+        {openedExtension && (
+          <DialogContent title={STAFF_REQUEST_LABELS['project-extension']} description={state.projects.find((p) => p.id === openedExtension.projectId)?.name}>
+            <div className="staff-requests__decision-body">
+              <p>
+                {userName(state, openedExtension.requestedBy)} pediu mais {openedExtension.weeks} {openedExtension.weeks === 1 ? 'semana' : 'semanas'}: {openedExtension.reason}
+              </p>
+              <Field id="extension-refusal" label="Motivo da recusa" hint="Obrigatório para recusar; o capitão lê.">
+                <Input id="extension-refusal" value={refusal} onChange={(e) => setRefusal(e.target.value)} />
+              </Field>
+              <div className="staff-requests__buttons">
+                <Button
+                  variant="secondary"
+                  disabled={pending}
+                  onClick={() => run(() => decideProjectExtension(admin.id, openedExtension.id, { decision: 'refused', reason: refusal }).then(() => setOpenId(null)), 'Extensão recusada.')}
+                >
+                  Recusar
+                </Button>
+                <Button
+                  loading={pending}
+                  onClick={() => run(() => decideProjectExtension(admin.id, openedExtension.id, { decision: 'approved', reason: '' }).then(() => setOpenId(null)), 'Extensão aprovada.')}
+                >
+                  Aprovar
+                </Button>
+              </div>
+              <FormMessage tone="error">{error}</FormMessage>
+            </div>
           </DialogContent>
         )}
       </Dialog>

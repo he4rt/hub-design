@@ -108,3 +108,17 @@
   gap: var(--space-2);
   font: var(--text-body);
 }
+
+/* An inactive squad or an open invitation: the fact on the left, the one action on the right. */
+.admin-squad__inactive {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+
+  p {
+    margin: 0;
+    font: var(--text-body);
+  }
+}

@@ -6,7 +6,7 @@ import { canSee } from '@/lib/trajectory/visibility'
 import { itemKey, type StatePatch } from '@/mocks/api'
 import { db, makeUser, type MockDb, type Removal, type User } from '@/mocks/db'
 import { MockError } from '@/mocks/mock-action'
-import { projectCounts, reservedSeats, settleCaptainExits, settleInvites, settleMemberExits, settleOffers } from '@/mocks/squads'
+import { projectCounts, reservedSeats, settleCaptainExits, settleInactivity, settleInvites, settleMemberExits, settleOffers, settleSubcaptainVotes } from '@/mocks/squads'
 import { appCredentials } from './github-app'
 import { completePendingGithubIdentity, enqueueGithubEffects } from './github-effects'
 import { all, first, insert, now, replaceRows, sql } from './database/connection'
@@ -122,7 +122,9 @@ function stateFor(context: Context, args: unknown[]): { state: MockDb; matched: 
   const afterCaptains = settleCaptainExits(state, Date.now())
   const afterMembers = settleMemberExits(afterCaptains ?? state, Date.now()) ?? afterCaptains
   const afterOffers = settleOffers(afterMembers ?? state, Date.now()) ?? afterMembers
-  const settled = settleInvites(afterOffers ?? state, Date.now()) ?? afterOffers
+  const afterInvites = settleInvites(afterOffers ?? state, Date.now()) ?? afterOffers
+  const afterVotes = settleSubcaptainVotes(afterInvites ?? state, Date.now()) ?? afterInvites
+  const settled = settleInactivity(afterVotes ?? state, Date.now()) ?? afterVotes
   if (settled) {
     state = settled
     replaceRows(() => writeState({ ...settled, passwords: Object.fromEntries([...hashes].filter(([, hash]) => hash)) as Record<string, string> }))
@@ -322,6 +324,12 @@ export function viewState(context: Context): MockDb {
     // The captain's feedback to whoever was not carried is private to that person and the captain.
     memberships: state.memberships.map((m) => (m.userId === me || manages(m.projectId) ? m : { ...m, exitFeedback: null })),
     projectEndRequests: (state.projectEndRequests ?? []).filter((r) => manages(r.projectId)),
+    // An invitation to be captain is between the staff and the person invited.
+    captainInvitations: (state.captainInvitations ?? []).filter((i) => i.userId === me),
+    // Approved extensions set the public end date; a request and its reasons stay with the squad's manager.
+    projectExtensions: (state.projectExtensions ?? []).filter((e) => e.status === 'approved' || manages(e.projectId)).map((e) => (manages(e.projectId) ? e : { ...e, reason: '', refusalReason: null })),
+    // Ballots are secret: each voter sees only their own, and nobody sees a count.
+    subcaptainVotes: (state.subcaptainVotes ?? []).map((v) => ({ ...v, ballots: v.ballots.filter((b) => b.voterId === me) })),
     // Everyone reads the rules (the screens compute with them); who changed one and why is for the staff.
     squadRules: (state.squadRules ?? []).map((r) => ({ ...r, updatedBy: '', reason: '' })),
     squadRuleChanges: (state.squadRuleChanges ?? []).map((c) => ({ ...c, actorId: '', reason: '' })),

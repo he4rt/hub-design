@@ -9,6 +9,15 @@
   }
 }
 
+/* The person on top: photo, name and handle, the role applied to, the state; the profile link at the end. */
+.application-review__person {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
 .application-review__who {
   display: flex;
   flex-direction: column;
@@ -16,11 +25,111 @@
   min-width: 0;
 }
 
+.application-review__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+
+  .ui-badge {
+    flex: none;
+  }
+}
+
 .application-review__name {
+  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   font: var(--text-title);
+  letter-spacing: -0.02em;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.application-review__applied {
+  font: var(--text-body);
+}
+
+/* Who the person is in the Hub: label and value pairs in a sunken block, to read. */
+.application-review__facts {
+  display: grid;
+  grid-template-columns: minmax(120px, 160px) minmax(0, 1fr);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+
+  > div {
+    display: contents;
+  }
+
+  dt,
+  dd {
+    min-width: 0;
+    padding: var(--space-2) 0;
+    font: var(--text-body);
+  }
+
+  dt {
+    color: var(--text-muted);
+  }
+
+  dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  dd.squad-page__text {
+    display: block;
+  }
+}
+
+.application-review__note {
+  min-height: 21px;
+  color: var(--text-muted);
+  font: var(--text-body);
+}
+
+.application-review__criterion-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* Earlier applications to this squad, one per row with the feedback given. */
+.application-review__earlier {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  list-style: none;
+
+  > li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-4);
+    min-width: 0;
+  }
+
+  > li + li {
+    border-top: 1px solid var(--border);
+  }
+}
+
+.application-review__earlier-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  font: var(--text-body-strong);
 }
 
 .application-review__section {
@@ -28,12 +137,6 @@
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
-}
-
-.application-review__answer {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
 }
 
 .application-review__form {
@@ -49,12 +152,11 @@
   white-space: pre-line;
 }
 
+/* The section's title and, under it, one short line. */
 .application-review__section-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-4);
+  flex-direction: column;
+  gap: 2px;
 }
 
 .application-review__caption {
@@ -185,33 +287,6 @@
   }
 }
 
-.application-review__test {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-}
-
-/* An earlier application of the same person, with the feedback given that time. */
-.application-review__earlier .ui-callout__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-
-  p {
-    overflow-wrap: anywhere;
-  }
-
-  .ui-badge {
-    margin-left: var(--space-1);
-    vertical-align: middle;
-  }
-}
-
-.application-review__earlier-feedback {
-  white-space: pre-line;
-}
-
 /* One state, said once: the title in bold and the dates below. */
 .application-review__state {
   display: flex;
@@ -221,4 +296,27 @@
 
 .application-review__state-title {
   font: var(--text-body-strong);
+}
+
+@media (max-width: 767px) {
+  .application-review__person {
+    grid-template-columns: auto minmax(0, 1fr);
+
+    .application-review__profile {
+      grid-column: 1 / -1;
+      justify-self: start;
+    }
+  }
+
+  .application-review__facts {
+    grid-template-columns: minmax(0, 1fr);
+
+    dt {
+      padding-bottom: 0;
+    }
+
+    dd {
+      padding-top: 2px;
+    }
+  }
 }

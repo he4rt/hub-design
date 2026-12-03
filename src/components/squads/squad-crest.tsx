@@ -1,12 +1,25 @@
 import type { CSSProperties } from 'react'
+import { Braces, Castle, Compass, Flame, GitBranch, Star, Terminal, Zap, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/cn'
-import { CREST_SHAPES, CREST_SYMBOLS, crestLabel, type Crest } from '@/modules/panel-app/lib/squad-crest'
+import { CREST_SHAPES, crestLabel, type Crest } from '@/lib/squad-crest'
 import './squad-crest.css'
+
+/** The line icon of each crest symbol id. */
+const CREST_ICONS: Record<string, LucideIcon> = {
+  braces: Braces,
+  terminal: Terminal,
+  branch: GitBranch,
+  bolt: Zap,
+  flame: Flame,
+  compass: Compass,
+  tower: Castle,
+  star: Star,
+}
 
 /** No gradient, no patterned cover: the crest is one color, the squad's branch color. */
 export function SquadCrest({ crest, size = 'md', className }: { crest: Crest; size?: 'sm' | 'md' | 'lg'; className?: string }) {
   const shape = CREST_SHAPES.find((s) => s.id === crest.shape) ?? CREST_SHAPES[0]
-  const { Icon } = CREST_SYMBOLS.find((s) => s.id === crest.symbol) ?? CREST_SYMBOLS[0]
+  const Icon = CREST_ICONS[crest.symbol] ?? Braces
   return (
     <span
       role="img"

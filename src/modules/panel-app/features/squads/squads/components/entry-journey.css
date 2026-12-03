@@ -1,0 +1,76 @@
+/* The entry at a glance: three named steps in the Matriz's quiet stepper, then the one next action. */
+.ui-card.entry-journey {
+  gap: var(--space-4);
+
+  h2 {
+    font: var(--text-subheading);
+  }
+}
+
+.entry-journey__steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding-top: var(--space-2);
+    border-top: 2px solid var(--border);
+    transition: border-color var(--dur-medium) var(--ease-out);
+
+    &[data-state='done'] {
+      border-top-color: var(--brand-soft-border);
+    }
+
+    &[data-state='current'] {
+      border-top-color: var(--brand);
+    }
+  }
+
+  /* On a phone: one step per line, each still under its line. */
+  @media (width < 600px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.entry-journey__name {
+  color: var(--text-muted);
+  font: var(--text-caption);
+
+  [data-state='current'] > & {
+    color: var(--text);
+    font-weight: 600;
+  }
+}
+
+.entry-journey__text {
+  font: var(--text-body);
+
+  [data-state='upcoming'] > & {
+    color: var(--text-muted);
+  }
+}
+
+/* The next action: what happens now on the left, the one button on the right. */
+.entry-journey__next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+
+  p {
+    min-width: 0;
+    flex: 1 1 280px;
+    color: var(--text-muted);
+    font: var(--text-body);
+  }
+}

@@ -22,7 +22,7 @@ test('only the super admin changes a rule, with a reason and a value in range; t
   await expect(updateSquadRule('u1', 'offer_days', 2.5, reason)).rejects.toThrow('inteiro')
   await expect(updateSquadRule('u1', 'offer_days', 3, reason)).rejects.toThrow('já tem este valor')
   // Rules whose process does not exist yet are read only.
-  await expect(updateSquadRule('u1', 'inactivity_warning_days', 12, reason)).rejects.toThrow('ainda não tem efeito')
+  await expect(updateSquadRule('u1', 'contestation_days', 5, reason)).rejects.toThrow('ainda não tem efeito')
   expect(db.get().squadRuleChanges).toEqual([])
 
   await updateSquadRule('u1', 'offer_days', 5, reason)
@@ -56,6 +56,7 @@ test('a new project uses the size in force: with 10 people allowed, the staff op
     acceptanceCriteria: ['Aviso chega em até 1 minuto'],
     stack: 'TypeScript',
     expectedLevel: ['junior' as const],
+  durationWeeks: 8,
     repositoryMode: 'create' as const,
     repository: 'he4rt/hub-bot',
     roles: [{ id: 'back-end' as const, seats: 9, criteria: [{ text: 'Integra a API do Discord com tratamento de falha', topic: 'APIs e integrações' }] }],

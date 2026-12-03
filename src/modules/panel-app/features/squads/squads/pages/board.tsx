@@ -3,6 +3,7 @@ import { FormMessage } from '@/components/form-message'
 import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
 import { DeliveryHistory } from '@/components/squads/delivery-history'
+import { SquadCrest } from '@/components/squads/squad-crest'
 import { StateChip } from '@/components/state-chip'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -105,7 +106,12 @@ export default function Board() {
           kind="Meu squad"
           title={squad.name}
           description={squad.description}
-          status={<StateChip entity="squad" state={squad.status} />}
+          status={
+            <>
+              {squad.crest && <SquadCrest crest={squad.crest} size="sm" />}
+              <StateChip entity="squad" state={squad.status} />
+            </>
+          }
         />
         <SquadTabs squad={squad} />
       </div>

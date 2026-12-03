@@ -30,6 +30,7 @@ import Delivery from './features/squads/squads/deliveries/pages/show'
 import MySquads from './features/squads/squads/pages/index'
 import MySquad from './features/squads/squads/pages/show'
 import MySquadBoard from './features/squads/squads/pages/board'
+import MySquadHistory from './features/squads/squads/pages/history'
 import ProjectCreate from './features/squads/squads/projects/pages/create'
 import ProjectEdit from './features/squads/squads/projects/pages/edit'
 import ValidationQueue from './features/validation/queue/pages/index'
@@ -130,6 +131,7 @@ export const panelAppRoutes: RouteObject = {
         { path: 'squads', Component: MySquads },
         { path: 'squads/:squad', Component: MySquad },
         { path: 'squads/:squad/board', Component: MySquadBoard },
+        { path: 'squads/:squad/history', Component: MySquadHistory },
         { path: 'squads/:squad/applications', Component: CaptainApplications },
         { path: 'squads/:squad/deliveries', Component: Deliveries },
         { path: 'squads/:squad/deliveries/:delivery', Component: Delivery },

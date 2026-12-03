@@ -62,7 +62,6 @@ Lista de tells de interface genérica que esta UI evita de propósito. Quem for 
 - **Uma palavra colorida no título.** O nome é He4rt Hub, em uma cor. A marca é o coração da He4rt em `brand`, não a letra destacada.
 - **Monospace decorativa.** `mono` só para referências ao GitHub, que é informação (de onde o dado veio), nunca para rótulos pequenos ou atalhos.
 - **Copy de slogan sob o título.** A linha abaixo do título da página diz algo que a pessoa usa ("Toda recusa vem com retorno") ou não existe.
-- **Parágrafo explicativo na tela.** Aviso, estado vazio e subtítulo têm uma frase curta com o fato e, se houver, a ação ("Squad inativo, sem projeto agora."). Regra, motivo e "como funciona" vão para um FAQ atrás do ícone de interrogação (`<HelpPopover>`, `src/components/ui/help-popover.tsx`), ao lado do título da seção.
 
 ## Forma e movimento
 

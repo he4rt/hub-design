@@ -317,6 +317,12 @@ function writeSquads(state: MockDb) {
       description: s.description,
       captain_id: s.captainId,
       captain_leaves_at: s.captainLeavesAt,
+      captain_since: s.captainSince ?? null,
+      subcaptain_id: s.subcaptainId ?? null,
+      subcaptain_invitee_id: s.subcaptainInviteeId ?? null,
+      crest_shape: s.crest?.shape ?? null,
+      crest_symbol: s.crest?.symbol ?? null,
+      crest_color: s.crest?.color ?? null,
       status: s.status,
       created_at: s.createdAt,
     })
@@ -338,6 +344,7 @@ function writeSquads(state: MockDb) {
       ended_at: p.endedAt,
       window_opens_at: p.applicationWindow?.opensAt,
       window_closes_at: p.applicationWindow?.closesAt,
+      duration_weeks: p.durationWeeks ?? null,
     })
     const project_id = p.id
     p.roles.forEach((r, position) => {
@@ -370,6 +377,8 @@ function writeSquads(state: MockDb) {
       continue_until: m.continueUntil ?? null,
       next_project_id: m.nextProjectId ?? null,
       exit_feedback: m.exitFeedback ?? null,
+      last_active_at: m.lastActiveAt ?? null,
+      inactivity_notice_at: m.inactivityNoticeAt ?? null,
     })
   }
   for (const t of state.entryTests) {
@@ -466,6 +475,26 @@ function writeSquads(state: MockDb) {
       reason: l.reason,
       at: l.at,
     })
+  }
+  for (const i of state.captainInvitations ?? []) {
+    insert('squad_captain_invitations', {
+      id: i.id, squad_id: i.squadId, user_id: i.userId, invited_by: i.invitedBy, reason: i.reason, starts_on: i.startsOn,
+      status: i.status, created_at: i.createdAt, decided_at: i.decidedAt,
+    })
+  }
+  for (const e of state.projectExtensions ?? []) {
+    insert('project_extensions', {
+      id: e.id, project_id: e.projectId, weeks: e.weeks, reason: e.reason, requested_by: e.requestedBy, status: e.status,
+      decided_by: e.decidedBy, decided_at: e.decidedAt, refusal_reason: e.refusalReason, created_at: e.createdAt,
+    })
+  }
+  for (const v of state.subcaptainVotes ?? []) {
+    insert('squad_subcaptain_votes', {
+      id: v.id, squad_id: v.squadId, opened_at: v.openedAt, opened_by: v.openedBy, signup_ends_at: v.signupEndsAt,
+      voting_ends_at: v.votingEndsAt, status: v.status, elected_id: v.electedId,
+    })
+    for (const c of v.candidates) insert('squad_subcaptain_candidates', { vote_id: v.id, user_id: c.userId, signed_at: c.signedAt })
+    for (const b of v.ballots) insert('squad_subcaptain_ballots', { vote_id: v.id, candidate_id: b.candidateId, voter_id: b.voterId, yes: b.yes })
   }
   for (const r of state.squadRules ?? []) {
     insert('squad_rules', { key: r.key, value: r.value, updated_by: r.updatedBy, reason: r.reason, updated_at: r.updatedAt })
