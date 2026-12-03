@@ -1,6 +1,7 @@
 import { track } from '@/mocks/analytics'
 import { db, newId, type CriterionEvidence, type MockDb, type Project, type RoleId } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
+import { notify } from '@/mocks/notifications'
 import {
   SQUAD_ROLE_LABELS,
   applicationWindow,
@@ -194,7 +195,7 @@ export function canWaitlist(state: MockDb, applicationId: string): boolean {
 
 export function waitlistApplication(actorId: string, applicationId: string, input: { feedback: string; checks?: CriterionCheck[] }) {
   return mockAction('panel-app.squads.applications.update', { applicationId, decision: 'waitlisted', ...input }, () => {
-    const { state } = managedApplication(actorId, applicationId)
+    const { app, project, state } = managedApplication(actorId, applicationId)
     if (!canWaitlist(state, applicationId)) throw new MockError('Com lugar livre, aceite a candidatura em vez de pôr na lista de espera.')
     const evidence = checkedEvidence(state, applicationId, input.checks, true)
     const decision = decisionFeedback(actorId, input.feedback)
@@ -204,6 +205,7 @@ export function waitlistApplication(actorId: string, applicationId: string, inpu
         a.id === applicationId ? { ...a, status: 'waitlisted' as const, waitlistedAt: decision.decidedAt, decision, evidence } : a,
       ),
     }))
+    notify(app.userId, 'application-decided', { title: `Sua candidatura ao ${project.name} foi para a lista de espera. Leia o retorno do capitão.`, url: '/app/squads/applications' })
     track('squad_application_decided', { applicationId, decision: 'waitlisted' })
   })
 }
@@ -220,13 +222,14 @@ export function canOffer(state: MockDb, applicationId: string): boolean {
 
 export function offerSeat(actorId: string, applicationId: string) {
   return mockAction('panel-app.squads.applications.update', { applicationId, decision: 'offered' }, () => {
-    const { state } = managedApplication(actorId, applicationId)
+    const { app, project, state } = managedApplication(actorId, applicationId)
     if (!canOffer(state, applicationId)) throw new MockError('O lugar vai para quem está antes na lista de espera, quando houver lugar livre.')
     const now = new Date().toISOString()
     db.set((s) => ({
       ...s,
       applications: s.applications.map((a) => (a.id === applicationId ? { ...a, status: 'offered' as const, offeredAt: now } : a)),
     }))
+    notify(app.userId, 'seat-offered', { title: `Abriu um lugar no ${project.name} para você. Confirme em Minhas candidaturas.`, url: '/app/squads/applications' })
     track('squad_application_decided', { applicationId, decision: 'offered' })
   })
 }
@@ -253,6 +256,7 @@ export function acceptApplication(actorId: string, applicationId: string, input:
           : a,
       ),
     }))
+    notify(app.userId, 'application-decided', { title: `Sua candidatura ao ${project.name} foi aceita. Leia o retorno do capitão.`, url: '/app/squads/applications' })
     track('squad_application_decided', { applicationId, decision: 'accepted' })
   })
 }
@@ -285,7 +289,7 @@ export function releaseInviteSeat(actorId: string, applicationId: string) {
 /** A decline is never a bare "no": the feedback says what was missing and what to strengthen. */
 export function declineApplication(actorId: string, applicationId: string, input: { feedback: string; checks?: CriterionCheck[] }) {
   return mockAction('panel-app.squads.applications.update', { applicationId, decision: 'declined', ...input }, () => {
-    const { app, state } = managedApplication(actorId, applicationId)
+    const { app, project, state } = managedApplication(actorId, applicationId)
     if (app.status !== 'pending') throw new MockError('Esta candidatura já foi respondida.')
     const evidence = checkedEvidence(state, applicationId, input.checks, false)
     const decision = decisionFeedback(actorId, input.feedback)
@@ -302,6 +306,7 @@ export function declineApplication(actorId: string, applicationId: string, input
           : a,
       ),
     }))
+    notify(app.userId, 'application-decided', { title: `Sua candidatura ao ${project.name} foi recusada. Leia o retorno do capitão.`, url: '/app/squads/applications' })
     track('squad_application_decided', { applicationId, decision: 'declined' })
   })
 }

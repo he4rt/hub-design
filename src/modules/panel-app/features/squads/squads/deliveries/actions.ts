@@ -1,6 +1,7 @@
 import { track } from '@/mocks/analytics'
 import { db, newId } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
+import { notifyDeliveryDecided } from '@/mocks/notifications'
 import { canManageSquad, collaborationOf, isStalled, recordAcceptance, requireText, writersOf } from '@/mocks/squads'
 
 export type DeliveryDecision = {
@@ -50,6 +51,7 @@ export function acceptDelivery(actorId: string, deliveryId: string, input: Deliv
     }
     // How it was done comes from who wrote the PR; the captain does not choose it.
     recordAcceptance(deliveryId, actorId, { credits, collaboration: collaborationOf(credits, writersOf(item)) })
+    notifyDeliveryDecided(deliveryId, actorId)
   })
 }
 
@@ -67,6 +69,7 @@ export function returnDelivery(actorId: string, deliveryId: string, reason: stri
           : d,
       ),
     }))
+    notifyDeliveryDecided(deliveryId, actorId)
     track('delivery_returned', { deliveryId })
   })
 }

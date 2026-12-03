@@ -4,8 +4,9 @@ import { StateChip } from '@/components/state-chip'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { useDebugActions } from '@/debug/use-debug-actions'
+import { useNow } from '@/hooks/use-now'
 import { db, useDb } from '@/mocks/db'
-import { activeMemberships, activeProject, pendingEndRequest } from '@/mocks/squads'
+import { activeMemberships, activeProject, inactivityCases, pendingEndRequest } from '@/mocks/squads'
 import './index.css'
 
 /** "2 candidaturas e 1 entrega", or "Nada pendente". */
@@ -20,6 +21,7 @@ function pendingText(applications: number, deliveries: number) {
 /** Every squad with its state, captain, project and what waits on the captain. */
 export default function Index() {
   const state = useDb((s) => s)
+  const now = useNow()
   const endRequests = state.projectEndRequests.filter((r) => r.status === 'pending').length
 
   useDebugActions('Squads (admin)', [
@@ -58,6 +60,8 @@ export default function Index() {
                   const project = activeProject(state, squad.id)
                   const pendingApps = state.applications.filter((a) => a.projectId === project?.id && a.status === 'pending').length
                   const pendingDeliveries = state.deliveries.filter((d) => d.projectId === project?.id && d.status === 'pending').length
+                  // Who has no activity and has not answered or not been written to; answered cases are only in the squad page.
+                  const inactive = project ? inactivityCases(state, project.id, now).filter((c) => c.state === 'no-message' || c.state === 'awaiting').length : 0
                   return (
                     <tr key={squad.id}>
                       <td className="admin-squads__name">
@@ -75,6 +79,7 @@ export default function Index() {
                             {project.name}
                             {project.status === 'provisioning' && <StateChip entity="project" state="provisioning" />}
                             {pendingEndRequest(state, project.id) && <span className="admin-squads__flag">Pediu encerramento</span>}
+                            {inactive > 0 && <span className="admin-squads__flag">{inactive} sem atividade</span>}
                           </span>
                         ) : (
                           <span className="admin-squads__muted">Sem projeto</span>

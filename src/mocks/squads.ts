@@ -66,6 +66,8 @@ export const SQUAD_RULES = [
   { key: 'extensions_without_staff', label: 'Extensões sem a staff', unit: 'extensões', value: 2, min: 1, max: 5, active: true },
   { key: 'inactivity_warning_days', label: 'Capitão é avisado da inatividade', unit: 'dias', value: 10, min: 1, max: 60, active: true },
   { key: 'inactivity_free_days', label: 'Capitão pode liberar o lugar', unit: 'dias', value: 20, min: 1, max: 90, active: true },
+  { key: 'inactivity_answer_days', label: 'Prazo para responder ao capitão', unit: 'dias', value: 3, min: 1, max: 14, active: true },
+  { key: 'inactivity_repeat_days', label: "Novo aviso depois de 'Vou continuar'", unit: 'dias', value: 7, min: 1, max: 60, active: true },
   { key: 'subcaptain_vote_open_days', label: 'Capitão abre a votação de subcapitão', unit: 'dias', value: 14, min: 1, max: 60, active: true },
   { key: 'subcaptain_signup_days', label: 'Inscrição para subcapitão', unit: 'dias', value: 7, min: 1, max: 30, active: true },
   { key: 'subcaptain_vote_days', label: 'Votação de subcapitão', unit: 'dias', value: 7, min: 1, max: 30, active: true },
@@ -1120,10 +1122,15 @@ export const INACTIVITY_ANSWER_SHOWN_DAYS = 7
 /** The shortest inactivity message the captain sends. */
 export const INACTIVITY_MESSAGE_MIN = 20
 
-/** The text the captain starts from; they edit it before sending. */
-export function suggestedInactivityMessage(name: string, projectName: string): string {
+/**
+ * The text the captain starts from; they edit it before sending. On a repeat (the person said "Vou continuar"
+ * before), it stays friendly but says the seat may be freed.
+ */
+export function suggestedInactivityMessage(name: string, projectName: string, repeat = false): string {
   const first = name.split(' ')[0]
-  return `Oi, ${first}! Percebemos que você está sem atividade no ${projectName} há alguns dias. Está tudo bem? Você pretende continuar no projeto?`
+  return repeat
+    ? `Oi, ${first}! Sentimos sua falta no ${projectName} de novo. Se a rotina apertou, tudo bem, acontece. Me conta como você está e se quer seguir com a gente?`
+    : `Oi, ${first}! Percebemos que você está sem atividade no ${projectName} há alguns dias. Está tudo bem? Você pretende continuar no projeto?`
 }
 
 /**
@@ -1140,27 +1147,43 @@ function hasCurrentInactivityMessage(state: MockDb, m: SquadMembership): boolean
   return !!m.inactivityMessageAt && !!last && m.inactivityMessageAt >= last
 }
 
+/** The person already said "Vou continuar" at least once: the next notice comes sooner and says the seat may be freed. */
+export function isInactivityRepeat(m: SquadMembership | undefined): boolean {
+  return (m?.inactivityRepeats ?? 0) > 0
+}
+
 /** The captain's message waits for the person's answer: "Vou continuar" or "Quero sair". */
 export function awaitsInactivityAnswer(state: MockDb, m: SquadMembership | undefined): boolean {
   return countsInactivity(state, m) && hasCurrentInactivityMessage(state, m) && !m.inactivityAnswer
+}
+
+/** Days without activity before the captain is told: fewer after a "Vou continuar". */
+export function inactivityWarningDays(state: MockDb, m: SquadMembership): number {
+  return ruleValue(state, isInactivityRepeat(m) ? 'inactivity_repeat_days' : 'inactivity_warning_days')
 }
 
 /** The warning days passed without activity and no message waits for an answer: the captain is told. */
 export function needsInactivityMessage(state: MockDb, m: SquadMembership | undefined, now: number): boolean {
   if (!countsInactivity(state, m) || awaitsInactivityAnswer(state, m)) return false
   const days = inactiveDays(state, m, now)
-  return days !== null && days >= ruleValue(state, 'inactivity_warning_days')
+  return days !== null && days >= inactivityWarningDays(state, m)
 }
 
-/** From when the captain can free the seat: the free days after the last activity. */
+/**
+ * From when the captain can free the seat: the later of the free days after the last activity and the days
+ * the person has to answer the message. Without a current message, only the first.
+ */
 export function inactivityFreeAt(state: MockDb, m: SquadMembership): string | null {
   const last = lastActivity(state, m)
-  return last ? new Date(new Date(last).getTime() + ruleValue(state, 'inactivity_free_days') * 86_400_000).toISOString() : null
+  if (!last) return null
+  const byActivity = new Date(last).getTime() + ruleValue(state, 'inactivity_free_days') * 86_400_000
+  const byAnswer = hasCurrentInactivityMessage(state, m) ? new Date(m.inactivityMessageAt!).getTime() + ruleAt(state, 'inactivity_answer_days', m.inactivityMessageAt) * 86_400_000 : 0
+  return new Date(Math.max(byActivity, byAnswer)).toISOString()
 }
 
 /**
  * Why the captain cannot free the person's seat for inactivity now, or null. Only after the free days without
- * activity, and only when the captain's message went unanswered.
+ * activity, and only when the captain's message went unanswered for the answer days.
  */
 export function freeSeatBlocker(state: MockDb, m: SquadMembership | undefined, now: number): string | null {
   if (!m || m.leftAt !== null) return 'Esta pessoa não está mais no squad.'
@@ -1173,7 +1196,37 @@ export function freeSeatBlocker(state: MockDb, m: SquadMembership | undefined, n
   const days = inactiveDays(state, m, now)
   const free = ruleValue(state, 'inactivity_free_days')
   if (days === null || days < free) return `O lugar só pode ser liberado com ${free} dias sem atividade.`
+  const answerDays = ruleAt(state, 'inactivity_answer_days', m.inactivityMessageAt)
+  if (now < new Date(m.inactivityMessageAt!).getTime() + answerDays * 86_400_000) {
+    return `A pessoa tem ${answerDays} dias para responder à mensagem. Você pode liberar o lugar a partir de ${formatDate(inactivityFreeAt(state, m))}.`
+  }
   return null
+}
+
+/** Where a person without activity stands, for the staff's follow-up. */
+export type InactivityCase = {
+  membership: SquadMembership
+  days: number
+  state: 'no-message' | 'awaiting' | 'continue' | 'leave'
+  /** From when the seat can be freed, while the message waits for an answer. */
+  freeAt: string | null
+}
+
+/**
+ * The project's people the staff follows: who passed the warning days without a message, whose message waits
+ * for an answer, and who answered in the last days the captain reads the answer.
+ */
+export function inactivityCases(state: MockDb, projectId: string | undefined, now: number): InactivityCase[] {
+  return state.memberships.flatMap((m): InactivityCase[] => {
+    if (m.projectId !== projectId || m.leftAt !== null || state.squads.some((s) => s.id === m.squadId && s.captainId === m.userId)) return []
+    const days = inactiveDays(state, m, now) ?? 0
+    if (awaitsInactivityAnswer(state, m)) return [{ membership: m, days, state: 'awaiting', freeAt: inactivityFreeAt(state, m) }]
+    if (needsInactivityMessage(state, m, now)) return [{ membership: m, days, state: 'no-message', freeAt: null }]
+    if (m.inactivityAnswer && m.inactivityAnsweredAt && now - new Date(m.inactivityAnsweredAt).getTime() < INACTIVITY_ANSWER_SHOWN_DAYS * 86_400_000) {
+      return [{ membership: m, days, state: m.inactivityAnswer, freeAt: null }]
+    }
+    return []
+  })
 }
 
 // ---------------------------------------------------------------------------------------------------------

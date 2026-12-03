@@ -1,0 +1,39 @@
+.notifications-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 720px;
+}
+
+.notifications-page__card {
+  padding: var(--space-2) var(--space-3);
+}
+
+.notifications-page__list {
+  margin: 0;
+  padding: 0;
+
+  /* With more below, the last notifications fade into the button that brings them. */
+  &[data-more] {
+    mask-image: var(--fade-continuation);
+  }
+}
+
+.notifications-page__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-2);
+  color: var(--text-muted);
+  font: var(--text-body);
+
+  p {
+    margin: 0;
+  }
+}
+
+.notifications-page__more {
+  display: flex;
+  justify-content: center;
+}

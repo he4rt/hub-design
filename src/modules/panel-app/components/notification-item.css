@@ -1,0 +1,74 @@
+.notification-item {
+  list-style: none;
+
+  & + & {
+    border-top: 1px solid var(--border);
+  }
+}
+
+.notification-item__link {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: background var(--dur-fast) var(--ease-out);
+
+  &:hover {
+    background: var(--surface-2);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+/* Reserved for every item, so read and unread titles line up. */
+.notification-item__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 7px;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  transition: background var(--dur-fast) var(--ease-out);
+
+  [data-unread] & {
+    background: var(--brand-bright);
+  }
+}
+
+.notification-item__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.notification-item__title {
+  font: var(--text-body);
+  overflow-wrap: anywhere;
+
+  [data-unread] & {
+    color: var(--text);
+    font: var(--text-body-strong);
+  }
+}
+
+.notification-item__time {
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.notification-item__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

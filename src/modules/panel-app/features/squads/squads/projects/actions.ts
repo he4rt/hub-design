@@ -1,6 +1,7 @@
 import { track } from '@/mocks/analytics'
 import { db, newId, type ApplicationQuestion, type RoleId } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
+import { notify, notifyEndedApplications } from '@/mocks/notifications'
 import {
   activeMemberships,
   appendLog,
@@ -89,6 +90,10 @@ export function createSquadProject(actorId: string, squadId: string, input: NewP
         now,
       ),
     )
+    // Whoever the captain carried hears it, with the days to say "Não vou continuar" on Meu squad.
+    for (const c of carry.filter((c) => c.continues)) {
+      notify(c.membership.userId, 'project-continued', { title: `Você segue no ${base.name}, o projeto novo do ${squad.name}. Confirme ou diga que não vai continuar.`, url: `/app/squads/${squad.slug}` })
+    }
     track('squad_project_created', { squadId, projectId: id, repositoryMode: input.repositoryMode })
     if (carry.length > 0) track('squad_project_members_carried', { squadId, projectId: id, carried: carried.length, notCarried: carry.length - carried.length })
     return { projectId: id, slug: base.slug }
@@ -185,6 +190,7 @@ export function endProject(actorId: string, projectId: string, options = { archi
     if (project.status !== 'active') throw new MockError('O projeto não está ativo.')
     if (!options || typeof options.archiveRepository !== 'boolean') throw new MockError('Escolha se o repositório deve ser arquivado.')
     db.set((s) => closeProjectState(s, projectId, actorId, Date.now()))
+    notifyEndedApplications(state, projectId)
     track('squad_project_closed', { squadId: project.squadId, projectId, by: 'staff' })
   })
 }

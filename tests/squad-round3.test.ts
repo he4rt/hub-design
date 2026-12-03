@@ -33,6 +33,8 @@ const idle = (membershipId: string, days: number) =>
 beforeEach(() => db.set(() => structuredClone(seedState)))
 afterEach(() => db.reset())
 
+const FB = 'Liberei o lugar porque não tivemos notícia. Quando der, candidate-se de novo.'
+
 test('captain allocation is an invitation: accepting takes over and closes the current squad; declining goes to Pedidos', async () => {
   const { invitationId } = await changeCaptain('u8', 's3', 'u2', '')
   expect(squad('s3').captainId).toBeNull()
@@ -130,7 +132,7 @@ test('inactivity: the Hub only tells the captain, who writes; the seat is never 
   expect(squads.needsInactivityMessage(db.get(), open('s1', 'u7'), Date.now())).toBe(false)
 
   // Freeing the seat needs 20 days without activity.
-  await expect(members.freeInactiveSeat('u6', 'm3')).rejects.toThrow('20 dias')
+  await expect(members.freeInactiveSeat('u6', 'm3', FB)).rejects.toThrow('20 dias')
   expect(squads.freeSeatBlocker(db.get(), open('s1', 'u7'), Date.now() + 9 * DAY)).toBeNull()
 })
 
@@ -142,7 +144,7 @@ test('inactivity: "Vou continuar" restarts the count and blocks freeing the seat
   expect(open('s1', 'u7')).toMatchObject({ inactivityAnswer: 'continue', leavesAt: null })
   expect(squads.inactiveDays(db.get(), open('s1', 'u7')!, Date.now())).toBe(0)
   expect(squads.awaitsInactivityAnswer(db.get(), open('s1', 'u7'))).toBe(false)
-  // The answer holds until 10 new days pass; the captain never frees the seat of who answered.
+  // The answer holds until 7 new days pass (inactivity_repeat_days); the captain never frees the seat of who answered.
   expect(squads.freeSeatBlocker(db.get(), open('s1', 'u7'), Date.now() + 25 * DAY)).toBe('A pessoa respondeu à sua mensagem.')
   expect(squads.needsInactivityMessage(db.get(), open('s1', 'u7'), Date.now() + 10 * DAY)).toBe(true)
 })
@@ -154,19 +156,56 @@ test('inactivity: "Quero sair" starts the member exit notice', async () => {
   expect(open('s1', 'u7')).toMatchObject({ inactivityAnswer: 'leave', leavesAt: squads.dayOf(Date.now() + 3 * DAY) })
   expect(db.get().squadLog.at(-1)).toMatchObject({ kind: 'member-leaving', subjectId: 'u7' })
   expect(squads.needsInactivityMessage(db.get(), open('s1', 'u7'), Date.now() + 30 * DAY)).toBe(false)
-  await expect(members.freeInactiveSeat('u6', 'm3')).rejects.toThrow('já avisou')
+  await expect(members.freeInactiveSeat('u6', 'm3', FB)).rejects.toThrow('já avisou')
 })
 
-test('inactivity: after 20 days without an answer, the captain frees the seat', async () => {
+test('inactivity: after 20 days and 3 days without an answer, the captain frees the seat', async () => {
   idle('m3', 21)
-  await expect(members.freeInactiveSeat('u6', 'm3')).rejects.toThrow('Mande uma mensagem')
+  await expect(members.freeInactiveSeat('u6', 'm3', FB)).rejects.toThrow('Mande uma mensagem')
   await members.sendInactivityMessage('u6', 'm3', 'Oi, Júlia! Está tudo bem com o projeto?')
-  await expect(members.freeInactiveSeat('u2', 'm3')).rejects.toThrow('Só o capitão')
-  await members.freeInactiveSeat('u6', 'm3')
-  expect(db.get().memberships.find((m) => m.id === 'm3')).toMatchObject({ leftReason: squads.INACTIVITY_REASON })
+  db.set((s) => ({ ...s, memberships: s.memberships.map((m) => (m.id === 'm3' ? { ...m, inactivityMessageAt: past(3 * DAY) } : m)) }))
+  await expect(members.freeInactiveSeat('u2', 'm3', FB)).rejects.toThrow('Só o capitão')
+  await expect(members.freeInactiveSeat('u6', 'm3', 'Sem tempo.')).rejects.toThrow('retorno')
+  await members.freeInactiveSeat('u6', 'm3', FB)
+  expect(db.get().memberships.find((m) => m.id === 'm3')).toMatchObject({ leftReason: squads.INACTIVITY_REASON, exitFeedback: FB })
+  expect(db.get().notifications.filter((n) => n.notifiableId === 'u7').at(-1)?.data.title).toContain('ficou livre')
   expect(db.get().memberships.find((m) => m.id === 'm3')?.leftAt).not.toBeNull()
   expect(db.get().squadLog.at(-1)).toMatchObject({ kind: 'member-left', actorId: 'u6', subjectId: 'u7', detail: 'lugar livre por inatividade' })
-  await expect(members.freeInactiveSeat('u6', 'm3')).rejects.toThrow('não está mais')
+  await expect(members.freeInactiveSeat('u6', 'm3', FB)).rejects.toThrow('não está mais')
+})
+
+test('inactivity: the seat is freed only 3 days after an unanswered message, even at 20+ days', async () => {
+  idle('m3', 21)
+  await members.sendInactivityMessage('u6', 'm3', 'Oi, Júlia! Está tudo bem com o projeto?')
+  await expect(members.freeInactiveSeat('u6', 'm3', FB)).rejects.toThrow('3 dias para responder')
+  const sentAt = Date.parse(open('s1', 'u7')!.inactivityMessageAt!)
+  expect(squads.inactivityFreeAt(db.get(), open('s1', 'u7')!)).toBe(new Date(sentAt + 3 * DAY).toISOString())
+  expect(squads.freeSeatBlocker(db.get(), open('s1', 'u7'), sentAt + 2 * DAY)).not.toBeNull()
+  expect(squads.freeSeatBlocker(db.get(), open('s1', 'u7'), sentAt + 3 * DAY)).toBeNull()
+})
+
+test('inactivity: after "Vou continuar", the next notice comes at 7 days with the repeat text', async () => {
+  idle('m3', 11)
+  await members.sendInactivityMessage('u6', 'm3', 'Oi, Júlia! Está tudo bem com o projeto?')
+  await members.answerInactivityMessage('u7', 's1', 'continue')
+  expect(open('s1', 'u7')?.inactivityRepeats).toBe(1)
+  expect(squads.isInactivityRepeat(open('s1', 'u7'))).toBe(true)
+  expect(squads.needsInactivityMessage(db.get(), open('s1', 'u7'), Date.now() + 6 * DAY)).toBe(false)
+  expect(squads.needsInactivityMessage(db.get(), open('s1', 'u7'), Date.now() + 7 * DAY)).toBe(true)
+  expect(squads.suggestedInactivityMessage('Júlia Souza', 'Checkout', true)).not.toContain('lugar')
+})
+
+test('inactivity: the super admin sends the message and frees the seat; other members are refused', async () => {
+  idle('m3', 21)
+  await expect(members.sendInactivityMessage('u2', 'm3', 'Oi, Júlia! Está tudo bem com o projeto?')).rejects.toThrow('Só o capitão')
+  await expect(members.sendInactivityMessage('u8', 'm3', 'Oi, Júlia! Está tudo bem com o projeto?')).rejects.toThrow('Só o capitão')
+  await members.sendInactivityMessage('u1', 'm3', 'Oi, Júlia! Está tudo bem com o projeto?')
+  expect(open('s1', 'u7')).toMatchObject({ inactivityMessageBy: 'u1' })
+  expect(db.get().squadLog.some((e) => e.subjectId === 'u7' && e.kind !== 'member-joined')).toBe(false)
+  db.set((s) => ({ ...s, memberships: s.memberships.map((m) => (m.id === 'm3' ? { ...m, inactivityMessageAt: past(4 * DAY) } : m)) }))
+  await expect(members.freeInactiveSeat('u2', 'm3', FB)).rejects.toThrow('Só o capitão')
+  await members.freeInactiveSeat('u1', 'm3', FB)
+  expect(db.get().squadLog.at(-1)).toMatchObject({ kind: 'member-left', actorId: 'u1', subjectId: 'u7' })
 })
 
 test('extensions: the captain extends alone twice, the third is a request the staff decides', async () => {

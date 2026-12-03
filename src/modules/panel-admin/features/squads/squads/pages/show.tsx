@@ -16,9 +16,10 @@ import { Input } from '@/components/ui/input'
 import { TrailLog, TrailLogItem } from '@/components/ui/trail-log'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
+import { useNow } from '@/hooks/use-now'
 import { db, useDb, type SquadLogEntry } from '@/mocks/db'
 import { projectProvisioned } from '@/mocks/github'
-import { activeMemberships, activeProject, dayOf, findSquadBySlug, formatDate, isSuperAdmin, LOG_LABELS, openCaptainInvitation, pendingEndRequest, SQUAD_ROLE_LABELS, subcaptainOf } from '@/mocks/squads'
+import { activeMemberships, activeProject, dayOf, findSquadBySlug, formatDate, inactivityCases, type InactivityCase, isSuperAdmin, LOG_LABELS, openCaptainInvitation, pendingEndRequest, SQUAD_ROLE_LABELS, subcaptainOf } from '@/mocks/squads'
 import { useAdmin } from '@/modules/panel-admin/hooks/use-admin'
 import { cancelCaptainInvitation, canCreateProject, changeCaptain, closeProject, decideProjectEnd, reassignMember, removeMember } from '../actions'
 import { CaptainField } from '../components/captain-field'
@@ -48,6 +49,15 @@ const LOG_TONES: Record<SquadLogEntry['kind'], 'success' | 'move' | 'past'> = {
   'delivery-accepted': 'success',
 }
 
+/** Where the person stands with the captain's message, in one line. */
+function messageState(c: InactivityCase): string {
+  const m = c.membership
+  if (c.state === 'no-message') return 'Sem mensagem.'
+  if (c.state === 'continue') return `Respondeu "Vou continuar" em ${formatDate(m.inactivityAnsweredAt)}.`
+  if (c.state === 'leave') return `Respondeu "Quero sair" em ${formatDate(m.inactivityAnsweredAt)}.`
+  return `Mensagem enviada em ${formatDate(m.inactivityMessageAt)}, sem resposta. Pode liberar o lugar a partir de ${formatDate(c.freeAt)}.`
+}
+
 /** Squad in the admin: projects, members and log. Removing, reassigning and replacing the captain are the super admin's. */
 export default function Show() {
   const { squad: slug } = useParams()
@@ -60,6 +70,7 @@ export default function Show() {
   const [target, setTarget] = useState('')
   const [refusal, setRefusal] = useState('')
   const [archive, setArchive] = useState(false)
+  const now = useNow()
 
   useDebugActions('Squad (admin)', [
     {
@@ -120,6 +131,8 @@ export default function Show() {
   const replacing = !!squad.captainId && !squad.captainLeavesAt
   const subcaptainId = subcaptainOf(state, squad)
   const endRequest = pendingEndRequest(state, project?.id)
+  // The staff follows the inactivity cases; the captain (or the super admin, in Meu squad) acts on them.
+  const followUp = inactivityCases(state, project?.id, now)
 
   const captain = state.users.find((u) => u.id === squad.captainId)
   const userName = (id: string | null) => state.users.find((u) => u.id === id)?.name ?? 'Membro removido'
@@ -321,6 +334,34 @@ export default function Show() {
           </>
         )}
       </Card>
+
+      {followUp.length > 0 && (
+        <Card aria-labelledby="follow-up-title">
+          <CardHeader>
+            <h2 id="follow-up-title">Acompanhamento</h2>
+          </CardHeader>
+          <ul className="admin-squad__list">
+            {followUp.map((c) => {
+              const user = state.users.find((u) => u.id === c.membership.userId)
+              return (
+                <li key={c.membership.id}>
+                  <div className="admin-squad__person">
+                    <Avatar src={user?.photoUrl ?? null} name={user?.name ?? '?'} size="sm" />
+                    <div className="admin-squad__who">
+                      <span className="admin-squad__name" title={user?.name}>
+                        {user?.name}
+                      </span>
+                      <span className="admin-squad__caption">
+                        {c.days} {c.days === 1 ? 'dia' : 'dias'} sem atividade. {messageState(c)}
+                      </span>
+                    </div>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

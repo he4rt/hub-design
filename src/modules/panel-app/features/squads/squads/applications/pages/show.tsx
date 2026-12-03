@@ -20,7 +20,7 @@ export default function Show() {
   const { state, userId, squad, manager } = useSquadPage()
   const application = state.applications.find((a) => a.id === applicationId)
   const project = state.projects.find((p) => p.id === application?.projectId)
-  const { shown, suffix } = useApplicationList(state, project)
+  const { shown, suffix, filter } = useApplicationList(state, project)
   // The list as it was on arrival: a decided application leaves "Em aberto", but keeps its neighbours here.
   const [arrival] = useState(() => shown.map((a) => a.id))
 
@@ -74,6 +74,11 @@ export default function Show() {
             <span className="application-page__link" aria-disabled="true">
               <ChevronLeft size={16} aria-hidden />
               Anterior
+            </span>
+          )}
+          {index !== -1 && (
+            <span className="application-page__position">
+              {index + 1} de {ids.length} {filter === 'answered' ? 'respondidas' : 'em aberto'}
             </span>
           )}
           {next ? (

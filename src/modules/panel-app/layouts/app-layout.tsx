@@ -31,6 +31,7 @@ import { useDb } from '@/mocks/db'
 import { useNow } from '@/hooks/use-now'
 import { hasUnseenPost } from '@/modules/panel-app/lib/mural'
 import { activeSquadIds, githubHandle } from '@/mocks/squads'
+import { NotificationBell } from '@/modules/panel-app/components/notification-bell'
 import { ThemeToggle } from '@/modules/panel-app/components/theme-toggle'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
 import { logout, needsOnboarding } from '@/modules/panel-app/features/auth/actions'
@@ -190,6 +191,7 @@ export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
             </span>
             {github && <span className="app-layout__handle">@{github}</span>}
           </span>
+          <NotificationBell userId={account.id} />
           <NavLink
             to="/app/settings/profile"
             className="sidebar-nav__icon"

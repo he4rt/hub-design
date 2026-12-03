@@ -2,6 +2,7 @@ import { ENTRY_TEST_REPOSITORY, GITHUB_ORG } from '@/lib/github'
 import { track } from './analytics'
 import { db, newId, type BoardItem, type BoardStatus, type EntryTest, type SquadDelivery, type Evidence } from './db'
 import { MockError, mockAction } from './mock-action'
+import { notifyDeliveryDecided } from './notifications'
 import { activeMemberships, appendLog, collaborationOf, writersOf, githubHandle, isStaff, isStalled, parseDeclaredParts, recordAcceptance, reservedSeats } from './squads'
 
 /**
@@ -256,6 +257,7 @@ export function pullRequestMerged(
     const acceptedBy = mergedBy !== captainId ? null : authorId === captainId ? (approvers[0] ?? null) : captainId
     if (!acceptedBy || delivery.credits.some((c) => !c.part)) return { delivery: deliveryId, accepted: false }
     recordAcceptance(delivery.id, acceptedBy, { credits: delivery.credits, collaboration: delivery.collaboration })
+    notifyDeliveryDecided(delivery.id, acceptedBy)
     return { delivery: deliveryId, accepted: true }
   })
 }

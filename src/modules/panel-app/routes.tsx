@@ -1,5 +1,6 @@
 import { redirect, type RouteObject } from 'react-router'
 import { AuthLayout } from '@/components/auth-layout'
+import Notifications from './features/account/notifications/pages/index'
 import Profile from './features/account/settings/pages/profile'
 import FeedEdit from './features/community/feed/pages/edit'
 import FeedSaved from './features/community/feed/pages/saved'
@@ -119,6 +120,7 @@ export const panelAppRoutes: RouteObject = {
         { path: 'saved', Component: FeedSaved },
         { path: 'projects/:projectId', Component: FeedProject },
         { path: 'settings/profile', Component: Profile },
+        { path: 'notifications', Component: Notifications },
         { path: 'squads/entry-test', Component: EntryTest },
         { path: 'squads/applications', Component: MyApplications },
         { path: 'validation', Component: Validations },

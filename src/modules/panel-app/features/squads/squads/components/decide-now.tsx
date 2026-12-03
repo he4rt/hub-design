@@ -11,6 +11,7 @@ import {
   INACTIVITY_ANSWER_SHOWN_DAYS,
   inactiveDays,
   inactivityFreeAt,
+  isInactivityRepeat,
   needsInactivityMessage,
   endRequestAgainAt, formatDate,
   inviteEndsAt,
@@ -49,14 +50,12 @@ export function DecideNow({ state, squad, project, userId }: { state: MockDb; sq
   const expiredInvites = apps.filter((a) => inviteExpired(a, now))
   const deliveries = state.deliveries.filter((d) => d.projectId === project?.id && d.status === 'pending')
   const leaving = state.memberships.filter((m) => m.squadId === squad.id && m.leftAt === null && m.leavesAt && m.userId !== userId)
-  // Inactivity is the captain's to handle: the Hub tells them, and only they write and free the seat.
-  const captain = squad.captainId === userId
+  // Inactivity is the captain's to handle, and the super admin's, who follows every squad: the Hub tells them,
+  // and only they write and free the seat. This block is shown only to them.
   const projectMembers = state.memberships.filter((m) => m.projectId === project?.id && m.leftAt === null && m.userId !== userId)
-  const toMessage = captain ? projectMembers.filter((m) => needsInactivityMessage(state, m, now)) : []
-  const awaiting = captain ? projectMembers.filter((m) => awaitsInactivityAnswer(state, m)) : []
-  const answered = captain
-    ? projectMembers.filter((m) => m.inactivityAnswer && m.inactivityAnsweredAt && now - new Date(m.inactivityAnsweredAt).getTime() < INACTIVITY_ANSWER_SHOWN_DAYS * 86_400_000)
-    : []
+  const toMessage = projectMembers.filter((m) => needsInactivityMessage(state, m, now))
+  const awaiting = projectMembers.filter((m) => awaitsInactivityAnswer(state, m))
+  const answered = projectMembers.filter((m) => m.inactivityAnswer && m.inactivityAnsweredAt && now - new Date(m.inactivityAnsweredAt).getTime() < INACTIVITY_ANSWER_SHOWN_DAYS * 86_400_000)
   const continuing = state.memberships.filter((m) => m.projectId === project?.id && canDeclineContinuation(m, now))
   const endRequest = pendingEndRequest(state, project?.id)
   const refusal = lastEndRefusal(state, project?.id)
@@ -120,8 +119,10 @@ export function DecideNow({ state, squad, project, userId }: { state: MockDb; sq
     ...continuing.map((m) => ({ key: `continue-${m.id}`, text: <><strong>{name(m.userId)}</strong> segue no projeto novo e pode desistir até {formatDate(m.continueUntil)}.</> })),
     ...toMessage.map((m) => ({
       key: `inactive-${m.id}`,
-      text: <><strong>{name(m.userId)}</strong> está sem atividade há {inactiveDays(state, m, now)} dias.</>,
-      control: <SendInactivityMessage userId={userId} membershipId={m.id} name={name(m.userId)} projectName={project?.name ?? 'projeto'} className="decide-now__action" />,
+      text: isInactivityRepeat(m)
+        ? <><strong>{name(m.userId)}</strong> disse que ia continuar, mas está sem atividade de novo há {inactiveDays(state, m, now)} dias.</>
+        : <><strong>{name(m.userId)}</strong> está sem atividade há {inactiveDays(state, m, now)} dias.</>,
+      control: <SendInactivityMessage userId={userId} membershipId={m.id} name={name(m.userId)} projectName={project?.name ?? 'projeto'} repeat={isInactivityRepeat(m)} className="decide-now__action" />,
     })),
     ...awaiting.map((m) => {
       const canFree = !freeSeatBlocker(state, m, now)
@@ -129,9 +130,9 @@ export function DecideNow({ state, squad, project, userId }: { state: MockDb; sq
         key: `inactive-message-${m.id}`,
         text: (
           <>
-            <strong>{name(m.userId)}</strong> está sem atividade há {inactiveDays(state, m, now)} dias e não respondeu à sua mensagem de {formatDate(m.inactivityMessageAt)}.
+            <strong>{name(m.userId)}</strong> está sem atividade há {inactiveDays(state, m, now)} dias e não respondeu à mensagem de {formatDate(m.inactivityMessageAt)}.
             <span className="decide-now__detail">
-              {canFree ? 'Você pode liberar o lugar; ele vai para a lista de espera.' : `Sem resposta, você pode liberar o lugar a partir de ${formatDate(inactivityFreeAt(state, m))}.`}
+              {canFree ? 'Você pode liberar o lugar; ele vai para a lista de espera.' : `Pode liberar o lugar a partir de ${formatDate(inactivityFreeAt(state, m))}.`}
             </span>
           </>
         ),
@@ -142,8 +143,8 @@ export function DecideNow({ state, squad, project, userId }: { state: MockDb; sq
       key: `inactive-answer-${m.id}`,
       text:
         m.inactivityAnswer === 'continue'
-          ? <><strong>{name(m.userId)}</strong> respondeu à sua mensagem em {formatDate(m.inactivityAnsweredAt)}: vai continuar.</>
-          : <><strong>{name(m.userId)}</strong> respondeu à sua mensagem em {formatDate(m.inactivityAnsweredAt)}: quer sair.</>,
+          ? <><strong>{name(m.userId)}</strong> respondeu à mensagem em {formatDate(m.inactivityAnsweredAt)}: vai continuar.</>
+          : <><strong>{name(m.userId)}</strong> respondeu à mensagem em {formatDate(m.inactivityAnsweredAt)}: quer sair.</>,
     })),
     ...leaving.map((m) => ({ key: `leaving-${m.id}`, text: <><strong>{name(m.userId)}</strong> sai em {formatDate(m.leavesAt)}. Até lá, o lugar continua ocupado.</> })),
   ]

@@ -306,6 +306,9 @@ export function writeState(state: MockDb) {
 
   writeValidation(state)
   writeMural(state)
+  for (const n of state.notifications ?? []) {
+    insert('notifications', { id: n.id, type: n.type, notifiable_id: n.notifiableId, data: n.data, read_at: n.readAt, created_at: n.createdAt })
+  }
 }
 
 function writeSquads(state: MockDb) {
@@ -383,6 +386,7 @@ function writeSquads(state: MockDb) {
       inactivity_message_by: m.inactivityMessageBy ?? null,
       inactivity_answer: m.inactivityAnswer ?? null,
       inactivity_answered_at: m.inactivityAnsweredAt ?? null,
+      inactivity_repeats: m.inactivityRepeats ?? 0,
     })
   }
   for (const t of state.entryTests) {

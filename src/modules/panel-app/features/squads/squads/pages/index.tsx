@@ -8,7 +8,7 @@ import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { db, useDb } from '@/mocks/db'
 import { entryTestClosed, inviteAccepted } from '@/mocks/github'
-import { activeSquadIds, currentApplication, myCaptainInvitations } from '@/mocks/squads'
+import { activeSquadIds, currentApplication, INACTIVITY_REASON, myCaptainInvitations } from '@/mocks/squads'
 import { ExploreTabs } from '@/modules/panel-app/components/explore-tabs'
 import { EntryJourney } from '../components/entry-journey'
 import '../components/squad-page.css'
@@ -33,6 +33,11 @@ export default function Index() {
   const endedProject = state.projects.find((p) => p.id === notCarried?.projectId)
   const nextProject = state.projects.find((p) => p.id === notCarried?.nextProjectId)
   const nextSquad = state.squads.find((s) => s.id === nextProject?.squadId)
+  // The captain freed this person's seat after days without activity: they read why, privately, here.
+  const freed = state.memberships
+    .filter((m) => m.userId === userId && m.leftReason === INACTIVITY_REASON && m.exitFeedback)
+    .sort((a, b) => (b.leftAt ?? '').localeCompare(a.leftAt ?? ''))[0]
+  const freedSquad = state.squads.find((s) => s.id === freed?.squadId)
   // A captain invitation is answered in Meu squad of the invited squad; this points there from anywhere.
   const invitedSquads = myCaptainInvitations(state, userId).flatMap((i) => state.squads.filter((sq) => sq.id === i.squadId))
 
@@ -101,6 +106,12 @@ export default function Index() {
           </div>
         </Card>
       ))}
+      {freed && freedSquad && active.length === 0 && (
+        <Card className="squad-page__not-carried" aria-label="Lugar livre">
+          <p>Seu lugar no {freedSquad.name} ficou livre. O que você fez continua no seu histórico.</p>
+          <p className="squad-page__muted">Retorno do capitão: {freed.exitFeedback}</p>
+        </Card>
+      )}
       {notCarried && endedProject && nextProject && active.length === 0 && (
         <Card className="squad-page__not-carried" aria-label="Projeto encerrado">
           <p>

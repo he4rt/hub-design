@@ -1,6 +1,7 @@
 import { track } from '@/mocks/analytics'
 import { db, newId } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
+import { notify, notifyEndedApplications } from '@/mocks/notifications'
 import {
   activeMemberships,
   activeProject,
@@ -34,6 +35,10 @@ function staff(actorId: string) {
 function superAdmin(actorId: string) {
   const actor = db.get().users.find((u) => u.id === actorId)
   if (!isSuperAdmin(actor)) throw new MockError('Só o super admin faz isso.')
+}
+
+function squadSlug(squadId: string) {
+  return db.get().squads.find((s) => s.id === squadId)?.slug ?? ''
 }
 
 function requireGithub(userId: string) {
@@ -167,6 +172,10 @@ export function changeCaptain(actorId: string, squadId: string, captainId: strin
       ],
     }))
     appendLog({ squadId, projectId: project?.id ?? null, kind: 'captain-invited', actorId, subjectId: captainId, detail: successor ? `assume em ${formatDate(squad.captainLeavesAt)}` : null, reason: text })
+    notify(captainId, 'captain-invited', {
+      title: successor ? `A staff convidou você para assumir o ${squad.name} em ${formatDate(squad.captainLeavesAt)}.` : `A staff convidou você para ser capitão do ${squad.name}.`,
+      url: `/app/squads/${squad.slug}`,
+    })
     track('squad_captain_invited', { squadId, kind: successor ? 'successor' : squad.captainId ? 'replacement' : 'vacancy' })
     return { invitationId: id }
   })
@@ -197,6 +206,13 @@ export function decideProjectExtension(actorId: string, extensionId: string, inp
       ...s,
       projectExtensions: s.projectExtensions.map((e) => (e.id === extensionId ? { ...e, status: input.decision, decidedBy: actorId, decidedAt: now, refusalReason: refusal } : e)),
     }))
+    const squad = state.squads.find((s) => s.id === project.squadId)
+    notify(extension.requestedBy, 'request-decided', {
+      title: input.decision === 'approved'
+        ? `A staff aprovou a extensão de ${extension.weeks} ${extension.weeks === 1 ? 'semana' : 'semanas'} do ${project.name}.`
+        : `A staff recusou a extensão do ${project.name}. Leia o motivo.`,
+      url: `/app/squads/${squad?.slug ?? ''}`,
+    })
     if (input.decision === 'approved') {
       appendLog({ squadId: project.squadId, projectId: project.id, kind: 'project-extended', actorId, detail: `${extension.weeks} ${extension.weeks === 1 ? 'semana' : 'semanas'}, aprovada pela staff`, reason: extension.reason })
     }
@@ -256,7 +272,9 @@ export function closeProject(actorId: string, projectId: string, options = { arc
     const project = db.get().projects.find((p) => p.id === projectId)
     if (!project || project.status !== 'active') throw new MockError('O projeto não está ativo.')
     if (!options || typeof options.archiveRepository !== 'boolean') throw new MockError('Escolha se o repositório deve ser arquivado.')
+    const before = db.get()
     db.set((s) => closeProjectState(s, projectId, actorId, Date.now()))
+    notifyEndedApplications(before, projectId)
     track('squad_project_closed', { squadId: project.squadId, projectId, by: 'staff' })
   })
 }
@@ -275,6 +293,8 @@ export function decideProjectEnd(actorId: string, requestId: string, input: { de
     if (!project || project.status !== 'active') throw new MockError('O projeto não está ativo.')
     if (input.decision === 'approved') {
       db.set((s) => closeProjectState(s, project.id, actorId, Date.now()))
+      notifyEndedApplications(state, project.id)
+      notify(request.requestedBy, 'request-decided', { title: `A staff aprovou o encerramento do ${project.name}.`, url: `/app/squads/${squadSlug(project.squadId)}` })
       track('squad_project_end_approved', { squadId: project.squadId, projectId: project.id, requestId })
       track('squad_project_closed', { squadId: project.squadId, projectId: project.id, by: 'request' })
       return
@@ -286,6 +306,7 @@ export function decideProjectEnd(actorId: string, requestId: string, input: { de
       projectEndRequests: (s.projectEndRequests ?? []).map((r) => (r.id === requestId ? { ...r, status: 'refused' as const, decidedBy: actorId, decidedAt: now, refusalReason: reason } : r)),
     }))
     appendLog({ squadId: project.squadId, projectId: project.id, kind: 'project-end-refused', actorId, reason })
+    notify(request.requestedBy, 'request-decided', { title: `A staff recusou o encerramento do ${project.name}. Leia o motivo.`, url: `/app/squads/${squadSlug(project.squadId)}` })
     track('squad_project_end_refused', { squadId: project.squadId, projectId: project.id, requestId })
   })
 }

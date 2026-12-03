@@ -22,6 +22,7 @@ import {
   formatDate,
   awaitsInactivityAnswer,
   INVITE_DAYS,
+  isInactivityRepeat,
   isStalled,
   myCaptainInvitations,
   pendingEndRequest,
@@ -31,7 +32,7 @@ import {
   SQUAD_ROLE_LABELS,
   suggestedInactivityMessage,
 } from '@/mocks/squads'
-import { CaptainInvitationCard } from '../components/captain-invitation-card'
+import { CaptainInvitationCard, CaptainInvitationMain } from '../components/captain-invitation-card'
 import { CrestDialog } from '../components/crest-dialog'
 import { DecideNow } from '../components/decide-now'
 import { SquadTabs } from '../components/squad-tabs'
@@ -71,12 +72,26 @@ export default function Show() {
       return {
         ...s,
         memberships: s.memberships.map((x) =>
-          x.id === m.id ? { ...x, lastActiveAt: at, inactivityMessage: null, inactivityMessageAt: null, inactivityMessageBy: null, inactivityAnswer: null, inactivityAnsweredAt: null } : x,
+          x.id === m.id ? { ...x, lastActiveAt: at, inactivityMessage: null, inactivityMessageAt: null, inactivityMessageBy: null, inactivityAnswer: null, inactivityAnsweredAt: null, inactivityRepeats: 0 } : x,
         ),
         boardItems: s.boardItems.map((b) => (b.projectId === m.projectId && b.updatedAt > at && theirs(b) ? { ...b, updatedAt: at } : b)),
         deliveries: s.deliveries.map((d) => (d.projectId === m.projectId && d.createdAt > at && d.credits.some((c) => c.userId === m.userId) ? { ...d, createdAt: at } : d)),
       }
     })
+
+  /** Ana `idleDays` without activity, with the captain's message `messageDaysAgo` ago, still unanswered. */
+  const anaUnanswered = (idleDays: number, messageDaysAgo: number) => {
+    ageActivity(idleDays, 'u2')
+    const at = new Date(Date.now() - messageDaysAgo * DAY).toISOString()
+    db.set((s) => ({
+      ...s,
+      memberships: s.memberships.map((x) =>
+        x.id === anaMembership()?.id
+          ? { ...x, inactivityMessage: suggestedInactivityMessage('Ana', project?.name ?? 'projeto'), inactivityMessageAt: at, inactivityMessageBy: squad?.captainId ?? null }
+          : x,
+      ),
+    }))
+  }
 
   useDebugActions('Meu squad', [
     { label: 'Entrar como Ana (membro)', run: () => db.set((s) => ({ ...s, session: { userId: 'u2' } })) },
@@ -140,10 +155,10 @@ export default function Show() {
     },
     {
       label: 'Capitão manda a mensagem a Ana',
-      description: 'Como Rafael, com o texto sugerido.',
+      description: 'Como Rafael, com o texto sugerido (o de repetição depois de um "Vou continuar").',
       run: () => {
         const target = anaMembership()
-        if (target && project) run(() => sendInactivityMessage(userId, target.id, suggestedInactivityMessage('Ana', project.name)))
+        if (target && project) run(() => sendInactivityMessage(userId, target.id, suggestedInactivityMessage('Ana', project.name, isInactivityRepeat(target))))
       },
     },
     {
@@ -157,16 +172,26 @@ export default function Show() {
       run: () => squad && run(() => answerInactivityMessage(userId, squad.id, 'leave')),
     },
     {
-      label: '21 dias sem atividade, sem resposta (capitão pode liberar)',
-      description: 'Mantém a mensagem do capitão sem resposta e leva a última atividade de Ana a 21 dias atrás.',
+      label: '21 dias sem atividade, mensagem de ontem (ainda não pode liberar)',
+      description: 'Ana tem 3 dias para responder: Decidir agora mostra a data em que o lugar pode ser liberado.',
+      run: () => anaUnanswered(21, 1),
+    },
+    {
+      label: '21 dias sem atividade, mensagem de 3+ dias sem resposta (capitão pode liberar)',
+      description: 'Mensagem de 11 dias atrás, sem resposta, e a última atividade de Ana a 21 dias.',
+      run: () => anaUnanswered(21, 11),
+    },
+    {
+      label: 'Ana disse "Vou continuar" e parou de novo (novo aviso aos 7 dias)',
+      description: 'Ana respondeu há 8 dias e nada fez depois. Como Rafael, Decidir agora pede a segunda mensagem, com o texto de repetição.',
       run: () => {
-        ageActivity(21, 'u2')
-        const at = new Date(Date.now() - 11 * DAY).toISOString()
+        ageActivity(8, 'u2')
+        const at = new Date(Date.now() - 8 * DAY).toISOString()
         db.set((s) => ({
           ...s,
           memberships: s.memberships.map((x) =>
             x.id === anaMembership()?.id
-              ? { ...x, inactivityMessage: suggestedInactivityMessage('Ana', project?.name ?? 'projeto'), inactivityMessageAt: at, inactivityMessageBy: squad?.captainId ?? null }
+              ? { ...x, lastActiveAt: at, inactivityMessage: suggestedInactivityMessage('Ana', project?.name ?? 'projeto'), inactivityMessageAt: new Date(Date.now() - 10 * DAY).toISOString(), inactivityMessageBy: squad?.captainId ?? null, inactivityAnswer: 'continue' as const, inactivityAnsweredAt: at, inactivityRepeats: 1 }
               : x,
           ),
         }))
@@ -177,7 +202,7 @@ export default function Show() {
       description: 'Como Rafael. A ação recusa antes dos 20 dias sem atividade.',
       run: () => {
         const target = anaMembership()
-        if (target) run(() => freeInactiveSeat(userId, target.id))
+        if (target) run(() => freeInactiveSeat(userId, target.id, 'Liberei o lugar porque não tivemos notícia. Quando der, candidate-se de novo.'))
       },
     },
     {
@@ -255,8 +280,17 @@ export default function Show() {
   if (!squad) return <NotFound />
   // Who is not in the squad reads its public page.
   // The person invited as captain reads Meu squad to answer the invitation.
-  const invited = myCaptainInvitations(state, userId).some((i) => i.squadId === squad.id)
-  if (!member && !manager && !invited) return <Navigate to={`/squads/${squad.slug}`} replace />
+  const invitation = myCaptainInvitations(state, userId).find((i) => i.squadId === squad.id)
+  if (!member && !manager && !invitation) return <Navigate to={`/squads/${squad.slug}`} replace />
+  // Only invited, not in the squad: the invitation is the whole page, without the project's side column.
+  if (!member && !manager && invitation) {
+    return (
+      <div className="squad-page">
+        <PageHeader kind="Meu squad" title={`Convite para capitão do ${squad.name}`} />
+        <CaptainInvitationMain state={state} userId={userId} invitation={invitation} />
+      </div>
+    )
+  }
 
   const projectIds = new Set(state.projects.filter((p) => p.squadId === squad.id).map((p) => p.id))
   const myDeliveries = state.deliveries.filter((d) => projectIds.has(d.projectId) && d.credits.some((c) => c.userId === userId))
@@ -297,7 +331,7 @@ export default function Show() {
                     },
                     {
                       question: 'O que acontece se eu ficar sem atividade?',
-                      answer: `Aos ${ruleValue(state, 'inactivity_warning_days')} dias sem atividade no GitHub, o capitão fala com você aqui no Hub. Responda "Vou continuar" ou "Quero sair". Sem resposta, depois de ${ruleValue(state, 'inactivity_free_days')} dias sem atividade, o capitão pode liberar o lugar para outra pessoa. Nada sai do seu histórico.`,
+                      answer: `Aos ${ruleValue(state, 'inactivity_warning_days')} dias sem atividade no GitHub, o capitão fala com você aqui no Hub. Você responde "Vou continuar" ou "Quero sair". Se não responder, o capitão decide o que fazer. Nada sai do seu histórico.`,
                     },
                     {
                       question: 'Como funciona a votação de subcapitão?',
@@ -311,6 +345,51 @@ export default function Show() {
         />
         <SquadTabs squad={squad} />
       </div>
+
+      {/* The captain's message is the one thing that waits for this person: full width, above the squad. */}
+      {inactivityMessage && (
+        <Card className="my-squad__inbox" aria-labelledby="inactivity-message-title">
+          <div className="my-squad__message-head">
+            <Avatar name={messageAuthor?.name ?? 'Capitão'} src={messageAuthor?.photoUrl ?? null} size="sm" />
+            <div className="my-squad__message-author">
+              <h2 id="inactivity-message-title" title={messageAuthor?.name}>Mensagem de {messageAuthor?.name ?? 'Capitão'}</h2>
+              <span>
+                {messageAuthor?.id === squad.captainId ? 'Capitão' : 'Staff'}, em {formatDate(inactivityMessage.inactivityMessageAt)}
+              </span>
+            </div>
+          </div>
+          <p className="my-squad__message">{inactivityMessage.inactivityMessage}</p>
+          {/* Only the captain's words and the two answers: no deadline here, the captain decides what comes next. */}
+          <div className="my-squad__inbox-foot">
+            <div className="my-squad__buttons">
+              <Button size="sm" disabled={pending} onClick={() => run(() => answerInactivityMessage(userId, squad.id, 'continue'))}>
+                Vou continuar
+              </Button>
+              <Button variant="secondary" size="sm" disabled={pending} onClick={() => setConfirmingAnswerLeave(true)}>
+                Quero sair
+              </Button>
+            </div>
+          </div>
+          <Dialog open={confirmingAnswerLeave} onOpenChange={(open) => !pending && setConfirmingAnswerLeave(open)}>
+            <DialogContent
+              title={`Sair de ${squad.name}?`}
+              description={`O capitão lê a sua resposta. Você tem ${ruleValue(state, 'member_exit_notice_days')} dias para repensar e cancelar. Até lá, continua no squad e com acesso ao repositório. O que você fez continua no histórico.`}
+              footer={
+                <>
+                  <DialogClose asChild>
+                    <Button variant="secondary" disabled={pending}>
+                      Cancelar
+                    </Button>
+                  </DialogClose>
+                  <Button variant="danger" loading={pending} onClick={() => run(() => answerInactivityMessage(userId, squad.id, 'leave').finally(() => setConfirmingAnswerLeave(false)))}>
+                    Quero sair
+                  </Button>
+                </>
+              }
+            />
+          </Dialog>
+        </Card>
+      )}
 
       <div className="my-squad">
         {/* The reading column: sections apart by a hairline, the same as the squad's public page. */}
@@ -349,44 +428,6 @@ export default function Show() {
         <aside className="my-squad__side" aria-label="Projeto">
           <CaptainInvitationCard state={state} userId={userId} />
           {manager && <DecideNow state={state} squad={squad} project={project} userId={userId} />}
-          {inactivityMessage && (
-            <Card className="my-squad__continue" aria-label="Mensagem do capitão">
-              <div className="my-squad__message-head">
-                <Avatar name={messageAuthor?.name ?? 'Capitão'} src={messageAuthor?.photoUrl ?? null} size="sm" />
-                <div className="my-squad__message-author">
-                  <strong title={messageAuthor?.name}>{messageAuthor?.name ?? 'Capitão'}</strong>
-                  <span>Capitão, em {formatDate(inactivityMessage.inactivityMessageAt)}</span>
-                </div>
-              </div>
-              <p className="my-squad__message">{inactivityMessage.inactivityMessage}</p>
-              <div className="my-squad__buttons">
-                <Button variant="secondary" size="sm" disabled={pending} onClick={() => run(() => answerInactivityMessage(userId, squad.id, 'continue'))}>
-                  Vou continuar
-                </Button>
-                <Button variant="secondary" size="sm" disabled={pending} onClick={() => setConfirmingAnswerLeave(true)}>
-                  Quero sair
-                </Button>
-              </div>
-              <Dialog open={confirmingAnswerLeave} onOpenChange={(open) => !pending && setConfirmingAnswerLeave(open)}>
-                <DialogContent
-                  title={`Sair de ${squad.name}?`}
-                  description={`O capitão lê a sua resposta. Você tem ${ruleValue(state, 'member_exit_notice_days')} dias para repensar e cancelar. Até lá, continua no squad e com acesso ao repositório. O que você fez continua no histórico.`}
-                  footer={
-                    <>
-                      <DialogClose asChild>
-                        <Button variant="secondary" disabled={pending}>
-                          Cancelar
-                        </Button>
-                      </DialogClose>
-                      <Button variant="danger" loading={pending} onClick={() => run(() => answerInactivityMessage(userId, squad.id, 'leave').finally(() => setConfirmingAnswerLeave(false)))}>
-                        Quero sair
-                      </Button>
-                    </>
-                  }
-                />
-              </Dialog>
-            </Card>
-          )}
           {membership && canDeclineContinuation(membership, now) && (
             <Card className="my-squad__continue" aria-label="Projeto novo">
               <p className="my-squad__notice">

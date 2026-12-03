@@ -13,7 +13,22 @@ import './inactivity-actions.css'
  * The captain's "Mandar mensagem": a short form with the suggested text, editable. The person reads it in
  * Meu squad, from the captain, and answers "Vou continuar" or "Quero sair".
  */
-export function SendInactivityMessage({ userId, membershipId, name, projectName, className }: { userId: string; membershipId: string; name: string; projectName: string; className?: string }) {
+export function SendInactivityMessage({
+  userId,
+  membershipId,
+  name,
+  projectName,
+  repeat,
+  className,
+}: {
+  userId: string
+  membershipId: string
+  name: string
+  projectName: string
+  /** The person said "Vou continuar" before: the suggested text says the seat may be freed. */
+  repeat: boolean
+  className?: string
+}) {
   const [open, setOpen] = useState(false)
   const [error, submit, pending] = useActionState(async (_: string | null, form: FormData) => {
     try {
@@ -54,10 +69,10 @@ export function SendInactivityMessage({ userId, membershipId, name, projectName,
               <Textarea
                 id={`${formId}-text`}
                 name="message"
-                rows={5}
+                rows={6}
                 minLength={INACTIVITY_MESSAGE_MIN}
                 required
-                defaultValue={suggestedInactivityMessage(name, projectName)}
+                defaultValue={suggestedInactivityMessage(name, projectName, repeat)}
               />
             </Field>
             <FormMessage tone="error">{error}</FormMessage>
@@ -74,9 +89,9 @@ export function SendInactivityMessage({ userId, membershipId, name, projectName,
  */
 export function FreeInactiveSeat({ userId, membershipId, name, className }: { userId: string; membershipId: string; name: string; className?: string }) {
   const [open, setOpen] = useState(false)
-  const [error, submit, pending] = useActionState(async () => {
+  const [error, submit, pending] = useActionState(async (_: string | null, form: FormData) => {
     try {
-      await freeInactiveSeat(userId, membershipId)
+      await freeInactiveSeat(userId, membershipId, String(form.get('feedback') ?? ''))
       setOpen(false)
       return null
     } catch (e) {
@@ -100,15 +115,18 @@ export function FreeInactiveSeat({ userId, membershipId, name, className }: { us
                   Cancelar
                 </Button>
               </DialogClose>
-              <form action={submit}>
-                <Button type="submit" variant="danger" loading={pending}>
-                  Liberar o lugar
-                </Button>
-              </form>
+              <Button type="submit" form={`free-seat-${membershipId}`} variant="danger" loading={pending}>
+                Liberar o lugar
+              </Button>
             </>
           }
         >
-          <FormMessage tone="error">{error}</FormMessage>
+          <form id={`free-seat-${membershipId}`} action={submit} className="inactivity-actions__form">
+            <Field id={`free-seat-${membershipId}-text`} label={`Retorno para ${name}`} hint="Só a pessoa lê. Pelo menos 30 caracteres." required>
+              <Textarea id={`free-seat-${membershipId}-text`} name="feedback" rows={5} minLength={30} required />
+            </Field>
+            <FormMessage tone="error">{error}</FormMessage>
+          </form>
         </DialogContent>
       </Dialog>
     </>

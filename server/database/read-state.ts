@@ -501,6 +501,9 @@ export function readState(): MockDb {
     muralPosts: readMuralPosts(),
     muralReads: all<R>('SELECT * FROM mural_reads ORDER BY rowid').map((r) => ({ userId: r.user_id, seenAt: r.seen_at })),
     muralNotificationOptOuts: all<R>('SELECT * FROM mural_notification_opt_outs ORDER BY rowid').map((o) => ({ userId: o.user_id, kind: o.kind })),
+    notifications: all<R>('SELECT * FROM notifications ORDER BY created_at, rowid').map((n) => ({
+      id: n.id, type: n.type, notifiableId: n.notifiable_id, data: JSON.parse(n.data), readAt: n.read_at, createdAt: n.created_at,
+    })),
     communitySettings: (() => {
       const row = first<R>('SELECT * FROM community_settings WHERE id = 1')
       return {
@@ -571,6 +574,7 @@ export function readState(): MockDb {
       inactivityMessageBy: m.inactivity_message_by ?? null,
       inactivityAnswer: m.inactivity_answer ?? null,
       inactivityAnsweredAt: m.inactivity_answered_at ?? null,
+      inactivityRepeats: m.inactivity_repeats ?? 0,
     })),
     entryTests: all<R>('SELECT * FROM entry_tests ORDER BY rowid').map((t) => ({
       userId: t.user_id,

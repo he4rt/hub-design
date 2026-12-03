@@ -41,3 +41,11 @@
     cursor: default;
   }
 }
+
+/* Where this application sits in the list, between the two links. */
+.application-page__position {
+  color: var(--text-muted);
+  font: var(--text-body);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

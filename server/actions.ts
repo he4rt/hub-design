@@ -257,6 +257,8 @@ export function viewState(context: Context): MockDb {
     profileRevisions: isStaff(userOf(state, context.admin)) ? state.profileRevisions : state.profileRevisions.filter((revision) => revision.userId === me),
     projects: state.projects.map((p) => ({ ...p, ...projectCounts(state, p), reservedSeats: reservedSeats(state, p.id) })),
     validationQueueSize: state.validationRequests.filter((r) => r.status === 'queued').length,
+    // Notifications are their user's alone, the staff's included: nobody reads another person's bell.
+    notifications: (state.notifications ?? []).filter((n) => n.notifiableId === me),
   }
   if (isStaff(userOf(state, context.admin))) return { ...view, githubSync: { ...view.githubSync, appConfigured: appCredentials() !== null } }
   const viewer = (ownerId: string) => (ownerId === me ? 'owner' : me ? 'member' : 'visitor')
@@ -323,7 +325,7 @@ export function viewState(context: Context): MockDb {
     applications: state.applications.filter((a) => !!me && (a.userId === me || manages(a.projectId))),
     // The captain's feedback to whoever was not carried, and the captain's message about inactivity with its
     // answer, are private to that person and the captain.
-    memberships: state.memberships.map((m) => (m.userId === me || manages(m.projectId) ? m : { ...m, exitFeedback: null, inactivityMessage: null, inactivityMessageAt: null, inactivityMessageBy: null, inactivityAnswer: null, inactivityAnsweredAt: null })),
+    memberships: state.memberships.map((m) => (m.userId === me || manages(m.projectId) ? m : { ...m, exitFeedback: null, inactivityMessage: null, inactivityMessageAt: null, inactivityMessageBy: null, inactivityAnswer: null, inactivityAnsweredAt: null, inactivityRepeats: 0 })),
     projectEndRequests: (state.projectEndRequests ?? []).filter((r) => manages(r.projectId)),
     // An invitation to be captain is between the staff and the person invited.
     captainInvitations: (state.captainInvitations ?? []).filter((i) => i.userId === me),

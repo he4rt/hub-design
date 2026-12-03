@@ -256,3 +256,38 @@
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
+
+/* On a repeat notice: one short line on what happens without an answer. */
+.my-squad__message-note {
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+/* The captain's inactivity message: full width above the squad, who wrote it, the text, then the answer. */
+.ui-card.my-squad__inbox {
+  gap: var(--space-4);
+  margin-bottom: var(--space-2);
+
+  h2 {
+    overflow: hidden;
+    margin: 0;
+    font: var(--text-body-strong);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .my-squad__message {
+    max-width: 68ch;
+  }
+}
+
+.my-squad__inbox-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3) var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}

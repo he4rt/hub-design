@@ -280,6 +280,8 @@ export type SquadMembership = {
   /** The person's answer: "Vou continuar" (the count starts again) or "Quero sair" (the member exit notice). */
   inactivityAnswer?: InactivityAnswer | null
   inactivityAnsweredAt?: string | null
+  /** How many times the person answered "Vou continuar": after one, the next notice comes sooner and says the seat may be freed. */
+  inactivityRepeats?: number
 }
 
 export type InactivityAnswer = 'continue' | 'leave'
@@ -1072,6 +1074,30 @@ export type SkillMatrix = {
   updatedAt: string
 }
 
+/** What a notification is about; Laravel's `type` column, the notification class. */
+export type NotificationType =
+  | 'captain-invited'
+  | 'application-decided'
+  | 'seat-offered'
+  | 'project-continued'
+  | 'delivery-decided'
+  | 'request-decided'
+  | 'inactivity-message'
+
+/** What the bell shows: a short pt-BR sentence and the screen it opens. */
+export type NotificationData = { title: string; url: string }
+
+/** A database notification of Laravel: one notice to one user, read when they open it. */
+export type UserNotification = {
+  id: string
+  type: NotificationType
+  /** The user it is for (`notifiable_id`; `notifiable_type` is always User). */
+  notifiableId: string
+  data: NotificationData
+  readAt: string | null
+  createdAt: string
+}
+
 export type MockDb = {
   users: User[]
   /** Server-side only: passwords by user id. Accounts created by social login have none. */
@@ -1094,6 +1120,8 @@ export type MockDb = {
   muralReads: { userId: string; seenAt: string }[]
   /** Notifications of the mural each member turned off. */
   muralNotificationOptOuts: { userId: string; kind: MuralNotifiedKind }[]
+  /** Oldest first; each user receives only their own. */
+  notifications: UserNotification[]
   memberProjects: MemberProject[]
   homeBanners: HomeBanner[]
   communitySettings: CommunitySettings
@@ -1651,6 +1679,25 @@ const seed: MockDb = {
   ],
   muralReads: [],
   muralNotificationOptOuts: [],
+  // A few notices from what the seed already tells, so the bell is not empty after db:fresh.
+  notifications: [
+    {
+      id: 'n1', type: 'captain-invited', notifiableId: 'u6', readAt: '2026-03-02T14:00:00Z', createdAt: '2026-03-02T11:00:00Z',
+      data: { title: 'A staff convidou você para ser capitão da Loja Comunitária.', url: '/app/squads/loja-comunitaria' },
+    },
+    {
+      id: 'n2', type: 'application-decided', notifiableId: 'u10', readAt: null, createdAt: '2026-09-03T12:00:00Z',
+      data: { title: 'Sua candidatura ao Checkout foi recusada. Leia o retorno do capitão.', url: '/app/squads/applications' },
+    },
+    {
+      id: 'n3', type: 'application-decided', notifiableId: 'u2', readAt: '2026-09-04T09:00:00Z', createdAt: '2026-09-04T08:00:00Z',
+      data: { title: 'Sua candidatura ao Checkout foi aceita.', url: '/app/squads/applications' },
+    },
+    {
+      id: 'n4', type: 'delivery-decided', notifiableId: 'u2', readAt: null, createdAt: '2026-10-02T12:00:00Z',
+      data: { title: 'Sua entrega "Calcular frete por CEP" foi aceita.', url: '/app/squads/loja-comunitaria' },
+    },
+  ],
   communitySettings: { whatsappInviteUrl: null, whatsappInviteUpdatedAt: null, whatsappInviteUpdatedBy: null },
   homeBanners: [
     {

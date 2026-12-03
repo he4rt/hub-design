@@ -407,6 +407,18 @@ CREATE TABLE mural_notification_opt_outs (
   PRIMARY KEY (user_id, kind)
 );
 
+-- Laravel's database notifications (`php artisan notifications:table`); notifiable_type is always User.
+-- `data` holds the pt-BR title and the link the bell shows, so the screen needs no logic per type.
+CREATE TABLE notifications (
+  id TEXT PRIMARY KEY,
+  type TEXT NOT NULL,
+  notifiable_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  data TEXT NOT NULL,
+  read_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX notifications_notifiable_id_index ON notifications (notifiable_id, created_at);
+
 -- Single-row settings of the community, changed by the staff.
 CREATE TABLE community_settings (
   id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -710,7 +722,9 @@ CREATE TABLE squad_memberships (
   inactivity_message_by TEXT REFERENCES users (id),
   -- The person's answer to it: continue (the count starts again) or leave (the member exit notice).
   inactivity_answer TEXT CHECK (inactivity_answer IN ('continue', 'leave')),
-  inactivity_answered_at TEXT
+  inactivity_answered_at TEXT,
+  -- How many times the person answered continue: the next notice comes sooner (inactivity_repeat_days).
+  inactivity_repeats INTEGER NOT NULL DEFAULT 0 CHECK (inactivity_repeats >= 0)
 );
 CREATE UNIQUE INDEX squad_memberships_one_active ON squad_memberships (project_id, user_id) WHERE left_at IS NULL;
 
