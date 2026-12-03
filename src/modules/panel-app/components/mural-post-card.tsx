@@ -40,6 +40,7 @@ export function MuralPostCard({
   post,
   viewerId,
   staff,
+  showPinned = staff,
   onEdit,
   onHistory,
   onPublish,
@@ -48,6 +49,8 @@ export function MuralPostCard({
   post: MuralPost
   viewerId: string | null
   staff: boolean
+  /** The "Fixado" label: on top of the Feed it tells why the notice is there; on the Mural only the staff needs it. */
+  showPinned?: boolean
   /** Editing, publishing and the history open in the mural; elsewhere the menu only pins and unpublishes. */
   onEdit?: (post: MuralPost) => void
   onHistory?: (post: MuralPost) => void
@@ -87,8 +90,7 @@ export function MuralPostCard({
             <p className="mural-post__author">He4rt Developers <Badge variant="neutral">Oficial</Badge></p>
             <p className="mural-post__meta">
               <span className="mural-post__kind">{KIND_LABELS[post.kind]}</span>
-              {/* Pinning is the staff's tool: readers just see the notice on top, without a label. */}
-              {staff && post.pinnedAt && (
+              {showPinned && post.pinnedAt && (
                 <span className="mural-post__pinned">
                   <Pin size={13} aria-hidden /> Fixado
                 </span>

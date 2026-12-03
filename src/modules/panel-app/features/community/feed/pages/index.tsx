@@ -377,7 +377,7 @@ export default function FeedIndex() {
       <FormMessage tone={notice?.tone ?? 'success'}>{notice?.text}</FormMessage>
       {/* The mural's pinned notice opens the Feed as the same card, with its reactions; never duplicated below. */}
       {!filtering && pinned && (
-        <MuralPostCard post={pinned} viewerId={account.id} staff={canPublishMural(account)} onNotice={setNotice} />
+        <MuralPostCard post={pinned} viewerId={account.id} staff={canPublishMural(account)} showPinned onNotice={setNotice} />
       )}
       {page.length === 0 ? (
         <Card className="feed__empty">
