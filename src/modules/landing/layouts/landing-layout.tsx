@@ -24,12 +24,15 @@ export function LandingLayout() {
       const el = header.current
       if (!el) return
       const line = el.offsetHeight / 2
-      const onInk = [...document.querySelectorAll('[data-band="ink"]')].some((band) => {
-        const rect = band.getBoundingClientRect()
+      const band = [...document.querySelectorAll('[data-band="ink"]')].find((b) => {
+        const rect = b.getBoundingClientRect()
         return rect.top <= line && rect.bottom >= line
       })
       el.toggleAttribute('data-scrolled', window.scrollY > 4)
-      el.toggleAttribute('data-on-ink', onInk)
+      el.toggleAttribute('data-on-ink', !!band)
+      // The bar takes the color of the band under it, such as a squad's own color.
+      if (band) el.style.setProperty('--header-ink', getComputedStyle(band).backgroundColor)
+      else el.style.removeProperty('--header-ink')
     }
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update)

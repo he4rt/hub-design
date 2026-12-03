@@ -51,7 +51,7 @@
 
   &[data-scrolled][data-on-ink] {
     border-bottom-color: color-mix(in srgb, var(--on-ink), transparent 88%);
-    background: color-mix(in srgb, color-mix(in srgb, var(--gray-900), var(--brand) 14%), transparent 12%);
+    background: color-mix(in srgb, var(--header-ink, color-mix(in srgb, var(--gray-900), var(--brand) 14%)), transparent 12%);
   }
 }
 
