@@ -90,8 +90,8 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: none;
   border-radius: var(--radius-pill);
@@ -113,8 +113,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  /* Tight between the icons, so the name beside the avatar keeps its room. */
+  gap: var(--space-1);
   padding: 14px var(--space-2) 0;
+
+  > .ui-avatar {
+    margin-right: var(--space-2);
+  }
   border-top: 1px solid var(--ink-3);
 
   .ui-button[data-variant='ghost'] {
@@ -166,7 +171,12 @@
 
     .sidebar-nav__footer {
       flex-direction: column;
+      gap: 10px;
       padding: 14px 0 0;
+
+      > .ui-avatar {
+        margin-right: 0;
+      }
     }
   }
 }
@@ -197,9 +207,14 @@
 
   .sidebar-nav__footer {
     flex-wrap: nowrap;
+    gap: 10px;
     margin-left: auto;
     padding: 0;
     border-top: none;
+
+    > .ui-avatar {
+      margin-right: 0;
+    }
   }
 
   .sidebar-nav__groups {
