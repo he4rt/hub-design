@@ -5,6 +5,7 @@ import {
   SQUAD_ROLE_LABELS,
   applicationWindow,
   applyBlocker,
+  criteriaNeeded,
   canManageSquad,
   freeSeats,
   requireText,
@@ -24,8 +25,31 @@ export type ApplicationInput = {
   acceptConduct?: boolean
 }
 
-/** Evidence of one criterion the applicant says they meet. */
+/** Evidence of one criterion the applicant says they meet: what they did, and a link to check it. */
 export const EVIDENCE_MIN = 10
+
+/** An http(s) link, or null. */
+export function evidenceUrl(value: string | null | undefined): URL | null {
+  try {
+    const url = new URL((value ?? '').trim())
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url : null
+  } catch {
+    return null
+  }
+}
+
+/** How a link reads: `loja-catalogo#18` for a GitHub PR or issue, `loja-catalogo@3f9c2a1` for a commit, else host and path. */
+export function evidenceLinkLabel(value: string): { text: string; github: boolean } {
+  const url = evidenceUrl(value)
+  if (!url) return { text: value, github: false }
+  const [owner, repo, kind, ref] = url.pathname.split('/').filter(Boolean)
+  if (url.hostname === 'github.com' && owner && repo) {
+    if ((kind === 'pull' || kind === 'issues') && ref) return { text: `${owner}/${repo}#${ref}`, github: true }
+    if (kind === 'commit' && ref) return { text: `${owner}/${repo}@${ref.slice(0, 7)}`, github: true }
+    return { text: `${owner}/${repo}`, github: true }
+  }
+  return { text: `${url.hostname}${url.pathname === '/' ? '' : url.pathname}`, github: false }
+}
 
 /**
  * "Candidatar-se". On a project with roles: one role, an optional second one, and per criterion either
@@ -70,10 +94,12 @@ export function applyToProject(userId: string, projectId: string, input: Applica
         r.criteria.map((c) => {
           const given = input.evidence?.find((e) => e.roleId === r.id && e.criterionId === c.id)
           if (!given) throw new MockError('Responda a todos os critérios: com evidência, ou "Ainda não tenho".', `${r.id}-${c.id}`)
-          const text = given.met
-            ? requireText(given.text, EVIDENCE_MIN, `Mostre a evidência de "${c.text}" em ao menos ${EVIDENCE_MIN} caracteres.`, `${r.id}-${c.id}`)
-            : ''
-          return { roleId: r.id, criterionId: c.id, met: given.met, text }
+          if (!given.met) return { roleId: r.id, criterionId: c.id, met: false, text: '', url: null }
+          // The captain checks it by opening the link: a claim without one cannot be checked.
+          const url = evidenceUrl(given.url)
+          if (!url) throw new MockError(`Coloque o link que mostra "${c.text}": um PR, um commit ou um repositório.`, `${r.id}-${c.id}-url`)
+          const text = requireText(given.text, EVIDENCE_MIN, `Conte o que você fez em "${c.text}" em ao menos ${EVIDENCE_MIN} caracteres.`, `${r.id}-${c.id}`)
+          return { roleId: r.id, criterionId: c.id, met: true, text, url: url.toString() }
         }),
       )
       fields = { answers, roleId: role.id, secondRoleId: second?.id ?? null, evidence }
@@ -94,6 +120,38 @@ export function applyToProject(userId: string, projectId: string, input: Applica
 }
 
 export const FEEDBACK_MIN = 30
+
+/** The captain's check of one criterion. */
+export type CriterionCheck = { roleId: RoleId; criterionId: string; confirmed: boolean }
+
+/**
+ * Apt or not, from the captain's checks: apt with half of the criteria of the main role, or else of the
+ * second option. Null while a criterion is unchecked. Applications from before roles have no criteria.
+ */
+export function aptness(state: MockDb, applicationId: string, checks: CriterionCheck[]): boolean | null {
+  const app = state.applications.find((a) => a.id === applicationId)
+  const project = state.projects.find((p) => p.id === app?.projectId)
+  if (!app?.roleId || !project) return true
+  const roles = [app.roleId, app.secondRoleId].flatMap((id) => project.roles.filter((r) => r.id === id))
+  const confirmed = (roleId: RoleId, criterionId: string) => checks.find((c) => c.roleId === roleId && c.criterionId === criterionId)?.confirmed
+  if (roles.some((r) => r.criteria.some((c) => confirmed(r.id, c.id) === undefined))) return null
+  return roles.some((r) => r.criteria.filter((c) => confirmed(r.id, c.id)).length >= criteriaNeeded(r))
+}
+
+/** Checks the captain's clicks and returns the evidence with them; a criterion without evidence is never confirmed. */
+function checkedEvidence(state: MockDb, applicationId: string, checks: CriterionCheck[] = [], expectApt: boolean) {
+  const app = state.applications.find((a) => a.id === applicationId)!
+  if (!app.roleId) return app.evidence
+  if (checks.some((c) => c.confirmed && !app.evidence.find((e) => e.roleId === c.roleId && e.criterionId === c.criterionId)?.met)) {
+    throw new MockError('Só confere o critério que veio com evidência.', 'checks')
+  }
+  const apt = aptness(state, applicationId, checks)
+  if (apt === null) throw new MockError('Confira cada critério antes de decidir.', 'checks')
+  if (apt !== expectApt) {
+    throw new MockError(expectApt ? 'Pelos critérios conferidos, ela ainda não atende: recuse com o retorno.' : 'Pelos critérios conferidos, ela atende: aceite ou ponha na lista de espera.', 'checks')
+  }
+  return app.evidence.map((e) => ({ ...e, confirmed: checks.find((c) => c.roleId === e.roleId && c.criterionId === e.criterionId)?.confirmed ?? false }))
+}
 
 function managedApplication(actorId: string, applicationId: string) {
   const state = db.get()
@@ -124,15 +182,16 @@ export function canWaitlist(state: MockDb, applicationId: string): boolean {
   return !!app && !!project && app.status === 'pending' && project.status === 'active' && !canAccept(state, applicationId)
 }
 
-export function waitlistApplication(actorId: string, applicationId: string, input: { feedback: string }) {
+export function waitlistApplication(actorId: string, applicationId: string, input: { feedback: string; checks?: CriterionCheck[] }) {
   return mockAction('panel-app.squads.applications.update', { applicationId, decision: 'waitlisted', ...input }, () => {
     const { state } = managedApplication(actorId, applicationId)
     if (!canWaitlist(state, applicationId)) throw new MockError('Com lugar livre, aceite a candidatura em vez de pôr na lista de espera.')
+    const evidence = checkedEvidence(state, applicationId, input.checks, true)
     const decision = decisionFeedback(actorId, input.feedback)
     db.set((s) => ({
       ...s,
       applications: s.applications.map((a) =>
-        a.id === applicationId ? { ...a, status: 'waitlisted' as const, waitlistedAt: decision.decidedAt, decision } : a,
+        a.id === applicationId ? { ...a, status: 'waitlisted' as const, waitlistedAt: decision.decidedAt, decision, evidence } : a,
       ),
     }))
     track('squad_application_decided', { applicationId, decision: 'waitlisted' })
@@ -163,16 +222,17 @@ export function offerSeat(actorId: string, applicationId: string) {
 }
 
 /** Accepting gives access to the repository and the board through the GitHub App. */
-export function acceptApplication(actorId: string, applicationId: string, input: { feedback: string }) {
+export function acceptApplication(actorId: string, applicationId: string, input: { feedback: string; checks?: CriterionCheck[] }) {
   return mockAction('panel-app.squads.applications.update', { applicationId, decision: 'accepted', ...input }, () => {
     const { app, state } = managedApplication(actorId, applicationId)
     if (app.status !== 'pending') throw new MockError('Esta candidatura já foi respondida.')
     if (!canAccept(state, applicationId)) throw new MockError('O projeto está sem lugares livres.')
+    const evidence = checkedEvidence(state, applicationId, input.checks, true)
     const decision = decisionFeedback(actorId, input.feedback)
     db.set((s) => ({
       ...s,
       applications: s.applications.map((a) =>
-        a.id === applicationId ? { ...a, status: 'accepted' as const, githubInvite: 'pending' as const, decision } : a,
+        a.id === applicationId ? { ...a, status: 'accepted' as const, githubInvite: 'pending' as const, decision, evidence } : a,
       ),
     }))
     track('squad_application_decided', { applicationId, decision: 'accepted' })
@@ -180,10 +240,11 @@ export function acceptApplication(actorId: string, applicationId: string, input:
 }
 
 /** A decline is never a bare "no": the feedback says what was missing and what to strengthen. */
-export function declineApplication(actorId: string, applicationId: string, input: { feedback: string }) {
+export function declineApplication(actorId: string, applicationId: string, input: { feedback: string; checks?: CriterionCheck[] }) {
   return mockAction('panel-app.squads.applications.update', { applicationId, decision: 'declined', ...input }, () => {
-    const { app } = managedApplication(actorId, applicationId)
+    const { app, state } = managedApplication(actorId, applicationId)
     if (app.status !== 'pending') throw new MockError('Esta candidatura já foi respondida.')
+    const evidence = checkedEvidence(state, applicationId, input.checks, false)
     const decision = decisionFeedback(actorId, input.feedback)
     db.set((s) => ({
       ...s,
@@ -193,6 +254,7 @@ export function declineApplication(actorId: string, applicationId: string, input
               ...a,
               status: 'declined' as const,
               decision,
+              evidence,
             }
           : a,
       ),

@@ -149,7 +149,9 @@ export type ProjectRole = { id: RoleId; seats: number; criteria: RoleCriterion[]
 /** When the captain takes applications. It closes by itself when full: three per free seat, up to 15. */
 export type ApplicationWindow = { opensAt: string; closesAt: string }
 /** What the applicant shows for one criterion: evidence when they say they meet it, nothing when not yet. */
-export type CriterionEvidence = { roleId: RoleId; criterionId: string; met: boolean; text: string }
+/** `confirmed` is the captain's check of the criterion, null until the decision; a criterion without evidence is never confirmed. */
+/** `url` is the link the captain opens to check it (a PR, a repository); null on old applications and on "Ainda não tenho". */
+export type CriterionEvidence = { roleId: RoleId; criterionId: string; met: boolean; text: string; url?: string | null; confirmed?: boolean | null }
 
 /** A project is born in the Hub with its goal and criteria; the GitHub App creates the repository and board. */
 export type Project = {

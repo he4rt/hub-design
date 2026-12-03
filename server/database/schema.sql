@@ -749,6 +749,10 @@ CREATE TABLE squad_application_evidence (
   criterion_id TEXT NOT NULL,
   met INTEGER NOT NULL CHECK (met IN (0, 1)),
   text TEXT NOT NULL,
+  -- The link the captain opens to check the evidence; null on old applications and on "not yet".
+  url TEXT,
+  -- The captain's check, one click per criterion at the decision; null before it and on old applications.
+  confirmed INTEGER CHECK (confirmed IN (0, 1)),
   PRIMARY KEY (application_id, role, criterion_id)
 );
 

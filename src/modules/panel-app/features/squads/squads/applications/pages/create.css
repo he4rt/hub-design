@@ -95,9 +95,26 @@
 }
 
 .application-form__criterion-text {
+  display: flex;
   flex: 1 1 240px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
   min-width: 0;
-  font: var(--text-body);
+}
+
+.application-form__criterion-title {
+  font: var(--text-body-strong);
+}
+
+/* The link and what the person did, in a lowered block under the criterion marked "Atendo". */
+.application-form__evidence {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
 }
 
 /* The form is one card; each block is a section split by a line. */

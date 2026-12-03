@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioCard, RadioCards } from '@/components/ui/radio-cards'
 import { Textarea } from '@/components/ui/textarea'
@@ -34,7 +35,7 @@ import './create.css'
 
 type Result = { ok: false; error: string; field?: string } | null
 /** What the applicant marked per criterion, keyed by `${role}-${criterion}`. */
-type Answers = Record<string, { met: boolean | null; text: string }>
+type Answers = Record<string, { met: boolean | null; text: string; url: string }>
 
 const key = (roleId: RoleId, criterionId: string) => `${roleId}-${criterionId}`
 
@@ -115,7 +116,7 @@ function RoleForm({ state, project, squadSlug, userId }: { state: MockDb; projec
         evidence: asked.flatMap((r) =>
           r.criteria.flatMap((c) => {
             const a = answers[key(r.id, c.id)]
-            return a && a.met !== null ? [{ roleId: r.id, criterionId: c.id, met: a.met, text: a.met ? a.text : '' }] : []
+            return a && a.met !== null ? [{ roleId: r.id, criterionId: c.id, met: a.met, text: a.met ? a.text : '', url: a.met ? a.url : null }] : []
           }),
         ),
       })
@@ -126,9 +127,9 @@ function RoleForm({ state, project, squadSlug, userId }: { state: MockDb; projec
     }
   }, null)
 
-  const fill = (met: boolean, text: string) => {
+  const fill = (met: boolean, text: string, url = '') => {
     const next: Answers = {}
-    for (const r of asked) for (const c of r.criteria) next[key(r.id, c.id)] = { met, text }
+    for (const r of asked) for (const c of r.criteria) next[key(r.id, c.id)] = { met, text, url }
     setAnswers(next)
   }
   useDebugActions('Candidatura', [
@@ -137,11 +138,12 @@ function RoleForm({ state, project, squadSlug, userId }: { state: MockDb; projec
       run: () => {
         setConduct(true)
         if (!roleId && available[0]) setRoleId(available[0].id)
-        fill(true, 'PR he4rt/loja-checkout#34, com os testes do frete por CEP.')
+        fill(true, 'Escrevi os testes do frete por CEP, com os casos de CEP inválido.', 'https://github.com/he4rt/loja-checkout/pull/34')
       },
     },
     { label: 'Marcar tudo como "Ainda não tenho"', run: () => fill(false, '') },
-    { label: 'Evidência curta (erro esperado)', run: () => fill(true, 'Fiz') },
+    { label: 'Evidência curta (erro esperado)', run: () => fill(true, 'Fiz', 'https://github.com/he4rt/loja-checkout/pull/34') },
+    { label: 'Evidência sem link (erro esperado)', run: () => fill(true, 'Escrevi os testes do frete por CEP.') },
     { label: 'Sem aceitar o código de conduta', run: () => db.set((s) => ({ ...s, users: s.users.map((u) => (u.id === userId ? { ...u, codeOfConductAcceptedAt: null } : u)) })) },
     { label: 'Entrar como Pedro (pode se candidatar)', run: () => db.set((s) => ({ ...s, session: { userId: 'u5' } })) },
     { label: 'Entrar como Gustavo (sem teste)', run: () => db.set((s) => ({ ...s, session: { userId: 'u11' } })) },
@@ -266,19 +268,23 @@ function RoleForm({ state, project, squadSlug, userId }: { state: MockDb; projec
               </span>
             </CardHeader>
             <p className="application-form__muted">
-              Mostre a evidência de cada critério que você atende: um link de PR, de repositório, ou o que você fez. Nos
-              outros, marque &quot;Ainda não tenho&quot;. O capitão confere com {criteriaNeeded(r)} de {r.criteria.length}.
+              Em cada critério que você atende, coloque o link que mostra isso (um PR, um commit ou um repositório) e conte o
+              que você fez. O capitão abre o link para conferir. Nos outros, marque &quot;Ainda não tenho&quot;. Com{' '}
+              {criteriaNeeded(r)} de {r.criteria.length}, você é apta ou apto.
             </p>
             <ul className="application-form__criteria">
               {r.criteria.map((c) => {
                 const id = key(r.id, c.id)
-                const a = answers[id] ?? { met: null, text: '' }
+                const a = answers[id] ?? { met: null, text: '', url: '' }
                 const set = (patch: Partial<typeof a>) =>
-                  setAnswers((prev) => ({ ...prev, [id]: { ...(prev[id] ?? { met: null, text: '' }), ...patch } }))
+                  setAnswers((prev) => ({ ...prev, [id]: { ...(prev[id] ?? { met: null, text: '', url: '' }), ...patch } }))
                 return (
                   <li key={c.id}>
                     <div className="application-form__criterion">
-                      <span className="application-form__criterion-text">{c.text} {c.topic && <Badge variant="comp">{c.topic}</Badge>}</span>
+                      <div className="application-form__criterion-text">
+                        <span className="application-form__criterion-title">{c.text}</span>
+                        {c.topic && <Badge variant="comp">{c.topic}</Badge>}
+                      </div>
                       <ToggleGroup
                         type="single"
                         value={a.met === null ? '' : a.met ? 'met' : 'not-yet'}
@@ -290,16 +296,29 @@ function RoleForm({ state, project, squadSlug, userId }: { state: MockDb; projec
                       </ToggleGroup>
                     </div>
                     {a.met && (
-                      <Field id={id} label="Evidência" hint={`Link ou texto, com ao menos ${EVIDENCE_MIN} caracteres.`}>
-                        <Textarea
-                          id={id}
-                          rows={2}
-                          value={a.text}
-                          placeholder="Ex.: PR he4rt/loja#41, em que escrevi os testes da tela de cupom."
-                          aria-invalid={result?.field === id || undefined}
-                          onChange={(e) => set({ text: e.target.value })}
-                        />
-                      </Field>
+                      <div className="application-form__evidence">
+                        <Field id={`${id}-url`} label="Link" required hint="Um PR, um commit ou um repositório que o capitão possa abrir.">
+                          <Input
+                            id={`${id}-url`}
+                            type="url"
+                            inputMode="url"
+                            value={a.url}
+                            placeholder="https://github.com/he4rt/loja/pull/41"
+                            aria-invalid={result?.field === `${id}-url` || undefined}
+                            onChange={(e) => set({ url: e.target.value })}
+                          />
+                        </Field>
+                        <Field id={id} label="O que você fez" required hint={`Ao menos ${EVIDENCE_MIN} caracteres.`}>
+                          <Textarea
+                            id={id}
+                            rows={2}
+                            value={a.text}
+                            placeholder="Ex.: escrevi os testes da tela de cupom, com os casos de cupom vencido."
+                            aria-invalid={result?.field === id || undefined}
+                            onChange={(e) => set({ text: e.target.value })}
+                          />
+                        </Field>
+                      </div>
                     )}
                   </li>
                 )

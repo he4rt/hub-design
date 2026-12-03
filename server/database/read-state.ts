@@ -311,7 +311,7 @@ function readApplications(): SquadApplication[] {
     answers: (answers.get(a.id) ?? []).map((x) => ({ questionId: x.question_id, answer: x.answer })),
     roleId: a.role,
     secondRoleId: a.second_role,
-    evidence: (evidence.get(a.id) ?? []).map((e) => ({ roleId: e.role, criterionId: e.criterion_id, met: bool(e.met), text: e.text })),
+    evidence: (evidence.get(a.id) ?? []).map((e) => ({ roleId: e.role, criterionId: e.criterion_id, met: bool(e.met), text: e.text, url: e.url ?? null, confirmed: e.confirmed === null || e.confirmed === undefined ? null : bool(e.confirmed) })),
     status: a.status,
     decision: a.decided_by ? { feedback: a.decision_feedback ?? '', decidedBy: a.decided_by, decidedAt: a.decided_at } : null,
     githubInvite: a.github_invite,

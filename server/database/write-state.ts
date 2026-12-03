@@ -403,7 +403,7 @@ function writeSquads(state: MockDb) {
       insert('squad_application_answers', { application_id: a.id, question_id: answer.questionId, answer: answer.answer })
     }
     for (const e of a.evidence) {
-      insert('squad_application_evidence', { application_id: a.id, role: e.roleId, criterion_id: e.criterionId, met: e.met, text: e.text })
+      insert('squad_application_evidence', { application_id: a.id, role: e.roleId, criterion_id: e.criterionId, met: e.met, text: e.text, url: e.url ?? null, confirmed: e.confirmed ?? null })
     }
   }
   for (const b of state.boardItems) {

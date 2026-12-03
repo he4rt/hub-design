@@ -291,6 +291,8 @@ portada. Os números são a hipótese v0 de "Regras dos squads" e ficam num luga
   do pedido de validação), para o capitão e o validador falarem das mesmas competências (decidido em
   03/12). Critérios de antes disso ficam sem foco.
 - A pessoa se candidata a uma função principal e, se quiser, a uma segunda opção.
+- Em cada critério que diz atender, a pessoa dá um link (PR, commit ou repositório) e conta o que fez. O
+  capitão abre o link para conferir; sem link, a candidatura não é enviada (decidido em 03/12).
 - As funções são Front-end, Back-end e Mobile, as mesmas áreas da validação. Não há função Full-stack:
   quem faz as duas escolhe uma como principal e a outra como segunda opção (decidido em 03/12).
 - A janela de candidaturas fecha sozinha com 3 candidaturas por lugar livre, até 15 por projeto.
@@ -299,6 +301,10 @@ portada. Os números são a hipótese v0 de "Regras dos squads" e ficam num luga
   nova janela vai para o fim da fila. Os limites valem para cada janela.
 - O capitão confere critério por critério, com um clique em cada, e escreve um retorno único no fim.
   Todo mundo recebe retorno escrito, inclusive quem é escolhido.
+  No protótipo (03/12): cada critério com evidência tem "Confere" e "Não confere"; sem evidência, não
+  confere. Com metade dos critérios da função principal (ou da segunda opção) conferidos, a pessoa é apta:
+  o capitão aceita ou põe na lista de espera. Abaixo disso, só recusa. A conferência fica gravada na
+  candidatura (`squad_application_evidence.confirmed`).
 - Quem é apto e não cabe vai para a **lista de espera**: faltou lugar, não algo na pessoa.
 - Quem não atende recebe "Ainda não atende", com o retorno, e pode contestar.
 - Fora de um squad, a pessoa pode ter várias candidaturas ao mesmo tempo. Confirmar uma encerra as

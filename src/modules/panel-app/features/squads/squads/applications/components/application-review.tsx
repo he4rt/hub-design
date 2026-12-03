@@ -1,3 +1,4 @@
+import { ExternalLink } from 'lucide-react'
 import { useActionState, useState } from 'react'
 import { Link } from 'react-router'
 import { Field } from '@/components/field'
@@ -7,10 +8,11 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
-import { LEVEL_LABELS, OFFER_DAYS, SQUAD_ROLE_LABELS, formatDate, offerEndsAt, waitingList } from '@/mocks/squads'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { LEVEL_LABELS, OFFER_DAYS, SQUAD_ROLE_LABELS, criteriaNeeded, formatDate, offerEndsAt, waitingList } from '@/mocks/squads'
 import type { MockDb, SquadApplication } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
-import { acceptApplication, canAccept, canOffer, canWaitlist, declineApplication, FEEDBACK_MIN, offerSeat, waitlistApplication } from '../actions'
+import { acceptApplication, aptness, evidenceLinkLabel, canAccept, canOffer, canWaitlist, declineApplication, FEEDBACK_MIN, offerSeat, waitlistApplication, type CriterionCheck } from '../actions'
 import './application-review.css'
 
 type Result = { tone: 'error' | 'success'; text: string } | null
@@ -27,14 +29,25 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
   const pastSquads = state.memberships.filter((m) => m.userId === application.userId)
   const [feedback, setFeedback] = useState('')
   const decided = application.status !== 'pending' && application.status !== 'waitlisted'
+  const checking = application.status === 'pending' && !!application.roleId
+  // One click per criterion. Without evidence there is nothing to confirm; a decided application keeps its checks.
+  const [checks, setChecks] = useState<CriterionCheck[]>(() =>
+    application.evidence.flatMap((e) =>
+      !e.met ? [{ roleId: e.roleId, criterionId: e.criterionId, confirmed: false }] : e.confirmed != null ? [{ roleId: e.roleId, criterionId: e.criterionId, confirmed: e.confirmed }] : [],
+    ),
+  )
+  const check = (roleId: CriterionCheck['roleId'], criterionId: string) => checks.find((c) => c.roleId === roleId && c.criterionId === criterionId)?.confirmed
+  const setCheck = (roleId: CriterionCheck['roleId'], criterionId: string, confirmed: boolean) =>
+    setChecks((prev) => [...prev.filter((c) => c.roleId !== roleId || c.criterionId !== criterionId), { roleId, criterionId, confirmed }])
+  const apt = checking ? aptness(state, application.id, checks) : true
 
   const [decisionResult, decide, deciding] = useActionState(async (_: Result, form: FormData): Promise<Result> => {
     try {
       const intent = form.get('intent')
-      if (intent === 'accept') await acceptApplication(actorId, application.id, { feedback })
-      else if (intent === 'waitlist') await waitlistApplication(actorId, application.id, { feedback })
+      if (intent === 'accept') await acceptApplication(actorId, application.id, { feedback, checks })
+      else if (intent === 'waitlist') await waitlistApplication(actorId, application.id, { feedback, checks })
       else if (intent === 'offer') await offerSeat(actorId, application.id)
-      else await declineApplication(actorId, application.id, { feedback })
+      else await declineApplication(actorId, application.id, { feedback, checks })
       return null
     } catch (e) {
       return { tone: 'error', text: errorMessage(e) }
@@ -73,44 +86,86 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
       </header>
 
       {application.roleId ? (
-        <section className="application-review__section">
-          <h3>Evidências por critério</h3>
+        <>
           {[application.roleId, application.secondRoleId].flatMap((roleId, i) => {
             const role = project?.roles.find((r) => r.id === roleId)
             if (!role) return []
+            const confirmedCount = role.criteria.filter((c) => check(role.id, c.id)).length
             return [
-              <div key={role.id} className="application-review__answer">
-                <p className="squad-page__muted">
-                  {SQUAD_ROLE_LABELS[role.id]}
-                  {i === 0 ? ', função principal.' : ', segunda opção.'}
-                </p>
-                {role.criteria.map((c) => {
-                  const e = application.evidence.find((x) => x.roleId === role.id && x.criterionId === c.id)
-                  return (
-                    <div key={c.id}>
-                      <p className="squad-page__muted">{c.text} {c.topic && <Badge variant="comp">{c.topic}</Badge>}</p>
-                      <p className="squad-page__text">{e?.met ? e.text : 'Ainda não tem.'}</p>
-                    </div>
-                  )
-                })}
-              </div>,
+              <section key={role.id} className="application-review__section" aria-labelledby={`criteria-${role.id}`}>
+                <div className="application-review__section-head">
+                  <div>
+                    <h3 id={`criteria-${role.id}`}>Critérios de {SQUAD_ROLE_LABELS[role.id]}</h3>
+                    <p className="application-review__caption">{i === 0 ? 'Função principal' : 'Segunda opção'}</p>
+                  </div>
+                  <p className="application-review__caption application-review__num">
+                    {confirmedCount} de {role.criteria.length} conferidos. Apta com {criteriaNeeded(role)}.
+                  </p>
+                </div>
+                <ul className="application-review__criteria">
+                  {role.criteria.map((c) => {
+                    const e = application.evidence.find((x) => x.roleId === role.id && x.criterionId === c.id)
+                    const verdict = check(role.id, c.id)
+                    return (
+                      <li key={c.id} className="application-review__criterion">
+                        <div className="application-review__criterion-body">
+                          <p className="application-review__criterion-title">{c.text}</p>
+                          {c.topic && <Badge variant="comp">{c.topic}</Badge>}
+                          {e?.met ? (
+                            <div className="application-review__evidence">
+                              {e.url && <EvidenceLink url={e.url} />}
+                              <p>{e.text}</p>
+                            </div>
+                          ) : (
+                            <p className="application-review__caption">A pessoa ainda não tem esta evidência.</p>
+                          )}
+                        </div>
+                        <div className="application-review__verdict">
+                          {checking && e?.met ? (
+                            <ToggleGroup
+                              type="single"
+                              aria-label={`Conferir: ${c.text}`}
+                              value={verdict === undefined ? '' : verdict ? 'yes' : 'no'}
+                              onValueChange={(v) => v && setCheck(role.id, c.id, v === 'yes')}
+                            >
+                              <ToggleGroupItem value="yes">Confere</ToggleGroupItem>
+                              <ToggleGroupItem value="no">Não confere</ToggleGroupItem>
+                            </ToggleGroup>
+                          ) : checking ? (
+                            <Badge variant="neutral">Sem evidência</Badge>
+                          ) : (
+                            e?.confirmed != null && <Badge variant={e.confirmed ? 'success' : 'neutral'}>{e.confirmed ? 'Confere' : 'Não confere'}</Badge>
+                          )}
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>,
             ]
           })}
           {application.answers.length > 0 && (
-            <div className="application-review__answer">
-              <p className="squad-page__muted">Perguntas do capitão</p>
-              {project?.applicationQuestions.map((q) => {
-                const answer = application.answers.find((x) => x.questionId === q.id)?.answer
-                return answer ? (
-                  <div key={q.id}>
-                    <p className="squad-page__muted">{q.text}</p>
-                    <p className="squad-page__text">{answer}</p>
-                  </div>
-                ) : null
-              })}
-            </div>
+            <section className="application-review__section" aria-labelledby="questions-title">
+              <div className="application-review__section-head">
+                <div>
+                  <h3 id="questions-title">Perguntas do capitão</h3>
+                  <p className="application-review__caption">Não contam para ser apta ou apto.</p>
+                </div>
+              </div>
+              <dl className="application-review__questions">
+                {project?.applicationQuestions.map((q) => {
+                  const answer = application.answers.find((x) => x.questionId === q.id)?.answer
+                  return answer ? (
+                    <div key={q.id}>
+                      <dt>{q.text}</dt>
+                      <dd>{answer}</dd>
+                    </div>
+                  ) : null
+                })}
+              </dl>
+            </section>
           )}
-        </section>
+        </>
       ) : (
         <section className="application-review__section">
           <h3>Respostas</h3>
@@ -197,22 +252,33 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
               onChange={(e) => setFeedback(e.target.value)}
             />
           </Field>
+          {checking && (
+            <p className="squad-page__muted squad-page__num">
+              {apt === null
+                ? 'Confira cada critério para decidir.'
+                : apt
+                  ? acceptable
+                    ? 'Atende aos critérios: aceite com o retorno.'
+                    : 'Atende aos critérios, mas não há lugar livre: ela vai para a lista de espera. Faltou lugar, não algo nela.'
+                  : 'Ainda não atende aos critérios: recuse com o retorno, dizendo o que faltou.'}
+            </p>
+          )}
           <FormMessage tone="error">{decisionResult?.text}</FormMessage>
           <div className="squad-page__actions">
             {acceptable ? (
-              <Button type="submit" name="intent" value="accept" loading={deciding} disabled={!feedbackReady}>
+              <Button type="submit" name="intent" value="accept" loading={deciding} disabled={!feedbackReady || apt !== true}>
                 Aceitar e dar acesso ao repositório
               </Button>
             ) : (
-              <Button type="submit" name="intent" value="waitlist" loading={deciding} disabled={!waitlistable || !feedbackReady}>
+              <Button type="submit" name="intent" value="waitlist" loading={deciding} disabled={!waitlistable || !feedbackReady || apt !== true}>
                 Pôr na lista de espera
               </Button>
             )}
-            <Button type="submit" name="intent" value="decline" variant="danger" disabled={!feedbackReady || deciding}>
+            <Button type="submit" name="intent" value="decline" variant="danger" disabled={!feedbackReady || deciding || (checking && apt !== false)}>
               Recusar
             </Button>
           </div>
-          {!acceptable && <p className="squad-page__muted">Sem lugar livre. Apta, ela espera na fila; faltou lugar, não algo nela.</p>}
+          {!checking && !acceptable && <p className="squad-page__muted">Sem lugar livre. Apta, ela espera na fila; faltou lugar, não algo nela.</p>}
         </form>
       )}
     </div>
@@ -225,5 +291,16 @@ function SentFeedback({ decision }: { decision: NonNullable<SquadApplication['de
       <p className="squad-page__muted">Retorno enviado em {formatDate(decision.decidedAt)}</p>
       <p className="squad-page__text application-review__feedback">{decision.feedback}</p>
     </Card>
+  )
+}
+
+/** The link the applicant gave; a GitHub one reads as `repo#41`, in mono. */
+function EvidenceLink({ url }: { url: string }) {
+  const label = evidenceLinkLabel(url)
+  return (
+    <a href={url} target="_blank" rel="noreferrer" title={url} className="application-review__link" data-github={label.github || undefined}>
+      <ExternalLink size={14} aria-hidden />
+      <span>{label.text}</span>
+    </a>
   )
 }

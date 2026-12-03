@@ -110,9 +110,13 @@ function RegisterForm({
     },
   ])
 
-  const invalid = (field: string) => (result?.field === field ? true : undefined)
-  // The birth date's error shows under its own field; nothing else is said about the age.
-  const birthDateError = result?.field === 'birthDate' || result?.field === UNDERAGE_FIELD ? result.error : undefined
+  // Every refusal with a field shows under that field; the underage one belongs to the birth date.
+  const errorField = result?.field === UNDERAGE_FIELD ? 'birthDate' : result?.field
+  const errorFor = (field: string) => (errorField === field ? result?.error : undefined)
+  const invalid = (field: string) => (errorField === field ? true : undefined)
+  const describedBy = (field: string, hint?: string) =>
+    [hint, errorField === field ? `${field}-error` : undefined].filter(Boolean).join(' ') || undefined
+  const formError = result && !errorField ? result.error : undefined
 
   return (
     <div className="auth-form">
@@ -151,8 +155,10 @@ function RegisterForm({
             required
             value={name}
             aria-invalid={invalid('name')}
+            aria-describedby={describedBy('name')}
             onChange={(e) => setName(e.target.value)}
           />
+          <FieldError field="name">{errorFor('name')}</FieldError>
         </div>
         <div className="auth-form__field">
           <Label htmlFor="username">Usuário</Label>
@@ -164,12 +170,13 @@ function RegisterForm({
             required
             value={username}
             aria-invalid={invalid('username')}
-            aria-describedby="username-hint"
+            aria-describedby={describedBy('username', 'username-hint')}
             onChange={(e) => setUsernameInput(e.target.value.toLowerCase())}
           />
           <p id="username-hint" className="auth-form__hint register__readonly" title={`/members/${username}`}>
             Link do perfil: /members/{username || '…'}
           </p>
+          <FieldError field="username">{errorFor('username')}</FieldError>
         </div>
         <div className="auth-form__field">
           <Label htmlFor="email">E-mail</Label>
@@ -185,9 +192,11 @@ function RegisterForm({
               required
               value={email}
               aria-invalid={invalid('email')}
+              aria-describedby={describedBy('email')}
               onChange={(e) => setEmail(e.target.value)}
             />
           )}
+          <FieldError field="email">{errorFor('email')}</FieldError>
         </div>
         {!pendingSocial && (
           <div className="auth-form__field">
@@ -199,12 +208,13 @@ function RegisterForm({
               required
               value={password}
               aria-invalid={invalid('password')}
-              aria-describedby="password-hint"
+              aria-describedby={describedBy('password', 'password-hint')}
               onChange={(e) => setPassword(e.target.value)}
             />
             <p id="password-hint" className="auth-form__hint">
               Pelo menos {PASSWORD_MIN_LENGTH} caracteres.
             </p>
+            <FieldError field="password">{errorFor('password')}</FieldError>
           </div>
         )}
         <div className="auth-form__field">
@@ -215,34 +225,37 @@ function RegisterForm({
             autoComplete="bday"
             required
             value={birthDate}
-            aria-invalid={birthDateError ? true : undefined}
-            aria-describedby="birth-date-error"
+            aria-invalid={invalid('birthDate')}
+            aria-describedby={describedBy('birthDate')}
             onChange={(e) => setBirthDate(e.target.value)}
           />
-          <FormMessage id="birth-date-error" tone="error">
-            {birthDateError}
-          </FormMessage>
+          <FieldError field="birthDate">{errorFor('birthDate')}</FieldError>
         </div>
-        <div className="register__consent">
-          <Checkbox
-            id="usage-notice"
-            checked={accepted}
-            aria-invalid={invalid('acceptedTerms')}
-            onCheckedChange={(checked) => setAccepted(checked === true)}
-          />
-          <p>
-            <Label htmlFor="usage-notice">Li e aceito</Label> os{' '}
-            <Link to="/app/terms" target="_blank" rel="noopener">
-              termos de uso
-            </Link>{' '}
-            e o{' '}
-            <Link to="/app/usage-data" target="_blank" rel="noopener">
-              aviso de coleta de dados de uso
-            </Link>
-            .
-          </p>
+        <div className="auth-form__field">
+          <div className="register__consent">
+            <Checkbox
+              id="usage-notice"
+              checked={accepted}
+              aria-invalid={invalid('acceptedTerms')}
+              aria-describedby={describedBy('acceptedTerms')}
+              onCheckedChange={(checked) => setAccepted(checked === true)}
+            />
+            <p>
+              <Label htmlFor="usage-notice">Li e aceito</Label> os{' '}
+              <Link to="/app/terms" target="_blank" rel="noopener">
+                termos de uso
+              </Link>{' '}
+              e o{' '}
+              <Link to="/app/usage-data" target="_blank" rel="noopener">
+                aviso de coleta de dados de uso
+              </Link>
+              .
+            </p>
+          </div>
+          <FieldError field="acceptedTerms">{errorFor('acceptedTerms')}</FieldError>
         </div>
-        <FormMessage tone="error">{birthDateError ? undefined : result?.error}</FormMessage>
+        {/* Only a refusal without a field (a failed request) is said above the button. */}
+        {formError && <FormMessage tone="error">{formError}</FormMessage>}
         <Button type="submit" loading={pending}>
           Criar conta
         </Button>
@@ -251,5 +264,15 @@ function RegisterForm({
         Já tem conta? <Link to={`/app/login${search}`}>Entrar</Link>
       </p>
     </div>
+  )
+}
+
+/** The refusal of one field, right under it. Rendered only when there is one, so no empty line is left. */
+function FieldError({ field, children }: { field: string; children?: string }) {
+  if (!children) return null
+  return (
+    <FormMessage id={`${field}-error`} tone="error">
+      {children}
+    </FormMessage>
   )
 }

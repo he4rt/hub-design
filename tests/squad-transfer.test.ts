@@ -123,3 +123,48 @@ test('applications reopen only with a free seat and nobody in the waiting list',
   await reopenApplications('u6', 'p1', nextWeek)
   expect(applicationWindow(db.get(), p(), Date.now())?.status).toBe('open')
 })
+
+test('the captain checks each criterion: apt with half of them is accepted, below half is declined', async () => {
+  const { acceptApplication, declineApplication } = await import('@/modules/panel-app/features/squads/squads/applications/actions')
+  const feedback = 'Atende aos critérios de front-end e explica bem as escolhas no PR.'
+  const evidence = ['fe1', 'fe2', 'fe3'].map((criterionId) => ({ roleId: 'front-end' as const, criterionId, met: true, text: 'Telas do catálogo com testes.', url: 'https://github.com/he4rt/loja/pull/41' }))
+  const app = { id: 'c1', userId: 'u5', projectId: 'p1', status: 'pending' as const, answers: [], roleId: 'front-end' as const, secondRoleId: null,
+    evidence: [...evidence, { roleId: 'front-end' as const, criterionId: 'fe4', met: false, text: '' }], decision: null, githubInvite: 'not-needed' as const, createdAt: new Date().toISOString() }
+  db.set((s) => ({ ...s, applications: [app] }))
+  const checks = (...yes: string[]) => ['fe1', 'fe2', 'fe3', 'fe4'].map((criterionId) => ({ roleId: 'front-end' as const, criterionId, confirmed: yes.includes(criterionId) }))
+  // A criterion left unchecked blocks the decision.
+  await expect(acceptApplication('u6', 'c1', { feedback, checks: checks('fe1', 'fe2').slice(0, 2) })).rejects.toThrow('Confira cada critério')
+  // Without evidence, the captain cannot confirm it.
+  await expect(acceptApplication('u6', 'c1', { feedback, checks: checks('fe1', 'fe4') })).rejects.toThrow('evidência')
+  // 1 of 4 is below half: no acceptance, only a decline.
+  await expect(acceptApplication('u6', 'c1', { feedback, checks: checks('fe1') })).rejects.toThrow('ainda não atende')
+  // 2 of 4 is apt: a decline is refused.
+  await expect(declineApplication('u6', 'c1', { feedback, checks: checks('fe1', 'fe3') })).rejects.toThrow('ela atende')
+  await acceptApplication('u6', 'c1', { feedback, checks: checks('fe1', 'fe3') })
+  const saved = db.get().applications.find((a) => a.id === 'c1')!
+  expect(saved.status).toBe('accepted')
+  expect(saved.evidence.map((e) => [e.criterionId, e.confirmed])).toEqual([['fe1', true], ['fe2', false], ['fe3', true], ['fe4', false]])
+})
+
+test('evidence of a criterion needs a link the captain can open', async () => {
+  const { applyToProject, evidenceLinkLabel } = await import('@/modules/panel-app/features/squads/squads/applications/actions')
+  const project = db.get().projects.find((p) => p.id === 'p1')!
+  db.set((s) => ({
+    ...s,
+    applications: [],
+    projects: s.projects.map((p) => (p.id === 'p1' ? { ...p, applicationWindow: { opensAt: new Date(Date.now() - 86_400_000).toISOString(), closesAt: new Date(Date.now() + 7 * 86_400_000).toISOString() } } : p)),
+  }))
+  const role = project.roles.find((r) => r.id === 'front-end')!
+  const input = (url: string) => ({
+    roleId: 'front-end' as const,
+    acceptConduct: true,
+    answers: project.applicationQuestions.map((q) => ({ questionId: q.id, answer: 'Quero praticar com revisão de código.' })),
+    evidence: role.criteria.map((c, i) => ({ roleId: 'front-end' as const, criterionId: c.id, met: i === 0, text: i === 0 ? 'Fiz as telas do catálogo.' : '', url: i === 0 ? url : null })),
+  })
+  await expect(applyToProject('u5', 'p1', input('he4rt/loja-catalogo#18'))).rejects.toThrow('Coloque o link')
+  await applyToProject('u5', 'p1', input('https://github.com/he4rt/loja-catalogo/pull/18'))
+  const saved = db.get().applications.find((a) => a.userId === 'u5')!
+  expect(saved.evidence[0].url).toBe('https://github.com/he4rt/loja-catalogo/pull/18')
+  expect(saved.evidence[1].url).toBeNull()
+  expect(evidenceLinkLabel(saved.evidence[0].url!)).toEqual({ text: 'he4rt/loja-catalogo#18', github: true })
+})
