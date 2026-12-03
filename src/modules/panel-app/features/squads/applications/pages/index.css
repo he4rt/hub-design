@@ -9,12 +9,9 @@
   }
 }
 
-.my-applications__strengths {
-  color: var(--success-text);
-}
-
-.my-applications__improvements {
-  color: var(--warning-text);
+.my-applications__answer h3 {
+  margin-bottom: 2px;
+  font: var(--text-body-strong);
 }
 
 .my-applications {

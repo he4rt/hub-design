@@ -313,12 +313,7 @@ function readApplications(): SquadApplication[] {
     secondRoleId: a.second_role,
     evidence: (evidence.get(a.id) ?? []).map((e) => ({ roleId: e.role, criterionId: e.criterion_id, met: bool(e.met), text: e.text })),
     status: a.status,
-    notes: a.notes_author_id
-      ? { strengths: a.notes_strengths, improvements: a.notes_improvements, authorId: a.notes_author_id, updatedAt: a.notes_updated_at }
-      : null,
-    decision: a.decided_by
-      ? { reason: a.decision_reason, nextSteps: a.decision_next_steps, decidedBy: a.decided_by, decidedAt: a.decided_at }
-      : null,
+    decision: a.decided_by ? { feedback: a.decision_feedback ?? '', decidedBy: a.decided_by, decidedAt: a.decided_at } : null,
     githubInvite: a.github_invite,
     waitlistedAt: a.waitlisted_at ?? null,
     offeredAt: a.offered_at ?? null,

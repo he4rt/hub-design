@@ -37,7 +37,6 @@ export default function Index() {
               secondRoleId: null,
               evidence: [],
               status: 'pending' as const,
-              notes: null,
               decision: null,
               githubInvite: 'not-needed' as const,
               createdAt: new Date(Date.now() - i * 3_600_000).toISOString(),

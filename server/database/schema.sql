@@ -725,13 +725,8 @@ CREATE TABLE squad_applications (
   -- Null on applications from before roles.
   role TEXT CHECK (role IN ('back-end', 'front-end', 'full-stack', 'mobile')),
   second_role TEXT CHECK (second_role IN ('back-end', 'front-end', 'full-stack', 'mobile')),
-  -- Notes seen by the member, the captain and the staff.
-  notes_strengths TEXT,
-  notes_improvements TEXT,
-  notes_author_id TEXT REFERENCES users (id),
-  notes_updated_at TEXT,
-  decision_reason TEXT,
-  decision_next_steps TEXT,
+  -- The one written feedback of the decision, seen by the member, the captain and the staff.
+  decision_feedback TEXT,
   decided_by TEXT REFERENCES users (id),
   decided_at TEXT,
   github_invite TEXT NOT NULL CHECK (github_invite IN ('not-needed', 'pending', 'accepted')),

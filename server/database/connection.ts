@@ -39,6 +39,14 @@ function open(): Database {
 const BACKFILL: Record<string, Record<string, string>> = {
   // The free text the member sent with the request, the one answer the old form had.
   validator_applications: { mentoring: 'old.summary' },
+  // The two decline fields and the captain's notes, joined into the one feedback, in the order the member read them.
+  squad_applications: {
+    decision_feedback: `nullif(trim(replace(replace(
+      coalesce(old.decision_reason, '') || char(10) || char(10) || coalesce(old.decision_next_steps, '') || char(10) || char(10) ||
+      coalesce('Pontos fortes: ' || old.notes_strengths, '') || char(10) || char(10) || coalesce('Pontos de melhoria: ' || old.notes_improvements, ''),
+      char(10) || char(10) || char(10) || char(10), char(10) || char(10)), char(10) || char(10) || char(10) || char(10), char(10) || char(10)),
+      char(10)), '')`,
+  },
 }
 
 /**
@@ -51,6 +59,15 @@ const DROPPED: Record<string, Record<string, string>> = {
     // The old "show my employer" choice does not cover certifications nor the new terms; the request
     // keeps employer_consent_at null and cannot be approved until the member consents again.
     show_employer: 'replaced by employer_consent_at, left null',
+  },
+  // A pending application with notes keeps them in decision_feedback; the member reads them with the decision.
+  squad_applications: {
+    decision_reason: 'BACKFILL: decision_feedback',
+    decision_next_steps: 'BACKFILL: decision_feedback',
+    notes_strengths: 'BACKFILL: decision_feedback',
+    notes_improvements: 'BACKFILL: decision_feedback',
+    notes_author_id: 'the captain who decides signs the feedback (decided_by)',
+    notes_updated_at: 'replaced by decided_at',
   },
 }
 

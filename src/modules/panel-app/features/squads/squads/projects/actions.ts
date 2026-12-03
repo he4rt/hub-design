@@ -164,8 +164,7 @@ export function endProject(actorId: string, projectId: string, options = { archi
               ...a,
               status: 'declined' as const,
               decision: {
-                reason: 'O projeto foi encerrado antes de a sua candidatura ser respondida.',
-                nextSteps: 'Seu teste de entrada continua valendo: candidate-se ao próximo projeto do squad.',
+                feedback: 'O projeto foi encerrado antes de a sua candidatura ser respondida. Seu teste de entrada continua valendo: candidate-se ao próximo projeto do squad.',
                 decidedBy: actorId,
                 decidedAt: now,
               },

@@ -14,16 +14,19 @@ beforeEach(() => {
   const project = state.projects.find((p) => p.id === 'p1')!
   project.seats = 2
   for (const userId of ['u2', 'u3']) {
-    state.applications.push({ id: `app-${userId}`, userId, projectId: 'p1', status: 'pending', answers: [], roleId: null, secondRoleId: null, evidence: [], notes: null, decision: null, githubInvite: 'not-needed', createdAt: new Date().toISOString() })
+    state.applications.push({ id: `app-${userId}`, userId, projectId: 'p1', status: 'pending', answers: [], roleId: null, secondRoleId: null, evidence: [], decision: null, githubInvite: 'not-needed', createdAt: new Date().toISOString() })
   }
   db.set(() => state)
 })
 afterEach(() => db.reset())
 
 test('accepting reserves the last seat until the invite is confirmed exactly once', async () => {
-  await acceptApplication('u6', 'app-u2')
+  // Every decision carries the written feedback, an acceptance included.
+  await expect(acceptApplication('u6', 'app-u2', { feedback: 'Pode entrar.' })).rejects.toThrow('retorno')
+  expect(db.get().applications.find((a) => a.id === 'app-u2')!.status).toBe('pending')
+  await acceptApplication('u6', 'app-u2', { feedback: 'Atende aos critérios de back-end e tem testes no PR de entrada.' })
   expect(freeSeats(db.get(), db.get().projects.find((p) => p.id === 'p1')!)).toBe(0)
-  await expect(acceptApplication('u6', 'app-u3')).rejects.toThrow('lugares')
+  await expect(acceptApplication('u6', 'app-u3', { feedback: 'Atende aos critérios de back-end e tem testes no PR de entrada.' })).rejects.toThrow('lugares')
   await expect(updateProjectSettings('u6', 'p1', { seats: 1, questions: db.get().projects[0].applicationQuestions })).rejects.toThrow('lugares')
   await inviteAccepted('app-u2')
   await inviteAccepted('app-u2')
@@ -32,7 +35,7 @@ test('accepting reserves the last seat until the invite is confirmed exactly onc
 })
 
 test('a late invitation cannot reactivate an ended project', async () => {
-  await acceptApplication('u6', 'app-u2')
+  await acceptApplication('u6', 'app-u2', { feedback: 'Atende aos critérios de back-end e tem testes no PR de entrada.' })
   await endProject('u6', 'p1')
   await expect(inviteAccepted('app-u2')).rejects.toThrow()
   expect(db.get().memberships.some((m) => m.projectId === 'p1' && m.userId === 'u2' && !m.leftAt)).toBe(false)

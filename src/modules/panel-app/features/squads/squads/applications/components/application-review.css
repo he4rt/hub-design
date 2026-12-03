@@ -44,3 +44,7 @@
   padding-top: var(--space-5);
   border-top: 1px solid var(--border);
 }
+
+.application-review__feedback {
+  white-space: pre-line;
+}

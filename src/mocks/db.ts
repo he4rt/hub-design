@@ -212,8 +212,6 @@ export type EntryTest = {
   approvedAt: string | null
 }
 
-export type ApplicationNotes = { strengths: string; improvements: string; authorId: string; updatedAt: string }
-
 export type SquadApplication = {
   id: string
   projectId: string
@@ -233,9 +231,11 @@ export type SquadApplication = {
   waitlistedAt?: string | null
   /** When the seat was offered; the member has OFFER_DAYS to confirm. */
   offeredAt?: string | null
-  /** Seen by the member, the captain and the staff. */
-  notes: ApplicationNotes | null
-  decision: { reason: string; nextSteps: string; decidedBy: string; decidedAt: string } | null
+  /**
+   * The one written feedback of the decision (accepted, waitlisted or declined), read by the member,
+   * the captain and the staff. An offer keeps the feedback of the waitlisting.
+   */
+  decision: { feedback: string; decidedBy: string; decidedAt: string } | null
   githubInvite: 'not-needed' | 'pending' | 'accepted'
   createdAt: string
 }

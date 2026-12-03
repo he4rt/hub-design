@@ -327,13 +327,10 @@ test('member and captain read their own squad operations; an outsider cannot rea
   expect(external.applications.filter((a) => a.userId !== 'u3')).toEqual([])
   expect(external.boardItems).toEqual([])
   expect(external.deliveries.every((d) => d.status === 'accepted' && d.context === '')).toBe(true)
-  expect((await call('modules/panel-app/features/squads/squads/applications/actions', 'saveApplicationNotes', ['u3', application.id, {
-    strengths: 'Boa organização dos testes.', improvements: 'Documentar os casos de erro.',
-  }], outsider)).status).toBe(422)
-  expect((await call('modules/panel-app/features/squads/squads/applications/actions', 'saveApplicationNotes', ['u6', application.id, {
-    strengths: 'Boa organização dos testes.', improvements: 'Documentar os casos de erro.',
-  }], captain)).status).toBe(200)
-  expect((await state(applicant)).applications.find((a) => a.id === application.id)!.notes?.strengths).toBe('Boa organização dos testes.')
+  const feedback = 'Boa organização dos testes. Para a próxima, documente os casos de erro.'
+  expect((await call('modules/panel-app/features/squads/squads/applications/actions', 'declineApplication', ['u3', application.id, { feedback }], outsider)).status).toBe(422)
+  expect((await call('modules/panel-app/features/squads/squads/applications/actions', 'declineApplication', ['u6', application.id, { feedback }], captain)).status).toBe(200)
+  expect((await state(applicant)).applications.find((a) => a.id === application.id)!.decision?.feedback).toBe(feedback)
 })
 
 test('captain acceptance becomes a private validation, then a member-published record that survives API restart', async () => {
@@ -462,10 +459,10 @@ test('two concurrent acceptances reserve only one last seat without exposing can
   project.seats = 2
   fixture.squads.find((s) => s.id === project.squadId)!.captainId = 'u6'
   fixture.memberships = fixture.memberships.filter((m) => m.projectId !== project.id || m.userId === 'u6')
-  fixture.applications = ['u2', 'u3'].map((userId) => ({ id: `last-${userId}`, userId, projectId: project.id, answers: [], roleId: null, secondRoleId: null, evidence: [], status: 'pending', notes: null, decision: null, githubInvite: 'not-needed', createdAt: new Date().toISOString() }))
+  fixture.applications = ['u2', 'u3'].map((userId) => ({ id: `last-${userId}`, userId, projectId: project.id, answers: [], roleId: null, secondRoleId: null, evidence: [], status: 'pending', decision: null, githubInvite: 'not-needed', createdAt: new Date().toISOString() }))
   saveFixture()
   const captain = await login('u6')
-  const responses = await Promise.all(['last-u2', 'last-u3'].map((id) => call('modules/panel-app/features/squads/squads/applications/actions', 'acceptApplication', ['u6', id], captain)))
+  const responses = await Promise.all(['last-u2', 'last-u3'].map((id) => call('modules/panel-app/features/squads/squads/applications/actions', 'acceptApplication', ['u6', id, { feedback: 'Atende aos critérios de back-end e tem testes no PR de entrada.' }], captain)))
   expect(responses.map((r) => r.status).sort()).toEqual([200, 422])
   const view = await state()
   expect(view.applications).toEqual([])

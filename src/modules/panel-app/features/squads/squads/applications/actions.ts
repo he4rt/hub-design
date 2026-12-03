@@ -103,21 +103,10 @@ function managedApplication(actorId: string, applicationId: string) {
   return { app, project, state }
 }
 
-/** Strengths and points to improve; the member, the captain and the staff read them. */
-export function saveApplicationNotes(actorId: string, applicationId: string, input: { strengths: string; improvements: string }) {
-  return mockAction('panel-app.squads.applications.notes.update', { applicationId, ...input }, () => {
-    managedApplication(actorId, applicationId)
-    const strengths = requireText(input.strengths, 10, 'Escreva ao menos 10 caracteres de pontos fortes.', 'strengths')
-    const improvements = requireText(input.improvements, 10, 'Escreva ao menos 10 caracteres de pontos de melhoria.', 'improvements')
-    db.set((s) => ({
-      ...s,
-      applications: s.applications.map((a) =>
-        a.id === applicationId
-          ? { ...a, notes: { strengths, improvements, authorId: actorId, updatedAt: new Date().toISOString() } }
-          : a,
-      ),
-    }))
-  })
+/** The one written feedback every decision carries, accepted, waitlisted or declined: the member always reads why. */
+function decisionFeedback(actorId: string, feedback: string) {
+  const text = requireText(feedback, FEEDBACK_MIN, `Escreva o retorno em ao menos ${FEEDBACK_MIN} caracteres.`, 'feedback')
+  return { feedback: text, decidedBy: actorId, decidedAt: new Date().toISOString() }
 }
 
 /** A free seat goes first to the waiting list; only the seats left over can take a new application. */
@@ -134,14 +123,16 @@ export function canWaitlist(state: MockDb, applicationId: string): boolean {
   return !!app && !!project && app.status === 'pending' && project.status === 'active' && !canAccept(state, applicationId)
 }
 
-export function waitlistApplication(actorId: string, applicationId: string) {
-  return mockAction('panel-app.squads.applications.update', { applicationId, decision: 'waitlisted' }, () => {
+export function waitlistApplication(actorId: string, applicationId: string, input: { feedback: string }) {
+  return mockAction('panel-app.squads.applications.update', { applicationId, decision: 'waitlisted', ...input }, () => {
     const { state } = managedApplication(actorId, applicationId)
     if (!canWaitlist(state, applicationId)) throw new MockError('Com lugar livre, aceite a candidatura em vez de pôr na lista de espera.')
-    const now = new Date().toISOString()
+    const decision = decisionFeedback(actorId, input.feedback)
     db.set((s) => ({
       ...s,
-      applications: s.applications.map((a) => (a.id === applicationId ? { ...a, status: 'waitlisted' as const, waitlistedAt: now } : a)),
+      applications: s.applications.map((a) =>
+        a.id === applicationId ? { ...a, status: 'waitlisted' as const, waitlistedAt: decision.decidedAt, decision } : a,
+      ),
     }))
     track('squad_application_decided', { applicationId, decision: 'waitlisted' })
   })
@@ -171,37 +162,28 @@ export function offerSeat(actorId: string, applicationId: string) {
 }
 
 /** Accepting gives access to the repository and the board through the GitHub App. */
-export function acceptApplication(actorId: string, applicationId: string) {
-  return mockAction('panel-app.squads.applications.update', { applicationId, decision: 'accepted' }, () => {
+export function acceptApplication(actorId: string, applicationId: string, input: { feedback: string }) {
+  return mockAction('panel-app.squads.applications.update', { applicationId, decision: 'accepted', ...input }, () => {
     const { app, state } = managedApplication(actorId, applicationId)
     if (app.status !== 'pending') throw new MockError('Esta candidatura já foi respondida.')
     if (!canAccept(state, applicationId)) throw new MockError('O projeto está sem lugares livres.')
+    const decision = decisionFeedback(actorId, input.feedback)
     db.set((s) => ({
       ...s,
       applications: s.applications.map((a) =>
-        a.id === applicationId ? { ...a, status: 'accepted' as const, githubInvite: 'pending' as const } : a,
+        a.id === applicationId ? { ...a, status: 'accepted' as const, githubInvite: 'pending' as const, decision } : a,
       ),
     }))
     track('squad_application_decided', { applicationId, decision: 'accepted' })
   })
 }
 
-/** A decline is never a bare "no": it carries why and what to strengthen. */
-export function declineApplication(
-  actorId: string,
-  applicationId: string,
-  input: { reason: string; nextSteps: string },
-) {
+/** A decline is never a bare "no": the feedback says what was missing and what to strengthen. */
+export function declineApplication(actorId: string, applicationId: string, input: { feedback: string }) {
   return mockAction('panel-app.squads.applications.update', { applicationId, decision: 'declined', ...input }, () => {
     const { app } = managedApplication(actorId, applicationId)
     if (app.status !== 'pending') throw new MockError('Esta candidatura já foi respondida.')
-    const reason = requireText(input.reason, FEEDBACK_MIN, `Explique o porquê em ao menos ${FEEDBACK_MIN} caracteres.`, 'reason')
-    const nextSteps = requireText(
-      input.nextSteps,
-      FEEDBACK_MIN,
-      `Diga o que fortalecer em ao menos ${FEEDBACK_MIN} caracteres.`,
-      'nextSteps',
-    )
+    const decision = decisionFeedback(actorId, input.feedback)
     db.set((s) => ({
       ...s,
       applications: s.applications.map((a) =>
@@ -209,7 +191,7 @@ export function declineApplication(
           ? {
               ...a,
               status: 'declined' as const,
-              decision: { reason, nextSteps, decidedBy: actorId, decidedAt: new Date().toISOString() },
+              decision,
             }
           : a,
       ),

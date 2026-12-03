@@ -199,7 +199,6 @@ export const squadsSeed: Pick<
       secondRoleId: null,
       evidence: [],
       status: 'pending',
-      notes: null,
       decision: null,
       githubInvite: 'not-needed',
       createdAt: '2026-11-10T12:00:00Z',
@@ -216,15 +215,9 @@ export const squadsSeed: Pick<
       secondRoleId: null,
       evidence: [],
       status: 'declined',
-      notes: {
-        strengths: 'Ótima comunicação no squad anterior e cuidado com acessibilidade.',
-        improvements: 'Ainda não tem contato com Laravel; o projeto exige isso desde a primeira semana.',
-        authorId: 'u6',
-        updatedAt: '2026-09-03T12:00:00Z',
-      },
       decision: {
-        reason: 'Os lugares deste projeto foram para quem já tinha base em Laravel, que o checkout exige.',
-        nextSteps: 'Faça o curso de Laravel da Basement e um CRUD pequeno com testes; candidate-se ao próximo projeto.',
+        feedback:
+          'Sua comunicação no squad anterior e o cuidado com acessibilidade contam a seu favor. Os lugares deste projeto foram para quem já tinha base em Laravel, que o checkout exige desde a primeira semana. Para a próxima: faça o curso de Laravel da Basement e um CRUD pequeno com testes, e candidate-se de novo.',
         decidedBy: 'u6',
         decidedAt: '2026-09-03T12:00:00Z',
       },

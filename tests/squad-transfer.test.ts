@@ -25,7 +25,7 @@ beforeEach(() =>
 
 const project = (id: string) => db.get().projects.find((p) => p.id === id)!
 const application = (id: string, projectId: string, status: 'pending' | 'accepted', githubInvite: 'not-needed' | 'pending') => ({
-  id, projectId, userId: 'u2', answers: [], roleId: null, secondRoleId: null, evidence: [], status, notes: null, decision: null, githubInvite, createdAt: '2026-12-01T00:00:00Z',
+  id, projectId, userId: 'u2', answers: [], roleId: null, secondRoleId: null, evidence: [], status, decision: null, githubInvite, createdAt: '2026-12-01T00:00:00Z',
 })
 
 test('a member of another squad applies as a transfer, one at a time; a captain does not apply elsewhere', () => {
@@ -84,17 +84,17 @@ test('the waiting list: a free seat goes to the first in line, who confirms it i
   const { confirmOffer } = await import('@/modules/panel-app/features/squads/applications/actions')
   const { freeSeats, settleOffers } = await import('@/mocks/squads')
   const DAY = 24 * 60 * 60 * 1000
-  const app = (id: string, userId: string, createdAt: string) => ({ id, userId, projectId: 'p1', status: 'pending' as const, answers: [], roleId: null, secondRoleId: null, evidence: [], notes: null, decision: null, githubInvite: 'not-needed' as const, createdAt })
+  const app = (id: string, userId: string, createdAt: string) => ({ id, userId, projectId: 'p1', status: 'pending' as const, answers: [], roleId: null, secondRoleId: null, evidence: [], decision: null, githubInvite: 'not-needed' as const, createdAt })
   db.set((s) => {
     const taken = s.memberships.filter((m) => m.projectId === 'p1' && m.leftAt === null).length
     return { ...s, projects: s.projects.map((x) => (x.id === 'p1' ? { ...x, seats: taken } : x)), applications: [app('w1', 'u3', '2026-11-01T00:00:00Z'), app('w2', 'u4', '2026-11-02T00:00:00Z')] }
   })
   // Full: neither can be accepted; both wait in line, first come first.
-  await expect(acceptApplication('u6', 'w1')).rejects.toThrow('lugares')
-  await waitlistApplication('u6', 'w2')
+  await expect(acceptApplication('u6', 'w1', { feedback: 'Atende aos critérios de back-end e tem testes no PR de entrada.' })).rejects.toThrow('lugares')
+  await waitlistApplication('u6', 'w2', { feedback: 'Atende aos critérios de back-end e tem testes no PR de entrada.' })
   // w2 went in line a day before w1.
   db.set((s) => ({ ...s, applications: s.applications.map((a) => (a.id === 'w2' ? { ...a, waitlistedAt: new Date(Date.now() - DAY).toISOString() } : a)) }))
-  await waitlistApplication('u6', 'w1')
+  await waitlistApplication('u6', 'w1', { feedback: 'Atende aos critérios de back-end e tem testes no PR de entrada.' })
   // A seat opens: only the first in line (w2, waitlisted first) can get it.
   db.set((s) => ({ ...s, projects: s.projects.map((x) => (x.id === 'p1' ? { ...x, seats: x.seats + 1 } : x)) }))
   await expect(offerSeat('u6', 'w1')).rejects.toThrow('antes na lista')
@@ -115,7 +115,7 @@ test('applications reopen only with a free seat and nobody in the waiting list',
   const { applicationWindow, dayOf } = await import('@/mocks/squads')
   const DAY = 24 * 60 * 60 * 1000
   const p = () => db.get().projects.find((x) => x.id === 'p1')!
-  const inLine = { id: 'w1', userId: 'u3', projectId: 'p1', status: 'waitlisted' as const, waitlistedAt: new Date().toISOString(), answers: [], roleId: null, secondRoleId: null, evidence: [], notes: null, decision: null, githubInvite: 'not-needed' as const, createdAt: new Date().toISOString() }
+  const inLine = { id: 'w1', userId: 'u3', projectId: 'p1', status: 'waitlisted' as const, waitlistedAt: new Date().toISOString(), answers: [], roleId: null, secondRoleId: null, evidence: [], decision: null, githubInvite: 'not-needed' as const, createdAt: new Date().toISOString() }
   db.set((s) => ({ ...s, applications: [inLine], projects: s.projects.map((x) => (x.id === 'p1' ? { ...x, applicationWindow: { opensAt: '2026-01-01T00:00:00Z', closesAt: '2026-01-10T00:00:00Z' } } : x)) }))
   const nextWeek = dayOf(Date.now() + 7 * DAY)
   await expect(reopenApplications('u6', 'p1', nextWeek)).rejects.toThrow('lista de espera')

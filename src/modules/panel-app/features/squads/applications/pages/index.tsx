@@ -138,27 +138,9 @@ export default function Index() {
                     </div>
                   )}
                   {app.decision && (
-                    <div className="my-applications__feedback">
-                      <div>
-                        <h3>Por que agora não</h3>
-                        <p className="my-applications__text">{app.decision.reason}</p>
-                      </div>
-                      <div>
-                        <h3>O que fortalecer para a próxima</h3>
-                        <p className="my-applications__text">{app.decision.nextSteps}</p>
-                      </div>
-                    </div>
-                  )}
-                  {app.notes && (
-                    <div className="my-applications__feedback">
-                      <div>
-                        <h3 className="my-applications__strengths">Pontos fortes, nas anotações do capitão</h3>
-                        <p className="my-applications__text">{app.notes.strengths}</p>
-                      </div>
-                      <div>
-                        <h3 className="my-applications__improvements">Pontos de melhoria</h3>
-                        <p className="my-applications__text">{app.notes.improvements}</p>
-                      </div>
+                    <div className="my-applications__answer">
+                      <h3>Retorno do capitão</h3>
+                      <p className="my-applications__text">{app.decision.feedback}</p>
                     </div>
                   )}
                   {canWithdraw(app.status) && (

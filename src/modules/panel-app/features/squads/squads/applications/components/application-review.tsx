@@ -9,50 +9,38 @@ import { Textarea } from '@/components/ui/textarea'
 import { LEVEL_LABELS, OFFER_DAYS, SQUAD_ROLE_LABELS, formatDate, offerEndsAt, waitingList } from '@/mocks/squads'
 import type { MockDb, SquadApplication } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
-import { acceptApplication, canAccept, canOffer, canWaitlist, declineApplication, FEEDBACK_MIN, offerSeat, saveApplicationNotes, waitlistApplication } from '../actions'
+import { acceptApplication, canAccept, canOffer, canWaitlist, declineApplication, FEEDBACK_MIN, offerSeat, waitlistApplication } from '../actions'
 import './application-review.css'
 
 type Result = { tone: 'error' | 'success'; text: string } | null
 
 /**
- * Everything the captain weighs about one applicant: answers, profile,
- * entry test and past squads, the notes the applicant will read, and the
- * decision. A decline cannot be sent without why and what to strengthen.
+ * Everything the captain weighs about one applicant: evidence, profile,
+ * entry test and past squads, then the decision with its one written
+ * feedback. No decision is sent without it, not even an acceptance.
  */
 export function ApplicationReview({ state, application, actorId }: { state: MockDb; application: SquadApplication; actorId: string }) {
   const user = state.users.find((u) => u.id === application.userId)
   const project = state.projects.find((p) => p.id === application.projectId)
   const test = state.entryTests.find((t) => t.userId === application.userId)
   const pastSquads = state.memberships.filter((m) => m.userId === application.userId)
-  const [strengths, setStrengths] = useState(application.notes?.strengths ?? '')
-  const [improvements, setImprovements] = useState(application.notes?.improvements ?? '')
-  const [reason, setReason] = useState('')
-  const [nextSteps, setNextSteps] = useState('')
+  const [feedback, setFeedback] = useState('')
   const decided = application.status !== 'pending' && application.status !== 'waitlisted'
-
-  const [notesResult, saveNotes, savingNotes] = useActionState(async (): Promise<Result> => {
-    try {
-      await saveApplicationNotes(actorId, application.id, { strengths, improvements })
-      return { tone: 'success', text: 'Anotações salvas. A pessoa já pode lê-las.' }
-    } catch (e) {
-      return { tone: 'error', text: errorMessage(e) }
-    }
-  }, null)
 
   const [decisionResult, decide, deciding] = useActionState(async (_: Result, form: FormData): Promise<Result> => {
     try {
       const intent = form.get('intent')
-      if (intent === 'accept') await acceptApplication(actorId, application.id)
-      else if (intent === 'waitlist') await waitlistApplication(actorId, application.id)
+      if (intent === 'accept') await acceptApplication(actorId, application.id, { feedback })
+      else if (intent === 'waitlist') await waitlistApplication(actorId, application.id, { feedback })
       else if (intent === 'offer') await offerSeat(actorId, application.id)
-      else await declineApplication(actorId, application.id, { reason, nextSteps })
+      else await declineApplication(actorId, application.id, { feedback })
       return null
     } catch (e) {
       return { tone: 'error', text: errorMessage(e) }
     }
   }, null)
 
-  const feedbackReady = reason.trim().length >= FEEDBACK_MIN && nextSteps.trim().length >= FEEDBACK_MIN
+  const feedbackReady = feedback.trim().length >= FEEDBACK_MIN
   const acceptable = canAccept(state, application.id)
   const waitlistable = canWaitlist(state, application.id)
   const offerable = canOffer(state, application.id)
@@ -144,25 +132,8 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
         {user?.bio && <p className="squad-page__text">{user.bio}</p>}
       </section>
 
-      <form action={saveNotes} className="application-review__form">
-        <h3>Anotações</h3>
-        <p className="squad-page__muted">A pessoa, você e a staff leem. Fale do que observou, não da pessoa.</p>
-        <Field id="strengths" label="Pontos fortes">
-          <Textarea id="strengths" value={strengths} onChange={(e) => setStrengths(e.target.value)} />
-        </Field>
-        <Field id="improvements" label="Pontos de melhoria">
-          <Textarea id="improvements" value={improvements} onChange={(e) => setImprovements(e.target.value)} />
-        </Field>
-        <FormMessage tone={notesResult?.tone ?? 'success'}>{notesResult?.text}</FormMessage>
-        <div className="squad-page__actions">
-          <Button type="submit" variant="secondary" loading={savingNotes} disabled={deciding}>
-            Salvar anotações
-          </Button>
-        </div>
-      </form>
-
       {decided ? (
-        <div className="application-review__form">
+        <section className="application-review__form">
           <h3>Decisão</h3>
           <div className="squad-page__chips">
             <StateChip entity="application" state={application.status} />
@@ -171,82 +142,73 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
                 `Lugar reservado até ${formatDate(offerEndsAt(application.offeredAt))}, esperando a pessoa confirmar.`}
               {application.status === 'accepted' &&
                 (application.githubInvite === 'pending' ? 'Convite do GitHub pendente.' : 'Já está no squad.')}
-              {application.decision && ` Retorno enviado em ${formatDate(application.decision.decidedAt)}.`}
             </span>
           </div>
-        </div>
+          {application.decision && <SentFeedback decision={application.decision} />}
+        </section>
+      ) : application.status === 'waitlisted' ? (
+        <form action={decide} className="application-review__form">
+          <h3>Decisão</h3>
+          {application.decision && <SentFeedback decision={application.decision} />}
+          <div className="squad-page__actions">
+            <Button type="submit" name="intent" value="offer" loading={deciding} disabled={!offerable}>
+              Oferecer o lugar
+            </Button>
+            <span className="squad-page__muted squad-page__num">
+              {offerable
+                ? `${position}ª na lista de espera. A pessoa tem ${OFFER_DAYS} dias para confirmar.`
+                : `${position}ª na lista de espera. O lugar vai para ela quando abrir.`}
+            </span>
+          </div>
+          <FormMessage tone="error">{decisionResult?.text}</FormMessage>
+        </form>
       ) : (
         <form action={decide} className="application-review__form">
           <h3>Decisão</h3>
-          {application.status === 'waitlisted' ? (
-            <div className="squad-page__actions">
-              <Button type="submit" name="intent" value="offer" loading={deciding} disabled={!offerable || savingNotes}>
-                Oferecer o lugar
-              </Button>
-              <span className="squad-page__muted squad-page__num">
-                {offerable
-                  ? `${position}ª na lista de espera. A pessoa tem ${OFFER_DAYS} dias para confirmar.`
-                  : `${position}ª na lista de espera. O lugar vai para ela quando abrir.`}
+          <Field
+            id="feedback"
+            label="Retorno"
+            required
+            hint={
+              <span className="squad-page__num">
+                A pessoa lê, seja qual for a decisão. {feedback.trim().length}/{FEEDBACK_MIN}
               </span>
-            </div>
-          ) : acceptable ? (
-            <div className="squad-page__actions">
-              <Button type="submit" name="intent" value="accept" loading={deciding} disabled={savingNotes}>
+            }
+          >
+            <Textarea
+              id="feedback"
+              value={feedback}
+              placeholder="O que ela já atende, o que faltou e o que fortalecer. Fale do que observou, não da pessoa."
+              onChange={(e) => setFeedback(e.target.value)}
+            />
+          </Field>
+          <FormMessage tone="error">{decisionResult?.text}</FormMessage>
+          <div className="squad-page__actions">
+            {acceptable ? (
+              <Button type="submit" name="intent" value="accept" loading={deciding} disabled={!feedbackReady}>
                 Aceitar e dar acesso ao repositório
               </Button>
-            </div>
-          ) : (
-            <div className="squad-page__actions">
-              <Button type="submit" name="intent" value="waitlist" loading={deciding} disabled={!waitlistable || savingNotes}>
+            ) : (
+              <Button type="submit" name="intent" value="waitlist" loading={deciding} disabled={!waitlistable || !feedbackReady}>
                 Pôr na lista de espera
               </Button>
-              <span className="squad-page__muted">Sem lugar livre. Apta, ela espera na fila; faltou lugar, não algo nela.</span>
-            </div>
-          )}
-          {/* Whoever is in the waiting list was found apt: only a seat is missing, so there is nothing to decline. */}
-          {application.status === 'pending' && (
-          <>
-          <p className="squad-page__muted">
-            Para recusar, escreva o retorno. Um não sozinho nunca é enviado: mínimo de {FEEDBACK_MIN} caracteres em cada campo.
-          </p>
-          <Field
-            id="reason"
-            label="Por que agora não"
-            required
-            hint={<span className="squad-page__num">{reason.trim().length}/{FEEDBACK_MIN}</span>}
-          >
-            <Textarea
-              id="reason"
-              value={reason}
-              placeholder="Seja específico sobre o momento, não sobre a pessoa"
-              onChange={(e) => setReason(e.target.value)}
-            />
-          </Field>
-          <Field
-            id="next-steps"
-            label="O que fortalecer para a próxima"
-            required
-            hint={<span className="squad-page__num">{nextSteps.trim().length}/{FEEDBACK_MIN}</span>}
-          >
-            <Textarea
-              id="next-steps"
-              value={nextSteps}
-              placeholder="Aponte um caminho concreto"
-              onChange={(e) => setNextSteps(e.target.value)}
-            />
-          </Field>
-          </>
-          )}
-          <FormMessage tone="error">{decisionResult?.text}</FormMessage>
-          {application.status === 'pending' && (
-            <div className="squad-page__actions">
-              <Button type="submit" name="intent" value="decline" variant="danger" disabled={!feedbackReady || deciding || savingNotes}>
-                Recusar com retorno
-              </Button>
-            </div>
-          )}
+            )}
+            <Button type="submit" name="intent" value="decline" variant="danger" disabled={!feedbackReady || deciding}>
+              Recusar
+            </Button>
+          </div>
+          {!acceptable && <p className="squad-page__muted">Sem lugar livre. Apta, ela espera na fila; faltou lugar, não algo nela.</p>}
         </form>
       )}
     </div>
+  )
+}
+
+function SentFeedback({ decision }: { decision: NonNullable<SquadApplication['decision']> }) {
+  return (
+    <Card variant="inset">
+      <p className="squad-page__muted">Retorno enviado em {formatDate(decision.decidedAt)}</p>
+      <p className="squad-page__text application-review__feedback">{decision.feedback}</p>
+    </Card>
   )
 }
