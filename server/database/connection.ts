@@ -69,6 +69,7 @@ const DROPPED: Record<string, Record<string, string>> = {
     notes_improvements: 'BACKFILL: decision_feedback',
     notes_author_id: 'the captain who decides signs the feedback (decided_by)',
     notes_updated_at: 'replaced by decided_at',
+    second_role: 'MVP has one role per application (03/12); old applications count by their main role',
   },
   squad_memberships: {
     responsibilities: 'moved to the squad log by migrateResponsibilities, as the detail of "Entrou no squad"',

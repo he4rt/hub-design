@@ -97,20 +97,17 @@ function RoleForm({ state, project, squadSlug, userId }: { state: MockDb; projec
   const open = window?.status === 'open' || window?.status === 'closing-today'
   const available = project.roles.filter((r) => roleFreeSeats(state, project, r.id) > 0)
   const [roleId, setRoleId] = useState<RoleId | null>(available.length === 1 ? available[0].id : null)
-  const [secondRoleId, setSecondRoleId] = useState<RoleId | null>(null)
   const [conduct, setConduct] = useState(false)
   const [answers, setAnswers] = useState<Answers>({})
   const [replies, setReplies] = useState<Record<string, string>>({})
 
   const role = project.roles.find((r) => r.id === roleId)
-  const second = project.roles.find((r) => r.id === secondRoleId && r.id !== roleId)
-  const asked = [role, second].filter((r): r is ProjectRole => !!r)
+  const asked = role ? [role] : []
 
   const [result, submit, pending] = useActionState(async (): Promise<Result> => {
     try {
       await applyToProject(userId, project.id, {
         roleId,
-        secondRoleId: second?.id ?? null,
         acceptConduct: conduct,
         answers: Object.entries(replies).map(([questionId, answer]) => ({ questionId, answer })),
         evidence: asked.flatMap((r) =>
@@ -209,12 +206,9 @@ function RoleForm({ state, project, squadSlug, userId }: { state: MockDb; projec
           </CardHeader>
           <RadioCards
             value={roleId ?? ''}
-            aria-label="Função principal"
+            aria-label="Função"
             aria-invalid={result?.field === 'role' || undefined}
-            onValueChange={(v) => {
-              setRoleId(v as RoleId)
-              if (secondRoleId === v) setSecondRoleId(null)
-            }}
+            onValueChange={(v) => setRoleId(v as RoleId)}
           >
             {project.roles.map((r) => {
               const free = roleFreeSeats(state, project, r.id)
@@ -233,35 +227,13 @@ function RoleForm({ state, project, squadSlug, userId }: { state: MockDb; projec
               )
             })}
           </RadioCards>
-          {role && available.length > 1 && (
-            <div className="application-form__second">
-              <h3>Segunda opção</h3>
-              <p className="application-form__muted">Vale só se você não atender aos critérios da função principal.</p>
-              <ToggleGroup
-                type="single"
-                variant="chips"
-                value={secondRoleId ?? 'none'}
-                aria-label="Segunda opção"
-                onValueChange={(v) => v && setSecondRoleId(v === 'none' ? null : (v as RoleId))}
-              >
-                <ToggleGroupItem value="none">Nenhuma</ToggleGroupItem>
-                {available
-                  .filter((r) => r.id !== role.id)
-                  .map((r) => (
-                    <ToggleGroupItem key={r.id} value={r.id}>
-                      {SQUAD_ROLE_LABELS[r.id]}
-                    </ToggleGroupItem>
-                  ))}
-              </ToggleGroup>
-            </div>
-          )}
         </section>
 
-        {asked.map((r, i) => (
+        {asked.map((r) => (
           <section key={r.id} className="application-form__section">
             <CardHeader>
               <h2>
-                {i === 0 ? '3. Critérios' : 'Critérios da segunda opção'} de {SQUAD_ROLE_LABELS[r.id]}
+                3. Critérios de {SQUAD_ROLE_LABELS[r.id]}
               </h2>
               <span className="application-form__muted application-form__num">
                 {metCount(r)} de {r.criteria.length} marcados

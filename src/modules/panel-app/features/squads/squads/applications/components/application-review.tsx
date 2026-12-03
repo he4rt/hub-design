@@ -40,6 +40,8 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
   const setCheck = (roleId: CriterionCheck['roleId'], criterionId: string, confirmed: boolean) =>
     setChecks((prev) => [...prev.filter((c) => c.roleId !== roleId || c.criterionId !== criterionId), { roleId, criterionId, confirmed }])
   const apt = checking ? aptness(state, application.id, checks) : true
+  const role = project?.roles.find((r) => r.id === application.roleId)
+  const confirmedCount = role ? role.criteria.filter((c) => check(role.id, c.id)).length : 0
 
   const [decisionResult, decide, deciding] = useActionState(async (_: Result, form: FormData): Promise<Result> => {
     try {
@@ -87,63 +89,55 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
 
       {application.roleId ? (
         <>
-          {[application.roleId, application.secondRoleId].flatMap((roleId, i) => {
-            const role = project?.roles.find((r) => r.id === roleId)
-            if (!role) return []
-            const confirmedCount = role.criteria.filter((c) => check(role.id, c.id)).length
-            return [
-              <section key={role.id} className="application-review__section" aria-labelledby={`criteria-${role.id}`}>
-                <div className="application-review__section-head">
-                  <div>
-                    <h3 id={`criteria-${role.id}`}>Critérios de {SQUAD_ROLE_LABELS[role.id]}</h3>
-                    <p className="application-review__caption">{i === 0 ? 'Função principal' : 'Segunda opção'}</p>
-                  </div>
-                  <p className="application-review__caption application-review__num">
-                    {confirmedCount} de {role.criteria.length} conferidos. Apta com {criteriaNeeded(role)}.
-                  </p>
-                </div>
-                <ul className="application-review__criteria">
-                  {role.criteria.map((c) => {
-                    const e = application.evidence.find((x) => x.roleId === role.id && x.criterionId === c.id)
-                    const verdict = check(role.id, c.id)
-                    return (
-                      <li key={c.id} className="application-review__criterion">
-                        <div className="application-review__criterion-body">
-                          <p className="application-review__criterion-title">{c.text}</p>
-                          {c.topic && <Badge variant="comp">{c.topic}</Badge>}
-                          {e?.met ? (
-                            <div className="application-review__evidence">
-                              {e.url && <EvidenceLink url={e.url} />}
-                              <p>{e.text}</p>
-                            </div>
-                          ) : (
-                            <p className="application-review__caption">A pessoa ainda não tem esta evidência.</p>
-                          )}
-                        </div>
-                        <div className="application-review__verdict">
-                          {checking && e?.met ? (
-                            <ToggleGroup
-                              type="single"
-                              aria-label={`Conferir: ${c.text}`}
-                              value={verdict === undefined ? '' : verdict ? 'yes' : 'no'}
-                              onValueChange={(v) => v && setCheck(role.id, c.id, v === 'yes')}
-                            >
-                              <ToggleGroupItem value="yes">Confere</ToggleGroupItem>
-                              <ToggleGroupItem value="no">Não confere</ToggleGroupItem>
-                            </ToggleGroup>
-                          ) : checking ? (
-                            <Badge variant="neutral">Sem evidência</Badge>
-                          ) : (
-                            e?.confirmed != null && <Badge variant={e.confirmed ? 'success' : 'neutral'}>{e.confirmed ? 'Confere' : 'Não confere'}</Badge>
-                          )}
-                        </div>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </section>,
-            ]
-          })}
+          {role && (
+            <section className="application-review__section" aria-labelledby={`criteria-${role.id}`}>
+              <div className="application-review__section-head">
+                <h3 id={`criteria-${role.id}`}>Critérios de {SQUAD_ROLE_LABELS[role.id]}</h3>
+                <p className="application-review__caption application-review__num">
+                  {confirmedCount} de {role.criteria.length} conferidos. Apta com {criteriaNeeded(role)}.
+                </p>
+              </div>
+              <ul className="application-review__criteria">
+                {role.criteria.map((c) => {
+                  const e = application.evidence.find((x) => x.roleId === role.id && x.criterionId === c.id)
+                  const verdict = check(role.id, c.id)
+                  return (
+                    <li key={c.id} className="application-review__criterion">
+                      <div className="application-review__criterion-body">
+                        <p className="application-review__criterion-title">{c.text}</p>
+                        {c.topic && <Badge variant="comp">{c.topic}</Badge>}
+                        {e?.met ? (
+                          <div className="application-review__evidence">
+                            {e.url && <EvidenceLink url={e.url} />}
+                            <p>{e.text}</p>
+                          </div>
+                        ) : (
+                          <p className="application-review__caption">A pessoa ainda não tem esta evidência.</p>
+                        )}
+                      </div>
+                      <div className="application-review__verdict">
+                        {checking && e?.met ? (
+                          <ToggleGroup
+                            type="single"
+                            aria-label={`Conferir: ${c.text}`}
+                            value={verdict === undefined ? '' : verdict ? 'yes' : 'no'}
+                            onValueChange={(v) => v && setCheck(role.id, c.id, v === 'yes')}
+                          >
+                            <ToggleGroupItem value="yes">Confere</ToggleGroupItem>
+                            <ToggleGroupItem value="no">Não confere</ToggleGroupItem>
+                          </ToggleGroup>
+                        ) : checking ? (
+                          <Badge variant="neutral">Sem evidência</Badge>
+                        ) : (
+                          e?.confirmed != null && <Badge variant={e.confirmed ? 'success' : 'neutral'}>{e.confirmed ? 'Confere' : 'Não confere'}</Badge>
+                        )}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )}
           {application.answers.length > 0 && (
             <section className="application-review__section" aria-labelledby="questions-title">
               <div className="application-review__section-head">

@@ -61,7 +61,6 @@ function addApplications(userIds: string[], patch: Pick<SquadApplication, 'statu
         userId,
         answers: [],
         roleId: 'front-end' as const,
-        secondRoleId: null,
         evidence: [],
         decision: null,
         createdAt,

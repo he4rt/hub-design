@@ -25,7 +25,7 @@ beforeEach(() =>
 
 const project = (id: string) => db.get().projects.find((p) => p.id === id)!
 const application = (id: string, projectId: string, status: 'pending' | 'accepted', githubInvite: 'not-needed' | 'pending') => ({
-  id, projectId, userId: 'u2', answers: [], roleId: null, secondRoleId: null, evidence: [], status, decision: null, githubInvite, createdAt: '2026-12-01T00:00:00Z',
+  id, projectId, userId: 'u2', answers: [], roleId: null, evidence: [], status, decision: null, githubInvite, createdAt: '2026-12-01T00:00:00Z',
 })
 
 test('a member of another squad applies as a transfer, one at a time; a captain does not apply elsewhere', () => {
@@ -84,7 +84,7 @@ test('the waiting list: a free seat goes to the first in line, who confirms it i
   const { confirmOffer } = await import('@/modules/panel-app/features/squads/applications/actions')
   const { freeSeats, settleOffers } = await import('@/mocks/squads')
   const DAY = 24 * 60 * 60 * 1000
-  const app = (id: string, userId: string, createdAt: string) => ({ id, userId, projectId: 'p1', status: 'pending' as const, answers: [], roleId: null, secondRoleId: null, evidence: [], decision: null, githubInvite: 'not-needed' as const, createdAt })
+  const app = (id: string, userId: string, createdAt: string) => ({ id, userId, projectId: 'p1', status: 'pending' as const, answers: [], roleId: null, evidence: [], decision: null, githubInvite: 'not-needed' as const, createdAt })
   db.set((s) => {
     const taken = s.memberships.filter((m) => m.projectId === 'p1' && m.leftAt === null).length
     return { ...s, projects: s.projects.map((x) => (x.id === 'p1' ? { ...x, seats: taken } : x)), applications: [app('w1', 'u3', '2026-11-01T00:00:00Z'), app('w2', 'u4', '2026-11-02T00:00:00Z')] }
@@ -115,7 +115,7 @@ test('applications reopen only with a free seat and nobody in the waiting list',
   const { applicationWindow, dayOf } = await import('@/mocks/squads')
   const DAY = 24 * 60 * 60 * 1000
   const p = () => db.get().projects.find((x) => x.id === 'p1')!
-  const inLine = { id: 'w1', userId: 'u3', projectId: 'p1', status: 'waitlisted' as const, waitlistedAt: new Date().toISOString(), answers: [], roleId: null, secondRoleId: null, evidence: [], decision: null, githubInvite: 'not-needed' as const, createdAt: new Date().toISOString() }
+  const inLine = { id: 'w1', userId: 'u3', projectId: 'p1', status: 'waitlisted' as const, waitlistedAt: new Date().toISOString(), answers: [], roleId: null, evidence: [], decision: null, githubInvite: 'not-needed' as const, createdAt: new Date().toISOString() }
   db.set((s) => ({ ...s, applications: [inLine], projects: s.projects.map((x) => (x.id === 'p1' ? { ...x, applicationWindow: { opensAt: '2026-01-01T00:00:00Z', closesAt: '2026-01-10T00:00:00Z' } } : x)) }))
   const nextWeek = dayOf(Date.now() + 7 * DAY)
   await expect(reopenApplications('u6', 'p1', nextWeek)).rejects.toThrow('lista de espera')
@@ -128,7 +128,7 @@ test('the captain checks each criterion: apt with half of them is accepted, belo
   const { acceptApplication, declineApplication } = await import('@/modules/panel-app/features/squads/squads/applications/actions')
   const feedback = 'Atende aos critérios de front-end e explica bem as escolhas no PR.'
   const evidence = ['fe1', 'fe2', 'fe3'].map((criterionId) => ({ roleId: 'front-end' as const, criterionId, met: true, text: 'Telas do catálogo com testes.', url: 'https://github.com/he4rt/loja/pull/41' }))
-  const app = { id: 'c1', userId: 'u5', projectId: 'p1', status: 'pending' as const, answers: [], roleId: 'front-end' as const, secondRoleId: null,
+  const app = { id: 'c1', userId: 'u5', projectId: 'p1', status: 'pending' as const, answers: [], roleId: 'front-end' as const,
     evidence: [...evidence, { roleId: 'front-end' as const, criterionId: 'fe4', met: false, text: '' }], decision: null, githubInvite: 'not-needed' as const, createdAt: new Date().toISOString() }
   db.set((s) => ({ ...s, applications: [app] }))
   const checks = (...yes: string[]) => ['fe1', 'fe2', 'fe3', 'fe4'].map((criterionId) => ({ roleId: 'front-end' as const, criterionId, confirmed: yes.includes(criterionId) }))

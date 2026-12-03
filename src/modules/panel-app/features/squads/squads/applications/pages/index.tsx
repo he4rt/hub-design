@@ -34,7 +34,6 @@ export default function Index() {
               userId: i % 2 ? 'u11' : 'u3',
               answers: [{ questionId: 'q1', answer: 'Quero praticar trabalho em time e revisão de código com gente experiente.' }],
               roleId: null,
-              secondRoleId: null,
               evidence: [],
               status: 'pending' as const,
               decision: null,

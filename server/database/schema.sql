@@ -725,7 +725,6 @@ CREATE TABLE squad_applications (
   offered_at TEXT,
   -- Null on applications from before roles.
   role TEXT CHECK (role IN ('back-end', 'front-end', 'mobile')),
-  second_role TEXT CHECK (second_role IN ('back-end', 'front-end', 'mobile')),
   -- The one written feedback of the decision, seen by the member, the captain and the staff.
   decision_feedback TEXT,
   decided_by TEXT REFERENCES users (id),

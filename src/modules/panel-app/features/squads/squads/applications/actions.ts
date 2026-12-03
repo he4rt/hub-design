@@ -19,7 +19,6 @@ export type ApplicationInput = {
   /** The captain's questions: the whole form on projects from before roles, optional extras on the others. */
   answers?: ApplicationAnswer[]
   roleId?: RoleId | null
-  secondRoleId?: RoleId | null
   evidence?: CriterionEvidence[]
   /** The code of conduct, when the member has not accepted it yet. */
   acceptConduct?: boolean
@@ -52,8 +51,8 @@ export function evidenceLinkLabel(value: string): { text: string; github: boolea
 }
 
 /**
- * "Candidatar-se". On a project with roles: one role, an optional second one, and per criterion either
- * evidence or "not yet". Only the applicant sends evidence; the captain judges what came.
+ * "Candidatar-se". On a project with roles: one role and, per criterion of it, either evidence or
+ * "not yet". Only the applicant sends evidence; the captain judges what came.
  */
 export function applyToProject(userId: string, projectId: string, input: ApplicationInput) {
   return mockAction('panel-app.squads.projects.applications.store', { projectId, ...input }, () => {
@@ -65,7 +64,7 @@ export function applyToProject(userId: string, projectId: string, input: Applica
     const user = state.users.find((u) => u.id === userId)
     const now = new Date().toISOString()
 
-    let fields: { answers: ApplicationAnswer[]; roleId: RoleId | null; secondRoleId: RoleId | null; evidence: CriterionEvidence[] }
+    let fields: { answers: ApplicationAnswer[]; roleId: RoleId | null; evidence: CriterionEvidence[] }
     const answers = project.applicationQuestions
       .map((question) => {
         const answer = input.answers?.find((a) => a.questionId === question.id)?.answer.trim() ?? ''
@@ -74,7 +73,7 @@ export function applyToProject(userId: string, projectId: string, input: Applica
       })
       .filter((a) => a.answer)
     if (project.roles.length === 0) {
-      fields = { answers, roleId: null, secondRoleId: null, evidence: [] }
+      fields = { answers, roleId: null, evidence: [] }
     } else {
       if (!user?.codeOfConductAcceptedAt && !input.acceptConduct) {
         throw new MockError('Aceite o código de conduta para se candidatar.', 'conduct')
@@ -86,23 +85,17 @@ export function applyToProject(userId: string, projectId: string, input: Applica
       const role = project.roles.find((r) => r.id === input.roleId)
       if (!role) throw new MockError('Escolha a função.', 'role')
       if (roleFreeSeats(state, project, role.id) <= 0) throw new MockError(`${SQUAD_ROLE_LABELS[role.id]} está sem lugar livre agora.`, 'role')
-      const second = input.secondRoleId ? project.roles.find((r) => r.id === input.secondRoleId) : undefined
-      if (input.secondRoleId && (!second || second.id === role.id || roleFreeSeats(state, project, second.id) <= 0)) {
-        throw new MockError('Escolha uma segunda opção com lugar livre, diferente da principal.', 'secondRole')
-      }
-      const evidence = [role, ...(second ? [second] : [])].flatMap((r) =>
-        r.criteria.map((c) => {
-          const given = input.evidence?.find((e) => e.roleId === r.id && e.criterionId === c.id)
-          if (!given) throw new MockError('Responda a todos os critérios: com evidência, ou "Ainda não tenho".', `${r.id}-${c.id}`)
-          if (!given.met) return { roleId: r.id, criterionId: c.id, met: false, text: '', url: null }
-          // The captain checks it by opening the link: a claim without one cannot be checked.
-          const url = evidenceUrl(given.url)
-          if (!url) throw new MockError(`Coloque o link que mostra "${c.text}": um PR, um commit ou um repositório.`, `${r.id}-${c.id}-url`)
-          const text = requireText(given.text, EVIDENCE_MIN, `Conte o que você fez em "${c.text}" em ao menos ${EVIDENCE_MIN} caracteres.`, `${r.id}-${c.id}`)
-          return { roleId: r.id, criterionId: c.id, met: true, text, url: url.toString() }
-        }),
-      )
-      fields = { answers, roleId: role.id, secondRoleId: second?.id ?? null, evidence }
+      const evidence = role.criteria.map((c) => {
+        const given = input.evidence?.find((e) => e.roleId === role.id && e.criterionId === c.id)
+        if (!given) throw new MockError('Responda a todos os critérios: com evidência, ou "Ainda não tenho".', `${role.id}-${c.id}`)
+        if (!given.met) return { roleId: role.id, criterionId: c.id, met: false, text: '', url: null }
+        // The captain checks it by opening the link: a claim without one cannot be checked.
+        const url = evidenceUrl(given.url)
+        if (!url) throw new MockError(`Coloque o link que mostra "${c.text}": um PR, um commit ou um repositório.`, `${role.id}-${c.id}-url`)
+        const text = requireText(given.text, EVIDENCE_MIN, `Conte o que você fez em "${c.text}" em ao menos ${EVIDENCE_MIN} caracteres.`, `${role.id}-${c.id}`)
+        return { roleId: role.id, criterionId: c.id, met: true, text, url: url.toString() }
+      })
+      fields = { answers, roleId: role.id, evidence }
     }
 
     const id = newId()
@@ -125,17 +118,18 @@ export const FEEDBACK_MIN = 30
 export type CriterionCheck = { roleId: RoleId; criterionId: string; confirmed: boolean }
 
 /**
- * Apt or not, from the captain's checks: apt with half of the criteria of the main role, or else of the
- * second option. Null while a criterion is unchecked. Applications from before roles have no criteria.
+ * Apt or not, from the captain's checks: apt with half of the criteria of the application's role. Null
+ * while a criterion is unchecked. Applications from before roles have no criteria.
  */
 export function aptness(state: MockDb, applicationId: string, checks: CriterionCheck[]): boolean | null {
   const app = state.applications.find((a) => a.id === applicationId)
   const project = state.projects.find((p) => p.id === app?.projectId)
   if (!app?.roleId || !project) return true
-  const roles = [app.roleId, app.secondRoleId].flatMap((id) => project.roles.filter((r) => r.id === id))
-  const confirmed = (roleId: RoleId, criterionId: string) => checks.find((c) => c.roleId === roleId && c.criterionId === criterionId)?.confirmed
-  if (roles.some((r) => r.criteria.some((c) => confirmed(r.id, c.id) === undefined))) return null
-  return roles.some((r) => r.criteria.filter((c) => confirmed(r.id, c.id)).length >= criteriaNeeded(r))
+  const role = project.roles.find((r) => r.id === app.roleId)
+  if (!role) return false
+  const confirmed = (criterionId: string) => checks.find((c) => c.roleId === role.id && c.criterionId === criterionId)?.confirmed
+  if (role.criteria.some((c) => confirmed(c.id) === undefined)) return null
+  return role.criteria.filter((c) => confirmed(c.id)).length >= criteriaNeeded(role)
 }
 
 /** Checks the captain's clicks and returns the evidence with them; a criterion without evidence is never confirmed. */

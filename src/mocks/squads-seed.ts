@@ -196,7 +196,6 @@ export const squadsSeed: Pick<
         { questionId: 'q3', answer: '8 horas' },
       ],
       roleId: null,
-      secondRoleId: null,
       evidence: [],
       status: 'pending',
       decision: null,
@@ -212,7 +211,6 @@ export const squadsSeed: Pick<
         { questionId: 'q2', answer: 'Só testes de componentes no front-end.' },
       ],
       roleId: null,
-      secondRoleId: null,
       evidence: [],
       status: 'declined',
       decision: {

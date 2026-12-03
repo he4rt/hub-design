@@ -140,7 +140,7 @@ export type EvaluationCriterion = { id: string; competency: string; description:
 export type ApplicationQuestion = { id: string; text: string; required: boolean }
 
 /** The roles of the v1. A captain and a subcaptain are responsibilities, not roles. */
-/** Squad roles. No Full-stack: whoever does both picks one and the other as second option. */
+/** Squad roles. No Full-stack: an application has one role; whoever does both applies to one, and can apply again for the other. */
 export type RoleId = 'back-end' | 'front-end' | 'mobile'
 /** `topic` is one of FEEDBACK_TOPICS of the role's area, as in the validation; null on criteria from before it. */
 export type RoleCriterion = { id: string; text: string; topic: string | null }
@@ -223,10 +223,8 @@ export type SquadApplication = {
   projectId: string
   userId: string
   answers: { questionId: string; answer: string }[]
-  /** Null on applications from before roles. */
+  /** The one role of the application. Null on applications from before roles. */
   roleId: RoleId | null
-  /** Counts only when the applicant is not apt for the main role. */
-  secondRoleId: RoleId | null
   evidence: CriterionEvidence[]
   /**
    * `waitlisted`: apt, but no seat left; `offered`: a seat reserved for OFFER_DAYS for the member to confirm.

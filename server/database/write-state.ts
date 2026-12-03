@@ -392,7 +392,6 @@ function writeSquads(state: MockDb) {
       waitlisted_at: a.waitlistedAt ?? null,
       offered_at: a.offeredAt ?? null,
       role: a.roleId,
-      second_role: a.secondRoleId,
       decision_feedback: a.decision?.feedback,
       decided_by: a.decision?.decidedBy,
       decided_at: a.decision?.decidedAt,

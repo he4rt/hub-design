@@ -54,7 +54,7 @@ async function contract() {
   state.memberships = state.memberships.filter((m) => m.projectId !== project.id)
   state.applications = state.applications.filter((a) => a.projectId !== project.id)
   state.entryTests = state.entryTests.filter((t) => ![member.id, captain.id].includes(t.userId))
-  const application = { id: 'contract-application', projectId: project.id, userId: member.id, answers: [], roleId: null, secondRoleId: null, evidence: [], status: 'accepted' as const, decision: null, githubInvite: 'pending' as const, createdAt: new Date().toISOString() }
+  const application = { id: 'contract-application', projectId: project.id, userId: member.id, answers: [], roleId: null, evidence: [], status: 'accepted' as const, decision: null, githubInvite: 'pending' as const, createdAt: new Date().toISOString() }
   state.applications.push(application)
   replaceRows(() => writeState(state))
   bindGithubIdentity(member.id, 11, 'member')
