@@ -318,6 +318,8 @@ export const squadsSeed: Pick<
       secondaryArea: null,
       mentoring:
         'Começo pelo que está bom e por quê, para a pessoa saber o que manter. Depois aponto no máximo três pontos, cada um com o trecho do código e um exemplo de como eu faria. Num PR de um squad, sugeri trocar estado duplicado por um valor derivado e mostrei o antes e depois.',
+      communityContribution:
+        'Respondo dúvidas de CSS e acessibilidade no canal de front-end quase toda semana e ajudei a organizar a última trilha de estudos de React, montando os exercícios e revisando as entregas da turma.',
       links: ['https://github.com/leticia-prado', 'https://www.linkedin.com/in/leticia-prado'],
       jobTitle: 'Desenvolvedora front-end',
       company: 'Exemplo Tech',
@@ -333,6 +335,7 @@ export const squadsSeed: Pick<
       secondaryArea: null,
       mentoring:
         'Quando reviso um PR, explico o problema e mostro como eu resolveria, com o trecho de código. Prefiro comentar poucos pontos importantes do que muitos detalhes, e sempre digo o que ficou bom para a pessoa saber o que manter na próxima entrega.',
+      communityContribution: 'Participo dos encontros da comunidade e já respondi algumas dúvidas de iniciantes no Discord.',
       links: ['https://www.linkedin.com/in/julia-martins', 'https://github.com/julia-martins'],
       jobTitle: 'Desenvolvedora front-end júnior',
       company: 'Loja Exemplo',
@@ -357,7 +360,6 @@ export const squadsSeed: Pick<
       approvedAt: '2026-06-01T12:00:00Z',
       jobTitle: 'Engenheiro de software',
       company: 'Empresa Exemplo',
-      showEmployer: true,
       suspension: null,
       pause: null,
       exit: null,
@@ -372,7 +374,6 @@ export const squadsSeed: Pick<
       approvedAt: '2026-05-01T12:00:00Z',
       jobTitle: 'Engenheiro de software',
       company: 'He4rt Developers',
-      showEmployer: false,
       suspension: null,
       pause: null,
       exit: null,
@@ -418,7 +419,6 @@ export const squadsSeed: Pick<
       conflictOfInterest: { declared: false, description: '' },
       insufficientEvidence: false,
       status: 'recorded',
-      review: null,
       recordedAt: '2026-10-12T12:00:00Z',
       readAt: null,
       published: false,

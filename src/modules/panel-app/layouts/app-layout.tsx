@@ -3,6 +3,7 @@ import { AppTabBar } from '@/modules/panel-app/components/app-tab-bar'
 import { currentItem, type NavGroup } from '@/modules/panel-app/lib/nav'
 import {
   BadgeCheck,
+  Bell,
   Bookmark,
   Flag,
   Grid3x3,
@@ -28,6 +29,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { createStore, useStore } from '@/lib/store'
 import { useDb } from '@/mocks/db'
+import { unreadNotices } from '@/mocks/notices'
+import { NoticesPanel } from '@/modules/panel-app/components/notices-panel'
+import { noticesPanel } from '@/modules/panel-app/lib/notices-panel'
 import { useNow } from '@/hooks/use-now'
 import { hasUnseenPost } from '@/modules/panel-app/lib/mural'
 import { activeSquadIds, githubHandle } from '@/mocks/squads'
@@ -75,6 +79,8 @@ export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
       label: 'Trajetória',
       items: [
         { key: 'home', to: '/app', end: true, label: 'Início', icon: House },
+        // Notices of the Hub: a side panel with links to where the work is (R4).
+        { key: 'notices', to: '', label: 'Avisos', icon: Bell, count: unreadNotices(state, userId), onSelect: () => noticesPanel.set(() => ({ open: true })) },
         { key: 'mural', to: '/app/mural', label: 'Mural da He4rt', icon: Megaphone, unread: hasUnseenPost(state, userId, now) },
         { key: 'profile', to: `/members/${account?.username}`, end: true, label: 'Meu perfil', icon: UserRound },
         // The member's private library of saved publications, beside their profile.
@@ -145,7 +151,13 @@ export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
         <SidebarGroups>
           {groups.map((group) => (
             <SidebarGroup key={group.label} label={group.label}>
-              {group.items.map((item) => (
+              {group.items.map((item) => item.onSelect ? (
+                <button key={item.key} type="button" title={item.label} className="sidebar-nav__item" onClick={item.onSelect}>
+                  <item.icon size={18} aria-hidden />
+                  <span>{item.label}</span>
+                  {!!item.count && <Badge variant="count">{item.count}</Badge>}
+                </button>
+              ) : (
                 <NavLink
                   key={item.key}
                   to={item.to}
@@ -224,6 +236,7 @@ export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
         <Outlet />
       </main>
       <AppTabBar groups={groups} />
+      <NoticesPanel />
     </div>
   )
 }

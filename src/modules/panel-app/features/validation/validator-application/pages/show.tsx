@@ -21,7 +21,7 @@ import { DECLINE_MOTIVES, REAPPLY_DAYS, reopensAt, specialtyLabel, VALIDATION_AR
 import { ValidationHeader } from '@/modules/panel-app/components/validation-header'
 import { ValidatorSuspension } from '@/modules/panel-app/components/validator-suspension'
 import { githubOAuthUrl } from '@/modules/panel-app/lib/github-oauth'
-import { applyAsValidator, profileSource } from '../actions'
+import { applyAsValidator, COMMUNITY_MAX, COMMUNITY_MIN, profileSource } from '../actions'
 import { ApplicationSentDialog, SENT_DELAY_MS } from '../components/application-sent-dialog'
 import { ApplicationStatus } from '../components/application-status'
 import { ApprovalGuide } from '../components/approval-guide'
@@ -42,6 +42,7 @@ const EMPTY_FORM = {
   primaryArea: null as ValidationArea | null,
   secondaryArea: null as ValidationArea | null,
   mentoring: '',
+  communityContribution: '',
   linkedinUrl: '',
   jobTitle: '',
   company: '',
@@ -138,6 +139,8 @@ function Application() {
           secondaryArea: 'front-end',
           mentoring:
             'Começo pelo que está bom e por quê, para a pessoa saber o que manter. Depois aponto no máximo três pontos, em ordem de impacto, cada um com o trecho do código e o motivo. Num PR do meu time, a consulta fazia N+1 no loop de pedidos: mostrei a query no log, sugeri o eager loading e pedi um teste que contasse as queries. A pessoa corrigiu e passou a usar o teste em outros PRs.',
+          communityContribution:
+            'Respondo dúvidas de Laravel no canal de back-end, apresentei uma talk sobre filas no último encontro e ajudo a organizar o grupo de estudos de testes, revisando os exercícios da turma.',
           linkedinUrl: 'https://linkedin.com/in/exemplo-validador',
           jobTitle: 'Desenvolvedor back-end',
           company: 'Empresa Exemplo',
@@ -343,8 +346,8 @@ function Application() {
                     <header className="validator-application__heading" data-lead>
                       <span className="validator-application__step">2</span>
                       <div>
-                        <h2>Sua experiência em orientar</h2>
-                        <p>É a resposta que a staff mais pesa: mostra como você vai escrever para os membros.</p>
+                        <h2>Orientação e comunidade</h2>
+                        <p>As respostas que a staff mais pesa: como você vai escrever para os membros e como já ajudou a comunidade.</p>
                       </div>
                     </header>
                     <Field
@@ -361,6 +364,20 @@ function Application() {
                       />
                     </Field>
                     <AnswerMeter length={form.mentoring.length} />
+                    <Field
+                      id="community-contribution"
+                      label="Como você já contribuiu com a comunidade?"
+                      hint={`Vale além de código: tirar dúvidas, organizar eventos, mentorar, revisar, escrever conteúdo. Ao menos ${COMMUNITY_MIN} caracteres (${form.communityContribution.trim().length}/${COMMUNITY_MIN}).`}
+                    >
+                      <Textarea
+                        id="community-contribution"
+                        rows={4}
+                        maxLength={COMMUNITY_MAX}
+                        placeholder="Conte o que você fez, onde e para quem."
+                        value={form.communityContribution}
+                        onChange={(e) => set({ communityContribution: e.target.value })}
+                      />
+                    </Field>
                   </section>
 
                   <section className="validator-application__section">

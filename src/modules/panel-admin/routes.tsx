@@ -1,4 +1,4 @@
-import type { RouteObject } from 'react-router'
+import { Navigate, type RouteObject } from 'react-router'
 import { AuthLayout } from '@/components/auth-layout'
 import Login from './features/auth/pages/login'
 import Moderation from './features/community/moderation/pages/index'
@@ -15,7 +15,7 @@ import Github from './features/system/github/pages/show'
 import Settings from './features/system/settings/pages/show'
 import Contestations from './features/validation/contestations/pages/index'
 import ValidationQueue from './features/validation/queue/pages/index'
-import Reviews from './features/validation/reviews/pages/index'
+import ValidationRecords from './features/validation/records/pages/index'
 import Validators from './features/validation/validators/pages/index'
 import { AdminLayout } from './layouts/admin-layout'
 
@@ -44,7 +44,9 @@ export const panelAdminRoutes: RouteObject = {
         { path: 'system/settings', Component: Settings },
         { path: 'validation/validators', Component: Validators },
         { path: 'validation/queue', Component: ValidationQueue },
-        { path: 'validation/reviews', Component: Reviews },
+        { path: 'validation/records', Component: ValidationRecords },
+        // The review of the first validations became the view of every record.
+        { path: 'validation/reviews', element: <Navigate to="/admin/validation/records" replace /> },
         { path: 'validation/contestations', Component: Contestations },
       ],
     },

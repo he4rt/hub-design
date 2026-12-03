@@ -1,5 +1,6 @@
-import { Ban, CalendarClock, CalendarDays, CheckCircle2, CircleX, Layers, LogOut, Plus, type LucideIcon } from 'lucide-react'
+import { Ban, CalendarClock, CalendarDays, CheckCircle2, CircleX, Layers, LogOut, Plus, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { NotFound } from '@/components/not-found'
 import { FormMessage } from '@/components/form-message'
 import { Field } from '@/components/field'
@@ -16,7 +17,7 @@ import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { db, useDb, type ValidationArea, type Validator } from '@/mocks/db'
 import { formatDate } from '@/mocks/squads'
-import { isActiveValidator, STEP_BACK_MIN, VALIDATION_AREAS } from '@/mocks/validation'
+import { isActiveValidator, openCount, STEP_BACK_MIN, validatorRequirementGaps, VALIDATION_AREAS } from '@/mocks/validation'
 import { AreaLabel } from '@/modules/panel-app/components/validation-area'
 import { ValidatorExitSummary } from '@/modules/panel-app/components/validator-exit-summary'
 import { ValidatorSuspension } from '@/modules/panel-app/components/validator-suspension'
@@ -41,6 +42,14 @@ export default function Index() {
     { label: 'Staff aprova a pausa pedida', run: () => decide('pause') },
     { label: 'Staff aprova a saída pedida', run: () => decide('exit') },
     { label: 'Voltar a receber, sem pedidos', run: () => patch(userId, { pause: null, exit: null }) },
+    {
+      label: 'Pausado sem perfil público (retomada bloqueada)',
+      run: () => {
+        const at = new Date().toISOString()
+        patch(userId, { pause: { reason: 'Mudança de emprego; volto em algumas semanas.', requestedAt: at, decidedBy: 'u1', decidedAt: at } })
+        db.set((s) => ({ ...s, users: s.users.map((u) => (u.id === userId ? { ...u, published: false } : u)) }))
+      },
+    },
     { label: 'Habilitado antes da especialização (sem área)', run: () => patch(userId, { approvedAreas: [], primaryArea: null, secondaryArea: null }) },
     { label: 'Adicionar especialização', run: () => setChanging(true) },
     { label: 'Staff aprova a especialização', run: () => decideChange('approved') },
@@ -268,9 +277,13 @@ function OffersSection({ validator }: { validator: Validator }) {
   const pause = validator.pause
   const status = pause ? (pause.decidedAt ? 'paused' : 'pause-requested') : 'active'
   const exiting = !!validator.exit
+  const state = useDb((s) => s)
+  const held = openCount(state, validator.userId)
+  // Coming back from an approved pause needs the requirements back (6A).
+  const gaps = pause?.decidedAt ? validatorRequirementGaps(state, validator.userId) : []
 
   return (
-    <Section icon={CalendarClock} title="Recebimento de novos pedidos" description="Pause quando não puder validar por um tempo. Os pedidos que você já aceitou continuam com você.">
+    <Section icon={CalendarClock} title="Recebimento de novos pedidos" description="Pause quando não puder validar por um tempo. Aprovada a pausa, os pedidos com você voltam para a fila, inclusive os aceitos.">
       <div className="validator-settings__toggle">
         <div>
           <strong id="offers-label">Receber novos pedidos</strong>
@@ -280,7 +293,7 @@ function OffersSection({ validator }: { validator: Validator }) {
         <Switch
           aria-labelledby="offers-label"
           checked={!pause && !asking && !exiting}
-          disabled={pending || exiting}
+          disabled={pending || exiting || gaps.length > 0}
           onCheckedChange={(on) => {
             if (!on) return setAsking(true)
             if (asking) return setAsking(false)
@@ -291,6 +304,11 @@ function OffersSection({ validator }: { validator: Validator }) {
 
       {asking && !pause && (
         <div className="validator-settings__ask">
+          {held > 0 && (
+            <Callout variant="warning" icon={<TriangleAlert size={16} aria-hidden />}>
+              {held === 1 ? 'O pedido que está' : `Os ${held} pedidos que estão`} com você {held === 1 ? 'volta' : 'voltam'} para a fila quando a staff aprovar a pausa, mesmo com rascunho. O rascunho é descartado e outro validador assume.
+            </Callout>
+          )}
           <Field id="pause-reason" label="Por que você precisa pausar?" hint={`${reason.trim().length} / ${REASON_MAX}. Ao menos ${STEP_BACK_MIN} caracteres; só a staff lê.`}>
             <Textarea id="pause-reason" rows={3} maxLength={REASON_MAX} value={reason} disabled={pending} onChange={(e) => setReason(e.target.value)} />
           </Field>
@@ -316,9 +334,14 @@ function OffersSection({ validator }: { validator: Validator }) {
           reason={pause.reason}
         >
           {pause.decidedAt
-            ? 'Suas ofertas voltaram para a fila. Ligue de novo quando quiser voltar a receber.'
-            : 'Enquanto a staff analisa, você não recebe novos pedidos.'}
+            ? 'Os pedidos que estavam com você voltaram para a fila. Ligue de novo quando quiser voltar a receber.'
+            : 'Enquanto a staff analisa, você não recebe novos pedidos. Os que já estão com você seguem até a aprovação.'}
         </RequestStatus>
+      )}
+      {gaps.length > 0 && (
+        <Callout variant="warning" icon={<TriangleAlert size={16} aria-hidden />}>
+          Para voltar a receber pedidos, corrija antes: {gaps.join(' ')} <Link to={state.users.find((u) => u.id === validator.userId)?.published ? '/app/settings/profile' : '/app/settings/profile?aba=publicacao'}>Abrir configurações do perfil</Link>
+        </Callout>
       )}
       <FormMessage tone={error ? 'error' : 'success'}>{error ?? success}</FormMessage>
     </Section>
@@ -403,14 +426,14 @@ function decide(kind: 'pause' | 'exit') {
   const request = v?.[kind]
   if (!v || !request || request.decidedAt) return
   const now = new Date().toISOString()
-  const back = (status: string) => (kind === 'pause' ? status === 'offered' : status === 'offered' || status === 'assigned')
+  const back = (status: string) => status === 'offered' || status === 'assigned'
   db.set((st) => ({
     ...st,
     validators: st.validators.map((x) => (x.userId === userId ? { ...x, [kind]: { ...request, decidedBy: 'u1', decidedAt: now } } : x)),
     validationRequests: st.validationRequests.map((r) =>
       r.validatorId === userId && back(r.status) ? { ...r, status: 'queued' as const, validatorId: null, offeredAt: null, assignedAt: null, requeuedAt: now } : r,
     ),
-    validations: kind === 'exit' ? st.validations.filter((v) => !(v.validatorId === userId && v.status !== 'recorded')) : st.validations,
+    validations: st.validations.filter((v) => !(v.validatorId === userId && v.status !== 'recorded')),
   }))
 }
 

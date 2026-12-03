@@ -1,7 +1,6 @@
-import { useActionState, useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { ShieldCheck } from 'lucide-react'
 import { Link, useParams } from 'react-router'
-import { Field } from '@/components/field'
 import { FormMessage } from '@/components/form-message'
 import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
@@ -9,21 +8,29 @@ import { StateChip } from '@/components/state-chip'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { Card, CardHeader } from '@/components/ui/card'
-import { Textarea } from '@/components/ui/textarea'
 import { TrailLog, TrailLogItem } from '@/components/ui/trail-log'
 import { ValidationRecord } from '@/components/validation/validation-record'
 import { RequestBrief } from '@/modules/panel-app/components/request-brief'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
-import { db, useDb } from '@/mocks/db'
-import { errorMessage } from '@/mocks/mock-action'
+import { db, useDb, type Contestation, type MockDb } from '@/mocks/db'
 import { formatDate } from '@/mocks/squads'
-import { validationHistory } from '@/mocks/validation'
-import { canPublish, contestValidation, hasOpenContestation, markValidationRead, setValidationPublished } from '../actions'
+import { nextContestationRound, validationHistory } from '@/mocks/validation'
+import { canPublish, markValidationRead, setValidationPublished } from '../actions'
+import { ContestDialog } from '../components/contest-dialog'
 import '@/components/validation/validation-page.css'
 import './show.css'
 
-const OUTCOME = { open: 'Revisão em andamento', upheld: 'Mantida', corrected: 'Corrigida por um novo registro' } as const
+/** Where a contestation stands, in the member's words. */
+function contestationStatus(state: MockDb, c: Contestation): { tone: 'warning' | 'success' | 'past'; title: string } {
+  if (c.status === 'answered') return { tone: 'success', title: 'Respondida com um novo registro' }
+  if (c.status === 'upheld') return { tone: 'past', title: 'A staff manteve o registro' }
+  if (c.status === 'corrected') return { tone: 'success', title: 'A staff enviou para outro validador' }
+  if (c.round === 2) return { tone: 'warning', title: 'Com a staff para a decisão final' }
+  const request = state.validationRequests.find((r) => r.supersedesId === c.validationId && r.status !== 'cancelled')
+  if (request && (request.status === 'offered' || request.status === 'assigned')) return { tone: 'warning', title: 'Em nova avaliação por um validador' }
+  return { tone: 'warning', title: 'Na fila para nova avaliação' }
+}
 
 /** One validation whole, the records it corrected, and its contestations. */
 export default function Show() {
@@ -31,7 +38,6 @@ export default function Show() {
   const state = useDb((s) => s)
   const memberId = state.session?.userId
   const validation = state.validations.find((v) => v.id === id && v.memberId === memberId && v.status === 'recorded')
-  const [reason, setReason] = useState('')
   const publication = useActionRunner()
   const unread = validation !== undefined && validation.readAt === null
 
@@ -40,18 +46,7 @@ export default function Show() {
     if (unread && memberId && id) markValidationRead(memberId, id).catch(() => {})
   }, [unread, memberId, id])
 
-  const [result, submit, pending] = useActionState(async () => {
-    try {
-      await contestValidation(memberId ?? '', id ?? '', reason)
-      setReason('')
-      return { tone: 'success' as const, text: 'Contestação aberta. Alguém de fora do caso decide.' }
-    } catch (e) {
-      return { tone: 'error' as const, text: errorMessage(e) }
-    }
-  }, null)
-
   useDebugActions('Validação', [
-    { label: 'Preencher motivo de contestação', run: () => setReason('A entrega citada no ponto de melhoria não é minha, é da Júlia.') },
     {
       label: 'Desligar perfil público',
       run: () => db.set((s) => ({ ...s, users: s.users.map((u) => (u.id === memberId ? { ...u, published: false } : u)) })),
@@ -61,7 +56,12 @@ export default function Show() {
   if (!validation) return <NotFound />
 
   const history = validationHistory(state.validations, validation, true)
-  const contestations = state.contestations.filter((c) => c.validationId === validation.id)
+  // The whole chain: what was contested before this record, and what is contested now.
+  const chain = new Set([validation.id, ...history.map((v) => v.id)])
+  const contestations = state.contestations.filter((c) => chain.has(c.validationId)).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  const open = state.contestations.some((c) => c.validationId === validation.id && c.status === 'open')
+  const replaced = state.validations.some((v) => v.supersedesId === validation.id && v.status === 'recorded')
+  const round = replaced || state.contestations.some((c) => c.validationId === validation.id) ? null : nextContestationRound(state, validation.id)
   const project = state.projects.find((p) => p.id === validation.projectId)
   const member = state.users.find((u) => u.id === memberId)
   const publishable = canPublish(member?.published ?? false)
@@ -139,37 +139,39 @@ export default function Show() {
       <Card>
         <CardHeader>
           <h2>Contestação</h2>
+          {round && !open && <ContestDialog validation={validation} round={round} memberId={memberId ?? ''} />}
         </CardHeader>
         {contestations.length > 0 && (
           <TrailLog>
-            {contestations.map((c) => (
-              <TrailLogItem
-                key={c.id}
-                tone={c.status === 'open' ? 'warning' : c.status === 'corrected' ? 'success' : 'past'}
-                title={OUTCOME[c.status]}
-                meta={`Aberta em ${formatDate(c.createdAt)}.`}
-              >
-                <p className="validation-page__text">{c.reason}</p>
-                {c.decision && <p className="validation-page__muted">Decisão: {c.decision.note}</p>}
-              </TrailLogItem>
-            ))}
+            {contestations.map((c) => {
+              const status = contestationStatus(state, c)
+              return (
+                <TrailLogItem key={c.id} tone={status.tone} title={status.title} meta={`${c.round === 2 ? 'Segunda contestação' : 'Primeira contestação'}, aberta em ${formatDate(c.createdAt)}.`}>
+                  {c.points.length > 0 && (
+                    <ul className="validation-page__list">
+                      {c.points.map((point) => (
+                        <li key={point}>{point}</li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="validation-page__text">{c.reason}</p>
+                  {c.decision?.note && <p className="validation-page__muted">Decisão: {c.decision.note}</p>}
+                </TrailLogItem>
+              )
+            })}
           </TrailLog>
         )}
-        {hasOpenContestation(state.contestations, validation.id) ? (
-          <p className="validation-page__muted">Enquanto a contestação está aberta, a validação publicada mostra "revisão em andamento".</p>
-        ) : (
-          <form action={submit} className="validation-page__form">
-            <Field id="reason" label="Motivo" hint="Quem decide é alguém de fora do caso, nunca o validador.">
-              <Textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} />
-            </Field>
-            <FormMessage tone={result?.tone ?? 'success'}>{result?.text}</FormMessage>
-            <div className="validation-page__actions">
-              <Button type="submit" variant="secondary" loading={pending}>
-                Contestar
-              </Button>
-            </div>
-          </form>
-        )}
+        <p className="validation-page__muted">
+          {open
+            ? 'Enquanto a contestação está aberta, a validação publicada mostra "revisão em andamento".'
+            : round === 1
+              ? 'Discorda de algum ponto? Conteste uma vez com um validador; se ainda discordar do novo registro, a staff decide.'
+              : round === 2
+                ? 'Se ainda discordar, a staff decide se mantém este registro ou envia para outro validador. A decisão é final.'
+                : replaced
+                  ? 'Esta validação foi substituída por um novo registro.'
+                  : 'Esta validação já passou pelas duas rodadas de contestação.'}
+        </p>
       </Card>
     </div>
   )

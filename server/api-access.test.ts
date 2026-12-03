@@ -75,7 +75,7 @@ beforeEach(() => {
   request.memberId = 'u2'
   request.conflicts = [{ validatorId: validation.validatorId, description: 'Staff-only conflict', at: request.createdAt }]
   fixture.contestations = [{
-    id: 'contestation', validationId: validation.id, openedBy: 'u2', reason: 'Private contestation reason',
+    id: 'contestation', validationId: validation.id, openedBy: 'u2', round: 1, target: 'same', points: [], reason: 'Private contestation reason',
     status: 'open', decision: null, createdAt: request.createdAt,
   }]
   // A vacancy must never match an anonymous viewer's null identity.
@@ -156,8 +156,8 @@ test('unpublishing a profile removes its biography and validations from anonymou
   expect(view.users.find((u) => u.id === 'u2')!.bio).toBe('')
 })
 
-test('the recipient sees recorded assessments but not drafts, reviews or private conflict descriptions', async () => {
-  fixture.validations[0].status = 'in-review'
+test('the recipient sees recorded assessments but not drafts or private conflict descriptions', async () => {
+  fixture.validations[0].status = 'draft'
   saveFixture()
   const cookie = await login('u2')
   const view = await state(cookie)
@@ -255,13 +255,14 @@ test('browser-supplied social identities cannot authenticate accounts outside de
   }
 })
 
-test('an assessment in review cannot be overwritten, resubmitted or detached by its validator', async () => {
+test('an accepted request past its deadline goes back to the queue instead of being recorded', async () => {
   const assessment = fixture.validations[0]
   const request = fixture.validationRequests.find((r) => r.id === assessment.requestId)!
-  assessment.status = 'in-review'
-  assessment.published = false
+  fixture.validations = fixture.validations.filter((v) => v.id !== assessment.id)
+  fixture.contestations = []
   request.status = 'assigned'
   request.validatorId = assessment.validatorId
+  request.assignedAt = new Date(Date.now() - 8 * 86_400_000).toISOString()
   saveFixture()
   const cookie = await login(assessment.validatorId)
   const draft = {
@@ -270,50 +271,13 @@ test('an assessment in review cannot be overwritten, resubmitted or detached by 
     improvements: [{ text: 'Improvement', evidenceRef: '#1', suggestion: 'Suggestion' }],
     conflictDeclared: false, conflictDescription: '', insufficientEvidence: false,
   }
-  for (const [name, input] of [['saveValidationDraft', draft], ['recordValidation', draft], ['declareConflict', 'New conflict described here']] as const) {
-    expect((await call(QUEUE, name, [assessment.validatorId, request.id, input], cookie)).status).toBe(422)
-  }
-  expect((await state(cookie)).validations.find((v) => v.id === assessment.id)).toMatchObject({ status: 'in-review', context: assessment.context })
-})
-
-test('a review cannot approve an assessment whose request was reassigned', async () => {
-  fixture.validations[0].status = 'in-review'
-  fixture.validators.push({ ...fixture.validators[0], userId: 'u6' })
-  fixture.validationRequests[0].status = 'assigned'
-  fixture.validationRequests[0].validatorId = 'u6'
-  saveFixture()
-  const admin = await login('u1', true)
-  const response = await call('modules/panel-admin/features/validation/actions', 'decideReview', ['u1', fixture.validations[0].id, 'approved', ''], admin)
+  const response = await call(QUEUE, 'recordValidation', [assessment.validatorId, request.id, draft], cookie)
   expect(response.status).toBe(422)
-  expect((await state(admin)).validations[0].status).toBe('in-review')
-})
-
-test('the validator can revise a returned draft and staff can record it without publishing it', async () => {
-  const assessment = fixture.validations[0]
-  assessment.status = 'in-review'
-  assessment.published = false
-  assessment.recordedAt = null
-  const request = fixture.validationRequests.find((r) => r.id === assessment.requestId)!
-  request.status = 'assigned'
-  saveFixture()
   const admin = await login('u1', true)
-  const validator = await login(assessment.validatorId)
-  const member = await login('u2')
-  const reviews = 'modules/panel-admin/features/validation/actions'
-  expect((await call(reviews, 'decideReview', ['u1', assessment.id, 'returned', 'Cite os casos de erro observados.'], admin)).status).toBe(200)
-  const draft = {
-    context: 'A entrega incluiu testes de integração dos casos de erro.',
-    contribution: 'A pessoa escreveu os testes e isolou a consulta externa.',
-    strengths: [{ text: 'Testes cobrem a indisponibilidade do serviço.', evidenceRef: 'loja-checkout#34' }],
-    improvements: [{ text: 'A montagem dos dados se repete.', evidenceRef: 'loja-checkout#34', suggestion: 'Extrair a montagem dos dados para um dataset.' }],
-    conflictDeclared: false, conflictDescription: '', insufficientEvidence: false,
-  }
-  expect((await call(QUEUE, 'saveValidationDraft', [assessment.validatorId, request.id, draft], validator)).status).toBe(200)
-  expect((await call(QUEUE, 'recordValidation', [assessment.validatorId, request.id, draft], validator)).status).toBe(200)
-  expect((await state(member)).validations).toEqual([])
-  expect((await call(reviews, 'decideReview', ['u1', assessment.id, 'approved', ''], admin)).status).toBe(200)
-  expect((await state(member)).validations[0]).toMatchObject({ context: draft.context, status: 'recorded', published: false, review: null })
-  expect((await state()).validations).toEqual([])
+  const after = (await state(admin)).validationRequests.find((r) => r.id === request.id)!
+  expect(after.validatorId).not.toBe(assessment.validatorId)
+  expect(after.declines?.some((d) => d.validatorId === assessment.validatorId && d.reason === 'expired')).toBe(true)
+  expect((await state(admin)).validations.some((v) => v.requestId === request.id)).toBe(false)
 })
 
 test('member and captain read their own squad operations; an outsider cannot read or change them', async () => {
@@ -355,7 +319,6 @@ test('captain acceptance becomes a private validation, then a member-published r
   const member = await login('u2')
   const outsider = await login('u3')
   const validator = await login('u9')
-  const admin = await login('u1', true)
   const deliveries = 'modules/panel-app/features/squads/squads/deliveries/actions'
   const requests = 'modules/panel-app/features/validation/requests/actions'
   const publications = 'modules/panel-app/features/validation/validations/actions'
@@ -385,9 +348,7 @@ test('captain acceptance becomes a private validation, then a member-published r
   }
   expect((await call(QUEUE, 'recordValidation', ['u9', requestId, draft], validator)).status).toBe(200)
   const assessment = (await state(validator)).validations.find((v) => v.requestId === requestId)!
-  expect(assessment.status).toBe('in-review')
-  expect((await state(member)).validations).toEqual([])
-  expect((await call('modules/panel-admin/features/validation/actions', 'decideReview', ['u1', assessment.id, 'approved', ''], admin)).status).toBe(200)
+  expect(assessment.status).toBe('recorded')
   expect((await state(member)).validations.find((v) => v.id === assessment.id)?.published).toBe(false)
   expect((await state()).validations).toEqual([])
   expect((await call(publications, 'markValidationRead', ['u2', assessment.id], member)).status).toBe(200)

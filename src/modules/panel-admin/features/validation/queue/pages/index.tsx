@@ -10,7 +10,8 @@ import { useActionRunner } from '@/hooks/use-action-runner'
 import { useNow } from '@/hooks/use-now'
 import { db, newId, useDb } from '@/mocks/db'
 import { formatDate } from '@/mocks/squads'
-import { byQueueOrder, distribute, requestFocus, isEligible, STALLED_DAYS, VALIDATOR_WINDOW } from '@/mocks/validation'
+import { byQueueOrder, distribute, requestFocus, isAvailableValidator, isEligible, offerExpiresAt, recordExpiresAt, STALLED_DAYS, unservedArea, VALIDATOR_WINDOW } from '@/mocks/validation'
+import { AREAS, labelOf } from '@/lib/member-profile'
 import { useAdmin } from '@/modules/panel-admin/hooks/use-admin'
 import { reassignValidationRequest } from '../../actions'
 import './index.css'
@@ -27,8 +28,11 @@ export default function Index() {
   const name = (id: string | null) => state.users.find((u) => u.id === id)?.name ?? '?'
   const queued = state.validationRequests.filter((r) => r.status === 'queued').sort(byQueueOrder)
   const assigned = state.validationRequests.filter((r) => r.status === 'assigned')
-  const capacity = state.validators.filter((v) => !v.suspension).length * VALIDATOR_WINDOW
-  const occupancy = capacity ? Math.round((assigned.length / capacity) * 100) : 0
+  const offered = state.validationRequests.filter((r) => r.status === 'offered')
+  // Offers hold a slot too; paused, suspended and departing validators take no offers, so they add no room.
+  const held = assigned.length + offered.length
+  const capacity = state.validators.filter((v) => isAvailableValidator(state, v.userId)).length * VALIDATOR_WINDOW
+  const occupancy = capacity ? Math.round((held / capacity) * 100) : 0
   const stalled = assigned.filter((r) => now - new Date(r.assignedAt ?? r.createdAt).getTime() > STALLED_DAYS * DAY)
 
   useDebugActions('Fila de validação', [
@@ -49,6 +53,23 @@ export default function Index() {
         distribute()
       },
     },
+    {
+      label: 'Oferta vencida (4 dias)',
+      run: () =>
+        db.set((s) => {
+          const r = s.validationRequests.find((x) => x.status === 'offered')
+          return r ? { ...s, validationRequests: s.validationRequests.map((x) => (x.id === r.id ? { ...x, offeredAt: new Date(Date.now() - 4 * DAY).toISOString() } : x)) } : s
+        }),
+    },
+    {
+      label: 'Registro vencido (8 dias)',
+      run: () =>
+        db.set((s) => {
+          const r = s.validationRequests.find((x) => x.status === 'assigned')
+          return r ? { ...s, validationRequests: s.validationRequests.map((x) => (x.id === r.id ? { ...x, assignedAt: new Date(Date.now() - 8 * DAY).toISOString() } : x)) } : s
+        }),
+    },
+    { label: 'Rodar a varredura de prazos', run: () => distribute() },
     {
       label: 'Pedido parado há 30 dias',
       run: () =>
@@ -74,7 +95,7 @@ export default function Index() {
         <ul className="admin-queue__list">
           <li className="admin-queue__line">
             <span>
-              {assigned.length} de {capacity} lugares ocupados nas janelas dos validadores ({occupancy}%).
+              {held} de {capacity} lugares ocupados nas janelas dos validadores disponíveis ({occupancy}%): {offered.length} {offered.length === 1 ? 'oferta' : 'ofertas'} e {assigned.length} {assigned.length === 1 ? 'aceito' : 'aceitos'}.
             </span>
             {occupancy > 80 && <Badge variant="warning">Habilite mais validadores</Badge>}
           </li>
@@ -137,6 +158,29 @@ export default function Index() {
       </Card>
       <Card>
         <CardHeader>
+          <h2>Com validadores ({held})</h2>
+        </CardHeader>
+        {held === 0 ? (
+          <p className="admin-queue__muted">Nenhum pedido com validadores agora.</p>
+        ) : (
+          <ul className="admin-queue__list">
+            {[...offered, ...assigned].map((r) => (
+              <li key={r.id} className="admin-queue__line">
+                <span className="admin-queue__name">
+                  {name(r.memberId)} <Badge variant="comp">{requestFocus(state, r)}</Badge>
+                </span>
+                <span className="admin-queue__caption">
+                  {r.status === 'offered'
+                    ? `Oferecido a ${name(r.validatorId)}; responde até ${formatDate(new Date(offerExpiresAt(r)).toISOString())}.`
+                    : `Aceito por ${name(r.validatorId)}; registra até ${formatDate(new Date(recordExpiresAt(r)).toISOString())}.`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+      <Card>
+        <CardHeader>
           <h2>Fila ({queued.length})</h2>
         </CardHeader>
         {queued.length === 0 ? (
@@ -151,6 +195,7 @@ export default function Index() {
                 </span>
                 <span className="admin-queue__caption">
                   {r.requeuedAt ? 'Devolvido à frente da fila.' : `Na fila desde ${formatDate(r.createdAt)}.`}
+                  {unservedArea(state, r) && ` Nenhum validador disponível em ${labelOf(AREAS, unservedArea(state, r)!)}.`}
                 </span>
               </li>
             ))}

@@ -1,6 +1,5 @@
 import { CalendarDays, Eye, History } from 'lucide-react'
 import { Link } from 'react-router'
-import { StateChip } from '@/components/state-chip'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -34,7 +33,7 @@ export function ValidationHistory({ validations }: { validations: Validation[] }
           {validations.map((validation) => {
             const member = state.users.find((u) => u.id === validation.memberId)
             const project = state.projects.find((p) => p.id === validation.projectId)
-            const inReview = validation.status === 'in-review'
+            const contested = state.contestations.find((c) => c.validationId === validation.id)
             return (
               <li key={validation.id} className="validation-history__row">
                 <Avatar src={member?.photoUrl ?? null} name={member?.name ?? 'Membro'} />
@@ -44,14 +43,9 @@ export function ValidationHistory({ validations }: { validations: Validation[] }
                   {project && <span title={project.name}>Projeto {project.name}</span>}
                   {validation.recordedAt && <span className="validation-history__date"><CalendarDays size={14} aria-hidden /><time dateTime={validation.recordedAt}>{formatDate(validation.recordedAt)}</time></span>}
                   {validation.supersedesId && <span>Correção de um registro anterior</span>}
-                  {inReview && <StateChip entity="validation" state="in-review" />}
+                  {contested && <span>{contested.status === 'open' ? 'Contestada pelo membro' : 'Contestação encerrada'}</span>}
                 </div>
-                {inReview ? (
-                  <Button asChild variant="secondary" size="sm">
-                    <Link to={`/app/validation/queue/${validation.requestId}`}><Eye size={16} aria-hidden />Ver envio</Link>
-                  </Button>
-                ) : (
-                  <Dialog>
+                <Dialog>
                     <DialogTrigger asChild>
                       <Button variant="secondary" size="sm"><Eye size={16} aria-hidden />Ver validação</Button>
                     </DialogTrigger>
@@ -59,7 +53,6 @@ export function ValidationHistory({ validations }: { validations: Validation[] }
                       <ValidationRecord validation={validation} projectName={project?.name} showHistory={false} />
                     </DialogContent>
                   </Dialog>
-                )}
               </li>
             )
           })}

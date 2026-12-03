@@ -6,8 +6,8 @@ import type { Validation, ValidationRequestBrief } from '@/mocks/db'
 Object.assign(globalThis, { __HUB_SERVER__: true, window: { matchMedia: () => ({ matches: false }) } })
 const { db, seedState } = await import('@/mocks/db')
 const { validationHistory } = await import('@/mocks/validation')
-const { recordValidation, saveValidationDraft, declareConflict } = await import('@/modules/panel-app/features/validation/queue/actions')
-const { decideReview, reassignValidationRequest, openContestation, suspendValidator, reinstateValidator } = await import('@/modules/panel-admin/features/validation/actions')
+const { recordValidation, saveValidationDraft } = await import('@/modules/panel-app/features/validation/queue/actions')
+const { reassignValidationRequest, openContestation, suspendValidator, reinstateValidator } = await import('@/modules/panel-admin/features/validation/actions')
 const { requestValidation, cancelValidationRequest } = await import('@/modules/panel-app/features/validation/requests/actions')
 const { acceptValidationRequest, declineValidationRequest } = await import('@/modules/panel-app/features/validation/queue/actions')
 
@@ -43,7 +43,7 @@ test('no eligible specialty leaves the request queued; only one open request or 
   await expect(requestValidation('u2', { deliveryIds: ['d1'], brief })).rejects.toThrow('em andamento neste projeto')
   await cancelValidationRequest('u2', id)
   await expect(requestValidation('u2', { deliveryIds: ['d1'], brief })).resolves.toHaveProperty('id')
-  db.set((s) => ({ ...s, validationRequests: [], validations: [original], contestations: [{ id: 'open-contestation', validationId: original.id, openedBy: 'u2', reason: 'Reavaliar o foco pedido.', status: 'open', decision: null, createdAt: '2026-12-01T12:00:00Z' }] }))
+  db.set((s) => ({ ...s, validationRequests: [], validations: [original], contestations: [{ id: 'open-contestation', validationId: original.id, openedBy: 'u2', round: 1, target: 'same', points: [], reason: 'Reavaliar o foco pedido.', status: 'open', decision: null, createdAt: '2026-12-01T12:00:00Z' }] }))
   await expect(requestValidation(original.memberId, { deliveryIds: ['d1'], brief })).rejects.toThrow('em andamento neste projeto')
 })
 
@@ -77,7 +77,7 @@ beforeEach(() => {
   requestId = original.requestId
   validatorId = original.validatorId
   adminId = state.users.find((u) => u.role === 'super-admin' && u.id !== validatorId && u.id !== original.memberId)!.id
-  state.validationRequests = state.validationRequests.filter((r) => r.id === requestId).map((r) => ({ ...r, status: 'assigned', validatorId }))
+  state.validationRequests = state.validationRequests.filter((r) => r.id === requestId).map((r) => ({ ...r, status: 'assigned', validatorId, assignedAt: new Date().toISOString() }))
   state.validations = []
   state.events = []
   state.contestations = []
@@ -126,22 +126,106 @@ for (const [field, change] of offensiveInputs) {
   })
 }
 
-test('in-review cannot be overwritten or conflicted; independent review snapshots final consent', async () => {
+test('a validation is recorded at once, with job title and company from the profile, and becomes immutable', async () => {
   await recordValidation(validatorId, requestId, draft)
-  const validation = db.get().validations[0]
-  expect(validation.status).toBe('in-review')
-  for (const operation of [
-    () => saveValidationDraft(validatorId, requestId, draft),
-    () => recordValidation(validatorId, requestId, draft),
-    () => declareConflict(validatorId, requestId, 'Trabalhamos no mesmo projeto.'),
-  ]) await expect(operation()).rejects.toThrow('em revisão')
-  await expect(decideReview(validatorId, validation.id, 'approved', '')).rejects.toThrow()
-  db.set((s) => ({ ...s, validators: s.validators.map((v) => v.userId === validatorId ? { ...v, showEmployer: false, company: 'Private changed employer' } : v) }))
-  await decideReview(adminId, validation.id, 'approved', '')
-  const recorded = db.get().validations.find((v) => v.id === validation.id)!
-  expect(recorded).toMatchObject({ status: 'recorded', published: false, validator: { company: null, jobTitle: null } })
+  const recorded = db.get().validations[0]
+  expect(recorded).toMatchObject({ status: 'recorded', published: false })
+  expect(recorded.validator.jobTitle).not.toBeNull()
+  expect(db.get().validationRequests[0].status).toBe('recorded')
   await expect(saveValidationDraft(validatorId, requestId, draft)).rejects.toThrow()
-  expect(db.get().validations.find((v) => v.id === validation.id)).toEqual(recorded)
+  expect(db.get().validations[0]).toEqual(recorded)
+})
+
+test('deadlines: an unanswered offer and an unrecorded request go to someone else, never back to the same person', async () => {
+  const { distribute } = await import('@/mocks/validation')
+  const day = 86_400_000
+  await saveValidationDraft(validatorId, requestId, draft)
+  const other = { ...db.get().validators[0], userId: 'u3', approvedAreas: ['back-end' as const], primaryArea: 'back-end' as const, lastAssignedAt: null }
+  db.set((s) => ({ ...s, memberships: [], validators: [...s.validators.filter((v) => v.userId === validatorId), other],
+    validationRequests: s.validationRequests.map((r) => ({ ...r, brief, assignedAt: new Date(Date.now() - 7 * day - 60_000).toISOString() })) }))
+  await expect(recordValidation(validatorId, requestId, draft)).rejects.toThrow('prazo')
+  const released = db.get().validationRequests[0]
+  expect(released).toMatchObject({ status: 'offered', validatorId: 'u3' })
+  expect(released.declines?.map((d) => [d.validatorId, d.reason])).toEqual([[validatorId, 'expired']])
+  expect(db.get().validations).toEqual([])
+  expect(db.get().notices.some((n) => n.userId === validatorId && n.title.includes('voltou para a fila'))).toBe(true)
+  // Three days without an answer: nobody else eligible, so it waits in the queue.
+  db.set((s) => ({ ...s, validationRequests: s.validationRequests.map((r) => ({ ...r, offeredAt: new Date(Date.now() - 3 * day - 60_000).toISOString() })) }))
+  distribute()
+  expect(db.get().validationRequests[0]).toMatchObject({ status: 'queued', validatorId: null })
+})
+
+test('an approved pause returns accepted requests too, discarding the draft; resuming needs the requirements back', async () => {
+  const { requestPause, resumeOffers } = await import('@/modules/panel-app/features/validation/queue/settings/actions')
+  const { approveValidatorStepBack } = await import('@/modules/panel-admin/features/validation/actions')
+  const { setProfilePublished } = await import('@/modules/panel-app/features/account/settings/actions')
+  db.set((s) => ({ ...s, validators: s.validators.filter((v) => v.userId === validatorId), session: { userId: validatorId }, users: s.users.map((u) => (u.id === validatorId ? { ...u, published: true } : u)) }))
+  await saveValidationDraft(validatorId, requestId, draft)
+  await expect(setProfilePublished(validatorId, false)).rejects.toThrow('pause ou saia')
+  await requestPause(validatorId, 'Mudança de emprego nas próximas semanas.')
+  await expect(setProfilePublished(validatorId, false)).rejects.toThrow('pause ou saia')
+  await approveValidatorStepBack(adminId, validatorId, 'pause')
+  expect(db.get().validationRequests[0]).toMatchObject({ status: 'queued', validatorId: null })
+  expect(db.get().validations).toEqual([])
+  await setProfilePublished(validatorId, false)
+  await expect(resumeOffers(validatorId)).rejects.toThrow('perfil público')
+  await setProfilePublished(validatorId, true)
+  await resumeOffers(validatorId)
+  expect(db.get().validators.find((v) => v.userId === validatorId)?.pause).toBeNull()
+})
+
+test('contestation: round 1 goes back to the queue for the chosen validator, round 2 to the staff, never a third', async () => {
+  const { contestValidation } = await import('@/modules/panel-app/features/validation/validations/actions')
+  const { decideContestation } = await import('@/modules/panel-admin/features/validation/actions')
+  const memberId = original.memberId
+  const point = original.strengths[0].text
+  db.set((s) => ({ ...s, memberships: [], validations: [original], validationRequests: s.validationRequests.map((r) => ({ ...r, status: 'recorded' as const })) }))
+  await expect(contestValidation(memberId, original.id, { points: [], reason: 'O ponto cita um PR que não é meu.', target: 'same' })).rejects.toThrow('ponto')
+  await contestValidation(memberId, original.id, { points: [point], reason: 'O ponto cita um PR que não é meu.', target: 'same' })
+  const reopened = db.get().validationRequests.find((r) => r.supersedesId === original.id)!
+  expect(reopened).toMatchObject({ status: 'offered', validatorId })
+  await expect(contestValidation(memberId, original.id, { points: [point], reason: 'De novo o mesmo motivo aqui.', target: 'same' })).rejects.toThrow()
+  await acceptValidationRequest(validatorId, reopened.id)
+  await recordValidation(validatorId, reopened.id, draft)
+  const answer = db.get().validations.find((v) => v.supersedesId === original.id)!
+  expect(db.get().contestations[0].status).toBe('answered')
+  await contestValidation(memberId, answer.id, { points: [answer.strengths[0].text], reason: 'Continua citando um PR que não é meu.', target: null })
+  const round2 = db.get().contestations.find((c) => c.validationId === answer.id)!
+  expect(round2).toMatchObject({ round: 2, status: 'open' })
+  expect(db.get().validationRequests.filter((r) => r.supersedesId === answer.id)).toEqual([])
+  await decideContestation(adminId, round2.id, 'upheld', 'Conferido: a evidência é do membro.')
+  await expect(contestValidation(memberId, answer.id, { points: [answer.strengths[0].text], reason: 'Terceira tentativa de contestação.', target: null })).rejects.toThrow()
+})
+
+test('a contestation to the same validator who paused goes to another validator with the context', async () => {
+  const { contestValidation } = await import('@/modules/panel-app/features/validation/validations/actions')
+  const other = { ...db.get().validators[0], userId: 'u3', approvedAreas: ['back-end' as const], primaryArea: 'back-end' as const, lastAssignedAt: null }
+  const now = new Date().toISOString()
+  db.set((s) => ({ ...s, memberships: [], validations: [original],
+    validationRequests: s.validationRequests.map((r) => ({ ...r, status: 'recorded' as const })),
+    validators: [...s.validators.filter((v) => v.userId === validatorId).map((v) => (v.userId === validatorId ? { ...v, pause: { reason: 'Férias', requestedAt: now, decidedBy: adminId, decidedAt: now } } : v)), other] }))
+  await contestValidation(original.memberId, original.id, { points: [original.strengths[0].text], reason: 'O ponto cita um PR que não é meu.', target: 'same' })
+  expect(db.get().validationRequests.find((r) => r.supersedesId === original.id)).toMatchObject({ status: 'offered', validatorId: 'u3' })
+})
+
+test('only qualified staff approve validators, area by area; a former member of another project of the squad may validate', async () => {
+  const { approveValidator, setValidatorApprover } = await import('@/modules/panel-admin/features/validation/actions')
+  const { isEligible } = await import('@/mocks/validation')
+  const app = db.get().validatorApplications.find((a) => a.status === 'pending')!
+  db.set((s) => ({ ...s, validatorApplications: s.validatorApplications.map((a) => (a.id === app.id ? { ...a, secondaryArea: 'back-end' } : a)) }))
+  await expect(approveValidator('u8', app.id)).rejects.toThrow('qualificou')
+  await setValidatorApprover(adminId, 'u8', true)
+  await expect(approveValidator('u8', app.id, [])).rejects.toThrow('ao menos uma área')
+  await approveValidator('u8', app.id, ['back-end'])
+  expect(db.get().validators.find((v) => v.userId === app.userId)).toMatchObject({ approvedAreas: ['back-end'], primaryArea: 'back-end' })
+  const request = { ...db.get().validationRequests[0], status: 'queued' as const, validatorId: null, brief }
+  db.set((s) => ({ ...s, validationRequests: [request] }))
+  const project = db.get().projects.find((p) => p.id === request.projectId)!
+  const membership = (projectId: string) => ({ id: `m-${projectId}`, squadId: project.squadId, projectId, userId: app.userId, responsibilities: '', roleId: null, joinedAt: '2026-01-01', leftAt: '2026-02-01', leftReason: null, shownOnProfile: false })
+  db.set((s) => ({ ...s, memberships: [membership('another-project')] }))
+  expect(isEligible(db.get(), app.userId, request)).toBe(true)
+  db.set((s) => ({ ...s, memberships: [membership(request.projectId)] }))
+  expect(isEligible(db.get(), app.userId, request)).toBe(false)
 })
 
 test('manual reassignment discards non-final content and emits exactly one assignment', async () => {
@@ -206,7 +290,7 @@ test('a declined member asks again only after the waiting period', async () => {
   await declineValidator(adminId, app.id, { motive: 'technical', ...feedback })
   expect(db.get().validatorApplications.find((a) => a.id === app.id)?.decision).toMatchObject({ motive: 'technical', ...feedback })
 
-  const input = { primaryArea: null, secondaryArea: null, mentoring: '', linkedinUrl: '', jobTitle: '', company: '', noEmployer: false, links: [], certifications: [], consent: false }
+  const input = { primaryArea: null, secondaryArea: null, mentoring: '', communityContribution: '', linkedinUrl: '', jobTitle: '', company: '', noEmployer: false, links: [], certifications: [], consent: false }
   await expect(applyAsValidator(app.userId, input)).rejects.toThrow('pedir de novo')
 
   // One minute past the period, the wait no longer blocks: the next check is the form itself.
@@ -285,6 +369,7 @@ test('a certification sent with the validator request becomes a public course on
   const input = {
     primaryArea: 'back-end' as const, secondaryArea: null,
     mentoring: 'Nas revisões, explico o contexto das decisões técnicas, relaciono os pontos de melhoria às evidências do projeto e sugiro passos que o membro possa experimentar. Acompanho o aprendizado com exemplos concretos e respeito seu momento de desenvolvimento.',
+    communityContribution: 'Respondo dúvidas no canal de back-end e revisei pull requests de projetos de squads da comunidade.',
     linkedinUrl: 'https://linkedin.com/in/ana-cert', jobTitle: 'Desenvolvedora', company: '', noEmployer: true, links: [], consent: true,
     certifications: [{ name: 'AWS Certified Developer', issuer: 'Amazon Web Services', year: 2024, url }],
   }
@@ -307,13 +392,14 @@ test('leaving preserves recorded contributions, returns open work and requires a
     ...s,
     validators: s.validators.filter((v) => v.userId === validatorId),
     validations: [...s.validations, recorded],
-    validationRequests: [...s.validationRequests, { ...s.validationRequests[0], id: 'offered-request', status: 'offered' }],
+    validationRequests: [...s.validationRequests, { ...s.validationRequests[0], id: 'offered-request', status: 'offered', offeredAt: new Date().toISOString() }],
     users: s.users.map((u) => u.id === validatorId ? { ...u, published: true } : u),
     validatorApplications: s.validatorApplications.filter((a) => a.userId !== validatorId || a.status === 'approved'),
   }))
   const input = {
     primaryArea: 'mobile' as const, secondaryArea: null,
     mentoring: 'Nas revisões, explico o contexto das decisões técnicas, relaciono os pontos de melhoria às evidências do projeto e sugiro passos que o membro possa experimentar. Acompanho o aprendizado com exemplos concretos e respeito seu momento de desenvolvimento.',
+    communityContribution: 'Respondo dúvidas no canal de mobile e ajudei a organizar o último encontro da comunidade.',
     linkedinUrl: 'https://linkedin.com/in/returning-validator', jobTitle: 'Desenvolvedor', company: '', noEmployer: true,
     links: [], certifications: [], consent: true,
   }

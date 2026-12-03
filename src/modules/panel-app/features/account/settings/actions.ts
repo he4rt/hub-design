@@ -6,6 +6,7 @@ import { MUNICIPALITIES } from '@/mocks/municipalities'
 import { validateDevProfile, type DevProfileInput } from '@/modules/panel-app/lib/dev-profile'
 import { canUnlink, linkAccount } from '@/modules/panel-app/lib/linked-accounts'
 import { assertProfileOwner, moderateProfileText } from '@/mocks/member-profile'
+import { locksValidatorRequirements, VALIDATOR_LOCK } from '@/mocks/validation'
 
 export const BIO_MAX_LENGTH = 5000
 
@@ -108,6 +109,7 @@ export function setProfilePublished(userId: string, published: boolean) {
       const user = findUser(userId)
       if (!user) throw new MockError('Conta não encontrada.')
       if (user.published === published) return { published }
+      if (!published && locksValidatorRequirements(db.get(), userId)) throw new MockError(VALIDATOR_LOCK)
       updateUser(userId, (u) => ({ ...u, published }))
       track(published ? 'profile_published' : 'profile_unpublished', { userId })
       return { published }
@@ -140,6 +142,7 @@ export function disconnectAccount(userId: string, provider: LinkedProvider) {
   return mockAction('panel-app.settings.linked-accounts.destroy', { provider }, () => {
     const user = findUser(userId)
     if (!user) throw new MockError('Conta não encontrada.')
+    if ((provider === 'github' || provider === 'linkedin') && locksValidatorRequirements(db.get(), userId)) throw new MockError(VALIDATOR_LOCK)
     if (!canUnlink(user, provider)) {
       throw new MockError('Esta é a única forma de entrar na sua conta. Vincule outra ou crie uma senha antes.')
     }

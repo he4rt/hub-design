@@ -8,6 +8,7 @@ import { db, makeUser, type MockDb, type Removal, type User } from '@/mocks/db'
 import { MockError } from '@/mocks/mock-action'
 import { projectCounts, reservedSeats, settleCaptainExits, settleInvites, settleMemberExits, settleOffers, settleSubcaptainVotes } from '@/mocks/squads'
 import { appCredentials } from './github-app'
+import { distribute, releaseStale, remindDeadlines, unservedArea } from '@/mocks/validation'
 import { completePendingGithubIdentity, enqueueGithubEffects } from './github-effects'
 import { all, first, insert, now, replaceRows, sql } from './database/connection'
 import { readState } from './database/read-state'
@@ -271,8 +272,10 @@ export function viewState(context: Context): MockDb {
   const participates = (projectId: string) => !!me && state.memberships.some((m) => m.userId === me && m.projectId === projectId && !m.leftAt)
   const requests = state.validationRequests.filter((r) => !!me && (r.memberId === me || r.validatorId === me))
   const assignedDeliveries = new Set(requests.filter((r) => r.validatorId === me).flatMap((r) => r.deliveryIds))
+  // Whoever holds a request that answers a contestation reads the contested record and why (R2).
+  const reassessed = new Set(requests.filter((r) => r.validatorId === me && r.supersedesId).map((r) => r.supersedesId!))
   const validations = state.validations.filter((v) =>
-    (v.status === 'recorded' && (v.memberId === me || v.validatorId === me || (v.published && published.has(v.memberId)))) ||
+    (v.status === 'recorded' && (v.memberId === me || v.validatorId === me || reassessed.has(v.id) || (v.published && published.has(v.memberId)))) ||
     (!!me && v.validatorId === me && requests.some((r) => r.id === v.requestId && r.validatorId === me)),
   )
   const visibleValidations = new Set(validations.map((v) => v.id))
@@ -356,14 +359,16 @@ export function viewState(context: Context): MockDb {
     communitySettings: { ...state.communitySettings, whatsappInviteUpdatedBy: null },
     validatorApplications: state.validatorApplications.filter((a) => a.userId === me),
     validators: state.validators.filter((v) => v.userId === me || (published.has(v.userId) && !v.suspension && !v.exit?.decidedAt)).map((v) => v.userId === me ? v : {
-      ...v, jobTitle: v.showEmployer ? v.jobTitle : '', company: v.showEmployer ? v.company : '', lastAssignedAt: null, pause: null, exit: null, areaChange: null,
+      ...v, lastAssignedAt: null, pause: null, exit: null, areaChange: null,
     }),
-    validationRequests: requests.map((r) => ({ ...r, conflicts: [], declines: [] })),
+    validationRequests: requests.map((r) => ({ ...r, conflicts: [], declines: [], unservedArea: r.status === 'queued' ? unservedArea(state, r) : null })),
     validationQueueSize: state.validators.some((v) => v.userId === me && !v.suspension && !v.exit?.decidedAt) ? view.validationQueueSize : undefined,
-    validations: validations.map((v) => v.validatorId === me ? v : { ...v, review: null }),
+    validations,
+    notices: state.notices.filter((n) => n.userId === me),
     contestations: state.contestations.filter((c) => visibleValidations.has(c.validationId)).map((c) =>
       c.openedBy === me || validations.some((v) => v.id === c.validationId && v.memberId === me)
-        ? c : { ...c, openedBy: '', reason: '', decision: null },
+        ? c
+        : reassessed.has(c.validationId) ? { ...c, openedBy: '', decision: null } : { ...c, openedBy: '', reason: '', points: [], decision: null },
     ),
   }
 }
@@ -473,6 +478,23 @@ export async function runAction(request: Request, _name: string, body: { module:
   if (failure) throw failure
   // External effects are durable intents committed with the model, never awaited by the request.
   return respond(context, { output: output ?? null, tracked })
+}
+
+/**
+ * Runs the validation funnel on a schedule: offers and accepted requests past their deadline go back
+ * to the queue and to the next validator, without waiting for anyone to act. Writes only on change.
+ */
+export function sweepValidation(now = Date.now()) {
+  return exclusive(async () => {
+    const context: Context = { request: new Request('http://localhost/'), cookies: [] }
+    const { state: before } = stateFor(context, [])
+    db.set(() => before)
+    const released = releaseStale(now)
+    remindDeadlines(now)
+    if (released.length > 0) distribute()
+    if (released.length > 0 || db.get().notices.length !== before.notices.length) replaceRows(() => writeState(db.get()))
+    return released
+  })
 }
 
 /** POST /api/debug/state: a change the debug sidebar made to the store, as a patch. */

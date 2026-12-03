@@ -6,7 +6,6 @@ import { FormMessage } from '@/components/form-message'
 import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
 import { ProjectSummary } from '@/components/squads/project-summary'
-import { StateChip } from '@/components/state-chip'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { Card, CardHeader } from '@/components/ui/card'
@@ -16,8 +15,10 @@ import { RequestBrief } from '@/modules/panel-app/components/request-brief'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useDb } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
-import { requestFocus, needsReview } from '@/mocks/validation'
+import { recordExpiresAt, requestFocus } from '@/mocks/validation'
+import { formatDate } from '@/mocks/squads'
 import { declareConflict, newPoint, recordValidation, saveValidationDraft, type PointRow, type ValidationDraft } from '../actions'
+import { ContestationContext } from '../components/contestation-context'
 import { PointsEditor } from '../components/points-editor'
 import '@/components/validation/validation-page.css'
 import './show.css'
@@ -106,22 +107,22 @@ export default function Show() {
   const deliveries = state.deliveries.filter((d) => request.deliveryIds.includes(d.id))
   const member = state.users.find((u) => u.id === request.memberId)
   const evidence = deliveries.flatMap((d) => d.evidence.map((e) => e.ref))
-  const inReview = draft?.status === 'in-review'
   const name = (id: string) => state.users.find((u) => u.id === id)?.name ?? '?'
 
   return (
     <div className="validation-page">
       <PageHeader
         title={`${member?.name}: ${requestFocus(state, request)}`}
-        description={needsReview(state, userId) ? 'Suas primeiras validações passam por revisão da staff antes do registro.' : undefined}
+        description={`Registre até ${formatDate(new Date(recordExpiresAt(request)).toISOString())}. Depois disso o pedido volta para a fila e o rascunho é descartado.`}
         actions={
           <Button asChild variant="secondary">
-            <Link to={inReview ? '/app/validation/queue?aba=historico' : '/app/validation/queue'}>{inReview ? 'Voltar ao histórico' : 'Voltar para a fila'}</Link>
+            <Link to="/app/validation/queue">Voltar para a fila</Link>
           </Button>
         }
       />
       <div className="validation-record-page">
         <div className="validation-record-page__context">
+          <ContestationContext request={request} />
           {request.brief && <RequestBrief brief={request.brief} />}
           {project && (
             <Card>
@@ -171,18 +172,14 @@ export default function Show() {
         <Card>
           <CardHeader>
             <h2>Seu retorno ao membro</h2>
-            {inReview && <StateChip entity="validation" state="in-review" />}
           </CardHeader>
-          {draft?.review?.decision === 'returned' && (
-            <p className="validation-page__text">Devolvida pela revisão: {draft.review.note}</p>
-          )}
           <form action={submit} className="validation-page__form">
             <datalist id="validation-evidence">
               {evidence.map((ref) => (
                 <option key={ref} value={ref} />
               ))}
             </datalist>
-            <fieldset disabled={inReview} className="validation-record-page__fields">
+            <fieldset className="validation-record-page__fields">
               {request.brief && <Field id="answer" label="Resposta à dúvida do membro" hint="Responda à pergunta do pedido, considerando os focos escolhidos. Use ao menos 20 caracteres.">
                 <Textarea id="answer" rows={5} value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="O que a pessoa precisa entender para avançar nessa dúvida?" />
               </Field>}
@@ -208,14 +205,11 @@ export default function Show() {
                 </Field>
               )}
             </fieldset>
-            {!inReview && (
-              <Callout variant="warning" icon={<TriangleAlert size={16} aria-hidden />}>
+            <Callout variant="warning" icon={<TriangleAlert size={16} aria-hidden />}>
                 Registrada, a validação fica imutável. Correção só por novo registro, que não oculta o anterior.
-              </Callout>
-            )}
+            </Callout>
             <FormMessage tone={result?.tone ?? 'success'}>{result?.text}</FormMessage>
-            {!inReview && (
-              <div className="validation-page__actions">
+            <div className="validation-page__actions">
                 <Button type="submit" name="intent" value="record" loading={pending}>
                   Registrar validação
                 </Button>
@@ -223,9 +217,7 @@ export default function Show() {
                   Salvar rascunho
                 </Button>
               </div>
-            )}
-            {!inReview && (
-              <details className="validation-record-page__conflict">
+            <details className="validation-record-page__conflict">
                 <summary>Tenho um conflito que impede esta validação</summary>
                 <Field id="blocking-conflict" label="Descreva o conflito" hint="Só a staff lê. O pedido volta para a frente da fila e não chega mais a você.">
                   <Textarea id="blocking-conflict" value={blockingConflict} onChange={(e) => setBlockingConflict(e.target.value)} />
@@ -234,7 +226,6 @@ export default function Show() {
                   Devolver por conflito
                 </Button>
               </details>
-            )}
           </form>
         </Card>
       </div>

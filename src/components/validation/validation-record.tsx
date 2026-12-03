@@ -1,9 +1,10 @@
+import { Link } from 'react-router'
 import { StateChip } from '@/components/state-chip'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useDb, type Validation } from '@/mocks/db'
 import { formatDate } from '@/mocks/squads'
-import { validationHistory } from '@/mocks/validation'
+import { SCOPE_NOTICE, validationHistory } from '@/mocks/validation'
 import './validation-record.css'
 
 /** A validation shown whole: strengths and points to improve always together, never a grade. */
@@ -12,6 +13,7 @@ export function ValidationRecord({ validation, projectName, showHistory = true }
   const profilePublic = useDb((s) => s.users.find((u) => u.id === validation.memberId)?.published)
   const history = showHistory && profilePublic ? validationHistory(validations, validation) : []
   const employer = [validation.validator.jobTitle, validation.validator.company].filter(Boolean).join(' na ')
+  const author = useDb((s) => s.users.find((u) => u.id === validation.validatorId))
   const profiles = useDb((s) => s.profiles)
   // The validator's public "Cursos e certificações" with a link to the certificate.
   const certificates = profiles.find((p) => p.userId === validation.validatorId)?.learnings.filter((l) => l.url && l.visibility === 'public') ?? []
@@ -21,7 +23,8 @@ export function ValidationRecord({ validation, projectName, showHistory = true }
         <div className="validation-record__who">
           <h3 className="validation-record__competency">{validation.competency}</h3>
           <p className="validation-record__muted">
-            Registrada por {validation.validator.name}
+            Registrada por{' '}
+            {author?.published ? <Link to={`/members/${author.username}`}>{validation.validator.name}</Link> : validation.validator.name}
             {employer && `, ${employer}`}, em {formatDate(validation.recordedAt)}.
             {projectName && ` Projeto ${projectName}.`}
           </p>
@@ -89,6 +92,7 @@ export function ValidationRecord({ validation, projectName, showHistory = true }
       {validation.conflictOfInterest.declared && (
         <p className="validation-record__muted">Conflito de interesse: {validation.conflictOfInterest.description}</p>
       )}
+      <p className="validation-record__scope">{SCOPE_NOTICE}</p>
       {history.length > 0 && (
         <Collapsible>
           <CollapsibleTrigger asChild>

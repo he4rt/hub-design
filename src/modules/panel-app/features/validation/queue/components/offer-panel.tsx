@@ -14,11 +14,10 @@ import { useActionRunner } from '@/hooks/use-action-runner'
 import { labelOf, STARTING_POINTS } from '@/lib/member-profile'
 import { useDb, type OfferDeclineReason, type ValidationRequest } from '@/mocks/db'
 import { formatDate } from '@/mocks/squads'
-import { evaluationCriterion, OFFER_DAYS, OFFER_DECLINE_REASONS, RECORD_DAYS } from '@/mocks/validation'
+import { evaluationCriterion, offerExpiresAt, OFFER_DECLINE_REASONS, RECORD_DAYS } from '@/mocks/validation'
 import { acceptValidationRequest, declineValidationRequest } from '../actions'
+import { ContestationContext } from './contestation-context'
 import './offer-panel.css'
-
-const DAY = 86_400_000
 
 /**
  * An offered request read in full before deciding: what to validate, the project and the deliveries
@@ -45,7 +44,7 @@ function OfferContent({ request, onClose }: { request: ValidationRequest; onClos
   const project = state.projects.find((p) => p.id === request.projectId)
   const criterion = evaluationCriterion(state, request)
   const deliveries = state.deliveries.filter((d) => request.deliveryIds.includes(d.id))
-  const answerBy = new Date(Date.parse(request.offeredAt ?? request.createdAt) + OFFER_DAYS * DAY).toISOString()
+  const answerBy = new Date(offerExpiresAt(request)).toISOString()
   const levels = project?.expectedLevel.map((level) => labelOf(STARTING_POINTS, level)).join(', ')
 
   const accept = () => run(() => acceptValidationRequest(userId, request.id), () => navigate(`/app/validation/queue/${request.id}`))
@@ -110,6 +109,8 @@ function OfferContent({ request, onClose }: { request: ValidationRequest; onClos
             </div>
             {criterion && <Badge variant="comp">{criterion.competency}</Badge>}
           </header>
+
+          <ContestationContext request={request} />
 
           {request.brief ? <RequestBrief brief={request.brief} /> : <section className="offer-panel__section" aria-labelledby="offer-what">
             <h3 id="offer-what">

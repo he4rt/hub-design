@@ -3,7 +3,9 @@ import { FormMessage } from '@/components/form-message'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { areaLabels, LINKED_PROVIDERS } from '@/lib/member-profile'
-import type { LinkedProvider, User } from '@/mocks/db'
+import { useDb, type LinkedProvider, type User } from '@/mocks/db'
+import { locksValidatorRequirements } from '@/mocks/validation'
+import { ValidatorLockNote } from './validator-lock-note'
 import { errorMessage } from '@/mocks/mock-action'
 import { canUnlink } from '@/modules/panel-app/lib/linked-accounts'
 import { githubOAuthUrl } from '@/modules/panel-app/lib/github-oauth'
@@ -27,6 +29,9 @@ export function LinkedAccounts({ account }: { account: User }) {
   }
 
   const suggestion = account.githubSuggestion
+  // GitHub and LinkedIn are part of validating; they stay linked until a pause or exit is approved (R5).
+  const validating = useDb((s) => locksValidatorRequirements(s, account.id))
+  const required = (provider: LinkedProvider) => validating && (provider === 'github' || provider === 'linkedin')
 
   return (
     <Card id="linked-accounts">
@@ -41,7 +46,9 @@ export function LinkedAccounts({ account }: { account: User }) {
                 <span title={linked?.handle}>{linked ? `@${linked.handle}` : 'Não vinculado'}</span>
               </div>
               {linked ? (
-                canUnlink(account, value) ? (
+                required(value) ? (
+                  <span className="linked-accounts__only">Exigido de validador</span>
+                ) : canUnlink(account, value) ? (
                   <Button
                     variant="ghost"
                     size="sm"
@@ -71,6 +78,7 @@ export function LinkedAccounts({ account }: { account: User }) {
           )
         })}
       </ul>
+      {validating && account.linkedAccounts.some((a) => required(a.provider)) && <ValidatorLockNote />}
       {suggestion && (
         <Card variant="inset" className="linked-accounts__suggestion">
           <p>

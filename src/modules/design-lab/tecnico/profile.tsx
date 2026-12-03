@@ -449,7 +449,7 @@ function Identity({
 }) {
   const [error, setError] = useState<string | null>(null)
   const validator = state.validators.find((v) => v.userId === user.id && v.suspension === null)
-  const validatorDetail = validator?.showEmployer ? [validator.jobTitle, validator.company].filter(Boolean).join(', ') : ''
+  const validatorDetail = validator ? [validator.jobTitle, validator.company].filter(Boolean).join(', ') : ''
   const github = user.linkedAccounts.find((a) => a.provider === 'github')
   const linkedin = user.linkedAccounts.find((a) => a.provider === 'linkedin')
   const links = [

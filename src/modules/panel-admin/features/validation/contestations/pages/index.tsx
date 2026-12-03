@@ -18,7 +18,10 @@ import { useAdmin } from '@/modules/panel-admin/hooks/use-admin'
 import { decideContestation, openContestation } from '../../actions'
 import './index.css'
 
-/** Contestations opened by the member or the staff, decided by a super admin from outside the case. */
+/**
+ * Round 1 goes back to a validator: the staff only follows it. Round 2, or a case the staff opens,
+ * is decided here by a super admin from outside the case, for good.
+ */
 export default function Index() {
   const admin = useAdmin()
   const state = useDb((s) => s)
@@ -51,11 +54,12 @@ export default function Index() {
   return (
     <div className="admin-contestations">
       <div className="admin-contestations__head">
-        <PageHeader title="Contestações" description="Corrigir cria um novo registro; o anterior continua visível." />
+        <PageHeader title="Contestações" description="A primeira rodada volta a um validador. A segunda chega aqui: manter o registro ou enviar para outro validador encerra o caso." />
         <FormMessage tone={error ? 'error' : 'success'}>{error ?? success}</FormMessage>
       </div>
       <Card>
         <CardHeader><h2>Abrir contestação</h2></CardHeader>
+        <p className="admin-contestations__muted">Aberta pela staff, vai direto para a decisão final, como uma segunda rodada.</p>
         <form action={submit} className="admin-contestations__form">
           <Field id="contested-validation" label="Validação" required>
             <Combobox
@@ -82,7 +86,7 @@ export default function Index() {
         </Card>
       ) : (
         <>
-          {superAdmin && (
+          {superAdmin && sorted.some((c) => c.status === 'open' && c.round === 2) && (
             <Field id="decision-note" label="Nota da decisão" required hint="O membro e o validador leem esta nota.">
               <Input id="decision-note" value={note} onChange={(e) => setNote(e.target.value)} />
             </Field>
@@ -95,24 +99,34 @@ export default function Index() {
                 <CardHeader>
                   <div className="admin-contestations__who">
                     <h2 className="admin-contestations__title">Contestação de {state.users.find((u) => u.id === c.openedBy)?.name}</h2>
-                    <span className="admin-contestations__caption">Aberta em {formatDate(c.createdAt)}.</span>
+                    <span className="admin-contestations__caption">
+                      {c.round === 1 ? `Primeira rodada, ${c.target === 'same' ? 'com o mesmo validador' : 'com outro validador'}` : 'Segunda rodada, decisão da staff'}. Aberta em {formatDate(c.createdAt)}.
+                    </span>
                   </div>
                   <StateChip entity="contestation" state={c.status} />
                 </CardHeader>
+                {c.points.length > 0 && (
+                  <ul className="admin-contestations__points">
+                    {c.points.map((point) => (
+                      <li key={point}>{point}</li>
+                    ))}
+                  </ul>
+                )}
                 <p className="admin-contestations__quote">{c.reason}</p>
                 {c.decision && <p className="admin-contestations__muted">Decisão: {c.decision.note}</p>}
                 {v && <ValidationRecord validation={v} />}
-                {c.status === 'open' && superAdmin && outside && (
+                {c.status === 'open' && c.round === 1 && <p className="admin-contestations__muted">Na fila do validador, dentro da janela e dos prazos normais. Se o membro discordar do novo registro, volta para cá.</p>}
+                {c.status === 'open' && c.round === 2 && superAdmin && outside && (
                   <div className="admin-contestations__actions">
                     <Button size="sm" variant="secondary" disabled={pending || note.trim().length < 10} onClick={() => run(() => decideContestation(admin!.id, c.id, 'upheld', note), 'Mantida.')}>
                       Manter
                     </Button>
-                    <Button size="sm" variant="secondary" disabled={pending || note.trim().length < 10} onClick={() => run(() => decideContestation(admin!.id, c.id, 'corrected', note), 'Novo pedido na fila para a correção.')}>
-                      Corrigir por novo registro
+                    <Button size="sm" variant="secondary" disabled={pending || note.trim().length < 10} onClick={() => run(() => decideContestation(admin!.id, c.id, 'corrected', note), 'Enviado para outro validador.')}>
+                      Enviar para outro validador
                     </Button>
                   </div>
                 )}
-                {c.status === 'open' && !superAdmin && <p className="admin-contestations__muted">Quem decide é um super admin de fora do caso.</p>}
+                {c.status === 'open' && c.round === 2 && !superAdmin && <p className="admin-contestations__muted">Quem decide é um super admin de fora do caso.</p>}
               </Card>
             )
           })}

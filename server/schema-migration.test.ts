@@ -84,6 +84,85 @@ if (process.env.HUB_SCHEMA_MIGRATION_CHILD !== '1') test('moves each written res
   expect((db.query("SELECT detail FROM squad_log_entries WHERE id = 'l-left'").get() as { detail: null }).detail).toBeNull()
 })
 
+if (process.env.HUB_SCHEMA_MIGRATION_CHILD !== '1') test.each(['empty', 'populated', 'existing-ids'] as const)(
+  'migrates Showcase help requests (%s), preserving content, references and IDs on reopening',
+  async (scenario) => {
+    mkdirSync('.amp/in/orb-backup', { recursive: true })
+    const path = `${process.cwd()}/.amp/in/orb-backup/showcase-migration-${scenario}-${process.pid}.sqlite`
+    const run = async (step: string) => {
+      const child = Bun.spawn([process.execPath, import.meta.path, step], {
+        env: { ...process.env, DB_PATH: path, HUB_SCHEMA_MIGRATION_CHILD: '1' }, stdout: 'pipe', stderr: 'pipe',
+      })
+      const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
+      expect(code, stderr).toBe(0)
+      return stdout
+    }
+    try {
+      await run('seed')
+      const db = new Database(path)
+      db.run('PRAGMA foreign_keys = OFF')
+      db.run('DELETE FROM showcase_feedback_questions')
+      db.run('DROP TABLE showcase_help_requests')
+      // Historical composite key; the existing-ID case forces a rebuild with equivalent constraints.
+      db.run(`CREATE TABLE showcase_help_requests (
+        ${scenario === 'existing-ids' ? 'id TEXT UNIQUE NOT NULL,' : ''}
+        project_id TEXT NOT NULL REFERENCES showcase_projects (id) ON DELETE CASCADE,
+        position INTEGER NOT NULL CHECK (position BETWEEN 0 AND 1),
+        question TEXT NOT NULL CHECK (length(question) <= 120),
+        context TEXT CHECK (length(context) <= 280), topic TEXT,
+        PRIMARY KEY (project_id, position)
+      )`)
+      // Similar project names and both positions catch IDs derived from only one part of the key.
+      for (const id of ['legacy', 'legacy:0']) db.query(`INSERT INTO showcase_projects
+        (id, slug, title, summary, area, author_id, link, about, created_at, updated_at)
+        VALUES (?, NULL, 'Projeto legado', 'Resumo', 'development', 'u2', 'https://example.test', 'Contexto', '2026-11-01', '2026-11-02')`).run(id)
+      if (scenario !== 'empty') {
+        for (const [project, position, question, context, topic, id] of [
+          ['legacy', 0, 'Como testar?', null, 'Testes', 'original-question-7'],
+          ['legacy', 1, 'Qual estrutura?', 'Contexto específico', null, 'original-question-2'],
+          ['legacy:0', 0, 'Como testar?', 'Outro projeto', 'Testes', 'original-question-9'],
+        ] as const) {
+          db.query(`INSERT INTO showcase_help_requests (project_id, position, question, context, topic${scenario === 'existing-ids' ? ', id' : ''})
+            VALUES (?, ?, ?, ?, ?${scenario === 'existing-ids' ? ', ?' : ''})`).run(...[project, position, question, context, topic, ...(scenario === 'existing-ids' ? [id] : [])])
+        }
+      }
+      db.run("INSERT INTO showcase_feedbacks (id, project_id, author_id, parent_id, body, created_at) VALUES ('legacy-feedback', 'legacy', 'u3', NULL, 'Retorno preservado.', '2026-11-03')")
+      if (scenario === 'existing-ids') db.run("INSERT INTO showcase_feedback_questions VALUES ('legacy-feedback', 'original-question-2')")
+      db.close()
+      const before = snapshot(path)
+      expect(await run('showcase-open')).toContain('SHOWCASE_MIGRATION_OK')
+      const migrated = snapshot(path)
+      const requests = migrated.showcase_help_requests.rows
+      expect(requests).toHaveLength(scenario === 'empty' ? 0 : 3)
+      expect(new Set(requests.map((r) => r.id)).size).toBe(requests.length)
+      for (const request of requests) expect(typeof request.id === 'string' && request.id.length > 0).toBe(true)
+      // Every pre-existing table, row and value survives; only the missing IDs are new.
+      for (const [table, old] of Object.entries(before)) {
+        const project = (rows: Record<string, unknown>[]) => rows.map((row) => JSON.stringify(old.columns.map((c) => row[c]))).sort()
+        expect(project(migrated[table].rows), table).toEqual(project(old.rows))
+      }
+      // A migrated ID must also support a new feedback reference and survive the API's read/write cycle.
+      const linked = new Database(path)
+      linked.run('PRAGMA foreign_keys = ON')
+      if (scenario === 'populated') linked.query('INSERT INTO showcase_feedback_questions VALUES (?, ?)')
+        .run('legacy-feedback', requests.find((r) => r.project_id === 'legacy' && r.position === 1)!.id as string)
+      expect(linked.query('PRAGMA foreign_key_check').all()).toEqual([])
+      linked.close()
+      const expected = snapshot(path)
+      expect(await run('showcase-roundtrip')).toContain('SHOWCASE_MIGRATION_OK')
+      const afterWrite = snapshot(path)
+      for (const table of ['showcase_help_requests', 'showcase_feedbacks', 'showcase_feedback_questions']) {
+        const sorted = (s: Snapshot) => s[table].rows.map((r) => JSON.stringify(r)).sort()
+        expect(sorted(afterWrite), table).toEqual(sorted(expected))
+      }
+      expect(await run('showcase-open')).toContain('SHOWCASE_MIGRATION_OK')
+      expect(snapshot(path)).toEqual(afterWrite)
+    } finally {
+      for (const suffix of ['', '-wal', '-shm']) rmSync(path + suffix, { force: true })
+    }
+  }, 120_000,
+)
+
 type Snapshot = Record<string, { columns: string[]; rows: Record<string, unknown>[] }>
 
 function snapshot(path: string): Snapshot {
@@ -102,7 +181,7 @@ function snapshot(path: string): Snapshot {
  * dropped columns declared in DROPPED may be gone. A row count alone would not catch a wrong copy.
  */
 function expectPreserved(before: Snapshot, after: Snapshot) {
-  const declaredDrops: Record<string, string[]> = { validator_applications: ['summary', 'show_employer'] }
+  const declaredDrops: Record<string, string[]> = { validator_applications: ['summary', 'show_employer'], validators: ['show_employer'] }
   for (const [table, old] of Object.entries(before)) {
     const now = after[table]
     expect(now, table).toBeDefined()
@@ -147,7 +226,7 @@ function downgrade(path: string) {
   show_employer INTEGER NOT NULL CHECK (show_employer IN (0, 1)), suspension_reason TEXT, suspended_by TEXT REFERENCES users (id),
   suspended_at TEXT, last_assigned_at TEXT
 )`)
-    db.run('INSERT INTO validators SELECT user_id, approved_at, job_title, company, show_employer, suspension_reason, suspended_by, suspended_at, last_assigned_at FROM validators_current')
+    db.run('INSERT INTO validators SELECT user_id, approved_at, job_title, company, 1, suspension_reason, suspended_by, suspended_at, last_assigned_at FROM validators_current')
     db.run('DROP TABLE validators_current')
     // The old status CHECK had no 'offered'.
     db.run("UPDATE validation_requests SET status = 'queued', validator_id = NULL WHERE status = 'offered'")
@@ -164,9 +243,18 @@ function downgrade(path: string) {
 async function child(step: string) {
   await import('./runtime')
   if (step === 'seed') return (await import('./database/seed')).seed()
-  const { replaceRows } = await import('./database/connection')
+  const { replaceRows, sql } = await import('./database/connection')
   const { readState } = await import('./database/read-state')
   const { writeState } = await import('./database/write-state')
+  if (step === 'showcase-open' || step === 'showcase-roundtrip') {
+    if (step === 'showcase-roundtrip') {
+      const state = readState()
+      replaceRows(() => writeState(state))
+    }
+    expect(sql.query('PRAGMA foreign_key_check').all()).toEqual([])
+    console.log('SHOWCASE_MIGRATION_OK')
+    return
+  }
   const { approvalBlocker, isEligible } = await import('@/mocks/validation')
   const state = readState()
   const app = state.validatorApplications.find((a) => a.id === 'old-app')

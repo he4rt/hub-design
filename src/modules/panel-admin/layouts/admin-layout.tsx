@@ -83,9 +83,9 @@ export function AdminLayout() {
               <ListChecks size={18} aria-hidden />
               <span>Fila de validação</span>
             </NavLink>
-            <NavLink to="/admin/validation/reviews" className="sidebar-nav__item">
+            <NavLink to="/admin/validation/records" className="sidebar-nav__item">
               <ScanSearch size={18} aria-hidden />
-              <span>Revisões</span>
+              <span>Validações registradas</span>
             </NavLink>
             <NavLink to="/admin/validation/contestations" className="sidebar-nav__item">
               <MessageSquareWarning size={18} aria-hidden />

@@ -1,8 +1,9 @@
 import { track } from '@/mocks/analytics'
 import { db, type ValidationArea } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
+import { approvers, notify } from '@/mocks/notices'
 import { requireText } from '@/mocks/squads'
-import { distribute, isActiveValidator, STEP_BACK_MIN, VALIDATION_AREAS } from '@/mocks/validation'
+import { distribute, isActiveValidator, STEP_BACK_MIN, validatorRequirementGaps, VALIDATION_AREAS } from '@/mocks/validation'
 
 function validator(userId: string) {
   const state = db.get()
@@ -26,7 +27,7 @@ export function updateSpecialty(userId: string, input: { primaryArea: Validation
   })
 }
 
-/** Asks the staff for a pause, with why. From now on no new offers; accepted requests stay to finish. */
+/** Asks the staff for a pause, with why. From now on no new offers; once approved, every open request goes back to the queue. */
 export function requestPause(userId: string, reason: string) {
   return mockAction('panel-app.validators.pause.store', { reason }, () => {
     const v = validator(userId)
@@ -39,14 +40,20 @@ export function requestPause(userId: string, reason: string) {
       validators: s.validators.map((x) => (x.userId === userId ? { ...x, pause: { reason: text, requestedAt: now, decidedBy: null, decidedAt: null } } : x)),
     }))
     track('validator_pause_requested', {})
+    askStaff(userId, `pause-asked:${userId}:${now}`, 'pediu uma pausa como validador.')
   })
 }
 
-/** Cancels a pause still in analysis, or comes back from an approved one: offers start again. */
+/**
+ * Cancels a pause still in analysis, or comes back from an approved one: offers start again. Coming
+ * back needs the requirements a pause let the validator remove (public profile, GitHub, LinkedIn).
+ */
 export function resumeOffers(userId: string) {
   return mockAction('panel-app.validators.pause.destroy', {}, () => {
     const v = validator(userId)
     if (!v.pause) throw new MockError('Você já está recebendo pedidos.')
+    const gaps = validatorRequirementGaps(db.get(), userId)
+    if (gaps.length > 0) throw new MockError(`Antes de voltar: ${gaps.join(' ')}`)
     db.set((s) => ({ ...s, validators: s.validators.map((x) => (x.userId === userId ? { ...x, pause: null } : x)) }))
     distribute()
   })
@@ -64,6 +71,7 @@ export function requestExit(userId: string, reason: string) {
       validators: s.validators.map((x) => (x.userId === userId ? { ...x, exit: { reason: text, requestedAt: now, decidedBy: null, decidedAt: null } } : x)),
     }))
     track('validator_exit_requested', {})
+    askStaff(userId, `exit-asked:${userId}:${now}`, 'pediu para sair do time de validadores.')
   })
 }
 
@@ -102,6 +110,7 @@ export function requestAreaChange(userId: string, input: AreaChangeInput) {
       ),
     }))
     track('validator_area_change_requested', {})
+    askStaff(userId, `area-asked:${userId}:${Date.now()}`, 'pediu uma nova especialização.')
   })
 }
 
@@ -112,4 +121,11 @@ export function cancelAreaChange(userId: string) {
     if (v.areaChange?.status !== 'pending') throw new MockError('Nenhuma especialização em análise.')
     db.set((s) => ({ ...s, validators: s.validators.map((x) => (x.userId === userId ? { ...x, areaChange: null } : x)) }))
   })
+}
+
+/** Tells the staff who decides validator requests that one is waiting. */
+function askStaff(userId: string, key: string, what: string) {
+  const state = db.get()
+  const name = state.users.find((u) => u.id === userId)?.name ?? 'Um validador'
+  for (const id of approvers(state).filter((id) => id !== userId)) notify(id, key, 'Pedido de validador para decidir', `${name} ${what}`, '/admin/validation/validators')
 }

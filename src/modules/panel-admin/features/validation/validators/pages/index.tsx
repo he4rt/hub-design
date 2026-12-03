@@ -5,17 +5,19 @@ import { PageHeader } from '@/components/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Switch } from '@/components/ui/switch'
 import { Input } from '@/components/ui/input'
 import { RadioCard, RadioCards } from '@/components/ui/radio-cards'
 import { Textarea } from '@/components/ui/textarea'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { AREAS, labelOf } from '@/lib/member-profile'
-import { db, useDb, type DeclineMotive } from '@/mocks/db'
-import { formatDate, isSuperAdmin } from '@/mocks/squads'
+import { db, useDb, type DeclineMotive, type ValidationArea } from '@/mocks/db'
+import { formatDate, isStaff, isSuperAdmin } from '@/mocks/squads'
 import { approvalBlocker, DECLINE_MOTIVES, openCount, REAPPLY_DAYS, specialtyLabel, VALIDATOR_WINDOW } from '@/mocks/validation'
 import { useAdmin } from '@/modules/panel-admin/hooks/use-admin'
-import { approveValidator, approveValidatorStepBack, decideAreaChange, declineValidator, reinstateValidator, suspendValidator, type ValidatorDeclineInput } from '../../actions'
+import { approvesValidators, approveValidator, approveValidatorStepBack, setValidatorApprover, decideAreaChange, declineValidator, reinstateValidator, suspendValidator, type ValidatorDeclineInput } from '../../actions'
 import './index.css'
 
 /** Enablement requests with technical proof, and the enabled validators with their window. */
@@ -32,6 +34,10 @@ export default function Index() {
   const name = (id: string) => state.users.find((u) => u.id === id)?.name ?? '?'
   const pendingApps = state.validatorApplications.filter((a) => a.status === 'pending')
   const superAdmin = isSuperAdmin(admin)
+  const approver = approvesValidators(admin ?? undefined)
+  // Areas the reviewer marked as meeting the criteria, per application; all requested areas to start.
+  const [areasMet, setAreasMet] = useState<Record<string, ValidationArea[]>>({})
+  const staffMembers = state.users.filter((u) => isStaff(u) && u.role !== 'super-admin')
 
   useDebugActions('Validadores', [
     {
@@ -57,13 +63,16 @@ export default function Index() {
   return (
     <div className="validators">
       <div className="validators__head">
-        <PageHeader title="Validadores" description="Habilitados a partir de prova técnica. A recusa não é permanente." />
+        <PageHeader title="Validadores" description="Habilitados por área, a partir de prova técnica. A recusa não é permanente." />
         <FormMessage tone={error ? 'error' : 'success'}>{error ?? success}</FormMessage>
       </div>
       <Card>
         <CardHeader>
           <h2>Pedidos de habilitação ({pendingApps.length})</h2>
         </CardHeader>
+        {!approver && pendingApps.length > 0 && (
+          <p className="validators__muted">Só quem o super admin qualificou aprova ou recusa validadores. Você pode ler os pedidos.</p>
+        )}
         {pendingApps.length === 0 ? (
           <p className="validators__muted">Nenhum pedido esperando.</p>
         ) : (
@@ -96,7 +105,14 @@ export default function Index() {
                       {a.company ? `${a.jobTitle} na ${a.company}` : `${a.jobTitle}, sem vínculo atual`}. {specialtyLabel(a)}.
                     </span>
                   </div>
-                  <p className="validators__summary">{a.mentoring}</p>
+                  <div className="validators__answer">
+                    <strong>Como orienta</strong>
+                    <p className="validators__summary">{a.mentoring}</p>
+                  </div>
+                  <div className="validators__answer">
+                    <strong>Contribuição com a comunidade</strong>
+                    <p className="validators__summary">{a.communityContribution || 'Não informada.'}</p>
+                  </div>
                   <ul className="validators__links">
                     {a.links.map((l) => (
                       <li key={l}>
@@ -107,19 +123,35 @@ export default function Index() {
                     ))}
                   </ul>
                   {approvalBlocker(a) && <p className="validators__caption">{approvalBlocker(a)}</p>}
+                  <fieldset className="validators__areas" disabled={!approver || pending}>
+                    <legend>Atende aos critérios em</legend>
+                    {[a.primaryArea, a.secondaryArea].filter((area): area is ValidationArea => area !== null).map((area) => {
+                      const met = areasMet[a.id] ?? [a.primaryArea, a.secondaryArea].filter((x): x is ValidationArea => x !== null)
+                      return (
+                        <label key={area} className="validators__area">
+                          <Checkbox
+                            checked={met.includes(area)}
+                            onCheckedChange={(c) => setAreasMet((all) => ({ ...all, [a.id]: c === true ? [...met, area] : met.filter((x) => x !== area) }))}
+                          />
+                          {labelOf(AREAS, area)}
+                          <span className="validators__caption">{area === a.primaryArea ? 'principal' : 'secundária'}</span>
+                        </label>
+                      )
+                    })}
+                  </fieldset>
                   <div className="validators__actions">
                     <Button
                       size="sm"
                       variant="secondary"
-                      disabled={pending || !!approvalBlocker(a)}
-                      onClick={() => run(() => approveValidator(admin?.id ?? '', a.id), 'Validador habilitado.')}
+                      disabled={!approver || pending || !!approvalBlocker(a) || (areasMet[a.id]?.length === 0)}
+                      onClick={() => run(() => approveValidator(admin?.id ?? '', a.id, areasMet[a.id]), 'Validador habilitado nas áreas marcadas.')}
                     >
-                      Habilitar validador
+                      Habilitar nas áreas marcadas
                     </Button>
                     <Button
                       size="sm"
                       variant="danger"
-                      disabled={pending || !canDecline}
+                      disabled={!approver || pending || !canDecline}
                       onClick={() =>
                         run(async () => {
                           await declineValidator(admin?.id ?? '', a.id, decline)
@@ -136,12 +168,40 @@ export default function Index() {
           </>
         )}
       </Card>
+      {superAdmin && (
+        <Card>
+          <CardHeader>
+            <h2>Quem aprova validadores</h2>
+          </CardHeader>
+          <p className="validators__muted">Ser staff não basta: só quem você qualificar decide pedidos de habilitação e de especialização. Qualificar não torna a pessoa validadora.</p>
+          {staffMembers.length === 0 ? (
+            <p className="validators__muted">Nenhuma pessoa da staff além do super admin.</p>
+          ) : (
+            <ul className="validators__list">
+              {staffMembers.map((u) => (
+                <li key={u.id} className="validators__approver-row">
+                  <label className="validators__approver" htmlFor={`approver-${u.id}`}>
+                    <span className="validators__name">{u.name}</span>
+                    <span className="validators__caption">{u.approvesValidators ? 'Aprova validadores' : 'Só acompanha'}</span>
+                  </label>
+                  <Switch
+                    id={`approver-${u.id}`}
+                    checked={u.approvesValidators}
+                    disabled={pending}
+                    onCheckedChange={(on) => run(() => setValidatorApprover(admin?.id ?? '', u.id, on), on ? 'Qualificada para aprovar.' : 'Qualificação removida.')}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
       <Card>
         <CardHeader>
           <h2>Habilitados ({state.validators.length})</h2>
         </CardHeader>
         {state.validators.length === 0 ? (
-          <p className="validators__muted">Nenhum validador habilitado. Os squads não devem abrir sem validadores.</p>
+          <p className="validators__muted">Nenhum validador habilitado. Os pedidos dos membros esperam na fila.</p>
         ) : (
           <ul className="validators__list">
             {state.validators.map((v) => (
@@ -174,13 +234,13 @@ export default function Index() {
                       <Textarea id={`change-next-${v.userId}`} value={changeNextSteps[v.userId] ?? ''} disabled={pending} onChange={(e) => setChangeNextSteps((notes) => ({ ...notes, [v.userId]: e.target.value }))} />
                     </Field>
                     <div className="validators__actions">
-                      <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => decideAreaChange(admin?.id ?? '', v.userId, 'approved', ''), 'Áreas aprovadas.')}>
+                      <Button size="sm" variant="secondary" disabled={!approver || pending} onClick={() => run(() => decideAreaChange(admin?.id ?? '', v.userId, 'approved', ''), 'Áreas aprovadas.')}>
                         Aprovar especialização
                       </Button>
                       <Button
                         size="sm"
                         variant="danger"
-                        disabled={pending || [changeNotes[v.userId], changeReasons[v.userId], changeNextSteps[v.userId]].some((text) => (text ?? '').trim().length < 10)}
+                        disabled={!approver || pending || [changeNotes[v.userId], changeReasons[v.userId], changeNextSteps[v.userId]].some((text) => (text ?? '').trim().length < 10)}
                         onClick={() => run(() => decideAreaChange(admin?.id ?? '', v.userId, 'declined', changeNotes[v.userId] ?? '', { reason: changeReasons[v.userId] ?? '', nextSteps: changeNextSteps[v.userId] ?? '' }), 'Solicitação recusada.')}
                       >
                         Recusar solicitação

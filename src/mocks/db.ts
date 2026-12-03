@@ -59,6 +59,8 @@ export type User = {
   emailVerifiedAt: string | null
   /** Staff are `admin` and `super-admin`; captain and validator are not roles but per-squad and per-enablement. */
   role: UserRole
+  /** Staff the super admin qualified to approve validators; being staff is not enough. */
+  approvesValidators: boolean
   origin: AccountOrigin
   linkedAccounts: LinkedAccount[]
   /** Public profile handle. */
@@ -460,6 +462,8 @@ export type ValidatorApplication = {
   secondaryArea: ValidationArea | null
   /** How the member guides others when they see room to improve someone's work; free text, not read from the profile. */
   mentoring: string
+  /** How the member already helped the community grow: code or not (answering, organizing, mentoring). A requirement. */
+  communityContribution: string
   /** LinkedIn, GitHub, portfolio and the other references, as sent. */
   links: string[]
   /** Job title and company as sent; company is null without a current employer. */
@@ -489,8 +493,6 @@ export type Validator = {
   approvedAt: string
   jobTitle: string
   company: string
-  /** The validator agreed to show job title and company on validations. */
-  showEmployer: boolean
   suspension: { reason: string; by: string; at: string } | null
   /** Asked: no new offers. Approved: the offers go back to the queue; accepted requests stay to finish. */
   pause: ValidatorStepBack | null
@@ -548,9 +550,12 @@ export type ValidationRequest = {
   /** A correction after a contestation: the new validation points to this one. */
   supersedesId?: string | null
   createdAt: string
+  /** Read only, from the API: a queued request whose area has no available validator. Not stored. */
+  unservedArea?: ValidationArea | null
 }
 
-export type OfferDeclineReason = 'out-of-area' | 'no-time' | 'knows-member' | 'insufficient-evidence' | 'other'
+/** `expired`: the deadline passed without an answer or a record; the API records it, not the validator. */
+export type OfferDeclineReason = 'out-of-area' | 'no-time' | 'knows-member' | 'insufficient-evidence' | 'other' | 'expired'
 
 export type ValidationPoint = { text: string; evidenceRef: string }
 export type ImprovementPoint = ValidationPoint & { suggestion: string }
@@ -561,7 +566,7 @@ export type Validation = {
   requestId: string
   memberId: string
   validatorId: string
-  /** Snapshot at record time; job title and company only when the validator allowed it. */
+  /** Snapshot at record time: job title and company always show; company is null without a current employer. */
   validator: { name: string; jobTitle: string | null; company: string | null }
   projectId: string
   competency: string
@@ -573,8 +578,7 @@ export type Validation = {
   improvements: ImprovementPoint[]
   conflictOfInterest: { declared: boolean; description: string }
   insufficientEvidence: boolean
-  status: 'draft' | 'in-review' | 'recorded'
-  review: { reviewerId: string; decision: 'approved' | 'returned'; note: string; at: string } | null
+  status: 'draft' | 'recorded'
   recordedAt: string | null
   /** When the member first opened it; publishing comes after reading. */
   readAt: string | null
@@ -583,14 +587,43 @@ export type Validation = {
   supersedesId: string | null
 }
 
+/**
+ * Round 1: the member names the points they disagree with and who reassesses (the same validator or
+ * another); a validator answers with a new record. Round 2 (or a case the staff opens): the staff
+ * keeps the record or sends it to a third validator. There is no third round.
+ */
 export type Contestation = {
   id: string
   validationId: string
   openedBy: string
+  round: 1 | 2
+  /** Round 1 only: who reassesses. */
+  target: 'same' | 'other' | null
+  /** The points of the validation the member disagrees with, as written there. */
+  points: string[]
   reason: string
-  status: 'open' | 'upheld' | 'corrected'
+  /** `answered`: a validator recorded the new validation. `upheld`/`corrected`: the staff decided round 2. */
+  status: 'open' | 'answered' | 'upheld' | 'corrected'
   decision: { by: string; note: string; at: string } | null
   createdAt: string
+}
+
+/**
+ * A notice inside the Hub (R4): one per event and recipient, newest first, with a link to where the
+ * work is. Reading it does not accept nor finish anything. `expiredAt`: what it announced is no longer
+ * there (an offer that went to someone else), so it is not shown as pending.
+ */
+export type Notice = {
+  id: string
+  userId: string
+  /** Event and target, so the same event never notifies twice. */
+  key: string
+  title: string
+  body: string
+  href: string
+  createdAt: string
+  readAt: string | null
+  expiredAt: string | null
 }
 
 export type AnalyticsEvent = { event: string; props: Record<string, unknown>; at: string }
@@ -1157,6 +1190,7 @@ export type MockDb = {
   validationQueueSize?: number
   validations: Validation[]
   contestations: Contestation[]
+  notices: Notice[]
 }
 
 export const DEMO_PASSWORD = 'password'
@@ -1168,6 +1202,7 @@ export function makeUser(
   return withCompleteness({
     emailVerifiedAt: null,
     role: 'member',
+    approvesValidators: false,
     origin: 'hub',
     linkedAccounts: [],
     usageNoticeAcceptedAt: null,
@@ -1366,6 +1401,8 @@ const seed: MockDb = {
       areas: ['back-end'],
       languages: ['PHP', 'TypeScript'],
       bio: 'Engenheiro de software. Valida trabalho de squads.',
+      // A validator keeps GitHub and LinkedIn linked (P4).
+      linkedAccounts: [linked('github', 'diego-ramos', '2025-05-02T12:00:00Z'), linked('linkedin', 'diego-ramos', '2025-05-02T12:00:00Z')],
     }),
     member({
       id: 'u10',
@@ -2071,6 +2108,7 @@ const seed: MockDb = {
   ],
   ...showcaseSeed,
   ...squadsSeed,
+  notices: [],
 }
 
 // Whoever published in the seed accepted the Showcase guidelines before their first publication.

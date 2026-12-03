@@ -19,6 +19,7 @@ export function writeState(state: MockDb) {
       // A bcrypt hash is kept; a plain password (the seed's, or one an action just set) is hashed.
       password: !password ? null : BCRYPT.test(password) ? password : Bun.password.hashSync(password, { algorithm: 'bcrypt', cost: 10 }),
       role: user.role,
+      approves_validators: user.approvesValidators,
       origin: user.origin,
       username: user.username,
       birth_date: user.birthDate,
@@ -305,6 +306,9 @@ export function writeState(state: MockDb) {
   for (const s of state.showcaseSaves) insert('showcase_saves', { project_id: s.projectId, user_id: s.userId, created_at: s.createdAt })
 
   writeValidation(state)
+  for (const n of state.notices) {
+    insert('notices', { id: n.id, user_id: n.userId, key: n.key, title: n.title, body: n.body, href: n.href, created_at: n.createdAt, read_at: n.readAt, expired_at: n.expiredAt })
+  }
   writeMural(state)
   for (const n of state.notifications ?? []) {
     insert('notifications', { id: n.id, type: n.type, notifiable_id: n.notifiableId, data: n.data, read_at: n.readAt, created_at: n.createdAt })
@@ -539,6 +543,7 @@ function writeValidation(state: MockDb) {
       primary_area: a.primaryArea,
       secondary_area: a.secondaryArea,
       mentoring: a.mentoring,
+      community_contribution: a.communityContribution,
       job_title: a.jobTitle,
       company: a.company,
       employer_consent_at: a.employerConsentAt,
@@ -560,7 +565,6 @@ function writeValidation(state: MockDb) {
       approved_at: v.approvedAt,
       job_title: v.jobTitle,
       company: v.company,
-      show_employer: v.showEmployer,
       suspension_reason: v.suspension?.reason,
       suspended_by: v.suspension?.by,
       suspended_at: v.suspension?.at,
@@ -631,10 +635,6 @@ function writeValidation(state: MockDb) {
       conflict_description: v.conflictOfInterest.description,
       insufficient_evidence: v.insufficientEvidence,
       status: v.status,
-      review_reviewer_id: v.review?.reviewerId,
-      review_decision: v.review?.decision,
-      review_note: v.review?.note,
-      reviewed_at: v.review?.at,
       recorded_at: v.recordedAt,
       read_at: v.readAt,
       published: v.published,
@@ -664,6 +664,8 @@ function writeValidation(state: MockDb) {
       id: c.id,
       validation_id: c.validationId,
       opened_by: c.openedBy,
+      round: c.round,
+      target: c.target,
       reason: c.reason,
       status: c.status,
       decided_by: c.decision?.by,
@@ -671,6 +673,7 @@ function writeValidation(state: MockDb) {
       decided_at: c.decision?.at,
       created_at: c.createdAt,
     })
+    c.points.forEach((text, position) => insert('contestation_points', { contestation_id: c.id, position, text }))
   }
 }
 

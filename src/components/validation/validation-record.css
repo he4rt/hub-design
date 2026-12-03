@@ -101,3 +101,16 @@
   gap: var(--space-5);
   padding-top: var(--space-4);
 }
+
+.validation-record__who a {
+  color: var(--brand-text);
+}
+
+.validation-record__scope {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font: var(--text-caption);
+}

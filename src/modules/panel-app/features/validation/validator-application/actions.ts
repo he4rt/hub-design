@@ -2,6 +2,7 @@ import { emptyProfile } from '@/lib/trajectory/graph'
 import { track } from '@/mocks/analytics'
 import { db, newId, type LearningRecord, type MockDb, type ValidationArea } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
+import { approvers, notify } from '@/mocks/notices'
 import { formatDate, requireText } from '@/mocks/squads'
 import { NO_EMPLOYER, reapplyAt, VALIDATION_AREAS } from '@/mocks/validation'
 import { linkAccount } from '@/modules/panel-app/lib/linked-accounts'
@@ -11,6 +12,9 @@ export const MENTORING_MIN = 200
 /** Where the meter fills: the length worth aiming for, well under the limit. */
 export const MENTORING_EXCELLENT = 400
 export const MENTORING_MAX = 1200
+/** Community contribution is a requirement: enough to say what was done and for whom. */
+export const COMMUNITY_MIN = 80
+export const COMMUNITY_MAX = 800
 
 /** A certification typed in the request; it becomes one of the profile's "Cursos e certificações". */
 export type CertificationInput = { name: string; issuer: string; year: number; url: string | null }
@@ -19,6 +23,8 @@ export type ValidatorApplicationInput = {
   primaryArea: ValidationArea | null
   secondaryArea: ValidationArea | null
   mentoring: string
+  /** How the member already helped the community grow; code or not. */
+  communityContribution: string
   /** Only when the LinkedIn is not linked yet: the profile URL, linked on submit. */
   linkedinUrl: string
   /** Only without a current experience on the profile; it becomes that experience. */
@@ -77,6 +83,13 @@ export function applyAsValidator(userId: string, input: ValidatorApplicationInpu
     }
     const mentoring = requireText(input.mentoring, MENTORING_MIN, `Conte como você orienta em ao menos ${MENTORING_MIN} caracteres.`, 'mentoring')
     if (mentoring.length > MENTORING_MAX) throw new MockError(`Use até ${MENTORING_MAX} caracteres.`, 'mentoring')
+    const communityContribution = requireText(
+      input.communityContribution ?? '',
+      COMMUNITY_MIN,
+      `Conte como você já contribuiu com a comunidade em ao menos ${COMMUNITY_MIN} caracteres.`,
+      'communityContribution',
+    )
+    if (communityContribution.length > COMMUNITY_MAX) throw new MockError(`Use até ${COMMUNITY_MAX} caracteres.`, 'communityContribution')
 
     if (!source.github) throw new MockError('Vincule o seu GitHub para validar.', 'github')
     let linkedin = source.linkedin
@@ -147,6 +160,7 @@ export function applyAsValidator(userId: string, input: ValidatorApplicationInpu
           primaryArea,
           secondaryArea,
           mentoring,
+          communityContribution,
           // A snapshot of what was sent, so the staff weighs exactly this.
           links: [
             `https://www.linkedin.com/in/${linkedin}`,
@@ -164,5 +178,7 @@ export function applyAsValidator(userId: string, input: ValidatorApplicationInpu
       ],
     }))
     track('validator_application_submitted', { userId })
+    const name = source.user.name
+    for (const id of approvers(db.get())) notify(id, `application-sent:${userId}:${now}`, 'Novo pedido para validar', `${name} pediu para ser validador.`, '/admin/validation/validators')
   })
 }

@@ -61,7 +61,6 @@ const STATES = {
   },
   validation: {
     draft: ['neutral', 'Rascunho'],
-    'in-review': ['warning', 'Em revisão do admin'],
     recorded: ['success', 'Registrada'],
     'insufficient-evidence': ['neutral', 'Evidência insuficiente'],
   },
@@ -73,6 +72,7 @@ const STATES = {
   contestation: {
     open: ['warning', 'Revisão em andamento'],
     upheld: ['neutral', 'Mantida'],
+    answered: ['success', 'Respondida'],
     corrected: ['success', 'Corrigida'],
   },
   'validator-application': {

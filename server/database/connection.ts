@@ -26,7 +26,7 @@ function open(): Database {
   // A fresh database has no tables yet: the seed creates them from the schema.
   if (database.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users'").get()) {
     // Data migrations read old columns and values, so they run before the schema sync drops them.
-    for (const migrate of [migrateProfileAbout, migrateFeed, migrateProfileCover, migrateFeedRemoval, migrateSpokenLanguages, migrateMural, migrateReactions, migrateResponsibilities, migrateCertifications])
+    for (const migrate of [migrateProfileAbout, migrateFeed, migrateProfileCover, migrateFeedRemoval, migrateSpokenLanguages, migrateMural, migrateReactions, migrateResponsibilities, migrateCertifications, migrateValidationReview])
       migrate(database)
     migrateSchema(database)
   }
@@ -34,9 +34,18 @@ function open(): Database {
 }
 
 /**
- * Values for NOT NULL columns a table gains without a default, read from the old row (`old`). Only a
- * value the member or the staff actually gave goes here: never a consent, an approval or an area
- * inferred from something else. Unknown stays null, as a pending decision.
+ * The review of the first validations was removed: one waiting for it goes back to its validator
+ * as a draft, to be recorded without review. Runs before the schema drops the `in-review` status.
+ */
+function migrateValidationReview(database: Database) {
+  const ddl = database.query<{ sql: string }, []>("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'validations'").get()?.sql ?? ''
+  if (ddl.includes("'in-review'")) database.run("UPDATE validations SET status = 'draft' WHERE status = 'in-review'")
+}
+
+/**
+ * Values for NOT NULL columns a table gains without a default, read from the old row (`old`). Technical
+ * IDs may derive from an existing key. Domain values must come from the member or staff: never infer
+ * a consent, an approval or an area. Unknown stays null, as a pending decision.
  */
 const BACKFILL: Record<string, Record<string, string>> = {
   // The free text the member sent with the request, the one answer the old form had.
@@ -49,6 +58,9 @@ const BACKFILL: Record<string, Record<string, string>> = {
       char(10) || char(10) || char(10) || char(10), char(10) || char(10)), char(10) || char(10) || char(10) || char(10), char(10) || char(10)),
       char(10)), '')`,
   },
+  // The old key was (project_id, position), with position 0 or 1. Its encoding is unique and repeatable.
+  // Used only when the id column is absent; existing IDs and feedback references are copied unchanged.
+  showcase_help_requests: { id: "'legacy-showcase-help:' || old.project_id || ':' || old.position" },
 }
 
 /**
@@ -76,6 +88,15 @@ const DROPPED: Record<string, Record<string, string>> = {
     responsibilities: 'moved to the squad log by migrateResponsibilities, as the detail of "Entrou no squad"',
     // The automatic notice had no text nor author; the captain now writes the message (inactivity_message*).
     inactivity_notice_at: 'replaced by the captain\'s message (inactivity_message_at), left null',
+  },
+  // Job title and company always show on validations (PRODUCT.md); the old opt-out has no use.
+  validators: { show_employer: 'always shown now' },
+  // The review of a new validator's first validations was removed (P15); its outcome is not read anymore.
+  validations: {
+    review_reviewer_id: 'review step removed',
+    review_decision: 'review step removed',
+    review_note: 'review step removed',
+    reviewed_at: 'review step removed',
   },
 }
 

@@ -67,6 +67,7 @@ export function readUsers(where = '', params: Record<string, unknown> = {}): Use
       email: u.email,
       emailVerifiedAt: u.email_verified_at,
       role: u.role,
+      approvesValidators: bool(u.approves_validators),
       origin: u.origin,
       linkedAccounts: (accounts.get(u.id) ?? []).map((a) => ({ provider: a.provider, handle: a.handle, linkedAt: a.linked_at })),
       username: u.username,
@@ -428,9 +429,6 @@ function readValidations(): Validation[] {
       conflictOfInterest: { declared: bool(v.conflict_declared), description: v.conflict_description },
       insufficientEvidence: bool(v.insufficient_evidence),
       status: v.status,
-      review: v.review_reviewer_id
-        ? { reviewerId: v.review_reviewer_id, decision: v.review_decision, note: v.review_note, at: v.reviewed_at }
-        : null,
       recordedAt: v.recorded_at,
       readAt: v.read_at,
       published: bool(v.published),
@@ -447,6 +445,7 @@ function readValidations(): Validation[] {
 export function readState(): MockDb {
   const sync = first<R>('SELECT * FROM github_sync_state WHERE id = 1')
   const projectRevisions = groupBy(all<R>('SELECT * FROM member_project_revisions ORDER BY id'), 'project_id')
+  const contestationPoints = groupBy(all<R>('SELECT * FROM contestation_points ORDER BY position'), 'contestation_id')
   return {
     users: readUsers(),
     passwords: {},
@@ -657,6 +656,7 @@ export function readState(): MockDb {
         primaryArea: a.primary_area,
         secondaryArea: a.secondary_area,
         mentoring: a.mentoring,
+        communityContribution: a.community_contribution,
         links: (links.get(a.id) ?? []).map((l) => l.url),
         jobTitle: a.job_title,
         company: a.company,
@@ -682,7 +682,6 @@ export function readState(): MockDb {
       approvedAt: v.approved_at,
       jobTitle: v.job_title,
       company: v.company,
-      showEmployer: bool(v.show_employer),
       suspension: v.suspended_by ? { reason: v.suspension_reason, by: v.suspended_by, at: v.suspended_at } : null,
       pause: stepBack(v, 'pause'),
       exit: stepBack(v, 'exit'),
@@ -705,10 +704,24 @@ export function readState(): MockDb {
     })(),
     validationRequests: readValidationRequests(),
     validations: readValidations(),
+    notices: all<R>('SELECT * FROM notices ORDER BY created_at').map((n) => ({
+      id: n.id,
+      userId: n.user_id,
+      key: n.key,
+      title: n.title,
+      body: n.body,
+      href: n.href,
+      createdAt: n.created_at,
+      readAt: n.read_at,
+      expiredAt: n.expired_at,
+    })),
     contestations: all<R>('SELECT * FROM contestations ORDER BY rowid').map((c) => ({
       id: c.id,
       validationId: c.validation_id,
       openedBy: c.opened_by,
+      round: c.round,
+      target: c.target,
+      points: (contestationPoints.get(c.id) ?? []).map((p) => p.text),
       reason: c.reason,
       status: c.status,
       decision: c.decided_by ? { by: c.decided_by, note: c.decision_note, at: c.decided_at } : null,

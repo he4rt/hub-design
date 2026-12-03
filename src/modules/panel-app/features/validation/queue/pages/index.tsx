@@ -15,7 +15,7 @@ import { AREAS, labelOf } from '@/lib/member-profile'
 import { FEEDBACK_TOPICS } from '@/lib/feedback-topics'
 import { db, newId, seedState, useDb, type ValidationRequest } from '@/mocks/db'
 import { formatDate } from '@/mocks/squads'
-import { distribute, requestFocus, isActiveValidator, OFFER_DAYS, RECORD_DAYS, VALIDATOR_WINDOW } from '@/mocks/validation'
+import { contestationOf, distribute, requestFocus, isActiveValidator, OFFER_DAYS, offerExpiresAt, RECORD_DAYS, recordExpiresAt, VALIDATOR_WINDOW } from '@/mocks/validation'
 import { OfferPanel } from '../components/offer-panel'
 import { ValidationHistory } from '../components/validation-history'
 import { ValidatorExitSummary } from '@/modules/panel-app/components/validator-exit-summary'
@@ -41,7 +41,6 @@ export default function Index() {
   const sent = state.validations
     .filter((v) => v.validatorId === userId && v.status !== 'draft')
     .sort((a, b) => (b.recordedAt ?? '').localeCompare(a.recordedAt ?? ''))
-  const inReview = sent.filter((v) => v.status === 'in-review').length
   const offers = mine.filter((r) => r.status === 'offered')
   const accepted = mine.filter((r) => r.status === 'assigned' && !sent.some((v) => v.requestId === r.id))
   const tab = searchParams.get('aba') === 'historico' ? 'historico' : 'fila'
@@ -183,7 +182,6 @@ export default function Index() {
                 <span className="validation-page__muted">
                   {queued === 0 ? 'Ninguém esperando na fila única.' : `${queued} ${queued === 1 ? 'pedido espera' : 'pedidos esperam'} na fila única.`}
                 </span>
-                {inReview > 0 && <span className="validation-page__muted">{inReview} em revisão da staff, no histórico, ainda {inReview === 1 ? 'ocupa' : 'ocupam'} sua janela.</span>}
               </Card>
               <Card className="validator-queue__how">
                 <CardHeader>
@@ -248,15 +246,16 @@ function RequestRow({ request, selected, onOpen }: { request: ValidationRequest;
       <Avatar src={member?.photoUrl ?? null} name={member?.name ?? ''} />
       <div className="validator-queue__who">
         <strong title={member?.name}>{member?.name}</strong>
-        <span>
+        <span title={offered ? `Responda até ${formatDate(new Date(offerExpiresAt(request)).toISOString())}` : `Registre até ${formatDate(new Date(recordExpiresAt(request)).toISOString())}`}>
           {offered
-            ? `Oferecido em ${formatDate(request.offeredAt ?? request.createdAt)}`
-            : `Registre até ${formatDate(new Date(Date.parse(request.assignedAt ?? request.createdAt) + RECORD_DAYS * 86_400_000).toISOString())}`}
+            ? `Responda até ${formatDate(new Date(offerExpiresAt(request)).toISOString())}`
+            : `Registre até ${formatDate(new Date(recordExpiresAt(request)).toISOString())}`}
         </span>
         {request.brief && <span title={request.brief.topics.join(', ')}>{request.brief.topics.join(', ')}</span>}
       </div>
       <span className="validator-queue__chips">
         <Badge variant="comp">{request.brief ? labelOf(AREAS, request.brief.area) : requestFocus(state, request)}</Badge>
+        {contestationOf(state, request) && <Badge variant="warning">Contestação</Badge>}
         {draft && <StateChip entity="validation" state={draft.status} />}
       </span>
       {offered ? (

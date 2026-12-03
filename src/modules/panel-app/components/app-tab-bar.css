@@ -135,3 +135,11 @@
     font: var(--text-body-strong);
   }
 }
+
+button.app-tab-bar__link {
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+}

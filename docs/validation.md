@@ -55,7 +55,7 @@ Ter uma validação registrada continua sendo um dos pisos de acesso às vagas e
 | Pausa | O validador pede com justificativa; a staff aprova; os pedidos dele voltam para a fila | Daniel, rodada 4 |
 | Revisão das primeiras validações | Não existe; toda validação fica visível para a staff no admin | Daniel, rodada 4 |
 | Funil | Oferta com 3 dias para aceitar; 7 dias corridos para registrar depois de aceitar | Daniel, rodada 4 |
-| Pedidos do membro | Um pedido aberto por projeto; nunca a mesma competência do mesmo projeto duas vezes; uma contestação em andamento conta como o pedido aberto do projeto | Daniel, rodadas 5 a 7 |
+| Pedidos do membro | Um pedido aberto por projeto; depois de concluído, pode pedir de novo no mesmo projeto, sem exigir nada; uma contestação em andamento conta como o pedido aberto do projeto | Daniel, rodadas 5 a 7 |
 | Recusa da oferta | Ocupa a vaga enquanto oferecida; recusar exige um motivo pré-configurado | Daniel, rodada 5 |
 | Ex-membros de squads | Validam, menos o squad em que estão ou estiveram no mesmo projeto | Daniel, rodada 4 |
 | Publicação | O membro escolhe quais validações mostrar, depois de ler; cada uma sempre inteira | Daniel, rodada 3 e thread do perfil público |
@@ -176,8 +176,8 @@ Por área, cada item é "atende" ou "não atende". A tela de adesão mostra os m
    Em Recebidas, o membro vê a dúvida e a prévia da resposta; a leitura completa mantém seu pedido
    separado das observações do validador. Publicar mostra o retorno inteiro, não o pedido privado.
    Registros anteriores sem resposta específica continuam mostrando apenas o que foi registrado.
-2. O membro tem no máximo um pedido aberto por projeto (uma contestação em andamento conta como ele), e nunca pede de novo uma competência já
-   registrada no mesmo projeto (para discordar, contesta).
+2. O membro tem no máximo um pedido aberto por projeto (uma contestação em andamento conta como ele). Concluído o pedido, pode pedir de novo no
+   mesmo projeto; supomos que leu o retorno e melhorou, sem exigir nada.
 3. O pedido entra na fila com estado `queued` e dispara `validation_requested`.
 4. O membro pode cancelar enquanto o pedido estiver `queued`.
 
@@ -606,8 +606,9 @@ Funcionalidade: Contestação
 
 ## Estado do protótipo
 
-O código ainda segue a versão anterior desta spec: sem áreas, sem oferta e prazos, com revisão das 5
-primeiras validações, 3 pedidos abertos por membro, cargo e empresa opcionais e contestação decidida
-pelo super admin. Já seguem esta versão: a publicação depois de ler e a tela Quero validar (áreas,
-perfil como fonte, certificações e consentimento). A aprovação por área no admin e a distribuição por
-área ainda não: aprovar habilita todas as áreas pedidas.
+O código segue esta versão: oferta com prazo de 3 dias e registro com prazo de 7 (lembrete 24h antes,
+devolução à fila sem voltar para quem deixou expirar), pausa que devolve na hora o que o validador
+segurava, contestação em duas rodadas, aprovação por área só pela staff qualificada, aviso quando
+nenhum validador da área está disponível, requisitos do perfil travados enquanto a pessoa valida e
+Avisos dentro do Hub (painel lateral pela navegação). Não há revisão das primeiras validações: a staff
+lê tudo em Validações registradas. Fica de fora a exclusão de conta do membro, que o Hub ainda não tem.

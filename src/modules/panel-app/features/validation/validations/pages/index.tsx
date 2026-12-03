@@ -1,10 +1,11 @@
-import { ChevronDown, CircleHelp, Code2, Layers, MessageSquareText, Plus, Target } from 'lucide-react'
+import { ChevronDown, CircleHelp, Code2, Hourglass, Layers, MessageSquareText, Plus, Target } from 'lucide-react'
 import { Link } from 'react-router'
 import { FormMessage } from '@/components/form-message'
 import { StateChip } from '@/components/state-chip'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Callout } from '@/components/ui/callout'
 import { Card, CardHeader } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useDebugActions } from '@/debug/use-debug-actions'
@@ -82,6 +83,20 @@ export default function Index() {
       run: () => receiveExamples(memberId, false, 20),
     },
     { label: 'Entrar como Ana', run: () => db.set((s) => ({ ...s, session: { userId: 'u2' } })) },
+    {
+      label: 'Pedido numa área sem validador',
+      run: () =>
+        db.set((s) => {
+          const request = s.validationRequests.find((r) => r.memberId === memberId && r.brief && ['queued', 'offered', 'assigned'].includes(r.status))
+          if (!request?.brief) return s
+          const area = request.brief.area
+          return {
+            ...s,
+            validationRequests: s.validationRequests.map((r) => (r.id === request.id ? { ...r, status: 'queued' as const, validatorId: null, offeredAt: null, assignedAt: null } : r)),
+            validators: s.validators.map((v) => ({ ...v, approvedAreas: v.approvedAreas.filter((x) => x !== area) })),
+          }
+        }),
+    },
   ])
 
   return (
@@ -279,6 +294,11 @@ export default function Index() {
                             </>
                           )}
                           {!r.brief && <p className="validation-page__muted">Este pedido não tem um resumo detalhado.</p>}
+                          {r.status === 'queued' && r.unservedArea && (
+                            <Callout icon={<Hourglass size={16} aria-hidden />}>
+                              Ainda não há validador disponível em {labelOf(AREAS, r.unservedArea)}, nem quem tenha essa área como secundária. Seu pedido continua na fila, na mesma posição, e vai para a primeira pessoa habilitada nessa área.
+                            </Callout>
+                          )}
                           {r.status === 'queued' && (
                             <footer className="validations__request-actions">
                               <Button variant="ghost" disabled={pending} onClick={() => run(() => cancelValidationRequest(memberId, r.id))}>

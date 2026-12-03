@@ -137,8 +137,8 @@ export default function PublicProfile() {
   const validator = validatorRecord
     ? {
         since: validatorRecord.approvedAt,
-        role: validatorRecord.showEmployer ? validatorRecord.jobTitle : null,
-        company: validatorRecord.showEmployer ? validatorRecord.company : null,
+        role: validatorRecord.jobTitle || null,
+        company: validatorRecord.company || null,
       }
     : null
   // Everyone, the owner included, reads only what the member chose to show here: the profile reads the same in and out of the Hub.

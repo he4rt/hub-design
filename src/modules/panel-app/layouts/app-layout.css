@@ -131,3 +131,12 @@
     }
   }
 }
+
+/* Avisos opens a panel: a button that reads as a nav item. */
+button.sidebar-nav__item {
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+}

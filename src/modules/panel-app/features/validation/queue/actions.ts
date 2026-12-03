@@ -1,8 +1,9 @@
 import { track } from '@/mocks/analytics'
 import { db, newId, type ImprovementPoint, type OfferDeclineReason, type ValidationPoint } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
+import { expireNotices, notify } from '@/mocks/notices'
 import { moderate, requireText } from '@/mocks/squads'
-import { distribute, needsReview, NO_EMPLOYER, OFFER_DECLINE_REASONS, requestFocus } from '@/mocks/validation'
+import { contestationOf, distribute, NO_EMPLOYER, offerExpiresAt, OFFER_DECLINE_REASONS, recordExpiresAt, requestFocus } from '@/mocks/validation'
 
 export type ValidationDraft = {
   context: string
@@ -15,19 +16,24 @@ export type ValidationDraft = {
   insufficientEvidence: boolean
 }
 
+/** The request is with this validator and still within RECORD_DAYS; past it, it goes back to the queue. */
 function assigned(validatorId: string, requestId: string) {
   const state = db.get()
   const request = state.validationRequests.find((r) => r.id === requestId && r.validatorId === validatorId && r.status === 'assigned')
-  if (!request) throw new MockError('Este pedido não está com você.')
-  if (state.validations.some((v) => v.requestId === requestId && v.status === 'in-review')) {
-    throw new MockError('Esta avaliação está em revisão. Aguarde a decisão da staff.')
+  if (!request || recordExpiresAt(request) <= Date.now()) {
+    distribute()
+    throw new MockError('Este pedido não está mais com você: o prazo para registrar venceu e ele voltou para a fila.')
   }
   return { state, request }
 }
 
+/** The offer is still this validator's and within OFFER_DAYS; past it, it goes to someone else. */
 function offered(validatorId: string, requestId: string) {
   const request = db.get().validationRequests.find((r) => r.id === requestId && r.validatorId === validatorId && r.status === 'offered')
-  if (!request) throw new MockError('Este pedido não está mais oferecido a você.')
+  if (!request || offerExpiresAt(request) <= Date.now()) {
+    distribute()
+    throw new MockError('Este pedido não está mais oferecido a você: o prazo para responder venceu.')
+  }
   return request
 }
 
@@ -40,6 +46,7 @@ export function acceptValidationRequest(validatorId: string, requestId: string) 
       validationRequests: s.validationRequests.map((r) => (r.id === requestId ? { ...r, status: 'assigned' as const, assignedAt: new Date().toISOString() } : r)),
     }))
     track('validation_offer_accepted', { requestId })
+    expireNotices((key) => key.startsWith(`offer:${requestId}:`))
   })
 }
 
@@ -73,6 +80,7 @@ export function declineValidationRequest(validatorId: string, requestId: string,
       ),
     }))
     track('validation_offer_declined', { requestId, reason })
+    expireNotices((key) => key.startsWith(`offer:${requestId}:`))
     distribute()
   })
 }
@@ -99,7 +107,7 @@ export function declareConflict(validatorId: string, requestId: string, descript
 function toValidation(state: ReturnType<typeof db.get>, validatorId: string, requestId: string, draft: ValidationDraft) {
   const request = state.validationRequests.find((r) => r.id === requestId)!
   const validator = state.validators.find((v) => v.userId === validatorId)
-  // Job title and company come from the profile at record time; the approval's copy only fills a gap.
+  // Job title and company always show (PRODUCT.md): from the profile at record time; the approval's copy only fills a gap.
   const experience = state.profiles.find((p) => p.userId === validatorId)?.experiences.find((e) => e.endedAt === null)
   const jobTitle = experience?.role ?? validator?.jobTitle ?? null
   const company = experience ? (experience.organization === NO_EMPLOYER ? null : experience.organization) : validator?.company || null
@@ -111,8 +119,8 @@ function toValidation(state: ReturnType<typeof db.get>, validatorId: string, req
     validatorId,
     validator: {
       name: state.users.find((u) => u.id === validatorId)?.name ?? '',
-      jobTitle: validator?.showEmployer ? jobTitle : null,
-      company: validator?.showEmployer ? company : null,
+      jobTitle,
+      company,
     },
     projectId: request.projectId,
     competency: requestFocus(state, request),
@@ -124,7 +132,6 @@ function toValidation(state: ReturnType<typeof db.get>, validatorId: string, req
     conflictOfInterest: { declared: draft.conflictDeclared, description: draft.conflictDeclared ? draft.conflictDescription.trim() : '' },
     insufficientEvidence: draft.insufficientEvidence,
     status: 'draft' as const,
-    review: existing?.review ?? null,
     recordedAt: null,
     readAt: null,
     published: false,
@@ -142,8 +149,8 @@ export function saveValidationDraft(validatorId: string, requestId: string, draf
 }
 
 /**
- * Records the validation. Every point cites its evidence; there are always
- * strengths and points to improve. A new validator's first ones wait for review.
+ * Records the validation. Every point cites its evidence; there are always strengths and points to
+ * improve. It is recorded at once, with no review step; an answer to a contestation closes round 1.
  */
 export function recordValidation(validatorId: string, requestId: string, draft: ValidationDraft) {
   return mockAction('panel-app.validation-requests.validation.store', { requestId, insufficientEvidence: draft.insufficientEvidence }, () => {
@@ -165,23 +172,27 @@ export function recordValidation(validatorId: string, requestId: string, draft: 
     if (improvements.some((p) => !p.suggestion.trim())) throw new MockError('Cada ponto de melhoria traz uma sugestão do que fazer.', 'improvements')
     for (const p of improvements) moderate(p.suggestion, 'improvements')
     if (draft.conflictDeclared) requireText(draft.conflictDescription, 10, 'Descreva o conflito declarado.', 'conflict')
-    const review = needsReview(state, validatorId)
-    const validation = {
-      ...toValidation(state, validatorId, requestId, { ...draft, strengths, improvements }),
-      status: review ? ('in-review' as const) : ('recorded' as const),
-      recordedAt: review ? null : new Date().toISOString(),
-    }
+    const now = new Date().toISOString()
+    const validation = { ...toValidation(state, validatorId, requestId, { ...draft, strengths, improvements }), status: 'recorded' as const, recordedAt: now }
+    const contestation = contestationOf(state, request)
     db.set((s) => ({
       ...s,
       validations: [...s.validations.filter((v) => v.id !== validation.id), validation],
-      validationRequests: review
-        ? s.validationRequests
-        : s.validationRequests.map((r) => (r.id === request.id ? { ...r, status: 'recorded' as const } : r)),
+      validationRequests: s.validationRequests.map((r) => (r.id === request.id ? { ...r, status: 'recorded' as const } : r)),
+      contestations: s.contestations.map((c) =>
+        c.id === contestation?.id && c.status === 'open' ? { ...c, status: 'answered' as const, decision: { by: validatorId, note: '', at: now } } : c,
+      ),
     }))
-    if (!review) {
-      track('validation_recorded', { validationId: validation.id, insufficientEvidence: draft.insufficientEvidence })
-      distribute()
-    }
+    track('validation_recorded', { validationId: validation.id, insufficientEvidence: draft.insufficientEvidence })
+    expireNotices((key) => key.startsWith(`reminder:${requestId}:`))
+    notify(
+      request.memberId,
+      `recorded:${validation.id}`,
+      contestation ? 'Sua contestação foi respondida' : 'Você recebeu uma validação',
+      'Leia o retorno inteiro. Ela fica privada até você decidir publicar.',
+      `/app/validation/${validation.id}`,
+    )
+    distribute()
     return { status: validation.status }
   })
 }

@@ -19,6 +19,8 @@ CREATE TABLE users (
   password TEXT,
   -- Staff is admin and super-admin; captain and validator are not roles.
   role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('member', 'admin', 'super-admin')),
+  -- Staff the super admin qualified to approve validators; being staff is not enough.
+  approves_validators INTEGER NOT NULL DEFAULT 0 CHECK (approves_validators IN (0, 1)),
   origin TEXT NOT NULL DEFAULT 'hub' CHECK (origin IN ('hub', 'basement', 'job-finder')),
   username TEXT NOT NULL UNIQUE,
   -- Required at sign-up; nobody under 18 has an account. Never public.
@@ -1042,6 +1044,8 @@ CREATE TABLE validator_applications (
   secondary_area TEXT CHECK (secondary_area IN ('front-end', 'back-end', 'mobile') AND secondary_area <> primary_area),
   -- How the member guides others' work; free text, not read from the profile.
   mentoring TEXT NOT NULL,
+  -- How the member already helped the community grow, with code or not. A requirement.
+  community_contribution TEXT NOT NULL DEFAULT '',
   job_title TEXT NOT NULL,
   -- Null without a current employer.
   company TEXT,
@@ -1072,8 +1076,6 @@ CREATE TABLE validators (
   approved_at TEXT NOT NULL,
   job_title TEXT NOT NULL,
   company TEXT NOT NULL,
-  -- The validator agreed to show job title and company on validations.
-  show_employer INTEGER NOT NULL CHECK (show_employer IN (0, 1)),
   suspension_reason TEXT,
   suspended_by TEXT REFERENCES users (id),
   suspended_at TEXT,
@@ -1165,7 +1167,8 @@ CREATE TABLE validation_request_declines (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   request_id TEXT NOT NULL REFERENCES validation_requests (id) ON DELETE CASCADE,
   validator_id TEXT NOT NULL REFERENCES validators (user_id),
-  reason TEXT NOT NULL CHECK (reason IN ('out-of-area', 'no-time', 'knows-member', 'insufficient-evidence', 'other')),
+  -- expired: the deadline passed without an answer or a record.
+  reason TEXT NOT NULL CHECK (reason IN ('out-of-area', 'no-time', 'knows-member', 'insufficient-evidence', 'other', 'expired')),
   note TEXT NOT NULL,
   at TEXT NOT NULL
 );
@@ -1176,7 +1179,7 @@ CREATE TABLE validations (
   request_id TEXT NOT NULL REFERENCES validation_requests (id),
   member_id TEXT NOT NULL REFERENCES users (id),
   validator_id TEXT NOT NULL REFERENCES validators (user_id),
-  -- Snapshot at record time; job title and company only when the validator allowed it.
+  -- Snapshot at record time: job title and company always show; company is null without an employer.
   validator_name TEXT NOT NULL,
   validator_job_title TEXT,
   validator_company TEXT,
@@ -1188,11 +1191,7 @@ CREATE TABLE validations (
   conflict_declared INTEGER NOT NULL CHECK (conflict_declared IN (0, 1)),
   conflict_description TEXT NOT NULL DEFAULT '',
   insufficient_evidence INTEGER NOT NULL CHECK (insufficient_evidence IN (0, 1)),
-  status TEXT NOT NULL CHECK (status IN ('draft', 'in-review', 'recorded')),
-  review_reviewer_id TEXT REFERENCES users (id),
-  review_decision TEXT CHECK (review_decision IN ('approved', 'returned')),
-  review_note TEXT,
-  reviewed_at TEXT,
+  status TEXT NOT NULL CHECK (status IN ('draft', 'recorded')),
   recorded_at TEXT,
   read_at TEXT,
   published INTEGER NOT NULL DEFAULT 0 CHECK (published IN (0, 1)),
@@ -1213,14 +1212,41 @@ CREATE TABLE validation_points (
   CHECK ((kind = 'improvement') = (suggestion IS NOT NULL))
 );
 
+-- Round 1 goes back to a validator (the same or another, as the member chose); round 2, or a case
+-- the staff opens, goes to the staff. There is no third round.
 CREATE TABLE contestations (
   id TEXT PRIMARY KEY,
   validation_id TEXT NOT NULL REFERENCES validations (id),
   opened_by TEXT NOT NULL REFERENCES users (id),
+  round INTEGER NOT NULL DEFAULT 1 CHECK (round IN (1, 2)),
+  target TEXT CHECK (target IN ('same', 'other')),
   reason TEXT NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('open', 'upheld', 'corrected')),
+  status TEXT NOT NULL CHECK (status IN ('open', 'answered', 'upheld', 'corrected')),
   decided_by TEXT REFERENCES users (id),
   decision_note TEXT,
   decided_at TEXT,
   created_at TEXT NOT NULL
+);
+
+-- Notices inside the Hub: one per event and recipient; reading does not accept nor finish anything.
+CREATE TABLE notices (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  key TEXT NOT NULL,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  href TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  read_at TEXT,
+  expired_at TEXT,
+  UNIQUE (user_id, key)
+);
+CREATE INDEX notices_user_id_index ON notices (user_id, created_at);
+
+-- The points of the validation the member disagrees with, as written there.
+CREATE TABLE contestation_points (
+  contestation_id TEXT NOT NULL REFERENCES contestations (id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  text TEXT NOT NULL,
+  PRIMARY KEY (contestation_id, position)
 );

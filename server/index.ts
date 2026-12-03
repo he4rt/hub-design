@@ -4,7 +4,7 @@ import { currentSession } from './auth'
 import { seed } from './database/seed'
 import { startGithubWorker } from './github-sync'
 import { manifestCallback, manifestPage, oauthCallback, oauthStart, webhook } from './github'
-import { applyDebugPatch, DEBUG, HttpError, resetState, runAction, showState } from './actions'
+import { applyDebugPatch, DEBUG, HttpError, resetState, runAction, showState, sweepValidation } from './actions'
 import { confirmEmailVerification, developmentMail, dispatchAuthMail, emailVerificationPage } from './mail-auth'
 
 /*
@@ -14,6 +14,8 @@ import { confirmEmailVerification, developmentMail, dispatchAuthMail, emailVerif
 
 if (!hasSchema()) await seed()
 startGithubWorker()
+// Validation deadlines (3 days to answer, 7 to record) run on their own, every minute.
+setInterval(() => sweepValidation().catch((error) => console.error('[validation] varredura falhou', error)), 60_000)
 process.env.APP_URL ??= process.env.HUB_PUBLIC_URL ?? process.env.HUB_PORTAL_URL
 if (process.env.MAIL_TRANSPORT === 'resend' && process.env.MAIL_RESEND_API_KEY && process.env.MAIL_FROM) {
   let dispatching = false
