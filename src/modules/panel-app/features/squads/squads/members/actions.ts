@@ -9,6 +9,7 @@ import {
   canManageSquad,
   dayOf,
   formatDate,
+  formatDateTime,
   freeSeatBlocker,
   INACTIVITY_MESSAGE_MIN,
   INACTIVITY_REASON,
@@ -30,8 +31,8 @@ export function canLeave(captainId: string | null, userId: string): boolean {
 }
 
 /**
- * The member says they leave and has the rule `member_exit_notice_days` to rethink (docs/squads.md). Until then they
- * stay, with access to the repository; on that day `settleMemberExits` takes them out and frees the seat.
+ * The member says they leave and has the rule `member_exit_undo_hours` to undo it (docs/squads.md). Until then they
+ * stay, with access to the repository; when the time passes `settleMemberExits` takes them out and frees the seat.
  */
 export function leaveSquad(userId: string, squadId: string) {
   return mockAction('panel-app.squads.member-exit.store', { squadId }, () => {
@@ -40,10 +41,10 @@ export function leaveSquad(userId: string, squadId: string) {
     const active = state.memberships.filter((m) => m.squadId === squadId && m.userId === userId && m.leftAt === null)
     if (!squad || active.length === 0) throw new MockError('Você não está neste squad.')
     if (!canLeave(squad.captainId, userId)) throw new MockError('O capitão avisa a saída com a data em que sai.')
-    if (active[0].leavesAt) throw new MockError(`Você já avisou que sai em ${formatDate(active[0].leavesAt)}.`)
-    const leavesAt = dayOf(Date.now() + ruleValue(state, 'member_exit_notice_days') * 24 * 60 * 60 * 1000)
+    if (active[0].leavesAt) throw new MockError(`Você já avisou que sai em ${formatDateTime(active[0].leavesAt)}.`)
+    const leavesAt = new Date(Date.now() + ruleValue(state, 'member_exit_undo_hours') * 60 * 60 * 1000).toISOString()
     db.set((s) => ({ ...s, memberships: s.memberships.map((m) => (active.includes(m) ? { ...m, leavesAt } : m)) }))
-    appendLog({ squadId, projectId: active[0].projectId, kind: 'member-leaving', actorId: userId, subjectId: userId, detail: `sai em ${formatDate(leavesAt)}` })
+    appendLog({ squadId, projectId: active[0].projectId, kind: 'member-leaving', actorId: userId, subjectId: userId, detail: `sai em ${formatDateTime(leavesAt)}` })
     track('squad_leave_announced', { squadId, projectId: active[0].projectId, userId, role: 'member' })
   })
 }
@@ -69,7 +70,7 @@ export function announceCaptainExit(userId: string, squadId: string, leavesAt: s
     if (!/^\d{4}-\d{2}-\d{2}$/.test(leavesAt)) throw new MockError('Escolha o dia em que você sai.', 'leavesAt')
     if (leavesAt <= dayOf(Date.now())) throw new MockError('Escolha um dia a partir de amanhã.', 'leavesAt')
     db.set((s) => ({ ...s, squads: s.squads.map((x) => (x.id === squadId ? { ...x, captainLeavesAt: leavesAt } : x)) }))
-    appendLog({ squadId, projectId: activeProject(db.get(), squadId)?.id ?? null, kind: 'captain-leaving', actorId: userId, subjectId: userId, detail: `sai em ${formatDate(leavesAt)}` })
+    appendLog({ squadId, projectId: activeProject(db.get(), squadId)?.id ?? null, kind: 'captain-leaving', actorId: userId, subjectId: userId, detail: `sai em ${formatDateTime(leavesAt)}` })
     track('squad_leave_announced', { squadId, userId, role: 'captain' })
   })
 }
@@ -184,7 +185,7 @@ export function answerInactivityMessage(userId: string, squadId: string, answer:
     if (!m || !awaitsInactivityAnswer(state, m)) throw new MockError('Não há mensagem do capitão para responder.')
     if (answer !== 'continue' && answer !== 'leave') throw new MockError('Responda "Vou continuar" ou "Quero sair".')
     const at = new Date().toISOString()
-    const leavesAt = answer === 'leave' ? dayOf(Date.now() + ruleValue(state, 'member_exit_notice_days') * 24 * 60 * 60 * 1000) : null
+    const leavesAt = answer === 'leave' ? new Date(Date.now() + ruleValue(state, 'member_exit_undo_hours') * 60 * 60 * 1000).toISOString() : null
     db.set((s) => ({
       ...s,
       memberships: s.memberships.map((x) =>
@@ -194,7 +195,7 @@ export function answerInactivityMessage(userId: string, squadId: string, answer:
       ),
     }))
     if (leavesAt) {
-      appendLog({ squadId, projectId: m.projectId, kind: 'member-leaving', actorId: userId, subjectId: userId, detail: `sai em ${formatDate(leavesAt)}` })
+      appendLog({ squadId, projectId: m.projectId, kind: 'member-leaving', actorId: userId, subjectId: userId, detail: `sai em ${formatDateTime(leavesAt)}` })
       track('squad_leave_announced', { squadId, projectId: m.projectId, userId, role: 'member' })
     }
   })

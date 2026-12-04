@@ -20,6 +20,7 @@ import {
   closeProjectState,
   dayOf,
   formatDate,
+  formatDateTime,
   awaitsInactivityAnswer,
   INVITE_DAYS,
   isInactivityRepeat,
@@ -106,12 +107,12 @@ export default function Show() {
       run: () => db.set((s) => ({ ...s, squads: s.squads.map((q) => (q.id === squad?.id && q.captainId ? { ...q, captainLeavesAt: dayOf(Date.now()) } : q)) })),
     },
     {
-      label: 'Membro avisa a saída (3 dias para repensar)',
+      label: 'Membro avisa a saída (24 horas para desfazer)',
       run: () => squad && run(() => leaveSquad(userId, squad.id)),
     },
     {
       label: 'Chegar o dia da saída do membro (lugar fica livre)',
-      run: () => db.set((s) => ({ ...s, memberships: s.memberships.map((m) => (m.squadId === squad?.id && m.userId === userId && m.leftAt === null ? { ...m, leavesAt: dayOf(Date.now()) } : m)) })),
+      run: () => db.set((s) => ({ ...s, memberships: s.memberships.map((m) => (m.squadId === squad?.id && m.userId === userId && m.leftAt === null ? { ...m, leavesAt: new Date().toISOString() } : m)) })),
     },
     ...state.applications
       .filter((a) => a.projectId === project?.id && a.status === 'accepted' && a.githubInvite === 'pending')
@@ -328,7 +329,7 @@ export default function Show() {
                   items={[
                     {
                       question: 'Como saio do squad?',
-                      answer: `Em "Sair do squad". Você tem ${ruleValue(state, 'member_exit_notice_days')} dias para repensar e cancelar; até lá, continua no squad e com acesso ao repositório. O que você fez continua no histórico.`,
+                      answer: `Em "Sair do squad". Você tem ${ruleValue(state, 'member_exit_undo_hours')} horas para desfazer; até lá, continua no squad e com acesso ao repositório. O que você fez continua no histórico.`,
                     },
                     {
                       question: 'O que acontece se eu ficar sem atividade?',
@@ -374,7 +375,7 @@ export default function Show() {
           <Dialog open={confirmingAnswerLeave} onOpenChange={(open) => !pending && setConfirmingAnswerLeave(open)}>
             <DialogContent
               title={`Sair de ${squad.name}?`}
-              description={`O capitão lê a sua resposta. Você tem ${ruleValue(state, 'member_exit_notice_days')} dias para repensar e cancelar. Até lá, continua no squad e com acesso ao repositório. O que você fez continua no histórico.`}
+              description={`O capitão lê a sua resposta. Você tem ${ruleValue(state, 'member_exit_undo_hours')} horas para desfazer. Até lá, continua no squad e com acesso ao repositório. O que você fez continua no histórico.`}
               footer={
                 <>
                   <DialogClose asChild>
@@ -543,7 +544,7 @@ export default function Show() {
           {membership && canLeave(squad.captainId, userId) && membership.leavesAt && (
             <div className="my-squad__leave">
               <p className="squad-page__muted">
-                Você sai em {formatDate(membership.leavesAt)}. Até lá, continua no squad e com acesso ao repositório. Depois, o lugar fica livre.
+                Você sai em {formatDateTime(membership.leavesAt)}. Até lá, continua no squad e com acesso ao repositório. Depois, o lugar fica livre.
               </p>
               <Button variant="secondary" size="sm" loading={pending} onClick={() => run(() => cancelLeaveSquad(userId, squad.id))}>
                 Cancelar saída
@@ -552,14 +553,14 @@ export default function Show() {
           )}
           {membership && canLeave(squad.captainId, userId) && !membership.leavesAt && (
             <div className="my-squad__leave">
-              <p className="squad-page__muted">Ao sair, você tem {ruleValue(state, 'member_exit_notice_days')} dias para repensar. O que você fez continua no histórico.</p>
+              <p className="squad-page__muted">Ao sair, você tem {ruleValue(state, 'member_exit_undo_hours')} horas para desfazer. O que você fez continua no histórico.</p>
               <Button variant="danger" size="sm" disabled={pending} onClick={() => setConfirmingLeave(true)}>
                 Sair do squad
               </Button>
               <Dialog open={confirmingLeave} onOpenChange={(open) => !pending && setConfirmingLeave(open)}>
                 <DialogContent
                   title={`Sair de ${squad.name}?`}
-                  description={`Você tem ${ruleValue(state, 'member_exit_notice_days')} dias para repensar e cancelar. Até lá, continua no squad e com acesso ao repositório. Depois, perde o acesso e o lugar no projeto fica livre. O que você fez continua no histórico.`}
+                  description={`Você tem ${ruleValue(state, 'member_exit_undo_hours')} horas para desfazer. Até lá, continua no squad e com acesso ao repositório. Depois, perde o acesso e o lugar no projeto fica livre. O que você fez continua no histórico.`}
                   footer={
                     <>
                       <DialogClose asChild>

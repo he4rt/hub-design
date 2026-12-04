@@ -69,17 +69,17 @@ test('the captain leaves on the day they chose; with nobody in their place the p
   expect(db.get().squads.find((q) => q.id === 's1')!.status).toBe('active')
 })
 
-test('a member who says they leave keeps the seat for 3 days, can cancel, and on the day the seat is free', async () => {
-  const DAY = 24 * 60 * 60 * 1000
+test('a member who says they leave keeps the seat for 24 hours, can undo, and after the 24 hours the seat is free', async () => {
+  const HOUR = 60 * 60 * 1000
   const active = () => db.get().memberships.some((m) => m.squadId === 's1' && m.userId === 'u2' && m.leftAt === null)
   await leaveSquad('u2', 's1')
   await cancelLeaveSquad('u2', 's1')
-  expect(settleMemberExits(db.get(), Date.now() + 3 * DAY)).toBeNull()
+  expect(settleMemberExits(db.get(), Date.now() + 48 * HOUR)).toBeNull()
   await leaveSquad('u2', 's1')
-  // Two days later nothing moves; on the third day Ana leaves.
-  expect(settleMemberExits(db.get(), Date.now() + 2 * DAY)).toBeNull()
+  // 23 hours later nothing moves; after 24 hours Ana leaves.
+  expect(settleMemberExits(db.get(), Date.now() + 23 * HOUR)).toBeNull()
   expect(active()).toBe(true)
-  db.set((s) => settleMemberExits(s, Date.now() + 3 * DAY)!)
+  db.set((s) => settleMemberExits(s, Date.now() + 25 * HOUR)!)
   expect(active()).toBe(false)
   expect(db.get().squadLog.some((e) => e.squadId === 's1' && e.kind === 'member-left' && e.subjectId === 'u2')).toBe(true)
 })

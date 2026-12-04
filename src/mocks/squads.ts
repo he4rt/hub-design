@@ -58,7 +58,7 @@ export const SQUAD_RULES = [
   { key: 'squad_max_people', label: 'Tamanho máximo, com o capitão', unit: 'pessoas', value: 8, min: 2, max: 20, active: true },
   { key: 'invite_days', label: 'Prazo do convite do GitHub', unit: 'dias', value: 7, min: 1, max: 30, active: true },
   { key: 'invite_resends', label: 'Reenvios do convite do GitHub', unit: 'reenvios', value: 1, min: 1, max: 5, active: true },
-  { key: 'member_exit_notice_days', label: 'Aviso de saída do membro', unit: 'dias', value: 3, min: 1, max: 14, active: true },
+  { key: 'member_exit_undo_hours', label: 'Prazo para desfazer a saída do membro', unit: 'horas', value: 24, min: 1, max: 72, active: true },
   { key: 'captain_exit_notice_days', label: 'Aviso recomendado de saída do capitão', unit: 'dias', value: 7, min: 1, max: 30, active: true },
   { key: 'continue_days', label: 'Prazo para dizer "Não vou continuar"', unit: 'dias', value: 3, min: 1, max: 14, active: true },
   { key: 'end_request_retry_days', label: 'Novo pedido de encerramento depois de uma recusa', unit: 'dias', value: 7, min: 1, max: 30, active: true },
@@ -366,7 +366,6 @@ export function projectCaptainIds(log: SquadLogEntry[], projectId: string): stri
 /** Notice the screen suggests when the captain says the day they leave; a closer day is allowed. */
 export const CAPTAIN_EXIT_NOTICE_DAYS = ruleDefault('captain_exit_notice_days')
 /** Days a member has to rethink after saying they leave; then the seat is free. */
-export const MEMBER_EXIT_NOTICE_DAYS = ruleDefault('member_exit_notice_days')
 
 /** The calendar day of a moment, as YYYY-MM-DD in local time. */
 export function dayOf(time: number): string {
@@ -428,7 +427,7 @@ export function settleCaptainExits(state: MockDb, now: number): MockDb | null {
  */
 export function settleMemberExits(state: MockDb, now: number): MockDb | null {
   const today = dayOf(now)
-  const leaving = state.memberships.filter((m) => m.leftAt === null && m.leavesAt && m.leavesAt <= today)
+  const leaving = state.memberships.filter((m) => m.leftAt === null && m.leavesAt && (m.leavesAt.length === 10 ? m.leavesAt <= today : Date.parse(m.leavesAt) <= now))
   if (leaving.length === 0) return null
   const at = new Date(now).toISOString()
   return {
@@ -585,6 +584,12 @@ export function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—'
   // A bare day (YYYY-MM-DD) is read at noon local time, so no timezone moves it to the day before.
   return new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
+/** A day and an hour ("05 dez. 2026, 14:30"); a bare day, from before the hours, shows only the day. */
+export function formatDateTime(iso: string | null | undefined): string {
+  if (!iso || iso.length === 10) return formatDate(iso)
+  return new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
 /** The fields every project has, whoever creates it: the staff in the admin or the captain in Meu squad. */
@@ -1209,7 +1214,7 @@ export function inactivityFreeAt(state: MockDb, m: SquadMembership): string | nu
 export function freeSeatBlocker(state: MockDb, m: SquadMembership | undefined, now: number): string | null {
   if (!m || m.leftAt !== null) return 'Esta pessoa não está mais no squad.'
   if (state.squads.some((s) => s.id === m.squadId && s.captainId === m.userId)) return 'O capitão não entra na conta da inatividade.'
-  if (m.leavesAt) return `Esta pessoa já avisou que sai em ${formatDate(m.leavesAt)}.`
+  if (m.leavesAt) return `Esta pessoa já avisou que sai em ${formatDateTime(m.leavesAt)}.`
   // A new message clears the answer, so an answer with no activity after it answers the last message.
   const last = lastActivity(state, m)
   if (m.inactivityAnswer && m.inactivityAnsweredAt && last && m.inactivityAnsweredAt >= last) return 'A pessoa respondeu à sua mensagem.'

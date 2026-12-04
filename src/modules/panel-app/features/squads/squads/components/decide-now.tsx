@@ -13,7 +13,7 @@ import {
   inactivityFreeAt,
   isInactivityRepeat,
   needsInactivityMessage,
-  endRequestAgainAt, formatDate,
+  endRequestAgainAt, formatDate, formatDateTime,
   inviteEndsAt,
   inviteExpired,
   lastEndRefusal,
@@ -146,7 +146,7 @@ export function DecideNow({ state, squad, project, userId }: { state: MockDb; sq
           ? <><strong>{name(m.userId)}</strong> respondeu à mensagem em {formatDate(m.inactivityAnsweredAt)}: vai continuar.</>
           : <><strong>{name(m.userId)}</strong> respondeu à mensagem em {formatDate(m.inactivityAnsweredAt)}: quer sair.</>,
     })),
-    ...leaving.map((m) => ({ key: `leaving-${m.id}`, text: <><strong>{name(m.userId)}</strong> sai em {formatDate(m.leavesAt)}. Até lá, o lugar continua ocupado.</> })),
+    ...leaving.map((m) => ({ key: `leaving-${m.id}`, text: <><strong>{name(m.userId)}</strong> sai em {formatDateTime(m.leavesAt)}. Até lá, o lugar continua ocupado.</> })),
   ]
   if (items.length === 0) return null
 
