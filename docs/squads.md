@@ -877,7 +877,7 @@ junto. A URL do squad não muda depois de publicada.
 
 ### Avisos
 
-O sino na barra lateral mostra as notificações não lidas, as mais recentes num popover, e uma página lista
+O sino na barra lateral mostra as notificações não lidas, as mais recentes num painel lateral, e uma página lista
 todas (já no código). É por ele que chegam a mensagem do capitão sobre inatividade e o lugar liberado. Ao
 despausar um projeto, o Hub notificaria quem estava no squad; isso é só proposta (ver "Em aberto").
 

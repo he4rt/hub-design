@@ -704,7 +704,7 @@ O que o time decidiu em 04/12 e toca a validação. Squads e o Feed estão em ou
   antes, a pergunta era obrigatória em cada publicação. Decidido em 04/12, ainda não implementado: a
   enquete não existe, e o Feed ainda faz a pergunta antiga (`src/lib/feed-post.ts`). Depende do Feed e
   da Matriz. O `PRODUCT.md` ainda descreve a pergunta antiga.
-- **Notificações.** Sino com as não lidas, as mais recentes num popover e uma página com todas. Já está no
+- **Notificações.** Sino com as não lidas, as mais recentes num painel lateral e uma página com todas. Já está no
   código (`NotificationBell`, `/app/notifications`). Os avisos da validação usam o mesmo sino.
 
 ## Estado do protótipo

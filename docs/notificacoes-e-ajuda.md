@@ -13,7 +13,7 @@ aberto". As notificações do Mural são simuladas e têm regras próprias: ver 
 
 - O sino fica no rodapé da barra lateral (no topo, no celular). Mostra quantas notificações não lidas
   a pessoa tem.
-- O popover do sino lista as três mais recentes. A página `/app/notifications` tem todas.
+- O painel lateral do sino lista as três mais recentes. A página `/app/notifications` tem todas.
 - Cada notificação é uma frase curta e um link para a tela de que ela fala. Abrir a notificação marca
   como lida e leva à tela.
 - Uma notificação é só de quem a recebe. Nem a staff lê a de outra pessoa.
@@ -27,7 +27,7 @@ aberto". As notificações do Mural são simuladas e têm regras próprias: ver 
 
 | Tema | Decisão | Origem |
 | --- | --- | --- |
-| Sino | Fica na barra lateral, com as não lidas. As mais recentes aparecem num popover e há uma página com todas | Decidido em 04/12; já no código |
+| Sino | Fica na barra lateral, com as não lidas. As mais recentes aparecem num painel lateral e há uma página com todas | Decidido em 04/12; já no código |
 | Quem lê | Cada pessoa lê só as próprias | Código (`server/actions.ts`) |
 | Abrir marca como lida | Abrir uma notificação a marca como lida. Ler um aviso de validação não aceita nem conclui nada | Código |
 | Aviso que perdeu o assunto | A notificação fica, esmaecida e fora da contagem, com "Não está mais disponível." | Código |
@@ -43,8 +43,8 @@ aberto". As notificações do Mural são simuladas e têm regras próprias: ver 
 - O ícone mostra o número de não lidas, com "99+" acima de 99. O rótulo de acessibilidade diz "Notificações,
   N não lidas".
 - Conta como não lida a que não foi aberta e ainda fala de algo que existe (`isPending`).
-- O popover mostra as três mais recentes (`BELL_SIZE`), "Marcar todas como lidas" e "Ver todas".
-- Abrir um item fecha o popover, marca como lida e vai à tela do item.
+- O painel lateral mostra as três mais recentes (`BELL_SIZE`), "Marcar todas como lidas" e "Ver todas".
+- Abrir um item fecha o painel, marca como lida e vai à tela do item.
 - Sem notificação: "Nada novo por aqui. Quando um capitão, um validador ou a staff responder algo seu,
   aparece aqui."
 - O sino só existe no `/app`. O `/admin` não tem sino. Um aviso que a staff recebe (por exemplo "Novo
@@ -109,7 +109,7 @@ URL que abre.
 
 | Rota | Tela | Arquivo |
 | --- | --- | --- |
-| Barra lateral | Sino e popover | `panel-app/components/notification-bell.tsx` |
+| Barra lateral | Sino e painel lateral | `panel-app/components/notification-bell.tsx` |
 | `/app/notifications` | Todas as notificações | `panel-app/features/account/notifications/pages/index.tsx` |
 | `/app/validation/queue` | Painel "Avisos da validação" | `panel-app/components/notices-panel.tsx` |
 
