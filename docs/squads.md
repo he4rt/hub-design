@@ -498,11 +498,14 @@ de novo. As regras abaixo ficam para quando ela entrar.
   para capitão" em Meu squad do squad atual, ou no Meu squad do squad do convite) e precisa aceitar: ao
   aceitar, sai do squad em que estava; se recusar, o pedido volta para a staff em Pedidos ("Alocar
   capitão"), até ela convidar outra pessoa.
-- Capitão de outro squad (04/12, maioria): a staff convida, e o capitão aceita ou recusa. Se aceita, sai
-  do squad atual pela regra da "Saída do capitão". Amanda e Sther aceitaram; o 7K discorda: acha que a
-  staff não deve convidar capitão de outro squad ativo, porque desfalca o squad. Decidido em 04/12, ainda não implementado: hoje, ao aceitar, a
-  participação fecha na hora com "Transferência", sem a saída do capitão (motivo à staff, aviso ao squad,
-  sucessor).
+- Capitão de outro squad (04/12): a staff pode convidar quem é capitão de outro squad, e o capitão aceita ou
+  recusa, mas **só vale se o squad de origem já tem subcapitão pronto**, para nenhum squad ficar sem comando
+  (decidido pela Dandan em 04/12, depois da objeção do 7K de que o convite desfalca o squad; Amanda e Sther
+  já tinham aceitado o convite). Se aceita, sai do squad atual pela regra da \"Saída do capitão\". Implementado
+  a trava (`captainElsewhereBlocker`, em `src/mocks/squads.ts`): criar squad, criar projeto e trocar capitão
+  recusam o convite sem subcapitão no squad de origem. Decidido em 04/12, ainda não implementado: ao aceitar, a
+  participação ainda fecha na hora com \"Transferência\", sem a saída do capitão (motivo à staff, aviso ao squad,
+  sucessor). Também falta exigir um subcapitão em todo squad.
 - O capitão não se candidata a outro squad que já tem capitão. Para trocar, ele avisa a saída e pede à
   staff um squad sem capitão, onde entra como capitão depois da data que informou. Até o pedido ter tela
   (Pedidos), a candidatura dele é recusada. Mudou em 04/12: a saída do capitão passou a ser na hora (ver

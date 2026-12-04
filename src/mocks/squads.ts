@@ -965,6 +965,17 @@ export function openCaptainInvitation(state: MockDb, squadId: string) {
   return (state.captainInvitations ?? []).find((i) => i.squadId === squadId && (i.status === 'pending' || i.status === 'scheduled'))
 }
 
+/**
+ * Why the staff cannot invite this person to captain `squadId`, or null. Decided on 04/12: someone who captains
+ * another squad can be invited, but only when that squad already has a subcaptain ready to take over, so no squad
+ * is left without command.
+ */
+export function captainElsewhereBlocker(state: MockDb, userId: string, squadId: string): string | null {
+  const other = state.squads.find((s) => s.id !== squadId && s.captainId === userId)
+  if (!other || subcaptainOf(state, other)) return null
+  return `${userName(state, userId)} é capitão do ${other.name}, que ainda não tem subcapitão. Escolha o subcapitão desse squad antes de convidar.`
+}
+
 /** The invitations waiting for this person's answer. */
 export function myCaptainInvitations(state: MockDb, userId: string) {
   return (state.captainInvitations ?? []).filter((i) => i.userId === userId && i.status === 'pending')
