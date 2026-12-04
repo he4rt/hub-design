@@ -17,11 +17,11 @@ import { TrailLog, TrailLogItem } from '@/components/ui/trail-log'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { useNow } from '@/hooks/use-now'
-import { db, useDb, type SquadLogEntry } from '@/mocks/db'
+import { db, useDb, type RoleId, type SquadLogEntry } from '@/mocks/db'
 import { projectProvisioned } from '@/mocks/github'
 import { activeMemberships, activeProject, dayOf, findSquadBySlug, formatDate, inactivityCases, type InactivityCase, isSuperAdmin, LOG_LABELS, openCaptainInvitation, pendingEndRequest, SQUAD_ROLE_LABELS, subcaptainOf } from '@/mocks/squads'
 import { useAdmin } from '@/modules/panel-admin/hooks/use-admin'
-import { cancelCaptainInvitation, canCreateProject, changeCaptain, closeProject, decideProjectEnd, reassignBlocker, reassignMember, removeMember } from '../actions'
+import { cancelCaptainInvitation, canCreateProject, changeCaptain, closeProject, decideProjectEnd, reassignBlocker, reassignMember, reassignRoles, removeMember } from '../actions'
 import { CaptainField } from '../components/captain-field'
 import { EndRequestDecision } from '../components/end-request-decision'
 import './show.css'
@@ -68,6 +68,7 @@ export default function Show() {
   const [captainId, setCaptainId] = useState<string | null>(null)
   const [reason, setReason] = useState('')
   const [target, setTarget] = useState('')
+  const [targetRole, setTargetRole] = useState<RoleId | null>(null)
   const [refusal, setRefusal] = useState('')
   const [archive, setArchive] = useState(false)
   const now = useNow()
@@ -284,9 +285,22 @@ export default function Show() {
                     id="target"
                     options={otherSquads.map((sq) => ({ value: sq.id, label: sq.name }))}
                     value={target || null}
-                    onValueChange={(v) => setTarget(v ?? '')}
+                    onValueChange={(v) => {
+                      setTarget(v ?? '')
+                      setTargetRole(null)
+                    }}
                     placeholder="Squad com projeto ativo"
                     emptyText="Nenhum outro squad com projeto ativo."
+                  />
+                </Field>
+                <Field id="target-role" label="Função no destino" hint="Só as funções com lugar livre no projeto de destino.">
+                  <Combobox
+                    id="target-role"
+                    options={reassignRoles(state, target).map((id) => ({ value: id, label: SQUAD_ROLE_LABELS[id] }))}
+                    value={targetRole}
+                    onValueChange={(v) => setTargetRole((v as RoleId | null) ?? null)}
+                    placeholder={target ? 'Escolha a função' : 'Escolha o squad antes'}
+                    emptyText={target ? 'Nenhuma função com lugar livre no destino.' : 'Escolha o squad antes.'}
                   />
                 </Field>
               </div>
@@ -294,7 +308,9 @@ export default function Show() {
             <ul className="admin-squad__list">
               {members.map((m) => {
                 const user = state.users.find((u) => u.id === m.userId)
-                const blocked = target ? reassignBlocker(state, m, target) : null
+                const blocked = target ? reassignBlocker(state, m, target, targetRole) : null
+                // Moving into another function is allowed, and the staff reads it before confirming.
+                const changesRole = !blocked && !!m.roleId && !!targetRole && targetRole !== m.roleId
                 return (
                   <li key={m.id}>
                     <div className="admin-squad__person">
@@ -306,6 +322,11 @@ export default function Show() {
                         <span className="admin-squad__caption">
                           {m.userId === squad.captainId ? 'Capitão' : m.userId === subcaptainId ? 'Subcapitão' : m.roleId ? SQUAD_ROLE_LABELS[m.roleId] : 'Sem função'}
                         </span>
+                        {changesRole && (
+                          <span className="admin-squad__warning">
+                            Muda de função: de {SQUAD_ROLE_LABELS[m.roleId!]} para {SQUAD_ROLE_LABELS[targetRole!]}. A pessoa é avisada.
+                          </span>
+                        )}
                       </div>
                     </div>
                     {superAdmin && (
@@ -315,7 +336,7 @@ export default function Show() {
                           size="sm"
                           disabled={pending || !target || !!blocked}
                           title={blocked ?? undefined}
-                          onClick={() => run(() => reassignMember(admin.id, m.id, target, reason), 'Membro realocado.')}
+                          onClick={() => run(() => reassignMember(admin.id, m.id, target, targetRole, reason), 'Membro realocado.')}
                         >
                           Realocar
                         </Button>

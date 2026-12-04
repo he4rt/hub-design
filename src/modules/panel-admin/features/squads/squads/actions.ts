@@ -1,5 +1,5 @@
 import { track } from '@/mocks/analytics'
-import { db, newId, type MockDb, type SquadMembership } from '@/mocks/db'
+import { db, newId, type MockDb, type RoleId, type SquadMembership } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
 import { notify, notifyEndedApplications } from '@/mocks/notifications'
 import {
@@ -238,32 +238,36 @@ export function removeMember(actorId: string, membershipId: string, reason: stri
   })
 }
 
+/** The functions of the target project with a free seat: the ones the person can be moved into. */
+export function reassignRoles(state: MockDb, targetSquadId: string): RoleId[] {
+  const target = activeProject(state, targetSquadId)
+  if (!target || target.status !== 'active') return []
+  return target.roles.filter((r) => roleFreeSeats(state, target, r.id) > 0).map((r) => r.id)
+}
+
 /**
- * Why the person cannot move to the squad, or null when they can. They keep their function, so a project
- * with functions needs a free seat of that one, not only room in the total.
+ * Why the person cannot move to the squad in that function, or null when they can. Every project has
+ * functions, so the move takes a free seat of the one chosen, not only room in the total.
  */
-export function reassignBlocker(state: MockDb, m: SquadMembership, targetSquadId: string): string | null {
+export function reassignBlocker(state: MockDb, m: SquadMembership, targetSquadId: string, roleId: RoleId | null): string | null {
   const target = activeProject(state, targetSquadId)
   if (!target || target.status !== 'active' || targetSquadId === m.squadId) return 'Escolha outro squad com projeto ativo.'
   if (activeMemberships(state, target.id).some((x) => x.userId === m.userId)) return 'Esta pessoa já está no projeto de destino.'
   if (freeSeats(state, target) <= 0) return 'O projeto de destino está sem lugares livres.'
-  if (m.roleId && target.roles.length > 0 && roleFreeSeats(state, target, m.roleId) <= 0) {
-    return `${SQUAD_ROLE_LABELS[m.roleId]} está sem lugar livre no projeto de destino.`
-  }
+  if (!roleId || !target.roles.some((r) => r.id === roleId)) return 'Escolha a função no projeto de destino.'
+  if (roleFreeSeats(state, target, roleId) <= 0) return `${SQUAD_ROLE_LABELS[roleId]} está sem lugar livre no projeto de destino.`
   return null
 }
 
-export function reassignMember(actorId: string, membershipId: string, targetSquadId: string, reason: string) {
-  return mockAction('panel-admin.squads.members.update', { membershipId, targetSquadId, reason }, () => {
+export function reassignMember(actorId: string, membershipId: string, targetSquadId: string, roleId: RoleId | null, reason: string) {
+  return mockAction('panel-admin.squads.members.update', { membershipId, targetSquadId, roleId, reason }, () => {
     superAdmin(actorId)
     const state = db.get()
     const m = state.memberships.find((x) => x.id === membershipId && x.leftAt === null)
     if (!m) throw new MockError('Participação não encontrada.')
-    const blocker = reassignBlocker(state, m, targetSquadId)
+    const blocker = reassignBlocker(state, m, targetSquadId, roleId)
     if (blocker) throw new MockError(blocker, 'target')
     const target = activeProject(state, targetSquadId)!
-    // The function goes along; a target without functions takes the person without one.
-    const roleId = target.roles.some((r) => r.id === m.roleId) ? m.roleId : null
     const text = requireText(reason, 10, 'Diga o motivo, que fica no log dos dois squads.', 'reason')
     const now = new Date().toISOString()
     const targetName = state.squads.find((s) => s.id === targetSquadId)?.name ?? ''
@@ -277,7 +281,15 @@ export function reassignMember(actorId: string, membershipId: string, targetSqua
     }))
     appendLog({ squadId: m.squadId, projectId: m.projectId, kind: 'member-reassigned', actorId, subjectId: m.userId, detail: `para ${targetName}`, reason: text })
     appendLog({ squadId: targetSquadId, projectId: target.id, kind: 'member-joined', actorId, subjectId: m.userId, reason: text })
-    track('squad_member_reassigned', { fromSquadId: m.squadId, toSquadId: targetSquadId, userId: m.userId })
+    // The person always hears it, and in which function, above all when it is not the one they had.
+    const label = SQUAD_ROLE_LABELS[roleId!]
+    notify(m.userId, 'member-reassigned', {
+      title: m.roleId && m.roleId !== roleId
+        ? `A staff mudou você para o ${targetName}, agora em ${label}. Antes você era ${SQUAD_ROLE_LABELS[m.roleId]}.`
+        : `A staff mudou você para o ${targetName}, em ${label}.`,
+      url: `/app/squads/${state.squads.find((sq) => sq.id === targetSquadId)?.slug ?? ''}`,
+    })
+    track('squad_member_reassigned', { fromSquadId: m.squadId, toSquadId: targetSquadId, userId: m.userId, fromRole: m.roleId, toRole: roleId })
   })
 }
 

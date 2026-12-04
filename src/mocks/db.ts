@@ -1098,6 +1098,7 @@ export type NotificationType =
   | 'delivery-decided'
   | 'request-decided'
   | 'inactivity-message'
+  | 'member-reassigned'
   /** Validation: offers, deadlines, decisions and contestations; see `notifyOnce`. */
   | 'validation'
 

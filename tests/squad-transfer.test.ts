@@ -274,24 +274,27 @@ test('accepting checks the seat of the application\'s role, not the project tota
   expect(db.get().applications.find((a) => a.id === 'fe')).toMatchObject({ status: 'accepted', githubInvite: 'pending' })
 })
 
-test('reassigning keeps the person\'s function and needs a free seat of it, not only room in the total', async () => {
+test('reassigning takes a free seat of the function chosen, which may differ from the current one, and tells the person', async () => {
   const { reassignMember } = await import('@/modules/panel-admin/features/squads/squads/actions')
   const reason = 'Mudança combinada com a pessoa e os dois capitães.'
-  const roles = (backEnd: number) => [
+  const roles = [
     { id: 'front-end' as const, seats: 3, criteria: [] },
-    { id: 'back-end' as const, seats: backEnd, criteria: [] },
+    { id: 'back-end' as const, seats: 1, criteria: [] },
   ]
-  // Agenda (p2): Back-end full with one person, three Front-end seats free. Bot (p3): one Back-end seat free.
+  // Agenda (p2): Back-end full with one person, three Front-end seats free.
   db.set((s) => ({
     ...s,
-    projects: s.projects.map((p) => (p.id === 'p2' ? { ...p, roles: roles(1) } : p.id === 'p3' ? { ...p, roles: roles(1) } : p)),
+    projects: s.projects.map((p) => (p.id === 'p2' ? { ...p, roles } : p)),
     memberships: [...s.memberships, { id: 'mx', squadId: 's2', projectId: 'p2', userId: 'u4', roleId: 'back-end' as const, joinedAt: '2026-11-01T00:00:00Z', leftAt: null, leftReason: null, leavesAt: null, shownOnProfile: true }],
+    notifications: [],
   }))
-  // Ana (m2) does Back-end in Loja Comunitária.
-  await expect(reassignMember('u1', 'm2', 's2', reason)).rejects.toThrow('Back-end está sem lugar livre no projeto de destino.')
+  // Ana (m2) does Back-end in Loja Comunitária: room in the total is not enough, and a function is required.
+  await expect(reassignMember('u1', 'm2', 's2', 'back-end', reason)).rejects.toThrow('Back-end está sem lugar livre no projeto de destino.')
+  await expect(reassignMember('u1', 'm2', 's2', null, reason)).rejects.toThrow('Escolha a função no projeto de destino.')
   expect(db.get().memberships.find((m) => m.id === 'm2')!.leftAt).toBeNull()
 
-  await reassignMember('u1', 'm2', 's3', reason)
-  const moved = db.get().memberships.find((m) => m.userId === 'u2' && m.projectId === 'p3' && !m.leftAt)
-  expect(moved?.roleId).toBe('back-end')
+  await reassignMember('u1', 'm2', 's2', 'front-end', reason)
+  expect(db.get().memberships.find((m) => m.userId === 'u2' && m.projectId === 'p2' && !m.leftAt)?.roleId).toBe('front-end')
+  const notice = db.get().notifications.find((n) => n.notifiableId === 'u2' && n.type === 'member-reassigned')
+  expect(notice?.data.title).toContain('agora em Front-end. Antes você era Back-end.')
 })

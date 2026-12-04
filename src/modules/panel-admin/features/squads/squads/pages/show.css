@@ -58,6 +58,11 @@
   white-space: nowrap;
 }
 
+.admin-squad__warning {
+  color: var(--warning-text);
+  font: var(--text-caption);
+}
+
 .admin-squad__caption {
   color: var(--text-muted);
   font: var(--text-caption);
