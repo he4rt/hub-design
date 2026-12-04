@@ -305,8 +305,7 @@ As linhas "Aprovar o projeto do capitão", "Marcar issues" e "Sugerir issues" s�
   "aguardando outro validador", e o motivo fica só com a staff (04/12, consenso). O código já faz isso na
   fila.
 - O capitão não aceita nem recusa o resultado: ele o lê numa tela própria.
-- Quem não pode validar um pedido do squad está em aberto (ver "Em aberto"): o código tira só quem é do
-  mesmo projeto.
+- Quem não pode validar um pedido: quem é ou foi do mesmo squad do membro (qualquer projeto, em qualquer época, capitão incluído) e quem trabalhou com ele em outro squad. Decidido pela Dandan em 04/12; o código já faz isso (`inConflict`, em `src/mocks/validation.ts`).
 - Falta ajustar o PRODUCT.md, que diz que a validação "não é indicação": lá o sentido é indicação
   de contratação.
 
@@ -1167,9 +1166,6 @@ junto.
 
 **Validação**
 
-- Quem não pode validar um pedido: `docs/validation.md` diz "ninguém do squad", e o código tira só quem é do
-  mesmo projeto. O 7K perguntou se um membro do squad pode validar outro ou se os validadores devem ser de
-  fora do squad.
 - "Retorno para crescer" no lugar de "ainda não" no resultado da indicação. Ninguém respondeu. Com a regra de
   que nada fica escondido da pessoa, falta dizer quem lê esse retorno (esta segunda parte é lacuna deste
   documento).

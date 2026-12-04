@@ -148,9 +148,6 @@ A landing não tem formulário nem ação, então não tem erro esperado.
   Discord, e o convite do WhatsApp só aparece no Mural, para quem está logado.
 - **Agenda da landing.** Ela usa a lista de exemplo, e não os eventos do Mural. Falta decidir de onde
   vêm os eventos reais.
-- **Texto da validação.** O passo 3 diz que quem avalia é "de fora do squad". O `validation.md` diz o
-  mesmo, mas o código só exclui quem é do mesmo projeto. O time ainda não decidiu se um membro do
-  squad pode validar outro.
 - **Medição.** O `PRODUCT.md` pede evento definido para toda funcionalidade nova, e a landing não tem
   nenhum.
 - **Squads vazios.** A seção de squads não tem mensagem para o caso de nenhum squad ativo.

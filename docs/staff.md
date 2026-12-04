@@ -258,8 +258,6 @@ Não são regra. Cada item diz o que o código faz hoje.
 - **Advertência e suspensão de membro.** Os termos descrevem advertência, suspensão e exclusão por conduta.
   Não há ação para as duas primeiras. O código só suspende validador.
 - **Quem aprova a sugestão de issue de um membro de fora** (teste de entrada). Em aberto na decisão de 04/12.
-- **Staff e validadores.** `docs/validation.md` diz que um membro do squad não pode validar ninguém do
-  squad; o código tira só quem é do mesmo projeto. Pergunta do 7K sem decisão.
 - **Staff vê tudo pela API.** A sessão `admin` recebe o estado inteiro, incluindo a data de nascimento e as
   matrizes, e nenhuma tela mostra isso. Falta decidir se a API deve cortar o que o painel não usa.
 - **Confirmação do prazo de 3 dias.** O número existe em Regras dos squads (`staff_request_days`), mas a

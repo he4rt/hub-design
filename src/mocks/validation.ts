@@ -186,8 +186,8 @@ function contestationRoute(state: MockDb, request: ValidationRequest): { only: s
 }
 
 /**
- * Who may validate this request: approved in its area, from outside the project (a former member of
- * another project of the squad may), never the captain, never after a conflict or a decline.
+ * Who may validate this request: approved in its area, never someone who is or was in the member's squad or worked
+ * with the member in any squad (captains included), never after a conflict or a decline.
  */
 export function isEligible(state: MockDb, validatorId: string, request: ValidationRequest): boolean {
   if (!isAvailableValidator(state, validatorId)) return false
@@ -202,11 +202,18 @@ export function isEligible(state: MockDb, validatorId: string, request: Validati
   return !route.excluded.includes(validatorId)
 }
 
-/** The validator is the captain, takes or took part in this project, or declared a conflict with the member. */
+/**
+ * The validator is too close to the member: they are or were in the request's squad (any project, any time),
+ * or worked in any squad with this member (captains included), or declared a conflict. Decided on 04/12.
+ */
 function inConflict(state: MockDb, validatorId: string, request: ValidationRequest): boolean {
   const project = state.projects.find((p) => p.id === request.projectId)
-  if (state.squads.find((s) => s.id === project?.squadId)?.captainId === validatorId) return true
-  if (state.memberships.some((m) => m.projectId === request.projectId && m.userId === validatorId)) return true
+  const squadIds = new Set(state.memberships.filter((m) => m.userId === request.memberId).map((m) => m.squadId))
+  if (project) squadIds.add(project.squadId)
+  const closeToSquad = [...squadIds].some(
+    (id) => state.squads.find((s) => s.id === id)?.captainId === validatorId || state.memberships.some((m) => m.squadId === id && m.userId === validatorId),
+  )
+  if (closeToSquad) return true
   return state.validationRequests.some((r) => r.memberId === request.memberId && r.conflicts.some((c) => c.validatorId === validatorId))
 }
 

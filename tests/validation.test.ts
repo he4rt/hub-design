@@ -208,7 +208,7 @@ test('a contestation to the same validator who paused goes to another validator 
   expect(db.get().validationRequests.find((r) => r.supersedesId === original.id)).toMatchObject({ status: 'offered', validatorId: 'u3' })
 })
 
-test('only qualified staff approve validators, area by area; a former member of another project of the squad may validate', async () => {
+test('only qualified staff approve validators, area by area; nobody from the member\'s squad, past or present, or who worked with the member, may validate', async () => {
   const { approveValidator, setValidatorApprover } = await import('@/modules/panel-admin/features/validation/actions')
   const { isEligible } = await import('@/mocks/validation')
   const app = db.get().validatorApplications.find((a) => a.status === 'pending')!
@@ -221,11 +221,19 @@ test('only qualified staff approve validators, area by area; a former member of 
   const request = { ...db.get().validationRequests[0], status: 'queued' as const, validatorId: null, brief }
   db.set((s) => ({ ...s, validationRequests: [request] }))
   const project = db.get().projects.find((p) => p.id === request.projectId)!
-  const membership = (projectId: string) => ({ id: `m-${projectId}`, squadId: project.squadId, projectId, userId: app.userId, responsibilities: '', roleId: null, joinedAt: '2026-01-01', leftAt: '2026-02-01', leftReason: null, shownOnProfile: false })
-  db.set((s) => ({ ...s, memberships: [membership('another-project')] }))
+  const membership = (userId: string, squadId: string, projectId: string) => ({ id: `m-${userId}-${projectId}`, squadId, projectId, userId, responsibilities: '', roleId: null, joinedAt: '2026-01-01', leftAt: '2026-02-01', leftReason: null, shownOnProfile: false })
+  db.set((s) => ({ ...s, memberships: [], squads: s.squads.map((q) => ({ ...q, captainId: adminId })) }))
+  // Someone with no tie to the member or the squad may validate.
   expect(isEligible(db.get(), app.userId, request)).toBe(true)
-  db.set((s) => ({ ...s, memberships: [membership(request.projectId)] }))
+  // A former member of another project of the same squad may not.
+  db.set((s) => ({ ...s, memberships: [membership(app.userId, project.squadId, 'another-project')] }))
   expect(isEligible(db.get(), app.userId, request)).toBe(false)
+  // Nor may someone who worked with the member in a different squad.
+  db.set((s) => ({ ...s, memberships: [membership(request.memberId, 'other-squad', 'other-project'), membership(app.userId, 'other-squad', 'other-project')] }))
+  expect(isEligible(db.get(), app.userId, request)).toBe(false)
+  // A squad the member never joined does not count.
+  db.set((s) => ({ ...s, memberships: [membership(app.userId, 'unrelated-squad', 'unrelated-project')] }))
+  expect(isEligible(db.get(), app.userId, request)).toBe(true)
 })
 
 test('manual reassignment discards non-final content and emits exactly one assignment', async () => {

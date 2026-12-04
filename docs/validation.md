@@ -19,8 +19,7 @@ fica em [Em aberto](#em-aberto), no fim, e não vale como regra.
   contratação nem garantia de vaga.
 - O membro escolhe uma entrega aceita, descreve sua contribuição e pede feedback numa área e em focos
   específicos, com um pedido aberto por projeto e uma validação por entrega e área. O pedido entra numa
-  fila única e é oferecido a um validador da área, de fora do squad (o que isso exclui está em aberto, ver
-  "Quem não pode validar"), com até 3 pedidos abertos por validador. O validador aceita ou
+  fila única e é oferecido a um validador da área, de fora do squad e sem ligação com o membro (decidido pela Dandan em 04/12), com até 3 pedidos abertos por validador. O validador aceita ou
   recusa em até 3 dias e registra em até 7 dias depois de aceitar; senão o pedido volta para a fila.
 - A validação traz contexto, contribuição, pontos fortes e pontos de melhoria, cada um citando a
   evidência, e conflito de interesse declarado. Pode registrar evidência insuficiente. É imutável.
@@ -63,7 +62,7 @@ Ter uma validação registrada continua sendo um dos pisos de acesso às vagas e
 | Funil | Oferta com 3 dias para aceitar; 7 dias corridos para registrar depois de aceitar | Daniel, rodada 4 |
 | Pedidos do membro | Um pedido aberto por projeto; uma contestação em andamento conta como o pedido aberto do projeto. Uma validação por entrega e área: para pedir de novo, só com uma entrega nova ou um PR que mostre a melhoria. **Mudou em 04/12:** antes, depois de concluído, o membro pedia de novo no mesmo projeto sem exigir nada. Decidido em 04/12, ainda não implementado | Daniel, rodadas 5 a 7; mudança: time, 04/12 |
 | Recusa da oferta | Ocupa a vaga enquanto oferecida; recusar exige um motivo pré-configurado | Daniel, rodada 5 |
-| Ex-membros de squads | Validam, menos o squad em que estão ou estiveram no mesmo projeto. **Em aberto** desde 04/12: ver "Quem não pode validar" | Daniel, rodada 4 |
+| Ex-membros de squads | Não validam o squad em que estão ou estiveram, nem quem trabalhou com o membro em outro squad. **Mudou em 04/12:** antes só o mesmo projeto ficava de fora | Dandan, 04/12 |
 | Pedir a própria validação | O membro pode pedir. Se o capitão já indicou a pessoa na mesma área, o Hub mostra a indicação e não deixa duplicar. Decidido em 04/12, ainda não implementado | Time, 04/12 (consenso) |
 | Indicação do capitão | Convite com aceite: só vai ao validador se a pessoa aceitar, e nada fica escondido dela. **Mudou em 04/12:** a indicação de 02/12 (`squads.md`) não avisava a pessoa. Decidido em 04/12, ainda não implementado | 7K; Sther e Amanda queriam a pessoa sabendo de tudo; time, 04/12 |
 | Validador que não pode pegar o pedido | O pedido passa para outro validador. A pessoa e o capitão veem "aguardando outro validador"; o motivo fica só com a staff | Time, 04/12 (consenso) |
@@ -237,10 +236,8 @@ O pedido mais antigo da fila é oferecido ao primeiro validador elegível. Eleg�
   recebe a oferta antes; só sem nenhum elegível na principal ela vai a quem tem a área como secundária;
 - tem menos de 3 pedidos abertos (`offered` ou `assigned`);
 - não é o membro que pediu;
-- não é o capitão do squad do projeto das entregas, nem participa ou participou do mesmo projeto. É o que
-  o código faz hoje (`inConflict`, em `src/mocks/validation.ts`): quem foi de outro projeto do mesmo
-  squad pode validar. Os textos dizem "de fora do squad", e o time não decidiu o alcance (ver "Quem não
-  pode validar", em aberto);
+- não é nem foi do squad do membro (capitão incluído, qualquer projeto, em qualquer época) e não trabalhou com
+  o membro em outro squad (decidido pela Dandan em 04/12);
 - não declarou conflito com esse membro antes;
 - não recusou nem deixou expirar esse pedido antes, e não foi excluído por uma contestação.
 
@@ -751,17 +748,6 @@ spec, com as diferenças das seções de decisões de 04/12 (marcadas "ainda nã
 ## Em aberto
 
 Nada aqui vale como regra. Cada item espera o time.
-
-### Quem não pode validar
-
-Os docs e o código dizem coisas diferentes.
-
-- Os docs dizem "de fora do squad": o Resumo e a Distribuição desta spec e o `PRODUCT.md` ("quem valida é
-  de fora do squad").
-- O código tira só quem é do mesmo projeto: o capitão do squad do projeto e quem tem ou teve participação
-  nele (`inConflict`, em `src/mocks/validation.ts`). Quem foi de outro projeto do mesmo squad pode validar.
-- O 7K perguntou: um membro do squad pode validar outro, ou os validadores devem ser de fora do squad? Sem
-  decisão. Esta spec não escolhe.
 
 ### Outros
 
