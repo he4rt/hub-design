@@ -186,7 +186,7 @@ export function migrateFresh() {
 }
 
 /** Tables that hold the model; the session tables are kept when the model is rewritten. */
-const SESSION_TABLES = ['sessions', 'pending_social_identities', 'github_jobs', 'github_resources', 'github_identities', 'action_receipts']
+const SESSION_TABLES = ['sessions', 'pending_social_identities', 'login_attempts', 'github_jobs', 'github_resources', 'github_identities', 'action_receipts']
 
 /**
  * Replaces every model row in one transaction, then checks every foreign key before committing.

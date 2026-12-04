@@ -87,6 +87,7 @@ beforeEach(() => {
 function saveFixture() {
   connection.replaceRows(() => writeState(fixture))
   connection.sql.run('DELETE FROM sessions')
+  connection.sql.run('DELETE FROM login_attempts')
 }
 
 afterAll(async () => {
@@ -563,4 +564,53 @@ test('an account with only a social login creates a password without a current o
   expect((await call(SETTINGS, 'createPassword', ['u12', { password: 'outra-senha-123', confirmation: 'outra-senha-123' }], cookie)).status).toBe(422)
   // Only the owner acts on a password.
   expect((await call(SETTINGS, 'createPassword', ['u2', { password: 'senha-nova-123', confirmation: 'senha-nova-123' }], cookie)).status).toBe(403)
+})
+
+const ADMIN_AUTH = 'modules/panel-admin/features/auth/actions'
+const attempt = async (module: string, email: string, password: string) => {
+  const response = await call(module, 'login', [{ email, password }])
+  return { status: response.status, message: ((await response.json()) as { message?: string }).message }
+}
+
+test('five wrong passwords for an e-mail make it wait 15 minutes, with the same answer whether or not the e-mail has an account', async () => {
+  const wait = 'Muitas tentativas. Tente de novo em 15 minutos.'
+  for (const email of [fixture.users.find((u) => u.id === 'u2')!.email, 'ninguem@he4rt.dev']) {
+    for (let i = 1; i <= 4; i++) expect(await attempt(AUTH, email, 'errada')).toEqual({ status: 422, message: 'E-mail ou senha inválidos.' })
+    expect(await attempt(AUTH, email, 'errada')).toEqual({ status: 422, message: wait })
+  }
+  // The wait holds even for the right password, and it is the API's table that holds it, not the browser.
+  const email = fixture.users.find((u) => u.id === 'u2')!.email
+  expect(await attempt(AUTH, email, 'password')).toEqual({ status: 422, message: wait })
+  expect(await attempt(AUTH, email.toUpperCase(), 'password')).toEqual({ status: 422, message: wait })
+  expect(connection.all('SELECT guard, attempts FROM login_attempts ORDER BY email')).toEqual([
+    { guard: 'web', attempts: 5 }, { guard: 'web', attempts: 5 },
+  ])
+  // Another e-mail is not affected.
+  expect((await attempt(AUTH, fixture.users.find((u) => u.id === 'u3')!.email, 'password')).status).toBe(200)
+  // The wait ends: the e-mail logs in, and the count starts from zero.
+  connection.sql.run("UPDATE login_attempts SET locked_until = datetime('now', '-1 minute') WHERE email = $email", { email })
+  expect((await attempt(AUTH, email, 'password')).status).toBe(200)
+  expect(connection.all('SELECT * FROM login_attempts WHERE email = $email', { email })).toEqual([])
+  const minutes = connection.first<{ locked_until: string }>("SELECT locked_until FROM login_attempts WHERE email = 'ninguem@he4rt.dev'")!.locked_until
+  expect(Date.parse(minutes) - Date.now()).toBeGreaterThan(14 * 60_000)
+  expect(Date.parse(minutes) - Date.now()).toBeLessThanOrEqual(15 * 60_000)
+})
+
+test('a correct login zeroes the count, and the admin entry counts apart from the member entry', async () => {
+  const ana = fixture.users.find((u) => u.id === 'u2')!.email
+  for (let i = 0; i < 4; i++) await attempt(AUTH, ana, 'errada')
+  expect((await attempt(AUTH, ana, 'password')).status).toBe(200)
+  for (let i = 0; i < 4; i++) expect((await attempt(AUTH, ana, 'errada')).message).toBe('E-mail ou senha inválidos.')
+  // Five wrong passwords at /admin/login for the same address do not close /app/login, and the other way around.
+  const daniel = fixture.users.find((u) => u.id === 'u1')!.email
+  for (let i = 0; i < 4; i++) await attempt(ADMIN_AUTH, daniel, 'errada')
+  expect((await attempt(ADMIN_AUTH, daniel, 'errada')).message).toBe('Muitas tentativas. Tente de novo em 15 minutos.')
+  expect((await attempt(ADMIN_AUTH, daniel, 'password')).message).toBe('Muitas tentativas. Tente de novo em 15 minutos.')
+  expect((await attempt(AUTH, daniel, 'password')).status).toBe(200)
+  // A member's right password on the admin entry is not a wrong password: it does not count.
+  for (let i = 0; i < 6; i++) expect((await attempt(ADMIN_AUTH, ana, 'password')).message).toBe('Esta entrada é só da administração. Membros entram pelo Hub.')
+  expect(connection.all<{ guard: string }>('SELECT guard FROM login_attempts ORDER BY guard, email').map((r) => r.guard)).toEqual(['admin', 'web'])
+  expect((await state(await login('u3'))).events.some((e) => e.event === 'login_locked')).toBe(false)
+  connection.sql.run("DELETE FROM login_attempts WHERE guard = 'admin'")
+  expect((await state(await login('u1', true))).events.filter((e) => e.event === 'login_locked').map((e) => e.props)).toEqual([{ guard: 'admin' }])
 })

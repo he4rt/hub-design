@@ -102,6 +102,7 @@ export type AnalyticsEventName =
   | 'github_required_refused'
   | 'password_changed'
   | 'password_created'
+  | 'login_locked'
 
 /**
  * Persists a product event. Props carry ids and choices, never personal data.

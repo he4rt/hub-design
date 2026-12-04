@@ -115,6 +115,18 @@ CREATE TABLE sessions (
 );
 CREATE INDEX sessions_user_id_index ON sessions (user_id);
 
+-- Wrong passwords at login, per guard and e-mail (whether or not the e-mail has an account, so nothing says
+-- who is registered). After LOGIN_MAX_ATTEMPTS in a row the e-mail waits until locked_until; a correct login
+-- deletes the row. Not part of the model: the actions never read it (src/mocks/login-throttle.ts).
+CREATE TABLE login_attempts (
+  guard TEXT NOT NULL CHECK (guard IN ('web', 'admin')),
+  email TEXT NOT NULL COLLATE NOCASE,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  locked_until TEXT,
+  last_attempt_at TEXT NOT NULL,
+  PRIMARY KEY (guard, email)
+);
+
 -- Social login waiting in the session: a new e-mail goes to the sign-up form ('sign-up'); an
 -- account without a confirmed e-mail is linked after a password login ('link').
 CREATE TABLE pending_social_identities (

@@ -1,6 +1,7 @@
 import { ageOn, MIN_AGE, PROVIDERS } from '@/lib/member-profile'
 import { track } from '@/mocks/analytics'
 import { db, findUser, makeUser, newId, updateUser, type SocialProvider, type User } from '@/mocks/db'
+import { loginThrottle, tooManyAttempts } from '@/mocks/login-throttle'
 import { MockError, mockAction } from '@/mocks/mock-action'
 import { linkAccount } from '@/modules/panel-app/lib/linked-accounts'
 import { validateDevProfile, type DevProfileInput } from '@/modules/panel-app/lib/dev-profile'
@@ -34,14 +35,24 @@ function startSession(userId: string) {
 /**
  * Password login. Works for accounts created in the Basement or the Job
  * Finder too: the identity is shared. A social login waiting for this account
- * is linked now that the member proved it is theirs.
+ * is linked now that the member proved it is theirs. After LOGIN_MAX_ATTEMPTS wrong passwords in a row for
+ * the same e-mail it waits LOGIN_LOCK_MINUTES, whether or not the e-mail has an account.
  */
 export function login(input: { email: string; password: string }) {
   return mockAction('panel-app.session.store', { email: input.email }, () => {
+    const throttle = loginThrottle()
+    const blocked = throttle.blockedFor('web', input.email)
+    if (blocked !== null) throw tooManyAttempts(blocked)
     const user = findByEmail(input.email)
     if (!user || db.get().passwords[user.id] !== input.password) {
+      const locked = throttle.failed('web', input.email)
+      if (locked !== null) {
+        track('login_locked', { guard: 'web' })
+        throw tooManyAttempts(locked)
+      }
       throw new MockError('E-mail ou senha inválidos.')
     }
+    throttle.cleared('web', input.email)
     const pending = db.get().pendingSocialLink
     let linked: SocialProvider | null = null
     if (pending && pending.email.toLowerCase() === user.email.toLowerCase()) {
