@@ -4,17 +4,23 @@ Spec da etapa 2 do `PRODUCT.md` (Squads e validação), parte de validação. Sq
 integração com o GitHub estão em [`squads.md`](./squads.md). Este é o "documento complementar de
 validação" que o `PRODUCT.md` cita.
 
+As decisões do time de produto de 04/12/2026 estão incorporadas abaixo. Onde o código ainda não faz o
+que o time decidiu, o texto diz "Decidido em 04/12, ainda não implementado". O que o time não fechou
+fica em [Em aberto](#em-aberto), no fim, e não vale como regra.
+
 ## Resumo
 
-- O validador é alguém com domínio técnico numa área de desenvolvimento (front-end, back-end, mobile;
-  as outras áreas entram com os squads delas), em geral já no mercado, habilitado área a área pela staff qualificada pelo super admin, a
-  partir de prova técnica e de um roteiro de critérios único.
+- O validador é alguém com domínio técnico numa área de desenvolvimento (hoje front-end, back-end e
+  mobile; as áreas passam a vir de um catálogo que a staff configura, ver "Catálogo de áreas"), em geral
+  já no mercado, habilitado área a área pela staff qualificada pelo super admin, a partir de prova técnica
+  e de um roteiro de critérios único.
 - A validação é um retorno técnico sobre o trabalho entregue num projeto, numa competência. O membro
   usa no portfólio. Não avalia a pessoa como profissional, não é indicação, recomendação de
   contratação nem garantia de vaga.
 - O membro escolhe uma entrega aceita, descreve sua contribuição e pede feedback numa área e em focos
-  específicos, com um pedido aberto por projeto. O pedido entra numa fila única e é oferecido a um
-  validador da área, de fora do squad, com até 3 pedidos abertos por validador. O validador aceita ou
+  específicos, com um pedido aberto por projeto e uma validação por entrega e área. O pedido entra numa
+  fila única e é oferecido a um validador da área, de fora do squad (o que isso exclui está em aberto, ver
+  "Quem não pode validar"), com até 3 pedidos abertos por validador. O validador aceita ou
   recusa em até 3 dias e registra em até 7 dias depois de aceitar; senão o pedido volta para a fila.
 - A validação traz contexto, contribuição, pontos fortes e pontos de melhoria, cada um citando a
   evidência, e conflito de interesse declarado. Pode registrar evidência insuficiente. É imutável.
@@ -41,7 +47,7 @@ Ter uma validação registrada continua sendo um dos pisos de acesso às vagas e
 | Tema | Decisão | Origem |
 | --- | --- | --- |
 | Quem valida | Pessoa com domínio técnico na área, em geral já no mercado | Daniel, rodada 1 |
-| Especialidade | O validador declara uma área principal e uma secundária opcional; a staff aprova cada uma; ele só recebe pedidos delas, primeiro da principal. Na v1, só áreas de desenvolvimento | Daniel, rodadas 4, 7 e 8 |
+| Especialidade | O validador declara uma área principal e uma secundária opcional; a staff aprova cada uma; ele só recebe pedidos delas, primeiro da principal. Só áreas de desenvolvimento, vindas do catálogo de áreas (hoje Front-end, Back-end e Mobile) | Daniel, rodadas 4, 7 e 8; catálogo: time, 04/12 |
 | Área do feedback | O membro escolhe a especialidade e os focos do pedido, separados da contribuição e dos critérios de aceite da entrega | Daniel, reformulação do pedido |
 | Consentimento | A adesão pede consentimento explícito para cargo, empresa e certificações aparecerem (LGPD) | Rodada 7 |
 | Escopo | Retorno técnico sobre o projeto e a competência; nunca indicação ou atalho para contratação | Daniel, rodadas 4 e 5 |
@@ -55,9 +61,12 @@ Ter uma validação registrada continua sendo um dos pisos de acesso às vagas e
 | Pausa | O validador pede com justificativa; a staff aprova; os pedidos dele voltam para a fila | Daniel, rodada 4 |
 | Revisão das primeiras validações | Não existe; toda validação fica visível para a staff no admin | Daniel, rodada 4 |
 | Funil | Oferta com 3 dias para aceitar; 7 dias corridos para registrar depois de aceitar | Daniel, rodada 4 |
-| Pedidos do membro | Um pedido aberto por projeto; depois de concluído, pode pedir de novo no mesmo projeto, sem exigir nada; uma contestação em andamento conta como o pedido aberto do projeto | Daniel, rodadas 5 a 7 |
+| Pedidos do membro | Um pedido aberto por projeto; uma contestação em andamento conta como o pedido aberto do projeto. Uma validação por entrega e área: para pedir de novo, só com uma entrega nova ou um PR que mostre a melhoria. **Mudou em 04/12:** antes, depois de concluído, o membro pedia de novo no mesmo projeto sem exigir nada. Decidido em 04/12, ainda não implementado | Daniel, rodadas 5 a 7; mudança: time, 04/12 |
 | Recusa da oferta | Ocupa a vaga enquanto oferecida; recusar exige um motivo pré-configurado | Daniel, rodada 5 |
-| Ex-membros de squads | Validam, menos o squad em que estão ou estiveram no mesmo projeto | Daniel, rodada 4 |
+| Ex-membros de squads | Validam, menos o squad em que estão ou estiveram no mesmo projeto. **Em aberto** desde 04/12: ver "Quem não pode validar" | Daniel, rodada 4 |
+| Pedir a própria validação | O membro pode pedir. Se o capitão já indicou a pessoa na mesma área, o Hub mostra a indicação e não deixa duplicar. Decidido em 04/12, ainda não implementado | Time, 04/12 (consenso) |
+| Indicação do capitão | Convite com aceite: só vai ao validador se a pessoa aceitar, e nada fica escondido dela. **Mudou em 04/12:** a indicação de 02/12 (`squads.md`) não avisava a pessoa. Decidido em 04/12, ainda não implementado | 7K; Sther e Amanda queriam a pessoa sabendo de tudo; time, 04/12 |
+| Validador que não pode pegar o pedido | O pedido passa para outro validador. A pessoa e o capitão veem "aguardando outro validador"; o motivo fica só com a staff | Time, 04/12 (consenso) |
 | Publicação | O membro escolhe quais validações mostrar, depois de ler; cada uma sempre inteira | Daniel, rodada 3 e thread do perfil público |
 | Contestação | Duas rodadas: o membro escolhe o mesmo validador ou outro; na segunda, a staff decide | Daniel, rodada 6 |
 | Grupo de código | `validation` | Daniel, rodada 2 |
@@ -164,8 +173,9 @@ Por área, cada item é "atende" ou "não atende". A tela de adesão mostra os m
 1. O pedido tem três perguntas:
    - **O que você fez?** Uma entrega aceita em que o membro tem crédito, cartões de participação
      (interface, lógica e integrações, dados, testes, planejamento ou outra) e sua contribuição em texto.
-   - **Em qual área quer feedback?** Front-end, Back-end ou Mobile, as especialidades habilitáveis na v1.
-     Dados e testes são focos dentro delas, não habilitações independentes de Dados ou QA.
+   - **Em qual área quer feedback?** Uma das áreas do catálogo (ver "Catálogo de áreas"), hoje Front-end,
+     Back-end ou Mobile. Dados e testes são focos dentro delas, não habilitações independentes de Dados ou
+     QA. Como a validação trata QA e PO está em aberto.
    - **Onde o validador deve olhar?** De um a três focos da área, a dúvida concreta e, opcionalmente,
      um arquivo, componente, tela ou link. As evidências e os créditos da entrega acompanham o pedido.
    A contribuição usa 20–600 caracteres; a dúvida, 30–1000. Trocar de área limpa os focos incompatíveis.
@@ -176,10 +186,48 @@ Por área, cada item é "atende" ou "não atende". A tela de adesão mostra os m
    Em Recebidas, o membro vê a dúvida e a prévia da resposta; a leitura completa mantém seu pedido
    separado das observações do validador. Publicar mostra o retorno inteiro, não o pedido privado.
    Registros anteriores sem resposta específica continuam mostrando apenas o que foi registrado.
-2. O membro tem no máximo um pedido aberto por projeto (uma contestação em andamento conta como ele). Concluído o pedido, pode pedir de novo no
-   mesmo projeto; supomos que leu o retorno e melhorou, sem exigir nada.
+2. O membro tem no máximo um pedido aberto por projeto (uma contestação em andamento conta como ele).
+   Há uma validação por entrega e área: para pedir de novo, precisa de uma entrega nova ou de um PR que
+   mostre a melhoria. **Mudou em 04/12:** antes, concluído o pedido, o membro pedia de novo no mesmo
+   projeto, supondo que leu o retorno e melhorou, sem exigir nada. Decidido em 04/12, ainda não
+   implementado: hoje o código só recusa um pedido ou uma contestação aberta no mesmo projeto.
+   O membro pode pedir a própria validação. Se o capitão já o indicou na mesma área (ver "Indicação do
+   capitão"), o Hub mostra a indicação e não deixa duplicar. Decidido em 04/12, ainda não implementado:
+   hoje não existe indicação.
 3. O pedido entra na fila com estado `queued` e dispara `validation_requested`.
 4. O membro pode cancelar enquanto o pedido estiver `queued`.
+
+### Indicação do capitão para validação
+
+Decidido em 04/12, ainda não implementado: hoje o código não tem indicação, só o próprio membro pede
+validação. O desenho de 02/12 está em [`squads.md`](./squads.md).
+
+- O capitão indica alguém do squad para validação numa área, a partir de uma entrega aceita da pessoa.
+- A indicação é um convite com aceite. O capitão pergunta, por exemplo: "Quero te indicar para
+  validação em Front-end. Topa?"
+- Só vai ao validador se a pessoa aceitar. Nada fica escondido dela.
+- **Mudou em 04/12:** em 02/12 a pessoa nunca sabia da indicação. Agora ela sabe e decide (7K; Sther e
+  Amanda queriam a pessoa sabendo de tudo).
+- A pessoa pode pedir a própria validação a qualquer momento. Se o capitão já indicou na mesma área, o
+  Hub mostra a indicação e não deixa duplicar.
+- Em aberto: o nome "Retorno para crescer" no lugar de "ainda não", e o que acontece com o resultado
+  "ainda não" agora que nada fica escondido da pessoa.
+
+### Catálogo de áreas
+
+Decidido em 04/12, ainda não implementado.
+
+- Existe um catálogo de áreas de desenvolvimento, definido e configurado pela staff numa tela (como a de
+  Regras dos squads). Ele liga as funções dos projetos às áreas da validação. Hoje: Front-end, Back-end e
+  Mobile.
+- O capitão escolhe, ao criar o projeto, as funções de que precisa. As demais ficam ocultas.
+- A validação segue as funções configuradas no projeto.
+- Uma função nova entra abrindo antes a área na validação.
+- Hoje no código: o catálogo é fixo (`ValidationArea` e `RoleId`, em `src/mocks/db.ts`, com as mesmas
+  três) e não há tela da staff. O projeto guarda as funções que o capitão configurou (`ProjectRole`), mas
+  o pedido de validação oferece sempre as três áreas (`VALIDATION_AREAS`), seja qual for a função do
+  projeto.
+- Em aberto: quais áreas entram no MVP e como a validação trata PO e QA.
 
 ### Distribuição (funil)
 
@@ -189,7 +237,10 @@ O pedido mais antigo da fila é oferecido ao primeiro validador elegível. Eleg�
   recebe a oferta antes; só sem nenhum elegível na principal ela vai a quem tem a área como secundária;
 - tem menos de 3 pedidos abertos (`offered` ou `assigned`);
 - não é o membro que pediu;
-- não é capitão nem membro do squad do projeto das entregas;
+- não é o capitão do squad do projeto das entregas, nem participa ou participou do mesmo projeto. É o que
+  o código faz hoje (`inConflict`, em `src/mocks/validation.ts`): quem foi de outro projeto do mesmo
+  squad pode validar. Os textos dizem "de fora do squad", e o time não decidiu o alcance (ver "Quem não
+  pode validar", em aberto);
 - não declarou conflito com esse membro antes;
 - não recusou nem deixou expirar esse pedido antes, e não foi excluído por uma contestação.
 
@@ -205,6 +256,11 @@ Entre os elegíveis, recebe quem está há mais tempo sem receber um pedido. Ent
    `validation_assigned`.
 
 O membro vê "Na fila" ou "Com um validador", sem prazo prometido.
+
+Quando o validador não pode pegar o pedido (recusa, prazo vencido, conflito, pausa ou saída), o pedido
+passa para outro validador e o motivo fica só com a staff. Isso já funciona assim na fila. Decidido em
+04/12, ainda não implementado: a pessoa e o capitão veem "aguardando outro validador". Hoje o membro vê
+"Na fila", e o capitão não vê o pedido.
 
 #### Motivos de recusa
 
@@ -435,7 +491,7 @@ nenhuma. Cada uma aparece inteira, com o aviso de escopo.
 
 | Rota | Ação mockada | Função | Quem | Checagens (na ação) |
 | --- | --- | --- | --- | --- |
-| `POST /app/validation/requests` | `panel-app.validation-requests.store` | `requestValidation` | Membro | Entregas aceitas com crédito do membro, do mesmo projeto; critério do projeto; sem pedido aberto no projeto; competência ainda não registrada no projeto |
+| `POST /app/validation/requests` | `panel-app.validation-requests.store` | `requestValidation` | Membro | Uma entrega aceita com crédito do membro; pedido válido (área, focos, contribuição, dúvida); sem pedido nem contestação aberta no projeto. Decidido em 04/12, ainda não implementado: uma validação por entrega e área (a checagem "competência ainda não registrada no projeto", que esta tabela já listava, não existe no código) |
 | `DELETE /app/validation/requests/{request}` | `panel-app.validation-requests.destroy` | `cancelValidationRequest` | Autor | Pedido `queued` |
 | `POST /app/validation/queue/{request}/acceptance` | `panel-app.validation-requests.acceptance.store` | `acceptValidationRequest` | Validador com a oferta | Pedido `offered` a ele, dentro de 3 dias |
 | `DELETE /app/validation/queue/{request}/offer` | `panel-app.validation-requests.offer.destroy` | `declineValidationRequest` | Validador com a oferta | Pedido `offered` a ele; motivo do seletor; texto em "Outro" |
@@ -456,12 +512,13 @@ nenhuma. Cada uma aparece inteira, com o aviso de escopo.
 | `PATCH /admin/validation/validators/{validator}/area-change` | `panel-admin.validators.area-change.update` | `decideAreaChange` | Staff | Pedido em análise; aprovação acrescenta áreas; recusa exige motivo, justificativa e orientação com ao menos 10 caracteres cada |
 | `DELETE /app/validation/queue/settings/exit` | `panel-app.validators.exit.destroy` | `cancelExit` | Validador com saída em análise | Retira o pedido |
 | `PATCH /admin/validation/validator-applications/{application}` | `panel-admin.validator-applications.update` | `approveValidator`, `declineValidator` | Staff qualificada | `pending`; roteiro preenchido por área; recusa exige retorno |
+| `PATCH /admin/validation/queue/{request}` | `panel-admin.validation-requests.update` | `reassignValidationRequest` | Staff | Pedido `assigned`; quem recebe é elegível (janela, conflito); o rascunho de quem tinha é descartado |
 | `PATCH /admin/validation/validators/{validator}/pause` | `panel-admin.validators.pause.update` | `approveValidatorStepBack` | Staff | Pausa pendente; devolve as ofertas à fila |
 | `PATCH /admin/validation/validators/{validator}/exit` | `panel-admin.validators.exit.update` | `approveValidatorStepBack` | Staff | Saída pendente; devolve tudo o que não foi registrado |
 | `PATCH /admin/validation/validators/{validator}` | `panel-admin.validators.update` | `suspendValidator`, `reinstateValidator` | Super admin | Motivo ao suspender |
 | `PATCH /admin/users/{user}/qualifications` | `panel-admin.users.qualifications.update` | `setValidatorApprover` | Super admin | Usuário é staff |
 | `POST /admin/validation/contestations` | `panel-admin.contestations.store` | `openContestation` | Staff | Validação `recorded`; sem contestação aberta; vai direto à decisão da staff |
-| `PATCH /admin/validation/contestations/{contestation}` | `panel-admin.contestations.update` | `upholdValidation`, `reassignContestation` | Staff | Rodada 2 ou aberta pela staff; quem decide não é o validador nem o membro |
+| `PATCH /admin/validation/contestations/{contestation}` | `panel-admin.contestations.update` | `upholdValidation`, `reassignContestation` | Super admin | Rodada 2 ou aberta pela staff; quem decide é um super admin de fora do caso (o código não deixa a staff comum decidir) |
 
 ## Eventos de medição
 
@@ -479,6 +536,7 @@ Novos, já no `PRODUCT_METRICS.md`:
 | `validation_request_expired` | Oferta ou prazo de registro expira (com a etapa) |
 | `validator_pause_requested` | Validador pede pausa |
 | `validator_exit_requested` | Validador pede para sair do time |
+| `validator_area_change_requested` | Validador solicita uma especialização adicional |
 
 `validation_review_decided` deixa de existir com a revisão das primeiras validações.
 
@@ -486,12 +544,13 @@ Novos, já no `PRODUCT_METRICS.md`:
 
 | Página | Ações |
 | --- | --- |
-| Pedir validação | Preencher pedido válido; Pedir com pedido aberto no projeto (erro esperado) |
-| Minhas validações | Receber validação positiva; Receber validação com evidência insuficiente; Gerar 20 validações; Desligar perfil público |
+| Pedir validação | Preencher pedido válido; Dúvida curta (não envia); Entrar como Ana; Entrar como Gustavo (sem entregas) |
+| Minhas validações | Receber validação; Receber validação com evidência insuficiente; Gerar 20 validações; Entrar como Ana; Pedido numa área sem validador |
+| Validação | Desligar perfil público |
 | Quero validar | Perfil completo; Perfil sem LinkedIn; Perfil vazio; Preencher prova técnica; Staff aprova; Staff recusa com retorno |
-| Fila do validador | Membros pedem 4 validações; Abrir a primeira oferta; Entrar como Diego; Entrar como Ana. Ainda faltam: oferta expirando, prazo de registro vencido |
-| Registrar validação | Preencher válida; Ponto de melhoria sem evidência (erro esperado); Texto ofensivo (moderação); Pedido vindo de contestação |
-| Admin Fila | Gerar 50 pedidos; Sem validadores na área; Expirar todas as ofertas |
+| Fila do validador | Membros pedem 4 validações; Abrir a primeira oferta; Gerar avisos da validação; Histórico vazio; Gerar 20 validações no histórico; Entrar como Diego; Entrar como Ana; Simular suspensão de Diego; Reativar Diego (staff) |
+| Registrar validação | Preencher válida; Ponto de melhoria sem evidência (erro esperado); Texto ofensivo (moderação) |
+| Admin Fila | Gerar 50 pedidos; Oferta vencida (4 dias); Registro vencido (8 dias); Rodar a varredura de prazos; Pedido parado há 30 dias |
 
 ## Cenários (BDD)
 
@@ -551,6 +610,18 @@ Funcionalidade: Funil
     Quando ela tenta pedir outra competência do mesmo projeto
     Então vê o erro "Você já tem um pedido aberto neste projeto"
 
+  Cenário: Pedir de novo exige entrega nova (decidido em 04/12, ainda não implementado)
+    Dado que "Ana" já tem uma validação em front-end para a entrega "Carrinho"
+    Quando ela pede outra validação em front-end para a mesma entrega, sem entrega nova nem PR da melhoria
+    Então o pedido é recusado
+
+  Cenário: Validador que não pode pegar o pedido (decidido em 04/12; o rótulo ainda não existe)
+    Dado que o pedido de "Ana" foi oferecido a "Carla"
+    Quando "Carla" recusa com o motivo "Conheço o membro"
+    Então o pedido passa para outro validador
+    E "Ana" vê "aguardando outro validador"
+    E só a staff lê o motivo
+
   Cenário: Validador do mesmo squad nunca recebe o pedido
     Dado que "Rafael" é validador e capitão do squad "Loja Comunitária"
     Quando "Ana", membro desse squad, pede validação
@@ -560,6 +631,19 @@ Funcionalidade: Funil
     Dado que "Carla" tem dois pedidos aceitos
     Quando a staff aprova a pausa que ela pediu
     Então os dois pedidos voltam para a frente da fila
+
+Funcionalidade: Indicação do capitão (decidido em 04/12, ainda não implementado)
+
+  Cenário: Só vai ao validador se a pessoa aceitar
+    Dado que o capitão pergunta a "Ana": "Quero te indicar para validação em Front-end. Topa?"
+    Quando "Ana" aceita
+    Então a indicação vai ao validador
+    Mas se "Ana" não aceitar, nada vai ao validador
+
+  Cenário: Não duplicar
+    Dado que o capitão indicou "Ana" em front-end
+    Quando ela tenta pedir a própria validação em front-end
+    Então o Hub mostra a indicação e não cria outro pedido
 
 Funcionalidade: Registro da validação
 
@@ -604,11 +688,98 @@ Funcionalidade: Contestação
     E não há opção de escolher validador
 ```
 
+## Perfil, conquistas, enquete e notificações (decisões de 04/12)
+
+O que o time decidiu em 04/12 e toca a validação. Squads e o Feed estão em outros documentos.
+
+- **Projeto do squad no perfil.** Decidido (7K, Amanda e Dandan). A participação em squad faz parte da
+  trajetória e não sai do perfil. Sai a opção de esconder em Configurações › Trajetória. Quem não quer
+  aparecer deixa o perfil não publicado, e aparece como "Um membro". **Mudou em 04/12:** antes, cada
+  participação tinha um interruptor, desligado por padrão (`shownOnProfile`). Decidido em 04/12, ainda
+  não implementado: o código ainda tem o interruptor (`trajectory-settings.tsx`). O "Um membro" para
+  perfil não publicado já existe na página pública do projeto.
+- **Conquistas de recusa.** Decidido, por maioria (a divergência não está registrada no arquivo de
+  decisões). "Segunda tentativa" e "Voltei mais forte" não existem. O Hub não cria conquista ligada a uma
+  recusa, nem visível só para a pessoa. Já saíram do código. As conquistas 49 e 71 estão em aberto.
+- **Enquete mensal do objetivo.** Decidido (consenso). A enquete mensal ("Como você está em relação ao seu
+  objetivo?") substitui a pergunta obrigatória "quanto isso aproximou você do objetivo" no Feed. A resposta
+  é só da pessoa. A staff vê só números agregados, sem nomes. A escala está em aberto. **Mudou em 04/12:**
+  antes, a pergunta era obrigatória em cada publicação. Decidido em 04/12, ainda não implementado: a
+  enquete não existe, e o Feed ainda faz a pergunta antiga (`src/lib/feed-post.ts`). Depende do Feed e
+  da Matriz. O `PRODUCT.md` ainda descreve a pergunta antiga.
+- **Notificações.** Sino com as não lidas, as mais recentes num popover e uma página com todas. Já está no
+  código (`NotificationBell`, `/app/notifications`). Os avisos da validação usam o mesmo sino.
+
 ## Estado do protótipo
 
-O código segue esta versão: oferta com prazo de 3 dias e registro com prazo de 7 (lembrete 24h antes,
-devolução à fila sem voltar para quem deixou expirar), pausa que devolve na hora o que o validador
-segurava, contestação em duas rodadas, aprovação por área só pela staff qualificada, aviso quando
-nenhum validador da área está disponível, requisitos do perfil travados enquanto a pessoa valida e
-avisos da validação no sino de notificações, também listados num painel lateral aberto pela fila do validador. Não há revisão das primeiras validações: a staff
-lê tudo em Validações registradas. Fica de fora a exclusão de conta do membro, que o Hub ainda não tem.
+Conferido em 04/12/2026 contra `src/mocks/validation.ts` e as features de validação. O código segue esta
+spec, com as diferenças das seções de decisões de 04/12 (marcadas "ainda não implementado").
+
+- Oferta com prazo de 3 dias e registro com prazo de 7. Lembrete 24 h antes de cada prazo, uma vez. O
+  pedido vencido volta para a frente da fila, o rascunho é descartado e ele não volta para quem deixou
+  expirar (conta como recusa, com o motivo "Prazo vencido"). Também volta quando o validador passa a
+  participar do projeto depois de aceitar.
+- Pausa ou saída aprovada pela staff devolve na hora o que o validador segurava, mesmo com rascunho.
+- Contestação em duas rodadas. A decisão da segunda só cabe a um super admin de fora do caso; a spec fala
+  em "staff".
+- Aprovação por área só pela staff qualificada; suspensão só pelo super admin. A staff pode reatribuir um
+  pedido aceito a outro validador elegível.
+- Aviso ao membro quando nenhum validador disponível cobre a área: o pedido fica na fila, na mesma posição.
+- Requisitos do perfil (público, GitHub, LinkedIn) travados enquanto a pessoa valida, até a pausa ou a
+  saída ser aprovada.
+- Avisos da validação no sino de notificações, também listados num painel lateral aberto pela fila do
+  validador.
+- Um pedido aceito há mais de 21 dias aparece como parado para a staff. Nenhum prazo é prometido ao membro.
+- Não há revisão das primeiras validações: a staff lê tudo em Validações registradas. Restos: o tipo de
+  eventos de `src/mocks/analytics.ts` ainda lista `validation_review_decided`, e a conquista 74 segue no
+  catálogo, sem regra.
+- O código declara três eventos que o `PRODUCT_METRICS.md` não lista: `validation_request_released`,
+  `validation_contestation_decided` e `validator_approver_updated`.
+- Fica de fora a exclusão de conta do membro, que o Hub ainda não tem.
+
+### Decidido em 04/12, ainda não implementado
+
+- Uma validação por entrega e área (hoje: só um pedido aberto por projeto).
+- Indicação do capitão como convite com aceite (hoje: não existe indicação).
+- Pedido próprio mostra a indicação do capitão e não duplica (hoje: sem indicação).
+- "Aguardando outro validador" para a pessoa e o capitão (hoje: o membro vê "Na fila").
+- Catálogo de áreas configurado pela staff, com funções do projeto ligadas à validação (hoje: três áreas
+  fixas no código, e o pedido oferece sempre as três).
+- Projeto do squad sempre no perfil, sem o interruptor (hoje: o interruptor existe).
+- Enquete mensal do objetivo no lugar da pergunta do Feed (hoje: não existe).
+
+## Em aberto
+
+Nada aqui vale como regra. Cada item espera o time.
+
+### Quem não pode validar
+
+Os docs e o código dizem coisas diferentes.
+
+- Os docs dizem "de fora do squad": o Resumo e a Distribuição desta spec e o `PRODUCT.md` ("quem valida é
+  de fora do squad").
+- O código tira só quem é do mesmo projeto: o capitão do squad do projeto e quem tem ou teve participação
+  nele (`inConflict`, em `src/mocks/validation.ts`). Quem foi de outro projeto do mesmo squad pode validar.
+- O 7K perguntou: um membro do squad pode validar outro, ou os validadores devem ser de fora do squad? Sem
+  decisão. Esta spec não escolhe.
+
+### Outros
+
+- **Pedir de novo.** A decisão exige "uma entrega nova ou um PR que mostre a melhoria". Falta definir como
+  o Hub confere o PR.
+- **Retorno da indicação.** "Retorno para crescer" no lugar de "ainda não": ninguém respondeu. Falta dizer
+  o que acontece com esse resultado agora que nada fica escondido da pessoa.
+- **Áreas.** Quais entram no MVP e como a validação trata PO e QA. Proposta do 7K, sem confirmação: Análise
+  de Dados, Infraestrutura, QA, DevOps, Cybersecurity e PO (se o capitão não for o PO).
+- **"Aberta a oportunidades".** O selo público fica para depois do MVP, a decidir (7K). Falta decidir se o
+  interruptor que só a staff vê, já no código (`openToOpportunities`), continua. Sugestão: continua como
+  está.
+- **Conquistas 49 e 71.** `returned-and-accepted` (entrega devolvida) e `feedback-worked` (candidato recusado
+  que voltou) seguem no catálogo e no código, privadas. A decisão de 04/12 diz que nenhuma conquista liga-se
+  a uma recusa nem é visível só para a pessoa. O time não disse se elas saem.
+- **Conquista 74.** `no-training-wheels` depende da revisão das primeiras validações, que deixou de existir.
+  Sem decisão se sai ou muda.
+- **Escala da enquete.** Sugestão, sem confirmação: Começando, Avançando, Perto, Cheguei.
+- **Central de ajuda.** Ideia da Dandan, sem tela e sem decisão: ícone ao lado do sino e página com perguntas
+  por tópico (Squads, Candidatura, Inatividade, Validação, Perfil), com imagens e "Copiar como Markdown". No
+  fim, "Ainda com dúvida?" manda para a fila de Pedidos.
