@@ -364,7 +364,6 @@ export function viewState(context: Context): MockDb {
     validationRequests: requests.map((r) => ({ ...r, conflicts: [], declines: [], unservedArea: r.status === 'queued' ? unservedArea(state, r) : null })),
     validationQueueSize: state.validators.some((v) => v.userId === me && !v.suspension && !v.exit?.decidedAt) ? view.validationQueueSize : undefined,
     validations,
-    notices: state.notices.filter((n) => n.userId === me),
     contestations: state.contestations.filter((c) => visibleValidations.has(c.validationId)).map((c) =>
       c.openedBy === me || validations.some((v) => v.id === c.validationId && v.memberId === me)
         ? c
@@ -492,7 +491,7 @@ export function sweepValidation(now = Date.now()) {
     const released = releaseStale(now)
     remindDeadlines(now)
     if (released.length > 0) distribute()
-    if (released.length > 0 || db.get().notices.length !== before.notices.length) replaceRows(() => writeState(db.get()))
+    if (released.length > 0 || db.get().notifications.length !== before.notifications.length) replaceRows(() => writeState(db.get()))
     return released
   })
 }

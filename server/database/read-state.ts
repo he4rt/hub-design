@@ -704,17 +704,6 @@ export function readState(): MockDb {
     })(),
     validationRequests: readValidationRequests(),
     validations: readValidations(),
-    notices: all<R>('SELECT * FROM notices ORDER BY created_at').map((n) => ({
-      id: n.id,
-      userId: n.user_id,
-      key: n.key,
-      title: n.title,
-      body: n.body,
-      href: n.href,
-      createdAt: n.created_at,
-      readAt: n.read_at,
-      expiredAt: n.expired_at,
-    })),
     contestations: all<R>('SELECT * FROM contestations ORDER BY rowid').map((c) => ({
       id: c.id,
       validationId: c.validation_id,

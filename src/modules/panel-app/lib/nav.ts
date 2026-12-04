@@ -14,8 +14,6 @@ export type NavItem = {
   unread?: boolean
   /** A short tag beside the name, such as "teste" on a feature still being tried. */
   tag?: string
-  /** Opens a panel instead of navigating, such as Avisos; `to` is ignored. */
-  onSelect?: () => void
 }
 
 export type NavGroup = { label: string; items: NavItem[] }
@@ -26,7 +24,6 @@ export function currentItem(items: NavItem[], pathname: string, search: string) 
 }
 
 export function isCurrent(item: NavItem, pathname: string, search: string) {
-  if (item.onSelect) return false
   const [path, query] = item.to.split('?')
   if (query) return pathname === path && search.includes(query)
   return item.alsoActive || pathname === path || (!item.end && pathname.startsWith(`${path}/`))

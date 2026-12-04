@@ -29,6 +29,7 @@ function open(): Database {
     for (const migrate of [migrateProfileAbout, migrateFeed, migrateProfileCover, migrateFeedRemoval, migrateSpokenLanguages, migrateMural, migrateReactions, migrateResponsibilities, migrateCertifications, migrateValidationReview])
       migrate(database)
     migrateSchema(database)
+    migrateNotices(database)
   }
   return database
 }
@@ -40,6 +41,24 @@ function open(): Database {
 function migrateValidationReview(database: Database) {
   const ddl = database.query<{ sql: string }, []>("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'validations'").get()?.sql ?? ''
   if (ddl.includes("'in-review'")) database.run("UPDATE validations SET status = 'draft' WHERE status = 'in-review'")
+}
+
+/**
+ * The validation notices had their own table; they are now notifications of the bell, of type
+ * `validation`, with the detail, the event key and the expiry in `data`. Runs after the schema sync,
+ * which creates `notifications` and leaves the old table alone.
+ */
+function migrateNotices(database: Database) {
+  if (!database.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'notices'").get()) return
+  database.transaction(() => {
+    database.run(`INSERT OR IGNORE INTO notifications (id, type, notifiable_id, data, read_at, created_at)
+      SELECT id, 'validation', user_id,
+        json_object('title', title, 'url', href, 'body', body, 'key', key), read_at, created_at
+      FROM notices`)
+    database.run(`UPDATE notifications SET data = json_set(data, '$.expiredAt', (SELECT expired_at FROM notices WHERE notices.id = notifications.id))
+      WHERE id IN (SELECT id FROM notices WHERE expired_at IS NOT NULL)`)
+    database.run('DROP TABLE notices')
+  })()
 }
 
 /**

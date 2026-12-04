@@ -1,7 +1,7 @@
 import { track } from '@/mocks/analytics'
 import { db, newId, type DeclineMotive, type ValidationArea } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
-import { expireNotices, notify } from '@/mocks/notices'
+import { expireNotifications, notifyOnce } from '@/mocks/notifications'
 import { isStaff, isSuperAdmin, requireText } from '@/mocks/squads'
 import { approvalBlocker, DECLINE_MOTIVES, distribute, isEligible, validatorFrom } from '@/mocks/validation'
 
@@ -51,7 +51,7 @@ export function approveValidator(actorId: string, applicationId: string, areas?:
       ],
     }))
     track('validator_application_decided', { applicationId, decision: 'approved' })
-    notify(app.userId, `application:${applicationId}`, 'Você agora é validador', 'Seu pedido foi aprovado. Os pedidos da sua área chegam na fila de validação.', '/app/validation/validator-application')
+    notifyOnce(app.userId, `application:${applicationId}`, 'Você agora é validador', 'Seu pedido foi aprovado. Os pedidos da sua área chegam na fila de validação.', '/app/validation/validator-application')
     distribute()
   })
 }
@@ -76,7 +76,7 @@ export function declineValidator(actorId: string, applicationId: string, input: 
       ),
     }))
     track('validator_application_decided', { applicationId, decision: 'declined' })
-    notify(app.userId, `application:${applicationId}`, 'Seu pedido para validar foi recusado', 'Veja o motivo, a justificativa e quando pedir de novo.', '/app/validation/validator-application')
+    notifyOnce(app.userId, `application:${applicationId}`, 'Seu pedido para validar foi recusado', 'Veja o motivo, a justificativa e quando pedir de novo.', '/app/validation/validator-application')
   })
 }
 
@@ -96,7 +96,7 @@ export function suspendValidator(actorId: string, validatorId: string, reason: s
       ),
       validations: s.validations.filter((v) => !(v.validatorId === validatorId && v.status !== 'recorded')),
     }))
-    notify(validatorId, `suspension:${now}`, 'Sua atuação como validador foi suspensa', 'Veja o motivo e o que acontece com seus pedidos.', '/app/validation/queue')
+    notifyOnce(validatorId, `suspension:${now}`, 'Sua atuação como validador foi suspensa', 'Veja o motivo e o que acontece com seus pedidos.', '/app/validation/queue')
     distribute()
   })
 }
@@ -122,7 +122,7 @@ export function approveValidatorStepBack(actorId: string, validatorId: string, k
     const now = new Date().toISOString()
     const back = (status: string) => status === 'offered' || status === 'assigned'
     const returned = db.get().validationRequests.filter((r) => r.validatorId === validatorId && back(r.status)).map((r) => r.id)
-    expireNotices((key) => returned.some((id) => key.startsWith(`offer:${id}:`) || key.startsWith(`reminder:${id}:`)))
+    expireNotifications((key) => returned.some((id) => key.startsWith(`offer:${id}:`) || key.startsWith(`reminder:${id}:`)))
     db.set((s) => ({
       ...s,
       validators: s.validators.map((v) => (v.userId === validatorId ? { ...v, [kind]: { ...request, decidedBy: actorId, decidedAt: now } } : v)),
@@ -131,7 +131,7 @@ export function approveValidatorStepBack(actorId: string, validatorId: string, k
       ),
       validations: s.validations.filter((v) => !(v.validatorId === validatorId && v.status !== 'recorded')),
     }))
-    notify(
+    notifyOnce(
       validatorId,
       `${kind}:${request.requestedAt}`,
       kind === 'pause' ? 'Sua pausa foi aprovada' : 'Sua saída foi aprovada',
@@ -159,7 +159,7 @@ export function decideAreaChange(actorId: string, validatorId: string, decision:
         ...s,
         validators: s.validators.map((v) => (v.userId === validatorId ? { ...v, areaChange: { ...change, status: 'declined' as const, decidedBy: actorId, decidedAt: now, note: text, declineReason, nextSteps } } : v)),
       }))
-      notify(validatorId, `area-change:${change.requestedAt}`, 'Nova especialização recusada', 'Veja o motivo e o que melhorar nas configurações do validador.', '/app/validation/queue/settings')
+      notifyOnce(validatorId, `area-change:${change.requestedAt}`, 'Nova especialização recusada', 'Veja o motivo e o que melhorar nas configurações do validador.', '/app/validation/queue/settings')
       return
     }
     const areas = change.secondaryArea ? [change.primaryArea, change.secondaryArea] : [change.primaryArea]
@@ -174,7 +174,7 @@ export function decideAreaChange(actorId: string, validatorId: string, decision:
         } : v,
       ),
     }))
-    notify(validatorId, `area-change:${change.requestedAt}`, 'Nova especialização aprovada', 'Escolha nas configurações em qual área quer receber pedidos primeiro.', '/app/validation/queue/settings')
+    notifyOnce(validatorId, `area-change:${change.requestedAt}`, 'Nova especialização aprovada', 'Escolha nas configurações em qual área quer receber pedidos primeiro.', '/app/validation/queue/settings')
     distribute()
   })
 }
@@ -270,7 +270,7 @@ export function decideContestation(actorId: string, contestationId: string, outc
           : s.validationRequests,
     }))
     track('validation_contestation_decided', { contestationId, outcome })
-    notify(
+    notifyOnce(
       v.memberId,
       `contestation:${contestationId}`,
       outcome === 'upheld' ? 'A staff manteve a validação' : 'A staff enviou sua validação para outro validador',

@@ -46,6 +46,10 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+
+  [data-expired] & {
+    opacity: 0.6;
+  }
 }
 
 .notification-item__title {

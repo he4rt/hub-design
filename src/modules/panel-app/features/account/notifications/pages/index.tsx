@@ -9,6 +9,7 @@ import { useDebugActions } from '@/debug/use-debug-actions'
 import { useNow } from '@/hooks/use-now'
 import { db, useDb, type UserNotification } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
+import { isPending } from '@/mocks/notifications'
 import { NotificationItem } from '@/modules/panel-app/components/notification-item'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
 import { readAllNotifications, readNotification } from '../actions'
@@ -50,7 +51,7 @@ export default function Index() {
   const limit = Math.max(PAGE_SIZE, Number(params.get('limit')) || PAGE_SIZE)
 
   const mine = (all ?? []).filter((n) => n.notifiableId === userId).toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
-  const unread = mine.filter((n) => !n.readAt)
+  const unread = mine.filter(isPending)
   const shown = unreadOnly ? unread : mine
   const page = shown.slice(0, limit)
   const hasMore = shown.length > page.length

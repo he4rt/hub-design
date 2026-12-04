@@ -608,24 +608,6 @@ export type Contestation = {
   createdAt: string
 }
 
-/**
- * A notice inside the Hub (R4): one per event and recipient, newest first, with a link to where the
- * work is. Reading it does not accept nor finish anything. `expiredAt`: what it announced is no longer
- * there (an offer that went to someone else), so it is not shown as pending.
- */
-export type Notice = {
-  id: string
-  userId: string
-  /** Event and target, so the same event never notifies twice. */
-  key: string
-  title: string
-  body: string
-  href: string
-  createdAt: string
-  readAt: string | null
-  expiredAt: string | null
-}
-
 export type AnalyticsEvent = { event: string; props: Record<string, unknown>; at: string }
 
 /** Who sees a trajectory record: only the member, signed-in members, or anyone with the link. */
@@ -1116,9 +1098,15 @@ export type NotificationType =
   | 'delivery-decided'
   | 'request-decided'
   | 'inactivity-message'
+  /** Validation: offers, deadlines, decisions and contestations; see `notifyOnce`. */
+  | 'validation'
 
-/** What the bell shows: a short pt-BR sentence and the screen it opens. */
-export type NotificationData = { title: string; url: string }
+/**
+ * What the bell shows: a short pt-BR sentence and the screen it opens. A validation notification also
+ * has a line of detail, the event it tells about (`key`, so it is sent once) and when what it announced
+ * stopped existing (an offer that went to someone else): then it stays, but not as pending.
+ */
+export type NotificationData = { title: string; url: string; body?: string; key?: string; expiredAt?: string }
 
 /** A database notification of Laravel: one notice to one user, read when they open it. */
 export type UserNotification = {
@@ -1190,7 +1178,6 @@ export type MockDb = {
   validationQueueSize?: number
   validations: Validation[]
   contestations: Contestation[]
-  notices: Notice[]
 }
 
 export const DEMO_PASSWORD = 'password'
@@ -2108,7 +2095,6 @@ const seed: MockDb = {
   ],
   ...showcaseSeed,
   ...squadsSeed,
-  notices: [],
 }
 
 // Whoever published in the seed accepted the Showcase guidelines before their first publication.

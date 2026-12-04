@@ -1,5 +1,5 @@
-import { FileText, Layers, ListChecks, Settings, type LucideIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { Bell, FileText, Layers, ListChecks, Settings, type LucideIcon } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
@@ -14,10 +14,12 @@ import { useDebugActions } from '@/debug/use-debug-actions'
 import { AREAS, labelOf } from '@/lib/member-profile'
 import { FEEDBACK_TOPICS } from '@/lib/feedback-topics'
 import { db, newId, seedState, useDb, type ValidationRequest } from '@/mocks/db'
+import { isPending } from '@/mocks/notifications'
 import { formatDate } from '@/mocks/squads'
 import { contestationOf, distribute, requestFocus, isActiveValidator, OFFER_DAYS, offerExpiresAt, RECORD_DAYS, recordExpiresAt, VALIDATOR_WINDOW } from '@/mocks/validation'
 import { OfferPanel } from '../components/offer-panel'
 import { ValidationHistory } from '../components/validation-history'
+import { NoticesPanel } from '@/modules/panel-app/components/notices-panel'
 import { ValidatorExitSummary } from '@/modules/panel-app/components/validator-exit-summary'
 import { ValidatorSuspension } from '@/modules/panel-app/components/validator-suspension'
 import '@/components/validation/validation-page.css'
@@ -46,6 +48,10 @@ export default function Index() {
   const tab = searchParams.get('aba') === 'historico' ? 'historico' : 'fila'
   const open = offers.find((r) => r.id === searchParams.get('pedido'))
   const queued = state.validationQueueSize ?? state.validationRequests.filter((r) => r.status === 'queued').length
+
+  // The validation notifications of the bell, also at the side of the validator's screen.
+  const [noticesOpen, setNoticesOpen] = useState(false)
+  const unreadNotices = state.notifications.filter((n) => n.notifiableId === userId && n.type === 'validation' && isPending(n)).length
 
   const openOffer = (id: string) => setSearchParams({ pedido: id })
   const closeOffer = () => setSearchParams({}, { replace: true })
@@ -113,6 +119,27 @@ export default function Index() {
       },
     },
     { label: 'Abrir a primeira oferta', run: () => offers[0] && openOffer(offers[0].id) },
+    {
+      label: 'Gerar avisos da validação',
+      description: 'Uma oferta nova, um lembrete de prazo e uma oferta que foi para outra pessoa.',
+      run: () => {
+        const at = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString()
+        const notice = (title: string, body: string, hoursAgo: number, read: boolean, expired = false) => ({
+          id: newId(), type: 'validation' as const, notifiableId: userId, readAt: read ? at(hoursAgo) : null, createdAt: at(hoursAgo),
+          data: { title, body, url: '/app/validation/queue', key: `debug:${newId()}`, ...(expired ? { expiredAt: at(1) } : {}) },
+        })
+        db.set((s) => ({
+          ...s,
+          notifications: [
+            ...s.notifications,
+            notice('Novo pedido para você ler', `Leia e responda em até ${OFFER_DAYS} dias.`, 2, false),
+            notice('Falta 1 dia para registrar', `O prazo de ${RECORD_DAYS} dias termina amanhã.`, 20, false),
+            notice('Novo pedido para você ler', 'Uma competência de Back-end.', 80, true, true),
+          ],
+        }))
+        setNoticesOpen(true)
+      },
+    },
     { label: 'Entrar como Diego (validador)', run: () => db.set((s) => ({ ...s, session: { userId: 'u9' } })) },
     { label: 'Entrar como Ana (não validadora)', run: () => db.set((s) => ({ ...s, session: { userId: 'u2' } })) },
     {
@@ -154,14 +181,22 @@ export default function Index() {
         title="Validações"
         description="Acompanhe seus pedidos e consulte as validações que enviou."
         actions={
-          <Button asChild variant="secondary">
-            <Link viewTransition to="/app/validation/queue/settings">
-              <Settings size={16} aria-hidden />
-              Configurações
-            </Link>
-          </Button>
+          <div className="validator-queue__actions">
+            <Button variant="secondary" onClick={() => setNoticesOpen(true)} aria-label={unreadNotices > 0 ? `Avisos, ${unreadNotices} não lidos` : 'Avisos'}>
+              <Bell size={16} aria-hidden />
+              Avisos
+              {unreadNotices > 0 && <Badge variant="count" aria-hidden>{unreadNotices}</Badge>}
+            </Button>
+            <Button asChild variant="secondary">
+              <Link viewTransition to="/app/validation/queue/settings">
+                <Settings size={16} aria-hidden />
+                Configurações
+              </Link>
+            </Button>
+          </div>
         }
       />
+      <NoticesPanel open={noticesOpen} onOpenChange={setNoticesOpen} />
       <Tabs className="validator-queue-tabs" value={tab} onValueChange={(value) => setSearchParams(value === 'historico' ? { aba: value } : {})}>
         <TabsList aria-label="Atuação como validador">
           <TabsTrigger value="fila">Fila do validador ({offers.length + accepted.length})</TabsTrigger>

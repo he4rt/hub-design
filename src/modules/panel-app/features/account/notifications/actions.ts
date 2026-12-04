@@ -1,4 +1,4 @@
-import { db } from '@/mocks/db'
+import { db, type NotificationType } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
 
 /** How many notifications the bell lists; the page has the full history. */
@@ -15,13 +15,13 @@ export function readNotification(userId: string, notificationId: string) {
   })
 }
 
-/** "Marcar todas como lidas": every unread notification of the user. */
-export function readAllNotifications(userId: string) {
-  return mockAction('panel-app.notifications.read-all.store', {}, () => {
+/** "Marcar todas como lidas": every unread notification of the user, or only those of one `type`. */
+export function readAllNotifications(userId: string, type?: NotificationType) {
+  return mockAction('panel-app.notifications.read-all.store', { type }, () => {
     const now = new Date().toISOString()
     db.set((s) => ({
       ...s,
-      notifications: s.notifications.map((n) => (n.notifiableId === userId && !n.readAt ? { ...n, readAt: now } : n)),
+      notifications: s.notifications.map((n) => (n.notifiableId === userId && !n.readAt && (!type || n.type === type) ? { ...n, readAt: now } : n)),
     }))
   })
 }

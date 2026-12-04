@@ -1,5 +1,5 @@
 import { track } from './analytics'
-import { expireNotices, notify } from './notices'
+import { expireNotifications, notifyOnce } from './notifications'
 import { db, type Contestation, type DeclineMotive, type MockDb, type OfferDeclineReason, type Validation, type ValidationArea, type ValidationRequest, type Validator, type ValidatorApplication } from './db'
 import { AREAS, labelOf } from '@/lib/member-profile'
 
@@ -245,10 +245,10 @@ export function releaseStale(now = Date.now()): string[] {
   }))
   for (const r of released) {
     track('validation_request_released', { requestId: r.id })
-    expireNotices((key) => key.startsWith(`offer:${r.id}:`) || key.startsWith(`reminder:${r.id}:`))
+    expireNotifications((key) => key.startsWith(`offer:${r.id}:`) || key.startsWith(`reminder:${r.id}:`))
     if (r.validatorId) {
       const offer = r.status === 'offered'
-      notify(
+      notifyOnce(
         r.validatorId,
         `released:${r.id}:${at}`,
         offer ? 'Uma oferta foi para outra pessoa' : 'Um pedido voltou para a fila',
@@ -273,7 +273,7 @@ export function remindDeadlines(now = Date.now()) {
     const offer = r.status === 'offered'
     const due = offer ? offerExpiresAt(r) : recordExpiresAt(r)
     if (due - now > 24 * HOUR || due <= now) continue
-    notify(
+    notifyOnce(
       r.validatorId,
       `reminder:${r.id}:${offer ? 'offer' : 'record'}:${r.offeredAt ?? r.assignedAt}`,
       offer ? 'Falta 1 dia para responder uma oferta' : 'Falta 1 dia para registrar uma validação',
@@ -319,7 +319,7 @@ export function distribute() {
       }))
       track('validation_assigned', { requestId: request.id })
       const contested = !!contestationOf(state, request)
-      notify(
+      notifyOnce(
         candidate.userId,
         `offer:${request.id}:${now}`,
         contested ? 'Nova contestação para avaliar' : 'Novo pedido de validação',

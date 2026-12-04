@@ -1228,21 +1228,6 @@ CREATE TABLE contestations (
   created_at TEXT NOT NULL
 );
 
--- Notices inside the Hub: one per event and recipient; reading does not accept nor finish anything.
-CREATE TABLE notices (
-  id TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-  key TEXT NOT NULL,
-  title TEXT NOT NULL,
-  body TEXT NOT NULL,
-  href TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  read_at TEXT,
-  expired_at TEXT,
-  UNIQUE (user_id, key)
-);
-CREATE INDEX notices_user_id_index ON notices (user_id, created_at);
-
 -- The points of the validation the member disagrees with, as written there.
 CREATE TABLE contestation_points (
   contestation_id TEXT NOT NULL REFERENCES contestations (id) ON DELETE CASCADE,

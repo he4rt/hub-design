@@ -306,9 +306,6 @@ export function writeState(state: MockDb) {
   for (const s of state.showcaseSaves) insert('showcase_saves', { project_id: s.projectId, user_id: s.userId, created_at: s.createdAt })
 
   writeValidation(state)
-  for (const n of state.notices) {
-    insert('notices', { id: n.id, user_id: n.userId, key: n.key, title: n.title, body: n.body, href: n.href, created_at: n.createdAt, read_at: n.readAt, expired_at: n.expiredAt })
-  }
   writeMural(state)
   for (const n of state.notifications ?? []) {
     insert('notifications', { id: n.id, type: n.type, notifiable_id: n.notifiableId, data: n.data, read_at: n.readAt, created_at: n.createdAt })

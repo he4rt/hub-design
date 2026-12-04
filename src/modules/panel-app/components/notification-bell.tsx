@@ -8,6 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useNow } from '@/hooks/use-now'
 import { useDb } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
+import { isPending } from '@/mocks/notifications'
 import { BELL_SIZE, readAllNotifications, readNotification } from '@/modules/panel-app/features/account/notifications/actions'
 import { NotificationItem } from './notification-item'
 import './notification-bell.css'
@@ -23,7 +24,7 @@ export function NotificationBell({ userId }: { userId: string }) {
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   const mine = (all ?? []).filter((n) => n.notifiableId === userId).toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
-  const unread = mine.filter((n) => !n.readAt).length
+  const unread = mine.filter(isPending).length
   const label = unread > 0 ? `Notificações, ${unread} não ${unread === 1 ? 'lida' : 'lidas'}` : 'Notificações'
 
   function readAll() {
@@ -56,7 +57,7 @@ export function NotificationBell({ userId }: { userId: string }) {
           {unread > 0 && <span className="notification-bell__unread">{unread} não {unread === 1 ? 'lida' : 'lidas'}</span>}
         </header>
         {mine.length === 0 ? (
-          <p className="notification-bell__empty">Nada novo por aqui. Quando um capitão ou a staff responder algo seu, aparece aqui.</p>
+          <p className="notification-bell__empty">Nada novo por aqui. Quando um capitão, um validador ou a staff responder algo seu, aparece aqui.</p>
         ) : (
           <ul className="notification-bell__list">
             {mine.slice(0, BELL_SIZE).map((n) => (

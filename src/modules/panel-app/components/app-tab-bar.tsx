@@ -56,21 +56,7 @@ export function AppTabBar({ groups }: { groups: NavGroup[] }) {
           {more.map((group) => (
             <section key={group.label} className="app-tab-bar__group" aria-label={group.label}>
               <h2>{group.label}</h2>
-              {group.items.map((item) => item.onSelect ? (
-                <button
-                  key={item.key}
-                  type="button"
-                  className="app-tab-bar__link"
-                  onClick={() => {
-                    setOpen(false)
-                    item.onSelect?.()
-                  }}
-                >
-                  <item.icon size={18} aria-hidden />
-                  <span>{item.label}</span>
-                  {!!item.count && <Badge variant="count">{item.count}</Badge>}
-                </button>
-              ) : (
+              {group.items.map((item) => (
                 <NavLink
                   key={item.key}
                   to={item.to}

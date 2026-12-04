@@ -1,4 +1,4 @@
-import { db, type MockDb, type NotificationData, type NotificationType } from './db'
+import { db, type MockDb, type NotificationData, type NotificationType, type UserNotification } from './db'
 
 /**
  * Sends a notification to a user, like Laravel's `$user->notify()` with the database channel. Call it
@@ -42,4 +42,32 @@ export function notifyEndedApplications(before: MockDb, projectId: string) {
       url: '/app/squads/applications',
     })
   }
+}
+
+/**
+ * A validation notification (R4), sent once per event and recipient: `key` names the event and its
+ * target, so repeating an action never notifies twice. Reading it does not accept nor finish anything.
+ */
+export function notifyOnce(userId: string, key: string, title: string, body: string, url: string) {
+  if (db.get().notifications.some((n) => n.notifiableId === userId && n.data.key === key)) return
+  notify(userId, 'validation', { title, body, url, key })
+}
+
+/** What a notification announced is gone (an offer that went to someone else): keep it, but not as pending. */
+export function expireNotifications(match: (key: string) => boolean) {
+  const at = new Date().toISOString()
+  db.set((s) => ({
+    ...s,
+    notifications: s.notifications.map((n) => (n.data.key && match(n.data.key) && !n.data.expiredAt ? { ...n, data: { ...n.data, expiredAt: at } } : n)),
+  }))
+}
+
+/** Unread and still about something that exists: what the bell counts. */
+export function isPending(notification: UserNotification) {
+  return !notification.readAt && !notification.data.expiredAt
+}
+
+/** The staff that decides validator requests: the super admin and whoever they qualified. */
+export function approvers(state: MockDb): string[] {
+  return state.users.filter((u) => u.role === 'super-admin' || (u.role === 'admin' && u.approvesValidators)).map((u) => u.id)
 }

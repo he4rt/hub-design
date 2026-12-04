@@ -610,5 +610,5 @@ O código segue esta versão: oferta com prazo de 3 dias e registro com prazo de
 devolução à fila sem voltar para quem deixou expirar), pausa que devolve na hora o que o validador
 segurava, contestação em duas rodadas, aprovação por área só pela staff qualificada, aviso quando
 nenhum validador da área está disponível, requisitos do perfil travados enquanto a pessoa valida e
-Avisos dentro do Hub (painel lateral pela navegação). Não há revisão das primeiras validações: a staff
+avisos da validação no sino de notificações, também listados num painel lateral aberto pela fila do validador. Não há revisão das primeiras validações: a staff
 lê tudo em Validações registradas. Fica de fora a exclusão de conta do membro, que o Hub ainda não tem.

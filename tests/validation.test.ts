@@ -148,7 +148,7 @@ test('deadlines: an unanswered offer and an unrecorded request go to someone els
   expect(released).toMatchObject({ status: 'offered', validatorId: 'u3' })
   expect(released.declines?.map((d) => [d.validatorId, d.reason])).toEqual([[validatorId, 'expired']])
   expect(db.get().validations).toEqual([])
-  expect(db.get().notices.some((n) => n.userId === validatorId && n.title.includes('voltou para a fila'))).toBe(true)
+  expect(db.get().notifications.some((n) => n.notifiableId === validatorId && n.type === 'validation' && n.data.title.includes('voltou para a fila'))).toBe(true)
   // Three days without an answer: nobody else eligible, so it waits in the queue.
   db.set((s) => ({ ...s, validationRequests: s.validationRequests.map((r) => ({ ...r, offeredAt: new Date(Date.now() - 3 * day - 60_000).toISOString() })) }))
   distribute()

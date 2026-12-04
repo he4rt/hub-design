@@ -1,7 +1,7 @@
 import { track } from '@/mocks/analytics'
 import { db, type ValidationArea } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
-import { approvers, notify } from '@/mocks/notices'
+import { approvers, notifyOnce } from '@/mocks/notifications'
 import { requireText } from '@/mocks/squads'
 import { distribute, isActiveValidator, STEP_BACK_MIN, validatorRequirementGaps, VALIDATION_AREAS } from '@/mocks/validation'
 
@@ -127,5 +127,5 @@ export function cancelAreaChange(userId: string) {
 function askStaff(userId: string, key: string, what: string) {
   const state = db.get()
   const name = state.users.find((u) => u.id === userId)?.name ?? 'Um validador'
-  for (const id of approvers(state).filter((id) => id !== userId)) notify(id, key, 'Pedido de validador para decidir', `${name} ${what}`, '/admin/validation/validators')
+  for (const id of approvers(state).filter((id) => id !== userId)) notifyOnce(id, key, 'Pedido de validador para decidir', `${name} ${what}`, '/admin/validation/validators')
 }

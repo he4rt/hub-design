@@ -1,7 +1,7 @@
 import { track } from '@/mocks/analytics'
 import { db, newId, type ImprovementPoint, type OfferDeclineReason, type ValidationPoint } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
-import { expireNotices, notify } from '@/mocks/notices'
+import { expireNotifications, notifyOnce } from '@/mocks/notifications'
 import { moderate, requireText } from '@/mocks/squads'
 import { contestationOf, distribute, NO_EMPLOYER, offerExpiresAt, OFFER_DECLINE_REASONS, recordExpiresAt, requestFocus } from '@/mocks/validation'
 
@@ -46,7 +46,7 @@ export function acceptValidationRequest(validatorId: string, requestId: string) 
       validationRequests: s.validationRequests.map((r) => (r.id === requestId ? { ...r, status: 'assigned' as const, assignedAt: new Date().toISOString() } : r)),
     }))
     track('validation_offer_accepted', { requestId })
-    expireNotices((key) => key.startsWith(`offer:${requestId}:`))
+    expireNotifications((key) => key.startsWith(`offer:${requestId}:`))
   })
 }
 
@@ -80,7 +80,7 @@ export function declineValidationRequest(validatorId: string, requestId: string,
       ),
     }))
     track('validation_offer_declined', { requestId, reason })
-    expireNotices((key) => key.startsWith(`offer:${requestId}:`))
+    expireNotifications((key) => key.startsWith(`offer:${requestId}:`))
     distribute()
   })
 }
@@ -184,8 +184,8 @@ export function recordValidation(validatorId: string, requestId: string, draft: 
       ),
     }))
     track('validation_recorded', { validationId: validation.id, insufficientEvidence: draft.insufficientEvidence })
-    expireNotices((key) => key.startsWith(`reminder:${requestId}:`))
-    notify(
+    expireNotifications((key) => key.startsWith(`reminder:${requestId}:`))
+    notifyOnce(
       request.memberId,
       `recorded:${validation.id}`,
       contestation ? 'Sua contestação foi respondida' : 'Você recebeu uma validação',

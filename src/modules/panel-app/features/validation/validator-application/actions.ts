@@ -2,7 +2,7 @@ import { emptyProfile } from '@/lib/trajectory/graph'
 import { track } from '@/mocks/analytics'
 import { db, newId, type LearningRecord, type MockDb, type ValidationArea } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
-import { approvers, notify } from '@/mocks/notices'
+import { approvers, notifyOnce } from '@/mocks/notifications'
 import { formatDate, requireText } from '@/mocks/squads'
 import { NO_EMPLOYER, reapplyAt, VALIDATION_AREAS } from '@/mocks/validation'
 import { linkAccount } from '@/modules/panel-app/lib/linked-accounts'
@@ -179,6 +179,6 @@ export function applyAsValidator(userId: string, input: ValidatorApplicationInpu
     }))
     track('validator_application_submitted', { userId })
     const name = source.user.name
-    for (const id of approvers(db.get())) notify(id, `application-sent:${userId}:${now}`, 'Novo pedido para validar', `${name} pediu para ser validador.`, '/admin/validation/validators')
+    for (const id of approvers(db.get())) notifyOnce(id, `application-sent:${userId}:${now}`, 'Novo pedido para validar', `${name} pediu para ser validador.`, '/admin/validation/validators')
   })
 }

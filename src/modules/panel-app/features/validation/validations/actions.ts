@@ -1,7 +1,7 @@
 import { track } from '@/mocks/analytics'
 import { db, newId } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
-import { approvers, notify } from '@/mocks/notices'
+import { approvers, notifyOnce } from '@/mocks/notifications'
 import { requireText } from '@/mocks/squads'
 import { distribute, nextContestationRound } from '@/mocks/validation'
 
@@ -86,7 +86,7 @@ export function contestValidation(memberId: string, validationId: string, input:
     track('validation_contested', { validationId, round })
     if (round === 2) {
       for (const id of approvers(state).filter((id) => id !== validation.validatorId)) {
-        notify(id, `contestation:${contestation.id}`, 'Contestação para a decisão da staff', 'Segunda rodada: manter o registro ou enviar para outro validador.', '/admin/validation/contestations')
+        notifyOnce(id, `contestation:${contestation.id}`, 'Contestação para a decisão da staff', 'Segunda rodada: manter o registro ou enviar para outro validador.', '/admin/validation/contestations')
       }
     }
     if (round === 1) distribute()
