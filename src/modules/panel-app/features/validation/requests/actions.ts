@@ -1,6 +1,7 @@
 import { track } from '@/mocks/analytics'
 import { db, newId, type MockDb, type ValidationRequestBrief } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
+import { GITHUB_REQUIRED, requireGithub } from '@/mocks/squads'
 import { distribute } from '@/mocks/validation'
 import { requestBriefError } from '@/modules/panel-app/lib/validation-request'
 
@@ -17,6 +18,7 @@ export function validatableDeliveries(state: MockDb, memberId: string) {
 export function requestValidation(memberId: string, input: { deliveryIds: string[]; brief: ValidationRequestBrief }) {
   return mockAction('panel-app.validation-requests.store', input, () => {
     const state = db.get()
+    requireGithub(state, memberId, 'validation_request', GITHUB_REQUIRED.validationRequest, 'github')
     const deliveries = validatableDeliveries(state, memberId).filter((d) => input.deliveryIds.includes(d.id))
     if (deliveries.length !== 1 || input.deliveryIds.length !== 1) {
       throw new MockError('Escolha uma entrega aceita em que você tem crédito.', 'deliveries')

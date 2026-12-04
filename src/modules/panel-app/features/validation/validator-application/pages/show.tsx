@@ -16,7 +16,7 @@ import { useDebugActions } from '@/debug/use-debug-actions'
 import { useNow } from '@/hooks/use-now'
 import { db, useDb, type ValidationArea } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
-import { formatDate } from '@/mocks/squads'
+import { formatDate, GITHUB_REQUIRED } from '@/mocks/squads'
 import { DECLINE_MOTIVES, REAPPLY_DAYS, reopensAt, specialtyLabel, VALIDATION_AREAS, validatorFrom } from '@/mocks/validation'
 import { ValidationHeader } from '@/modules/panel-app/components/validation-header'
 import { ValidatorSuspension } from '@/modules/panel-app/components/validator-suspension'
@@ -476,6 +476,11 @@ function Application() {
                     )}
                   </section>
 
+                  {!source.github && (
+                    <Callout variant="warning" icon={<ShieldCheck size={16} aria-hidden />}>
+                      {GITHUB_REQUIRED.validator} Use “Vincular GitHub” em Contas, acima.
+                    </Callout>
+                  )}
                   {!published && (
                     <Callout variant="warning" icon={<ShieldCheck size={16} aria-hidden />}>
                       Validadores têm perfil público. <Link to="/app/settings/profile">Ligue o seu</Link> para enviar o pedido.
@@ -495,7 +500,7 @@ function Application() {
                           Voltar
                         </Link>
                       </Button>
-                      <Button type="submit" loading={pending} disabled={!published}>
+                      <Button type="submit" loading={pending} disabled={!published || !source.github}>
                         Enviar pedido
                       </Button>
                     </div>

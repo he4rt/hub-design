@@ -32,6 +32,7 @@ import {
   SQUAD_ROLE_LABELS,
   suggestedInactivityMessage,
 } from '@/mocks/squads'
+import { RequestValidationButton } from '@/modules/panel-app/components/request-validation-button'
 import { CaptainInvitationCard, CaptainInvitationMain } from '../components/captain-invitation-card'
 import { CrestDialog } from '../components/crest-dialog'
 import { DecideNow } from '../components/decide-now'
@@ -523,9 +524,7 @@ export default function Show() {
               )}
               {canAskValidation && (
                 // One purple action per screen: without a project, it is the captain's "Novo projeto".
-                <Button asChild variant={manager && !project ? 'secondary' : undefined}>
-                  <Link to={`/app/validation/requests/create?squad=${squad.slug}`}>Pedir validação</Link>
-                </Button>
+                <RequestValidationButton squadSlug={squad.slug} variant={manager && !project ? 'secondary' : undefined} />
               )}
               {manager && project && (
                 <Button asChild variant="secondary">

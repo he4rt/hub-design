@@ -165,7 +165,7 @@ Em ordem de dependência. Sem datas. Cada passo diz o que precisa estar pronto a
 
 Depende de: nada além das decisões já fechadas. Não inclui o que está só como proposta (troca de capitão) nem o que ainda não tem decisão final (capitão de outro squad, projeto sem como seguir).
 
-- GitHub exigido só para entrar em squad, se candidatar e pedir validação. Hoje o onboarding só termina com o GitHub vinculado.
+- ~~GitHub exigido só para entrar em squad, se candidatar e pedir validação.~~ Feito: o onboarding não pede o GitHub.
 - Critérios "Essencial" e "Desejável" (até 2 essenciais por função, de 1 a 5 critérios; apta com todos os essenciais e metade dos desejáveis).
 - Atividade para inatividade: commits, reviews e comentários em PR ou issue. Hoje o código não conta review nem comentário.
 - Prazos de 7 e 14 dias de inatividade e 3 dias de resposta, ajustáveis na tela de Regras dos squads.

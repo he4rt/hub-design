@@ -14,7 +14,7 @@ import { GITHUB_ORG } from '@/lib/github'
 import { db, useDb } from '@/mocks/db'
 import { inviteAccepted } from '@/mocks/github'
 import { errorMessage } from '@/mocks/mock-action'
-import { SQUAD_ROLE_LABELS, formatDate, inviteEndsAt, offerEndsAt, ruleValue, waitingList } from '@/mocks/squads'
+import { GITHUB_REQUIRED, SQUAD_ROLE_LABELS, formatDate, githubHandle, inviteEndsAt, offerEndsAt, ruleValue, waitingList } from '@/mocks/squads'
 import { ExploreTabs } from '@/modules/panel-app/components/explore-tabs'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
 import { useNow } from '@/hooks/use-now'
@@ -142,9 +142,18 @@ export default function Index() {
                         Um lugar abriu para você. Confirme até {formatDate(offerEndsAt(app.offeredAt))}.
                       </p>
                       <div className="my-applications__actions">
-                        <Button size="sm" loading={pending} onClick={() => run(() => confirmOffer(account?.id ?? '', app.id))}>
-                          Confirmar o lugar
-                        </Button>
+                        {githubHandle(account) ? (
+                          <Button size="sm" loading={pending} onClick={() => run(() => confirmOffer(account?.id ?? '', app.id))}>
+                            Confirmar o lugar
+                          </Button>
+                        ) : (
+                          <>
+                            <p className="my-applications__muted">{GITHUB_REQUIRED.squad}</p>
+                            <Button asChild size="sm">
+                              <Link to="/app/settings/profile#linked-accounts">Vincular o GitHub</Link>
+                            </Button>
+                          </>
+                        )}
                       </div>
                     </div>
                   )}

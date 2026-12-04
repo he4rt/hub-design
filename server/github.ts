@@ -36,7 +36,7 @@ function manifest(base: string, name: string) {
     // Private to the organization; members sign in through the separate OAuth App (GITHUB_OAUTH_*).
     public: false,
     redirect_url: `${base}/api/github/manifest/callback`,
-    // Sign in with GitHub and the onboarding's required GitHub link.
+    // Sign in with GitHub and linking it from the settings.
     callback_urls: [`${base}/api/github/oauth/callback`],
     request_oauth_on_install: false,
     // The portal reaches GitHub; deliveries are signed with the webhook secret (POST /api/github/webhook).
@@ -184,7 +184,7 @@ export async function manifestCallback(request: Request): Promise<Response> {
 }
 
 /*
- * Sign in with GitHub and the onboarding's GitHub link, through the App's user authorization (OAuth).
+ * Sign in with GitHub and linking it from the settings, through the App's user authorization (OAuth).
  * The callback runs the same actions the simulated flow runs (socialLogin, connectAccount), with the
  * identity GitHub returned, so the rules stay in the actions.
  */
@@ -301,7 +301,7 @@ export async function oauthCallback(request: Request): Promise<Response> {
         { module: 'modules/panel-app/features/account/settings/actions', export: 'connectAccount', args: [context.web.user_id, 'github', identity.handle] },
         true,
       )
-      // Linking it twice is not a failure: the onboarding just moves on.
+      // Linking it twice is not a failure.
       if (failure instanceof MockError && !failure.message.includes('já está vinculado.')) return back(failure.message)
       if (failure && !(failure instanceof MockError)) throw failure
       bindGithubIdentity(context.web.user_id, identity.githubId, identity.handle)
@@ -318,7 +318,7 @@ export async function oauthCallback(request: Request): Promise<Response> {
     if (legacy && legacy.id !== owner?.id && !identity.verifiedEmails.includes(legacy.email.toLowerCase())) return back('Entre com sua senha e vincule novamente o GitHub.')
     const email = owner?.email ?? identity.email
     if (!email) {
-      return back('Seu GitHub não mostra um e-mail. Crie a conta com e-mail e senha e vincule o GitHub nas perguntas do perfil.')
+      return back('Seu GitHub não mostra um e-mail. Crie a conta com e-mail e senha e vincule o GitHub depois, em Configurações.')
     }
     const { output, failure } = await execute(
       context,

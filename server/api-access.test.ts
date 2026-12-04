@@ -238,8 +238,7 @@ test('onboarding cannot modify a different account or complete missing mandatory
   expect((await call(AUTH, 'answerOnboardingStep', ['u2', 'objective', answer])).status).toBe(401)
   const cookie = await login('u1')
   expect((await call(AUTH, 'answerOnboardingStep', ['u2', 'objective', answer], cookie)).status).toBe(403)
-  fixture.users.find((u) => u.id === 'u2')!.linkedAccounts = []
-  fixture.users.find((u) => u.id === 'u2')!.onboardedAt = null
+  Object.assign(fixture.users.find((u) => u.id === 'u2')!, { objective: null, areas: [], startingPoint: null, onboardedAt: null })
   saveFixture()
   const member = await login('u2')
   expect((await call(AUTH, 'answerOnboardingStep', ['u2', 'languages', answer], member)).status).toBe(422)

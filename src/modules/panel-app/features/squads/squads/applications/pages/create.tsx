@@ -26,6 +26,7 @@ import {
   criteriaNeeded,
   findSquadBySlug,
   floorChecks,
+  GITHUB_REQUIRED,
   formatDate,
   roleFreeSeats,
   ruleValue,
@@ -97,9 +98,13 @@ export default function Create() {
           <div className="squad-page__row">
             <p>{blocker}</p>
             <Button asChild variant="secondary">
-              <Link to={blocker.includes('teste') ? '/app/squads/entry-test' : '/app/squads/applications'}>
-                {blocker.includes('teste') ? 'Ir para o teste de entrada' : 'Ver minhas candidaturas'}
-              </Link>
+              {blocker === GITHUB_REQUIRED.squad ? (
+                <Link to="/app/settings/profile#linked-accounts">Vincular o GitHub</Link>
+              ) : (
+                <Link to={blocker.includes('teste') ? '/app/squads/entry-test' : '/app/squads/applications'}>
+                  {blocker.includes('teste') ? 'Ir para o teste de entrada' : 'Ver minhas candidaturas'}
+                </Link>
+              )}
             </Button>
           </div>
         </Card>

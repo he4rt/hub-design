@@ -9,8 +9,10 @@ import {
   canResendInvite,
   criteriaNeeded,
   canManageSquad,
+  GITHUB_REQUIRED,
   inviteExpired,
   freeSeats,
+  requireGithub,
   requireText,
   roleFreeSeats,
   waitingList,
@@ -63,6 +65,7 @@ export function applyToProject(userId: string, projectId: string, input: Applica
     const project = state.projects.find((p) => p.id === projectId)
     if (!project) throw new MockError('Projeto não encontrado.')
     const blocker = applyBlocker(state, userId, project)
+    if (blocker === GITHUB_REQUIRED.squad) requireGithub(state, userId, 'squad_application', blocker, 'github')
     if (blocker) throw new MockError(blocker)
     const user = state.users.find((u) => u.id === userId)
     const now = new Date().toISOString()

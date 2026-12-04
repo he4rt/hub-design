@@ -3,7 +3,7 @@ import { Navigate, useNavigate } from 'react-router'
 import { FormMessage } from '@/components/form-message'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
-import { GitBranch, Info } from 'lucide-react'
+import { Info } from 'lucide-react'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { ORIGIN_IN } from '@/lib/member-profile'
 import { updateUser, useDb, type User } from '@/mocks/db'
@@ -16,11 +16,9 @@ import {
 } from '@/modules/panel-app/components/dev-profile-fields'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
 import type { DevProfileInput } from '@/modules/panel-app/lib/dev-profile'
-import { githubOAuthUrl } from '@/modules/panel-app/lib/github-oauth'
 import {
   answerOnboardingStep,
   firstUnansweredStep,
-  hasGithub,
   needsOnboarding,
   ONBOARDING_STEPS,
   SKIPPABLE_STEPS,
@@ -38,10 +36,6 @@ export default function Onboarding() {
 }
 
 const STEP_COPY: Record<OnboardingStep, { title: string; hint: string }> = {
-  github: {
-    title: 'Vincule o seu GitHub',
-    hint: 'Obrigatório para todos: é onde os squads trabalham e de onde vem a evidência técnica do seu perfil.',
-  },
   objective: { title: 'O que você quer agora?', hint: 'Dá para mudar quando quiser.' },
   areas: { title: 'Quais áreas te interessam?', hint: 'Escolha ao menos uma.' },
   startingPoint: {
@@ -86,11 +80,6 @@ function Questions({ account }: { account: User }) {
   useDebugActions('Perguntas do perfil', [
     { label: 'Responder esta pergunta', run: () => update(SAMPLE_ANSWERS) },
     {
-      label: 'Vincular GitHub simulado',
-      description: 'Vincula o usuário do Hub como GitHub, sem passar pelo GitHub.',
-      run: () => answerOnboardingStep(account.id, 'github', answers).then(() => setStepIndex(1)),
-    },
-    {
       label: 'Recomeçar as perguntas',
       description: 'Apaga as respostas salvas desta conta.',
       run: () => {
@@ -124,21 +113,6 @@ function Questions({ account }: { account: User }) {
         <p className="auth-form__hint">{copy.hint}</p>
       </div>
 
-      {step === 'github' && (
-        <Callout icon={<GitBranch size={16} aria-hidden />}>
-          {hasGithub(account) ? (
-            <>
-              GitHub vinculado:{' '}
-              <span className="onboarding__github">
-                @{account.linkedAccounts.find((a) => a.provider === 'github')?.handle}
-              </span>
-              .
-            </>
-          ) : (
-            'O Hub só lê o que é público no seu GitHub. Você confirma no GitHub e volta para cá.'
-          )}
-        </Callout>
-      )}
       {step === 'objective' && (
         <ObjectiveField value={answers.objective} onChange={(objective) => update({ objective })} />
       )}
@@ -153,6 +127,13 @@ function Questions({ account }: { account: User }) {
       )}
 
       <FormMessage tone="error">{error}</FormMessage>
+
+      {/* The GitHub is not asked here: squads, applications and validation ask for it when the member gets there. */}
+      {last && (
+        <p className="onboarding__invite">
+          O GitHub é opcional. Você vincula em Configurações quando for entrar num squad, se candidatar ou pedir validação.
+        </p>
+      )}
 
       {/* Once, at the end of sign-up: the invite to the official community, quiet and optional. */}
       {last && whatsapp && (
@@ -180,15 +161,9 @@ function Questions({ account }: { account: User }) {
               Pular
             </Button>
           )}
-          {step === 'github' && !hasGithub(account) ? (
-            <Button asChild>
-              <a href={githubOAuthUrl('link', '/app/onboarding')}>Vincular GitHub</a>
-            </Button>
-          ) : (
-            <Button type="submit" name="intent" value="answer" loading={pending}>
-              {last ? 'Concluir' : 'Continuar'}
-            </Button>
-          )}
+          <Button type="submit" name="intent" value="answer" loading={pending}>
+            {last ? 'Concluir' : 'Continuar'}
+          </Button>
         </div>
       </div>
     </form>

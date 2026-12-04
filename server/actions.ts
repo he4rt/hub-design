@@ -81,13 +81,7 @@ function authorize(module: string, fn: Fn, args: unknown[], state: MockDb, conte
   const [first] = parameterNames(fn)
   if (module.endsWith('/auth/actions')) {
     // Provider identities come from the trusted OAuth callback, never from browser arguments.
-    if (!DEBUG) {
-      const linking = fn.name === 'answerOnboardingStep' && args[1] === 'github'
-      const hasGithub = userOf(state, context.web)?.linkedAccounts.some((a) => a.provider === 'github')
-      if (fn.name === 'socialLogin' || (linking && !hasGithub)) {
-        throw new HttpError('Autentique pelo próprio provedor.', 403)
-      }
-    }
+    if (!DEBUG && fn.name === 'socialLogin') throw new HttpError('Autentique pelo próprio provedor.', 403)
     // Login and registration are public; onboarding still acts on the signed-in account.
     if (!ACTOR_PARAMS.includes(first)) return
   }

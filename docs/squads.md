@@ -47,7 +47,7 @@ não responderam). Este documento as incorpora assim:
 | Quem segue para o projeto novo | O capitão escolhe pessoa por pessoa ao criar o projeto; quem é levada pode recusar com "Não vou continuar" em 3 dias; quem não é levada recebe um retorno privado (03/12, confirmado em 04/12) | Dandan; time de produto, 04/12 |
 | Encerramento | O projeto só encerra com os critérios de aceite cumpridos. O capitão pede; a staff confere ou devolve dizendo o que falta. O capitão não encerra por desistência: se não quer seguir, pede para sair (04/12). Mudou em 04/12: antes era "a staff aprova ou recusa com motivo, e o capitão pede de novo só 7 dias depois" (03/12). Decidido em 04/12, ainda não implementado: o código ainda tem a regra dos 7 dias | Time de produto, 04/12 |
 | Troca de capitão | Sempre com motivo: "a troca precisa de motivo, não pode ser porque alguém da staff quer" (03/12) | Dandan |
-| GitHub | Exigido só para entrar em squad, se candidatar e pedir validação. Para entrar no Hub e usar Feed e Mural, não é exigido (04/12, consenso). Mudou em 04/12: antes era "obrigatório para todo mundo na plataforma" (Daniel, rodada 1). Decidido em 04/12, ainda não implementado: o onboarding ainda exige vincular o GitHub | Time de produto, 04/12 |
+| GitHub | Exigido só para entrar em squad, se candidatar e pedir validação. Para entrar no Hub e usar Feed e Mural, não é exigido (04/12, consenso). Mudou em 04/12: antes era "obrigatório para todo mundo na plataforma" (Daniel, rodada 1). Implementado em 04/12: o onboarding não pede mais o GitHub, e candidatura, lugar oferecido e pedido de validação recusam sem ele | Time de produto, 04/12 |
 | Teste de entrada | Um PR merged num repositório da organização He4rt, revisado por uma pessoa, sem merge automático. Vale para sempre e para qualquer squad, como piso; o nível do projeto fica nos critérios por função. Teste por nível de complexidade fica para depois do MVP (04/12) | Daniel, rodadas 1 e 2; time de produto, 04/12 |
 | Quem revisa o teste | Qualquer pessoa da staff da He4rt | Daniel, rodada 3 |
 | Seleção | O capitão decide 100%, pelos critérios de cada função; perguntas abertas são opcionais. Cada critério é "Essencial" ou "Desejável": apta é quem cumpre todos os essenciais e metade dos desejáveis, arredondando para cima (04/12). Mudou em 04/12: antes era "metade dos critérios, nenhum obrigatório". Decidido em 04/12, ainda não implementado | Daniel, rodada 1; critérios por função, Dandan em 03/12; Essencial e Desejável, time de produto, 04/12 |
@@ -97,9 +97,10 @@ critérios, e a entrada em duas camadas. Ficam fora desta spec:
 - Em 04/12 o time decidiu que o GitHub só é exigido para entrar em squad, se candidatar e pedir
   validação. O `PRODUCT.md` ainda diz "O GitHub é obrigatório para todos" e precisa ser atualizado por
   quem cuida dele. Nada da lista de 04/12 está no `PRODUCT.md`: a regra vale por este documento.
-- O onboarding exige vincular o GitHub na primeira pergunta; quem entrou pelo GitHub já a tem
-  respondida, e uma conta antiga sem GitHub volta a essa pergunta ao entrar no app. Decidido em 04/12, ainda não implementado: com a regra
-  nova, o onboarding deixa de exigir.
+- O onboarding não pede o GitHub (decidido em 04/12). Quem não o vinculou entra no app e usa o Feed e o
+  Mural; ao tentar se candidatar, confirmar um lugar oferecido ou pedir validação, a ação recusa com
+  "Vincule o GitHub para participar de squads." (ou "...para pedir validação.") e a tela leva a
+  Configurações › Contas vinculadas.
 - A identidade é compartilhada com a Basement e o Job Finder, e quem cuida dela precisa saber da
   nova exigência.
 

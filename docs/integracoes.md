@@ -35,7 +35,7 @@ port no Laravel.
 | Identidade única | Hub, Basement e Job Finder usam o mesmo cadastro; a conta criada em qualquer um entra nos outros; os dados ficam sincronizados nos três | `PRODUCT.md` |
 | Indisponibilidade de parceiro | Não compromete registros já consolidados | `PRODUCT.md` |
 | Produtos separados | Basement dá os cursos e o Job Finder prepara candidaturas; o Hub não é dono de nenhum dos dois | `PRODUCT.md` |
-| GitHub | Obrigatório no `PRODUCT.md` para todos. Decidido em 04/12 (consenso): só para entrar em squad, se candidatar e pedir validação. Ainda não implementado: o onboarding exige o vínculo | Time de produto, 04/12 |
+| GitHub | Obrigatório no `PRODUCT.md` para todos. Decidido em 04/12 (consenso): só para entrar em squad, se candidatar e pedir validação. Implementado: o onboarding não exige o vínculo | Time de produto, 04/12 |
 | Ambiente de trabalho dos squads | O GitHub App da He4rt cria o repositório e o board na organização; os webhooks trazem as tarefas de volta | `docs/squads.md` |
 | Falha no GitHub | Nunca desfaz uma ação do Hub: vira divergência na página de integração da staff | Código |
 | Identidade do GitHub | A conta é reconhecida pelo id numérico. Um nome de usuário antigo nunca transfere evidência ao novo dono | Código |
@@ -87,8 +87,6 @@ port no Laravel.
 - **Sem credenciais do App** o worker não roda e nada é criado no GitHub. As ações de debug da tela
   simulam os webhooks (`src/mocks/github.ts`); fora do modo debug a API os recusa: "Os webhooks do GitHub só
   são simulados no modo debug."
-- **"Vincular GitHub simulado"** (debug do onboarding) vincula o usuário do Hub como GitHub, sem passar
-  pelo GitHub.
 - **Sugestão de áreas e linguagens.** Ao vincular o GitHub o Hub sugere Back-end e DevOps, e Go, Python e
   Shell, sempre os mesmos. Não lê os repositórios da pessoa.
 - **Leitura de repositório** no Feed (projeto pessoal) e no Showcase usa uma lista fixa de repositórios
@@ -98,9 +96,9 @@ port no Laravel.
 
 ### Onde o GitHub aparece para a pessoa
 
-- Onboarding: primeira pergunta, "Vincule o seu GitHub". Hoje obrigatória.
+- Onboarding: não pergunta. A última pergunta só avisa que o GitHub é opcional.
 - Configurações › Contas vinculadas: "Conectar" e "Desconectar". Validador ativo não desconecta.
-- Teste de entrada, candidatura, entrega e pedido de validação conferem o vínculo (ver
+- Teste de entrada, candidatura, lugar oferecido e pedido de validação conferem o vínculo, e sem ele a tela troca o botão por "Vincular o GitHub" (ver
   [`squads.md`](./squads.md) e [`validation.md`](./validation.md)).
 - Evidência técnica: só entrega aceita num squad. Commit fora da He4rt não conta.
 
@@ -246,8 +244,8 @@ Eventos: `account_linked` (com o provedor). Os de squad que dependem do GitHub (
 
 ## Ações de debug
 
-Login: "Preencher conta da Basement" e "Preencher conta do Job Finder". Onboarding: "Vincular GitHub
-simulado". Integração GitHub (staff): "Gerar divergência de acesso" e "Webhook atrasado 2 dias".
+Login: "Preencher conta da Basement" e "Preencher conta do Job Finder". Onboarding: sem ações
+sobre o GitHub. Integração GitHub (staff): "Gerar divergência de acesso" e "Webhook atrasado 2 dias".
 Testes de entrada (staff) e telas de squad: ações que simulam `pull_request`, `organization.member_added` e
 `projects_v2_item`. As que mudam o estado direto só funcionam com `HUB_DEBUG=1`.
 
@@ -286,7 +284,6 @@ Não são regra. Cada item diz o que o código faz hoje.
 
 ## Ainda não implementado
 
-- **GitHub opcional para usar o Hub.** Decidido em 04/12; o onboarding exige o vínculo.
 - **Fonte única de identidade e sincronização entre Hub, Basement e Job Finder.**
 - **Cursos da Basement e preparação do Job Finder** vindos de fora. Hoje só do seed.
 - **Vagas exclusivas e envio de dados a empresas,** com consentimento.

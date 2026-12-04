@@ -1,4 +1,4 @@
-import { ChevronDown, CircleHelp, Code2, Hourglass, Layers, MessageSquareText, Plus, Target } from 'lucide-react'
+import { ChevronDown, CircleHelp, Code2, Hourglass, Layers, MessageSquareText, Target } from 'lucide-react'
 import { Link } from 'react-router'
 import { FormMessage } from '@/components/form-message'
 import { StateChip } from '@/components/state-chip'
@@ -15,6 +15,7 @@ import { db, newId, useDb, type ValidationRequest } from '@/mocks/db'
 import { formatDate } from '@/mocks/squads'
 import { requestFocus } from '@/mocks/validation'
 import { ValidationHeader } from '@/modules/panel-app/components/validation-header'
+import { RequestValidationButton } from '@/modules/panel-app/components/request-validation-button'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
 import { CONTRIBUTION_KINDS } from '@/modules/panel-app/lib/validation-request'
 import { cancelValidationRequest } from '../../requests/actions'
@@ -103,12 +104,7 @@ export default function Index() {
     <div className="validation-page">
       <ValidationHeader
         actions={
-          <Button asChild>
-            <Link to="/app/validation/requests/create">
-              <Plus size={16} aria-hidden />
-              Pedir validação
-            </Link>
-          </Button>
+          <RequestValidationButton />
         }
       />
 
@@ -219,9 +215,7 @@ export default function Index() {
           {requests.length === 0 ? (
             <div className="validations__empty" data-variant="action">
               <p>Nenhum pedido aberto. Peça validação a partir de uma entrega aceita no seu squad.</p>
-              <Button asChild variant="secondary">
-                <Link to="/app/validation/requests/create">Pedir validação</Link>
-              </Button>
+              <RequestValidationButton variant="secondary" />
             </div>
           ) : (
             <ul className="validations__requests">

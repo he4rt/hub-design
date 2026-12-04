@@ -24,6 +24,10 @@ beforeEach(() =>
   }),
 )
 
+/** Whoever applies has the GitHub linked: without it the application is refused (decided 04/12). */
+const linkGithub = (...ids: string[]) =>
+  db.set((s) => ({ ...s, users: s.users.map((u) => (ids.includes(u.id) && !u.linkedAccounts.some((a) => a.provider === 'github') ? { ...u, linkedAccounts: [...u.linkedAccounts, { provider: 'github' as const, handle: u.username, linkedAt: '2026-01-01T00:00:00Z' }] } : u)) }))
+
 const project = (id: string) => db.get().projects.find((p) => p.id === id)!
 const application = (id: string, projectId: string, status: 'pending' | 'accepted', githubInvite: 'not-needed' | 'pending') => ({
   id, projectId, userId: 'u2', answers: [], roleId: null, evidence: [], status, decision: null, githubInvite, createdAt: '2026-12-01T00:00:00Z',
@@ -84,6 +88,7 @@ test('the waiting list: a free seat goes to the first in line, who confirms it i
   const { waitlistApplication, offerSeat, acceptApplication } = await import('@/modules/panel-app/features/squads/squads/applications/actions')
   const { confirmOffer } = await import('@/modules/panel-app/features/squads/applications/actions')
   const { freeSeats, settleOffers } = await import('@/mocks/squads')
+  linkGithub('u3', 'u4')
   const DAY = 24 * 60 * 60 * 1000
   const app = (id: string, userId: string, createdAt: string) => ({ id, userId, projectId: 'p1', status: 'pending' as const, answers: [], roleId: null, evidence: [], decision: null, githubInvite: 'not-needed' as const, createdAt })
   db.set((s) => {
@@ -174,6 +179,7 @@ test('an unaccepted GitHub invite holds the seat 7 days, can be sent again once,
   const { acceptApplication, offerSeat, resendInvite, canOffer } = await import('@/modules/panel-app/features/squads/squads/applications/actions')
   const { confirmOffer, withdrawApplication } = await import('@/modules/panel-app/features/squads/applications/actions')
   const { freeSeats, settleInvites } = await import('@/mocks/squads')
+  linkGithub('u3', 'u4')
   const DAY = 24 * 60 * 60 * 1000
   const feedback = 'Atende aos critérios de back-end e tem testes no PR de entrada.'
   const p1 = () => db.get().projects.find((x) => x.id === 'p1')!

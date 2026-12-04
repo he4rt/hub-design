@@ -18,6 +18,7 @@ import { FEEDBACK_TOPICS } from '@/lib/feedback-topics'
 import { CONTRIBUTION_KINDS, requestBriefError } from '@/modules/panel-app/lib/validation-request'
 import { db, useDb, type ValidationArea, type ValidationRequestBrief } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
+import { GITHUB_REQUIRED, githubHandle } from '@/mocks/squads'
 import { VALIDATION_AREAS } from '@/mocks/validation'
 import { projectRequestOpen, requestValidation, validatableDeliveries } from '../actions'
 import '@/components/validation/validation-page.css'
@@ -81,13 +82,20 @@ function RequestForm({ memberId }: { memberId: string }) {
     },
     { label: 'Dúvida curta (não envia)', run: () => setBrief((b) => ({ ...b, question: 'Está bom?' })) },
     { label: 'Entrar como Ana (entrega aceita)', run: () => db.set((s) => ({ ...s, session: { userId: 'u2' } })) },
+    { label: 'Sem GitHub vinculado (pedido recusado)', description: 'Tira o GitHub da conta atual.', run: () => db.set((s) => ({ ...s, users: s.users.map((u) => (u.id === memberId ? { ...u, linkedAccounts: u.linkedAccounts.filter((a) => a.provider !== 'github') } : u)) })) },
     { label: 'Entrar como Gustavo (sem entregas)', run: () => db.set((s) => ({ ...s, session: { userId: 'u11' } })) },
   ])
 
   return (
     <div className="validation-page validation-request">
       <PageHeader title="Pedir validação" description="Mostre sua contribuição e a dúvida que você quer aprofundar." parent={{ to: '/app/validation', label: 'Minhas validações' }} />
-      {deliveries.length === 0 ? (
+      {!githubHandle(state.users.find((u) => u.id === memberId)) ? (
+        <Card>
+          <h2>Vincule o GitHub para pedir validação</h2>
+          <p>{GITHUB_REQUIRED.validationRequest} O validador lê o seu trabalho nas evidências da entrega, que vêm do GitHub.</p>
+          <Button asChild><Link to="/app/settings/profile#linked-accounts">Vincular o GitHub</Link></Button>
+        </Card>
+      ) : deliveries.length === 0 ? (
         <Card>
           <h2>Nenhuma entrega disponível</h2>
           <p>Suas entregas aparecem aqui quando forem aceitas pelo capitão e tiverem seu crédito.</p>

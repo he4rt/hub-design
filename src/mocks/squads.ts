@@ -442,6 +442,27 @@ export function settleMemberExits(state: MockDb, now: number): MockDb | null {
   }
 }
 
+/**
+ * The GitHub is optional to enter the Hub and use the Feed and the Mural (decided 04/12); it is required only to
+ * take part in a squad, to apply and to ask for validation. Each refusal says what the GitHub is for, and the
+ * screens lead to linking it: the same text is what the action throws and what the screen shows in place of the button.
+ */
+export const GITHUB_REQUIRED = {
+  squad: 'Vincule o GitHub para participar de squads.',
+  validationRequest: 'Vincule o GitHub para pedir validação.',
+  validator: 'Vincule o seu GitHub para validar.',
+} as const
+
+/**
+ * Refuses with `message` when the member has no GitHub linked, and measures what asked for it (`action`).
+ * What the action wrote before refusing stays, so the event is kept.
+ */
+export function requireGithub(state: MockDb, userId: string, action: string, message: string, field?: string) {
+  if (githubHandle(state.users.find((u) => u.id === userId))) return
+  track('github_required_refused', { userId, action })
+  throw new MockError(message, field)
+}
+
 /** Why the member cannot apply to the project now, or null when they can. */
 export function applyBlocker(state: MockDb, userId: string, project: Project): string | null {
   // One squad at a time (docs/squads.md). A captain only moves to a squad without one, through the staff.
@@ -450,7 +471,7 @@ export function applyBlocker(state: MockDb, userId: string, project: Project): s
   }
   if (isStalled(state, project.squadId)) return 'O projeto está parado até um capitão novo assumir.'
   const user = state.users.find((u) => u.id === userId)
-  if (!githubHandle(user)) return 'Vincule o GitHub para participar de squads.'
+  if (!githubHandle(user)) return GITHUB_REQUIRED.squad
   if (!hasApprovedEntryTest(state, userId)) return 'Conclua o teste de entrada antes de se candidatar.'
   if (project.status !== 'active') return 'Este projeto não está recebendo candidaturas.'
   if (activeMemberships(state, project.id).some((m) => m.userId === userId)) return 'Você já está neste projeto.'
