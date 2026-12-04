@@ -5,8 +5,7 @@ import { MockError, mockAction } from '@/mocks/mock-action'
 import { linkAccount } from '@/modules/panel-app/lib/linked-accounts'
 import { validateDevProfile, type DevProfileInput } from '@/modules/panel-app/lib/dev-profile'
 import { authMailGateway } from '@/modules/panel-app/lib/auth-mail'
-
-export const PASSWORD_MIN_LENGTH = 8
+import { assertNewPassword, PASSWORD_MIN_LENGTH } from '@/modules/panel-app/lib/password'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 /** 3 to 30 lowercase letters, digits or hyphens; no hyphen at the ends. */
@@ -154,6 +153,7 @@ export function register(input: RegisterInput) {
       username: input.username,
       birthDate: input.birthDate,
       emailVerifiedAt: pending?.emailVerified ? at : null,
+      hasPassword: !pending,
       usageNoticeAcceptedAt: at,
       termsAcceptedAt: at,
       createdAt: at,
@@ -258,10 +258,7 @@ export function sendPasswordResetLink(input: { email: string }) {
 
 export function resetPassword(input: { token: string; password: string; confirmation: string }) {
   return mockAction('panel-app.new-password.store', { token: '[redacted]' }, () => {
-    if (input.password.length < PASSWORD_MIN_LENGTH) {
-      throw new MockError(`A senha precisa ter ao menos ${PASSWORD_MIN_LENGTH} caracteres.`, 'password')
-    }
-    if (input.password !== input.confirmation) throw new MockError('As senhas não conferem.', 'confirmation')
+    assertNewPassword(input.password, input.confirmation)
 
     authMailGateway().consume('password-reset', input.token, db.get().users, (user) => {
       db.set((state) => ({

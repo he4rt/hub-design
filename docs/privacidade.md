@@ -79,6 +79,7 @@ mostra "Este perfil é privado" a quem não é o dono. O dono confere o recorte 
 | E-mail | Sim | Não | Não | Sim |
 | Data de nascimento | Sim | Não | Não | A API manda; nenhuma tela mostra |
 | Hash de senha | Nunca | Nunca | Nunca | Nunca |
+| Se a conta tem senha (`hasPassword`) | Sim | Não | Não | Sim |
 | Validação recebida | Sim | Só se publicada, de perfil publicado | Só se publicada, de perfil publicado | Sim |
 | Validação como validador, e o pedido | Sim | Não | Não | Sim |
 | Conquistas | Todas, as privadas marcadas | As de origem visível | As de origem visível | Sim |

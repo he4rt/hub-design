@@ -6,7 +6,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { errorMessage, MockError } from '@/mocks/mock-action'
-import { PASSWORD_MIN_LENGTH, resetPassword } from '../actions'
+import { PASSWORD_MIN_LENGTH } from '@/modules/panel-app/lib/password'
+import { resetPassword } from '../actions'
 
 type Result = { error: string; field?: string } | null
 

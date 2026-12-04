@@ -100,6 +100,8 @@ export type AnalyticsEventName =
   | 'validation_unpublished'
   | 'validation_contested'
   | 'github_required_refused'
+  | 'password_changed'
+  | 'password_created'
 
 /**
  * Persists a product event. Props carry ids and choices, never personal data.

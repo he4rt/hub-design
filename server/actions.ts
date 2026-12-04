@@ -154,6 +154,14 @@ function stateFor(context: Context, args: unknown[]): { state: MockDb; matched: 
   return { state, matched }
 }
 
+/** A new password ends the member's other sessions, like Laravel's `logoutOtherDevices`; the one that sent it stays. */
+const PASSWORD_ACTIONS = new Set(['updatePassword', 'createPassword'])
+
+function endOtherSessions(context: Context, call: { module: string; export: string }) {
+  if (!context.web?.user_id || !call.module.endsWith('/account/settings/actions') || !PASSWORD_ACTIONS.has(call.export)) return
+  sql.query("DELETE FROM sessions WHERE user_id = $user AND guard = 'web' AND id != $id").run({ user: context.web.user_id, id: context.web.id })
+}
+
 /** Writes the state after the action, and signs users in or out as the action chose. */
 function persist(context: Context, after: MockDb, matched: Map<string, string>, effects?: () => void) {
   const passwords = { ...after.passwords }
@@ -446,6 +454,7 @@ export async function execute(context: Context, call: { module: string; export: 
   // Like the mock, what the action wrote before refusing stays (an underage sign-up drops the social login).
   persist(context, db.get(), matched, failure ? undefined : () => {
     completePendingGithubIdentity(context.web?.id, db.get())
+    endOtherSessions(context, call)
     enqueueGithubEffects(call, before, db.get())
     if (key) {
       sql.query('DELETE FROM action_receipts WHERE expires_at<=?').run(Date.now())

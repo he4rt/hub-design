@@ -63,6 +63,11 @@ export type User = {
   approvesValidators: boolean
   origin: AccountOrigin
   linkedAccounts: LinkedAccount[]
+  /**
+   * Whether the account signs in with a password. Accounts that came from a social login have none until the member
+   * creates one. Computed by the API from the stored hash, which never leaves it; only the owner and the staff read it.
+   */
+  hasPassword: boolean
   /** Public profile handle. */
   username: string
   /** YYYY-MM-DD, required at sign-up; nobody under 18 has an account. Never public. */
@@ -1193,6 +1198,7 @@ export function makeUser(
     approvesValidators: false,
     origin: 'hub',
     linkedAccounts: [],
+    hasPassword: false,
     usageNoticeAcceptedAt: null,
     termsAcceptedAt: null,
     showcaseGuidelinesAcceptedAt: null,
@@ -1411,6 +1417,19 @@ const seed: MockDb = {
       areas: ['back-end'],
       languages: ['PHP'],
       bio: 'Estudando Laravel e procurando o primeiro projeto em time.',
+    }),
+    // Signs in only with Google: no password until she creates one (Configurações › Senha).
+    member({
+      id: 'u12',
+      name: 'Bianca Teixeira',
+      username: 'bianca-teixeira',
+      since: '2026-10-05T12:00:00Z',
+      startingPoint: 'beginner',
+      areas: ['front-end'],
+      languages: ['JavaScript'],
+      bio: 'Entrei pelo Google e estou aprendendo front-end.',
+      published: false,
+      linkedAccounts: [linked('google', 'bianca.teixeira', '2026-10-05T12:00:00Z')],
     }),
     makeUser({
       id: 'u6',
@@ -2097,6 +2116,9 @@ const seed: MockDb = {
   ...showcaseSeed,
   ...squadsSeed,
 }
+
+// The stored hash is what says an account has a password (the API reads it so).
+seed.users = seed.users.map((user) => ({ ...user, hasPassword: seed.passwords[user.id] !== undefined }))
 
 // Whoever published in the seed accepted the Showcase guidelines before their first publication.
 seed.users = seed.users.map((user) => {

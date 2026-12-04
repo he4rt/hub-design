@@ -521,3 +521,46 @@ test('mural publication, edits and reactions persist with a public/member/staff 
   expect((await state()).muralPosts.some((p) => p.id === id)).toBe(false)
   expect((await state(staff)).muralPosts.find((p) => p.id === id)?.unpublishedBy).toBe('u1')
 })
+
+const SETTINGS = 'modules/panel-app/features/account/settings/actions'
+
+test('changing the password asks for the current one, ends the other sessions and keeps the one that changed it', async () => {
+  const here = await login('u2')
+  const elsewhere = await login('u2')
+  const change = (args: object) => call(SETTINGS, 'updatePassword', ['u2', args], here)
+  const wrong = await change({ currentPassword: 'errada', password: 'nova-senha-123', confirmation: 'nova-senha-123' })
+  expect(wrong.status).toBe(422)
+  expect(await wrong.json()).toMatchObject({ message: 'A senha atual está incorreta.', field: 'currentPassword' })
+  expect((await change({ currentPassword: 'password', password: 'curta', confirmation: 'curta' })).status).toBe(422)
+  expect((await change({ currentPassword: 'password', password: 'nova-senha-123', confirmation: 'outra-senha-123' })).status).toBe(422)
+  // Nothing changed and nobody was signed out by the refusals.
+  expect((await state(elsewhere)).session).not.toBeNull()
+  const ok = await change({ currentPassword: 'password', password: 'nova-senha-123', confirmation: 'nova-senha-123' })
+  expect(ok.status).toBe(200)
+  expect(JSON.stringify(await ok.json())).not.toContain('$2')
+  expect((await state(here)).session).toEqual({ userId: 'u2' })
+  expect((await state(elsewhere)).session).toBeNull()
+  const email = fixture.users.find((u) => u.id === 'u2')!.email
+  expect((await call(AUTH, 'login', [{ email, password: 'password' }])).status).toBe(422)
+  expect((await call(AUTH, 'login', [{ email, password: 'nova-senha-123' }])).status).toBe(200)
+  expect((await state(here)).users.find((u) => u.id === 'u2')!.hasPassword).toBe(true)
+})
+
+test('an account with only a social login creates a password without a current one, and cannot "change" one it does not have', async () => {
+  // Bianca (u12) came from Google: no password in the database, so no password login to open her session.
+  connection.sql.run("INSERT INTO sessions (id, guard, user_id, created_at, last_activity_at) VALUES ('social-session', 'web', 'u12', datetime('now'), datetime('now'))")
+  connection.sql.run("INSERT INTO sessions (id, guard, user_id, created_at, last_activity_at) VALUES ('other-session', 'web', 'u12', datetime('now'), datetime('now'))")
+  const cookie = 'hub_session=social-session'
+  const view = await state(cookie)
+  expect(view.users.find((u) => u.id === 'u12')!.hasPassword).toBe(false)
+  expect((await call(SETTINGS, 'updatePassword', ['u12', { currentPassword: '', password: 'senha-nova-123', confirmation: 'senha-nova-123' }], cookie)).status).toBe(422)
+  expect((await call(SETTINGS, 'createPassword', ['u12', { password: 'curta', confirmation: 'curta' }], cookie)).status).toBe(422)
+  expect((await call(SETTINGS, 'createPassword', ['u12', { password: 'senha-nova-123', confirmation: 'senha-nova-123' }], cookie)).status).toBe(200)
+  expect((await state(cookie)).users.find((u) => u.id === 'u12')!.hasPassword).toBe(true)
+  expect((await state('hub_session=other-session')).session).toBeNull()
+  const email = fixture.users.find((u) => u.id === 'u12')!.email
+  expect((await call(AUTH, 'login', [{ email, password: 'senha-nova-123' }])).status).toBe(200)
+  expect((await call(SETTINGS, 'createPassword', ['u12', { password: 'outra-senha-123', confirmation: 'outra-senha-123' }], cookie)).status).toBe(422)
+  // Only the owner acts on a password.
+  expect((await call(SETTINGS, 'createPassword', ['u2', { password: 'senha-nova-123', confirmation: 'senha-nova-123' }], cookie)).status).toBe(403)
+})

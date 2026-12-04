@@ -15,6 +15,7 @@ import { useAccount } from '@/modules/panel-app/hooks/use-account'
 import { updateProfile } from '../actions'
 import { LinkedAccounts } from '../components/linked-accounts'
 import { MemberProfileForm } from '../components/member-profile-form'
+import { PasswordForm } from '../components/password-form'
 import { ProfilePublication } from '../components/profile-publication'
 import { TrajectorySettings } from '../components/trajectory-settings'
 import { MuralNotifications } from '@/modules/panel-app/components/mural-notifications'
@@ -73,6 +74,7 @@ export default function Profile() {
           <MemberProfileForm key={`profile-${account.id}`} account={account} />
           <LinkedAccounts account={account} />
           <AccountForm key={`account-${account.id}`} account={account} />
+          <PasswordForm key={`password-${account.id}`} account={account} />
         </TabsContent>
         <TabsContent value="trajetoria" className="profile-page">
           <TrajectorySettings key={`trajectory-${account.id}`} userId={account.id} />

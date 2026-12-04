@@ -5,6 +5,7 @@ import { MockError, mockAction } from '@/mocks/mock-action'
 import { MUNICIPALITIES } from '@/mocks/municipalities'
 import { validateDevProfile, type DevProfileInput } from '@/modules/panel-app/lib/dev-profile'
 import { canUnlink, linkAccount } from '@/modules/panel-app/lib/linked-accounts'
+import { assertNewPassword } from '@/modules/panel-app/lib/password'
 import { assertProfileOwner, moderateProfileText } from '@/mocks/member-profile'
 import { locksValidatorRequirements, VALIDATOR_LOCK } from '@/mocks/validation'
 
@@ -32,6 +33,40 @@ export function updateProfile(userId: string, input: { name: string; email: stri
       email,
       emailVerifiedAt: u.email === email ? u.emailVerifiedAt : null,
     }))
+    return { userId }
+  })
+}
+
+export type PasswordInput = { currentPassword: string; password: string; confirmation: string }
+
+/**
+ * "Trocar senha": the account has a password, so the current one is asked first. The API ends the member's other
+ * sessions after it (server/actions.ts); this session stays. The password never goes in the logged input.
+ */
+export function updatePassword(userId: string, input: PasswordInput) {
+  return mockAction('panel-app.settings.password.update', { userId }, () => {
+    assertProfileOwner(userId)
+    if (db.get().passwords[userId] === undefined) {
+      throw new MockError('Sua conta entra só com login social. Crie uma senha primeiro.')
+    }
+    if (db.get().passwords[userId] !== input.currentPassword) throw new MockError('A senha atual está incorreta.', 'currentPassword')
+    assertNewPassword(input.password, input.confirmation)
+    if (input.password === input.currentPassword) throw new MockError('A nova senha precisa ser diferente da atual.', 'password')
+    db.set((s) => ({ ...s, passwords: { ...s.passwords, [userId]: input.password } }))
+    track('password_changed', { userId })
+    return { userId }
+  })
+}
+
+/** "Criar senha": an account that signs in only with a social login adds a password, without one to confirm. */
+export function createPassword(userId: string, input: Pick<PasswordInput, 'password' | 'confirmation'>) {
+  return mockAction('panel-app.settings.password.store', { userId }, () => {
+    assertProfileOwner(userId)
+    if (db.get().passwords[userId] !== undefined) throw new MockError('Sua conta já tem senha. Troque a senha.')
+    assertNewPassword(input.password, input.confirmation)
+    db.set((s) => ({ ...s, passwords: { ...s.passwords, [userId]: input.password } }))
+    updateUser(userId, (u) => ({ ...u, hasPassword: true }))
+    track('password_created', { userId })
     return { userId }
   })
 }

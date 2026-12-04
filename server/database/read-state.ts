@@ -70,6 +70,7 @@ export function readUsers(where = '', params: Record<string, unknown> = {}): Use
       approvesValidators: bool(u.approves_validators),
       origin: u.origin,
       linkedAccounts: (accounts.get(u.id) ?? []).map((a) => ({ provider: a.provider, handle: a.handle, linkedAt: a.linked_at })),
+      hasPassword: u.password !== null,
       username: u.username,
       birthDate: u.birth_date,
       usageNoticeAcceptedAt: u.usage_notice_accepted_at,
