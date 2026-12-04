@@ -49,6 +49,12 @@ function requireFreeToCaptain(userId: string, squadId: string) {
   if (blocker) throw new MockError(blocker, 'captain')
 }
 
+/** Moving a captain from another squad needs a reason, written where the staff allocates the captain. */
+function requireNotCaptainElsewhere(userId: string, squadId: string) {
+  const other = db.get().squads.find((s) => s.id !== squadId && s.captainId === userId)
+  if (other) throw new MockError(`${userName(db.get(), userId)} é capitão do ${other.name}. Convide em "Alocar capitão", com o motivo da mudança.`, 'captain')
+}
+
 function requireGithub(userId: string) {
   const user = db.get().users.find((u) => u.id === userId)
   if (!user) throw new MockError('Escolha um capitão.', 'captain')
@@ -65,7 +71,7 @@ export function createSquad(actorId: string, input: { name: string; description:
     if (db.get().squads.some((s) => s.slug === slug)) throw new MockError('Já existe um squad com este nome.', 'name')
     if (input.captainId) {
       requireGithub(input.captainId)
-      requireFreeToCaptain(input.captainId, '')
+      requireNotCaptainElsewhere(input.captainId, '')
     }
     const crest = requireCrest(input.crest)
     const id = newId()
@@ -117,7 +123,7 @@ export function createProject(actorId: string, squadId: string, input: ProjectIn
     const invited = openCaptainInvitation(state, squadId)
     const captainId = input.captainId || squad.captainId || invited?.userId || ''
     requireGithub(captainId)
-    if (!squad.captainId && !invited) requireFreeToCaptain(captainId, squadId)
+    if (!squad.captainId && !invited) requireNotCaptainElsewhere(captainId, squadId)
     if (!squad.captainId && invited && invited.userId !== captainId) {
       throw new MockError(`O squad espera a resposta de ${userName(state, invited.userId)}. Cancele o convite antes de convidar outra pessoa.`, 'captain')
     }
@@ -171,7 +177,8 @@ export function changeCaptain(actorId: string, squadId: string, captainId: strin
     requireGithub(captainId)
     requireFreeToCaptain(captainId, squadId)
     if (openCaptainInvitation(state, squadId)) throw new MockError('O squad já espera a resposta de um convite para capitão.', 'captain')
-    const text = squad.captainId && !successor ? requireText(reason, 10, 'A troca precisa de motivo, com ao menos 10 caracteres.', 'reason') : reason.trim() || null
+    const movedFromSquad = state.squads.some((s) => s.id !== squadId && s.captainId === captainId)
+    const text = (squad.captainId && !successor) || movedFromSquad ? requireText(reason, 10, 'A mudança precisa de motivo, com ao menos 10 caracteres.', 'reason') : reason.trim() || null
     const project = activeProject(state, squadId)
     if (!squad.captainId && project && !activeMemberships(state, project.id).some((m) => m.userId === captainId) && freeSeats(state, project) <= 0) {
       throw new MockError('Não há lugar livre para o novo capitão. Ajuste os lugares antes.', 'captain')

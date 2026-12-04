@@ -129,6 +129,8 @@ test('inviting someone who captains another squad needs that squad to have a sub
   db.set((s) => ({ ...s, squads: s.squads.map((q) => (q.id === 's1' ? { ...q, subcaptainId: null } : q.id === 's3' ? { ...q, captainId: null } : q)), captainInvitations: [] }))
   await expect(changeCaptain('u8', 's3', 'u6', '')).rejects.toThrow('subcapitão')
   db.set((s) => ({ ...s, squads: s.squads.map((q) => (q.id === 's1' ? { ...q, subcaptainId: 'u2' } : q)) }))
-  const err = await changeCaptain('u8', 's3', 'u6', '').then(() => null, (e: Error) => e.message)
-  expect(err ?? '').not.toContain('subcapitão')
+  // With a subcaptain ready, the move still needs a reason.
+  await expect(changeCaptain('u8', 's3', 'u6', '')).rejects.toThrow('motivo')
+  const { invitationId } = await changeCaptain('u8', 's3', 'u6', 'Ela pediu para conduzir o Bot do Discord.')
+  expect(db.get().captainInvitations.find((i) => i.id === invitationId)).toMatchObject({ userId: 'u6', status: 'pending', reason: 'Ela pediu para conduzir o Bot do Discord.' })
 })
