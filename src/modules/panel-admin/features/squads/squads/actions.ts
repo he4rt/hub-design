@@ -1,5 +1,5 @@
 import { track } from '@/mocks/analytics'
-import { db, newId } from '@/mocks/db'
+import { db, newId, type MockDb, type SquadMembership } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
 import { notify, notifyEndedApplications } from '@/mocks/notifications'
 import {
@@ -20,6 +20,8 @@ import {
   projectRoles,
   requireText,
   RESERVED_SQUAD_SLUGS,
+  roleFreeSeats,
+  SQUAD_ROLE_LABELS,
   userName,
   type ProjectBaseInput,
   type ProjectRolesInput,
@@ -236,18 +238,32 @@ export function removeMember(actorId: string, membershipId: string, reason: stri
   })
 }
 
+/**
+ * Why the person cannot move to the squad, or null when they can. They keep their function, so a project
+ * with functions needs a free seat of that one, not only room in the total.
+ */
+export function reassignBlocker(state: MockDb, m: SquadMembership, targetSquadId: string): string | null {
+  const target = activeProject(state, targetSquadId)
+  if (!target || target.status !== 'active' || targetSquadId === m.squadId) return 'Escolha outro squad com projeto ativo.'
+  if (activeMemberships(state, target.id).some((x) => x.userId === m.userId)) return 'Esta pessoa já está no projeto de destino.'
+  if (freeSeats(state, target) <= 0) return 'O projeto de destino está sem lugares livres.'
+  if (m.roleId && target.roles.length > 0 && roleFreeSeats(state, target, m.roleId) <= 0) {
+    return `${SQUAD_ROLE_LABELS[m.roleId]} está sem lugar livre no projeto de destino.`
+  }
+  return null
+}
+
 export function reassignMember(actorId: string, membershipId: string, targetSquadId: string, reason: string) {
   return mockAction('panel-admin.squads.members.update', { membershipId, targetSquadId, reason }, () => {
     superAdmin(actorId)
     const state = db.get()
     const m = state.memberships.find((x) => x.id === membershipId && x.leftAt === null)
     if (!m) throw new MockError('Participação não encontrada.')
-    const target = activeProject(state, targetSquadId)
-    if (!target || target.status !== 'active' || targetSquadId === m.squadId) {
-      throw new MockError('Escolha outro squad com projeto ativo.', 'target')
-    }
-    if (activeMemberships(state, target.id).some((x) => x.userId === m.userId)) throw new MockError('Esta pessoa já está no projeto de destino.', 'target')
-    if (freeSeats(state, target) <= 0) throw new MockError('O projeto de destino está sem lugares livres.', 'target')
+    const blocker = reassignBlocker(state, m, targetSquadId)
+    if (blocker) throw new MockError(blocker, 'target')
+    const target = activeProject(state, targetSquadId)!
+    // The function goes along; a target without functions takes the person without one.
+    const roleId = target.roles.some((r) => r.id === m.roleId) ? m.roleId : null
     const text = requireText(reason, 10, 'Diga o motivo, que fica no log dos dois squads.', 'reason')
     const now = new Date().toISOString()
     const targetName = state.squads.find((s) => s.id === targetSquadId)?.name ?? ''
@@ -256,7 +272,7 @@ export function reassignMember(actorId: string, membershipId: string, targetSqua
       squads: s.squads.map((sq) => sq.id === m.squadId && sq.captainId === m.userId ? { ...sq, captainId: null, captainLeavesAt: null } : sq),
       memberships: [
         ...s.memberships.map((x) => (x.id === membershipId ? { ...x, leftAt: now, leftReason: text } : x)),
-        { id: newId(), squadId: targetSquadId, projectId: target.id, userId: m.userId, roleId: null, joinedAt: now, leftAt: null, leftReason: null, leavesAt: null, shownOnProfile: m.shownOnProfile },
+        { id: newId(), squadId: targetSquadId, projectId: target.id, userId: m.userId, roleId, joinedAt: now, leftAt: null, leftReason: null, leavesAt: null, shownOnProfile: m.shownOnProfile },
       ],
     }))
     appendLog({ squadId: m.squadId, projectId: m.projectId, kind: 'member-reassigned', actorId, subjectId: m.userId, detail: `para ${targetName}`, reason: text })

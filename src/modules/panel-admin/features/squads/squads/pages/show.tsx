@@ -21,7 +21,7 @@ import { db, useDb, type SquadLogEntry } from '@/mocks/db'
 import { projectProvisioned } from '@/mocks/github'
 import { activeMemberships, activeProject, dayOf, findSquadBySlug, formatDate, inactivityCases, type InactivityCase, isSuperAdmin, LOG_LABELS, openCaptainInvitation, pendingEndRequest, SQUAD_ROLE_LABELS, subcaptainOf } from '@/mocks/squads'
 import { useAdmin } from '@/modules/panel-admin/hooks/use-admin'
-import { cancelCaptainInvitation, canCreateProject, changeCaptain, closeProject, decideProjectEnd, reassignMember, removeMember } from '../actions'
+import { cancelCaptainInvitation, canCreateProject, changeCaptain, closeProject, decideProjectEnd, reassignBlocker, reassignMember, removeMember } from '../actions'
 import { CaptainField } from '../components/captain-field'
 import { EndRequestDecision } from '../components/end-request-decision'
 import './show.css'
@@ -294,6 +294,7 @@ export default function Show() {
             <ul className="admin-squad__list">
               {members.map((m) => {
                 const user = state.users.find((u) => u.id === m.userId)
+                const blocked = target ? reassignBlocker(state, m, target) : null
                 return (
                   <li key={m.id}>
                     <div className="admin-squad__person">
@@ -312,7 +313,8 @@ export default function Show() {
                         <Button
                           variant="secondary"
                           size="sm"
-                          disabled={pending || !target}
+                          disabled={pending || !target || !!blocked}
+                          title={blocked ?? undefined}
                           onClick={() => run(() => reassignMember(admin.id, m.id, target, reason), 'Membro realocado.')}
                         >
                           Realocar
