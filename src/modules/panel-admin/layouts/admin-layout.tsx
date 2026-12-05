@@ -2,6 +2,7 @@ import { useTransition } from 'react'
 import {
   Award,
   BadgeCheck,
+  History,
   GitPullRequest,
   Inbox,
   SlidersHorizontal,
@@ -104,6 +105,10 @@ export function AdminLayout() {
             </NavLink>
           </SidebarGroup>
           <SidebarGroup label="Sistema">
+            <NavLink to="/admin/system/activity" className="sidebar-nav__item">
+              <History size={18} aria-hidden />
+              <span>Atividade</span>
+            </NavLink>
             <NavLink to="/admin/system/github" className="sidebar-nav__item">
               <Settings2 size={18} aria-hidden />
               <span>Integração GitHub</span>

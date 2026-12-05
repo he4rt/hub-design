@@ -1,3 +1,4 @@
+import { logActivity } from '@/mocks/activity'
 import { track } from '@/mocks/analytics'
 import { db, newId, type DeclineMotive, type ValidationArea } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
@@ -208,6 +209,7 @@ export function setValidatorApprover(actorId: string, userId: string, approves: 
     if (!user || !isStaff(user)) throw new MockError('Só a staff pode ser qualificada.')
     if (user.role === 'super-admin') throw new MockError('O super admin já aprova validadores.')
     db.set((s) => ({ ...s, users: s.users.map((u) => (u.id === userId ? { ...u, approvesValidators: approves } : u)) }))
+    logActivity(actorId, 'user.validator-approver-changed', 'user', userId, approves ? 'Qualificada para aprovar validadores' : 'Qualificação removida')
     track('validator_approver_updated', { userId, approves })
   })
 }

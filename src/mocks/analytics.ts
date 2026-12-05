@@ -105,6 +105,18 @@ export type AnalyticsEventName =
   | 'login_locked'
   | 'data_exported'
   | 'account_deleted'
+  | 'member_suspended'
+  | 'member_reinstated'
+  | 'user_role_changed'
+  | 'feed_post_restored'
+  | 'feed_comment_restored'
+  | 'feed_comment_edited'
+  | 'showcase_project_updated'
+  | 'showcase_project_deleted'
+  | 'staff_achievement_created'
+  | 'achievement_granted'
+  | 'achievement_revoked'
+  | 'notification_preferences_updated'
 
 /**
  * Persists a product event. Props carry ids and choices, never personal data.

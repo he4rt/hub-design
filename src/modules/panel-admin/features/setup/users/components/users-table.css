@@ -61,3 +61,13 @@
 .users-table__empty {
   color: var(--text-muted);
 }
+
+.users-table__name {
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.users-table__note {
+  color: var(--text-muted);
+}

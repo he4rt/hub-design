@@ -168,6 +168,15 @@ function endAccountSessions(context: Context, call: { module: string; export: st
   sql.query("DELETE FROM sessions WHERE user_id = $user AND guard = 'web'").run({ user: context.web.user_id })
 }
 
+/**
+ * Whoever the staff suspended or deleted has no session left, on any device; whoever stopped being staff loses the
+ * admin one. The login refuses them from then on (src/modules/panel-app/features/auth/actions.ts).
+ */
+function endRevokedSessions() {
+  sql.run('DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE suspended_at IS NOT NULL OR deleted_at IS NOT NULL)')
+  sql.run("DELETE FROM sessions WHERE guard = 'admin' AND user_id IN (SELECT id FROM users WHERE role = 'member')")
+}
+
 /** Writes the state after the action, and signs users in or out as the action chose. */
 function persist(context: Context, after: MockDb, matched: Map<string, string>, effects?: () => void) {
   const passwords = { ...after.passwords }
@@ -475,6 +484,7 @@ export async function execute(context: Context, call: { module: string; export: 
     completePendingGithubIdentity(context.web?.id, db.get())
     endOtherSessions(context, call)
     endAccountSessions(context, call)
+    endRevokedSessions()
     enqueueGithubEffects(call, before, db.get())
     if (key) {
       sql.query('DELETE FROM action_receipts WHERE expires_at<=?').run(Date.now())

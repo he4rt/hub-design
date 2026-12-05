@@ -1,0 +1,10 @@
+.user-dialogs__blocker {
+  margin-bottom: var(--space-3);
+  color: var(--text-muted);
+  font: var(--text-body);
+}
+
+.ui-dialog__body .ui-callout + .field,
+.ui-dialog__body .ui-callout + .user-dialogs__blocker {
+  margin-top: var(--space-3);
+}

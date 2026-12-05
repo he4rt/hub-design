@@ -12,6 +12,7 @@ import Squad from './features/squads/squads/pages/show'
 import ProjectCreate from './features/squads/squads/projects/pages/create'
 import SquadRequests from './features/squads/squads/requests/pages/index'
 import SquadRules from './features/squads/rules/pages/index'
+import Activity from './features/system/activity/pages/index'
 import Github from './features/system/github/pages/show'
 import Settings from './features/system/settings/pages/show'
 import Contestations from './features/validation/contestations/pages/index'
@@ -42,6 +43,7 @@ export const panelAdminRoutes: RouteObject = {
         { path: 'squads/:squad/projects/create', Component: ProjectCreate },
         { path: 'community/moderation', Component: Moderation },
         { path: 'community/achievements', Component: Achievements },
+        { path: 'system/activity', Component: Activity },
         { path: 'system/github', Component: Github },
         { path: 'system/settings', Component: Settings },
         { path: 'validation/validators', Component: Validators },

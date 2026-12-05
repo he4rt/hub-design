@@ -91,6 +91,9 @@ export function anonymizeAccount(state: MockDb, userId: string, at: string): Moc
     muralReads: state.muralReads.filter((r) => r.userId !== userId),
     muralNotificationOptOuts: state.muralNotificationOptOuts.filter((o) => o.userId !== userId),
     notifications: state.notifications.filter((n) => n.notifiableId !== userId),
+    notificationOptOuts: state.notificationOptOuts.filter((o) => o.userId !== userId),
+    // The staff's manual achievements leave with the person; the activity log keeps what the staff did.
+    achievementGrants: state.achievementGrants.filter((g) => g.userId !== userId),
     applications: state.applications.filter((a) => a.userId !== userId),
     entryTests: state.entryTests.filter((t) => t.userId !== userId),
     captainInvitations: state.captainInvitations.filter((i) => i.userId !== userId),

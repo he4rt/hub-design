@@ -17,6 +17,12 @@ function findByEmail(email: string): User | undefined {
   return db.get().users.find((user) => user.email.toLowerCase() === normalized)
 }
 
+/** A suspended member does not get in: the screen says why, with the reason the staff wrote (docs/staff.md). */
+function assertNotSuspended(user: User) {
+  if (!user.suspension) return
+  throw new MockError(`Sua conta está suspensa. Motivo: "${user.suspension.reason}". Só a staff reativa: fale com ela pelo e-mail da He4rt.`)
+}
+
 /** Sends a member without the Hub profile to the questions, and records the start once. */
 function beginOnboardingIfNeeded(userId: string) {
   const user = findUser(userId)
@@ -53,6 +59,7 @@ export function login(input: { email: string; password: string }) {
       throw new MockError('E-mail ou senha inválidos.')
     }
     throttle.cleared('web', input.email)
+    assertNotSuspended(user)
     const pending = db.get().pendingSocialLink
     let linked: SocialProvider | null = null
     if (pending && pending.email.toLowerCase() === user.email.toLowerCase()) {
@@ -77,6 +84,7 @@ export type SocialIdentity = { name: string; email: string; emailVerified: boole
 export function socialLogin(provider: SocialProvider, identity: SocialIdentity) {
   return mockAction('panel-app.social-session.store', { provider, handle: identity.handle }, () => {
     const existing = findByEmail(identity.email)
+    if (existing) assertNotSuspended(existing)
     if (!existing) {
       db.set((state) => ({ ...state, pendingSocialSignUp: { provider, ...identity }, pendingSocialLink: null }))
       return { status: 'needs-sign-up' as const }

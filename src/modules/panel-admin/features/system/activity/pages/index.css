@@ -1,0 +1,50 @@
+.activity-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 820px;
+
+  .page-header {
+    margin-bottom: 0;
+  }
+}
+
+.activity-page__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activity-page__row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.activity-page__title {
+  margin: 0;
+  overflow: hidden;
+  font: var(--text-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-page__muted {
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.activity-page__more {
+  display: flex;
+  justify-content: center;
+  padding-top: var(--space-4);
+}

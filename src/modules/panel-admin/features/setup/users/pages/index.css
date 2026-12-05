@@ -7,3 +7,26 @@
     margin-bottom: 0;
   }
 }
+
+.users-page__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-2) 0;
+}
+
+.users-page__search {
+  width: min(100%, 320px);
+}
+
+.users-page__empty {
+  color: var(--text-muted);
+}
+
+.users-page__more {
+  display: flex;
+  justify-content: center;
+  padding-top: var(--space-4);
+}

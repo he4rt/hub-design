@@ -1191,6 +1191,8 @@ export type NotificationType =
   | 'validation'
   /** The staff gave a removed Feed publication or comment back to its author. */
   | 'moderation-restored'
+  /** The staff made the person staff or took the role away. */
+  | 'role-changed'
 
 /**
  * What the bell shows: a short pt-BR sentence and the screen it opens. A validation notification also
@@ -1291,6 +1293,8 @@ export type ActivityAction =
   | 'user.deleted'
   | 'user.role-changed'
   | 'user.validator-approver-changed'
+  | 'feed.post-removed'
+  | 'feed.comment-removed'
   | 'feed.post-restored'
   | 'feed.comment-restored'
   | 'achievement.created'
