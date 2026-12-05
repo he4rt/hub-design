@@ -1,4 +1,4 @@
-import { ChevronDown, CircleHelp, Code2, Hourglass, Layers, MessageSquareText, Plus, Target } from 'lucide-react'
+import { ChevronDown, CircleHelp, Code2, Hourglass, Layers, MessageSquareText, Target } from 'lucide-react'
 import { Link } from 'react-router'
 import { FormMessage } from '@/components/form-message'
 import { StateChip } from '@/components/state-chip'
@@ -15,9 +15,12 @@ import { db, newId, useDb, type ValidationRequest } from '@/mocks/db'
 import { formatDate } from '@/mocks/squads'
 import { requestFocus } from '@/mocks/validation'
 import { ValidationHeader } from '@/modules/panel-app/components/validation-header'
+import { RequestValidationButton } from '@/modules/panel-app/components/request-validation-button'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
 import { CONTRIBUTION_KINDS } from '@/modules/panel-app/lib/validation-request'
 import { cancelValidationRequest } from '../../requests/actions'
+import { NominationInvites } from '../../nominations/components/nomination-invites'
+import { requestProgress } from '@/mocks/validation-nominations'
 import { hasOpenContestation } from '../actions'
 import '@/components/validation/validation-page.css'
 import './index.css'
@@ -103,14 +106,11 @@ export default function Index() {
     <div className="validation-page">
       <ValidationHeader
         actions={
-          <Button asChild>
-            <Link to="/app/validation/requests/create">
-              <Plus size={16} aria-hidden />
-              Pedir validação
-            </Link>
-          </Button>
+          <RequestValidationButton />
         }
       />
+
+      <NominationInvites memberId={memberId} />
 
       <section className="validations">
         <header className="validations__heading">
@@ -219,9 +219,7 @@ export default function Index() {
           {requests.length === 0 ? (
             <div className="validations__empty" data-variant="action">
               <p>Nenhum pedido aberto. Peça validação a partir de uma entrega aceita no seu squad.</p>
-              <Button asChild variant="secondary">
-                <Link to="/app/validation/requests/create">Pedir validação</Link>
-              </Button>
+              <RequestValidationButton variant="secondary" />
             </div>
           ) : (
             <ul className="validations__requests">
@@ -243,7 +241,7 @@ export default function Index() {
                               </span>
                             </span>
                             <span className="validation-page__chips">
-                              <StateChip entity="validation-request" state={r.status} />
+                              <StateChip entity="validation-progress" state={requestProgress(r)} />
                             </span>
                             <ChevronDown size={18} aria-hidden className="validations__chevron" />
                           </CollapsibleTrigger>
@@ -294,6 +292,11 @@ export default function Index() {
                             </>
                           )}
                           {!r.brief && <p className="validation-page__muted">Este pedido não tem um resumo detalhado.</p>}
+                          {requestProgress(r) === 'awaiting-other-validator' && !r.unservedArea && (
+                            <Callout icon={<Hourglass size={16} aria-hidden />}>
+                              Seu pedido aguarda outro validador. Ele segue na frente da fila e você não precisa fazer nada.
+                            </Callout>
+                          )}
                           {r.status === 'queued' && r.unservedArea && (
                             <Callout icon={<Hourglass size={16} aria-hidden />}>
                               Ainda não há validador disponível em {labelOf(AREAS, r.unservedArea)}, nem quem tenha essa área como secundária. Seu pedido continua na fila, na mesma posição, e vai para a primeira pessoa habilitada nessa área.

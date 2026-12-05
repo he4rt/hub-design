@@ -1,6 +1,7 @@
 import { track } from '@/mocks/analytics'
 import { db, type SquadApplication } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
+import { GITHUB_REQUIRED, requireGithub } from '@/mocks/squads'
 
 /** The member gives up while waiting for the captain, in the waiting list or with a seat offered. */
 export function canWithdraw(status: string): boolean {
@@ -35,6 +36,8 @@ export function confirmOffer(userId: string, applicationId: string) {
     const app = db.get().applications.find((a) => a.id === applicationId)
     if (!app || app.userId !== userId) throw new MockError('Candidatura não encontrada.')
     if (app.status !== 'offered') throw new MockError('Não há lugar oferecido para confirmar. O prazo pode ter acabado.')
+    // The GitHub invite that follows needs the account.
+    requireGithub(db.get(), userId, 'squad_seat_confirmation', GITHUB_REQUIRED.squad, 'github')
     const now = new Date().toISOString()
     db.set((s) => ({
       ...s,

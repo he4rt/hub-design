@@ -1,11 +1,12 @@
 import { useTransition } from 'react'
 import { Link } from 'react-router'
-import { Bookmark, ChevronLeft, Code, ExternalLink, Eye, EyeOff } from 'lucide-react'
+import { Bookmark, ChevronLeft, Code, ExternalLink, Eye, EyeOff, Pencil } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { formatDay } from '@/lib/dates'
 import { useDb, type ShowcaseProject, type User } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
+import { ReportButton } from '@/modules/panel-app/components/report-dialog'
 import { saveShowcaseProject, setShowcaseShownOnProfile, unsaveShowcaseProject } from '../actions'
 import { AREA_LABELS, areaDetail, projectLink } from '../lib/showcase'
 import './project-header.css'
@@ -66,8 +67,17 @@ export function ProjectHeader({
               </a>
             </Button>
           )}
+          {project.authorId === viewerId && project.publishedAt && (
+            <Button variant="secondary" asChild>
+              <Link viewTransition to={`/app/showcase/${project.slug}/edit`}>
+                <Pencil size={16} aria-hidden />
+                Editar projeto
+              </Link>
+            </Button>
+          )}
           {project.authorId === viewerId && project.publishedAt && <ProfileButton project={project} viewerId={viewerId} onError={onError} />}
           <SaveButton projectId={project.id} viewerId={viewerId} onError={onError} />
+          {project.authorId !== viewerId && <ReportButton targetType="showcase-project" targetId={project.id} userId={viewerId} />}
         </div>
       </div>
     </header>

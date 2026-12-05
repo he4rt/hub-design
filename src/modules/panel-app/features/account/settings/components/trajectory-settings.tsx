@@ -9,7 +9,6 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDebugActions } from '@/debug/use-debug-actions'
@@ -19,7 +18,7 @@ import { formatMonth, formatPeriod } from '@/lib/dates'
 import { evidenceRef } from '@/lib/evidence'
 import { formatDate, SQUAD_ROLE_LABELS } from '@/mocks/squads'
 import { TrajectoryFaq } from './trajectory-faq'
-import { deleteTrajectoryRecord, saveTrajectoryRecord, setSquadParticipationShown, setTrajectoryVisibility, type TrajectoryCollection, type TrajectoryFields } from '../trajectory/actions'
+import { deleteTrajectoryRecord, saveTrajectoryRecord, setTrajectoryVisibility, type TrajectoryCollection, type TrajectoryFields } from '../trajectory/actions'
 import './trajectory-settings.css'
 
 const VISIBILITY = [
@@ -132,7 +131,7 @@ export function TrajectorySettings({ userId }: { userId: string }) {
         </div>
         <FormMessage tone={result?.ok === false ? 'error' : 'success'}>{result?.message}</FormMessage>
       </div>
-      <SquadParticipations userId={userId} onResult={setResult} />
+      <SquadParticipations userId={userId} />
       {CARDS.map((collection) => (
         <Card key={collection} id={`trajectory-${collection}`} className="trajectory-settings__card">
           <header className="trajectory-settings__heading">
@@ -205,52 +204,33 @@ export function TrajectorySettings({ userId }: { userId: string }) {
   )
 }
 
-/** Squad participations show on the profile by default: the member's biggest work in the Hub. Each one can be hidden. */
-function SquadParticipations({ userId, onResult }: { userId: string; onResult: (result: Result) => void }) {
+/** Squad participations always show on the published profile (04/12): the member's biggest work in the Hub. There is no switch. */
+function SquadParticipations({ userId }: { userId: string }) {
   const memberships = useDb((state) => state.memberships)
   const projects = useDb((state) => state.projects)
   const squads = useDb((state) => state.squads)
-  const [pending, setPending] = useState<string | null>(null)
   const mine = memberships.filter((m) => m.userId === userId).toSorted((a, b) => b.joinedAt.localeCompare(a.joinedAt))
-  const first = mine[0]
-  useDebugActions('Participações em squads', [
-    ...(first ? [{ label: first.shownOnProfile ? 'Esconder a participação mais recente' : 'Mostrar a participação mais recente', run: () => setSquadParticipationShown(userId, first.id, !first.shownOnProfile) }] : []),
-  ])
-  const toggle = async (id: string, shown: boolean) => {
-    setPending(id)
-    onResult(null)
-    try {
-      await setSquadParticipationShown(userId, id, shown)
-      onResult({ ok: true, message: shown ? 'A participação aparece no seu perfil.' : 'A participação saiu do seu perfil.' })
-    } catch (e) {
-      onResult({ ok: false, message: errorMessage(e) })
-    } finally {
-      setPending(null)
-    }
-  }
   return (
     <Card id="trajectory-squads" className="trajectory-settings__card">
       <header className="trajectory-settings__heading">
         <h2 className="profile-page__title">Squads</h2>
       </header>
-      <p className="trajectory-settings__hint">Cada projeto de squad aparece no seu perfil. Desligue os que não quer mostrar; o histórico do squad continua igual.</p>
+      <p className="trajectory-settings__hint">Cada projeto de squad aparece no seu perfil publicado. Quem não quer aparecer deixa o perfil não publicado e aparece como "Um membro".</p>
       {mine.length ? (
         <ul className="trajectory-settings__list">
           {mine.map((m) => {
             const project = projects.find((p) => p.id === m.projectId)
             const squad = squads.find((sq) => sq.id === m.squadId)
             const title = `${project?.name ?? 'Projeto'}, squad ${squad?.name ?? ''}`
-            const id = `squad-shown-${m.id}`
             return (
               <li key={m.id} className="trajectory-settings__row" data-toggle>
                 <div className="trajectory-settings__record">
-                  <label htmlFor={id} className="trajectory-settings__record-title" title={title}>{title}</label>
+                  <span className="trajectory-settings__record-title" title={title}>{title}</span>
                   <span className="trajectory-settings__details">
                     {m.roleId && <span>{SQUAD_ROLE_LABELS[m.roleId]}</span>}
                     <span>{formatPeriod(m.joinedAt, m.leftAt ?? project?.endedAt ?? null)}</span>
                   </span>
                 </div>
-                <Switch id={id} checked={m.shownOnProfile} disabled={pending === m.id} onCheckedChange={(shown) => toggle(m.id, shown)} />
               </li>
             )
           })}

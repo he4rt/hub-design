@@ -86,3 +86,8 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
+
+.moderation__blocker {
+  max-width: 32ch;
+  text-align: right;
+}

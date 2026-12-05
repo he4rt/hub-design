@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { FormMessage } from '@/components/form-message'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog'
 import { useNow } from '@/hooks/use-now'
 import { useDb } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
@@ -14,8 +14,9 @@ import { NotificationItem } from './notification-item'
 import './notification-bell.css'
 
 /**
- * The bell of the sidebar's footer (at the top on a phone): the unread count, and a popover with the
- * latest notifications. Opening one marks it read and goes to its screen.
+ * The bell of the sidebar's footer (at the top on a phone): the unread count, and a side panel, the same
+ * model as the validator's notices, with the latest notifications. Opening one marks it read and goes to
+ * its screen.
  */
 export function NotificationBell({ userId }: { userId: string }) {
   const all = useDb((s) => s.notifications)
@@ -39,8 +40,8 @@ export function NotificationBell({ userId }: { userId: string }) {
   }
 
   return (
-    <Popover open={open} onOpenChange={(next) => { setOpen(next); setError(null) }}>
-      <PopoverTrigger asChild>
+    <Dialog open={open} onOpenChange={(next) => { setOpen(next); setError(null) }}>
+      <DialogTrigger asChild>
         {/* Same native icon button as the other controls of the side navigation. */}
         <button type="button" className="sidebar-nav__icon notification-bell" aria-label={label} title="Notificações">
           <Bell size={18} aria-hidden />
@@ -50,12 +51,27 @@ export function NotificationBell({ userId }: { userId: string }) {
             </Badge>
           )}
         </button>
-      </PopoverTrigger>
-      <PopoverContent side="top" align="start" className="notification-bell__popover" aria-label="Notificações">
-        <header className="notification-bell__head">
-          <h2 className="notification-bell__title">Notificações</h2>
-          {unread > 0 && <span className="notification-bell__unread">{unread} não {unread === 1 ? 'lida' : 'lidas'}</span>}
-        </header>
+      </DialogTrigger>
+      <DialogContent
+        placement="side"
+        title="Notificações"
+        description={unread > 0 ? `${unread} ${unread === 1 ? 'não lida' : 'não lidas'}.` : 'Tudo lido.'}
+        footer={
+          <div className="notification-bell__foot">
+            {error && <FormMessage tone="error">{error}</FormMessage>}
+            <div className="notification-bell__actions">
+              <Button variant="ghost" size="sm" loading={pending} disabled={unread === 0} onClick={readAll}>
+                Marcar todas como lidas
+              </Button>
+              <Button asChild variant="secondary" size="sm">
+                <Link to="/app/notifications" onClick={() => setOpen(false)}>
+                  Ver todas
+                </Link>
+              </Button>
+            </div>
+          </div>
+        }
+      >
         {mine.length === 0 ? (
           <p className="notification-bell__empty">Nada novo por aqui. Quando um capitão, um validador ou a staff responder algo seu, aparece aqui.</p>
         ) : (
@@ -73,18 +89,7 @@ export function NotificationBell({ userId }: { userId: string }) {
             ))}
           </ul>
         )}
-        {error && <FormMessage tone="error">{error}</FormMessage>}
-        <footer className="notification-bell__foot">
-          <Button variant="ghost" size="sm" loading={pending} disabled={unread === 0} onClick={readAll}>
-            Marcar todas como lidas
-          </Button>
-          <Button asChild variant="secondary" size="sm">
-            <Link to="/app/notifications" onClick={() => setOpen(false)}>
-              Ver todas
-            </Link>
-          </Button>
-        </footer>
-      </PopoverContent>
-    </Popover>
+      </DialogContent>
+    </Dialog>
   )
 }

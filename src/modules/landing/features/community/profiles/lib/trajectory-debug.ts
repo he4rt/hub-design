@@ -22,13 +22,11 @@ function membership(userId: string, project: Pick<Project, 'id' | 'squadId'>, jo
   }
 }
 
-/** Removes the debug memberships and hides every other participation and validation: one straight line. */
+/** Removes the member's participations and unpublishes their validations: one straight line. */
 export function onlyMainLine(userId: string) {
   db.set((s) => ({
     ...s,
-    memberships: s.memberships
-      .filter((m) => !m.id.startsWith('debug-m-'))
-      .map((m) => (m.userId === userId ? { ...m, shownOnProfile: false } : m)),
+    memberships: s.memberships.filter((m) => m.userId !== userId && !m.id.startsWith('debug-m-')),
     validations: s.validations.map((v) => (v.memberId === userId ? { ...v, published: false } : v)),
   }))
 }
@@ -44,7 +42,6 @@ function debugSquads(base: Project, count: number): { squads: Squad[]; projects:
     name: debugSquadNames[i % debugSquadNames.length],
     description: 'Squad criado pelo debug.',
     captainId: null,
-    captainLeavesAt: null,
     status: 'active',
     createdAt: at('2024-01-01'),
   }))

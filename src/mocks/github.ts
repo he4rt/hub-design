@@ -1,9 +1,9 @@
 import { ENTRY_TEST_REPOSITORY, GITHUB_ORG } from '@/lib/github'
 import { track } from './analytics'
-import { db, newId, type BoardItem, type BoardStatus, type EntryTest, type SquadDelivery, type Evidence } from './db'
+import { db, newId, type BoardItem, type BoardStatus, type EntryTest, type SquadDelivery, type Evidence, type ProjectActivity } from './db'
 import { MockError, mockAction } from './mock-action'
 import { notifyDeliveryDecided } from './notifications'
-import { activeMemberships, appendLog, collaborationOf, writersOf, githubHandle, isStaff, isStalled, parseDeclaredParts, recordAcceptance, reservedSeats } from './squads'
+import { activeMemberships, appendLog, collaborationOf, writersOf, githubHandle, isStaff, isStalled, parseDeclaredParts, recordAcceptance, reservedSeats, canLabelEntryTestIssue, withActivity } from './squads'
 
 /**
  * What the He4rt GitHub App does to the Hub: `POST /api/github/webhook` (server/github-sync.ts) calls
@@ -246,6 +246,8 @@ export function pullRequestMerged(
           : i,
       ),
     }))
+    // The merged PR was opened by its author: that counts once as activity (a repeat of the same PR changes nothing).
+    if (project) db.set((s) => withActivity(s, { projectId: project.id, userId: authorId, kind: 'pull-request', ref: `${project.repository?.fullName.split('/')[1] ?? 'repo'}#${number}` }))
     touchSync()
     const deliveryId = createPendingDelivery(itemId, changed)
     const delivery = db.get().deliveries.find((d) => d.id === deliveryId)
@@ -324,7 +326,7 @@ export function projectProvisioned(projectId: string, board?: { number: number; 
  */
 export function boardItemSynced(
   projectId: string,
-  item: Pick<BoardItem, 'issue' | 'status' | 'kind' | 'assigneeIds'> & Partial<Pick<BoardItem, 'criterionId'>>,
+  item: Pick<BoardItem, 'issue' | 'status' | 'kind' | 'assigneeIds'> & Partial<Pick<BoardItem, 'criterionId' | 'doneWhen'>>,
 ) {
   return mockAction('github.webhook.projects_v2_item.edited', { projectId, issue: item.issue.number, status: item.status }, () => {
     const state = db.get()
@@ -335,6 +337,7 @@ export function boardItemSynced(
       id,
       projectId,
       criterionId: existing?.criterionId ?? null,
+      doneWhen: existing?.doneWhen ?? null,
       pullRequests: existing?.pullRequests ?? [],
       ...item,
       updatedAt: new Date().toISOString(),
@@ -350,5 +353,54 @@ export function boardItemSynced(
 export function repositoriesSynced(repositories: string[]) {
   return mockAction('github.sweep.repositories', { count: repositories.length }, () => {
     db.set((s) => ({ ...s, githubSync: { ...s.githubSync, repositories, lastSweepAt: new Date().toISOString() } }))
+  })
+}
+
+/**
+ * `issues.labeled` / `issues.unlabeled` with the label "teste-de-entrada" (04/12): the staff and the captains mark the
+ * issues the entry test page lists. Whoever labels it must be on the staff or captain a squad; anyone else's label
+ * does not count. Removing the label takes the issue off the list.
+ */
+export function entryTestIssueLabeled(input: { repository: string; number: number; title: string; labeledBy: string; labeled: boolean }) {
+  return mockAction('github.webhook.issues.labeled', input, () => {
+    const state = db.get()
+    const repository = input.repository.trim().replace(new RegExp(`^${GITHUB_ORG}/`, 'i'), '')
+    if (!/^[\w.-]+$/.test(repository) || !Number.isInteger(input.number) || input.number < 1) throw new MockError('Issue inválida.')
+    if (!canLabelEntryTestIssue(state, input.labeledBy)) throw new MockError('Só a staff e os capitães marcam issues do teste de entrada.')
+    const same = (i: { repository: string; number: number | null }) => i.repository === repository && i.number === input.number
+    if (!input.labeled) {
+      db.set((s) => ({ ...s, entryTestIssues: s.entryTestIssues.filter((i) => !same(i)) }))
+      track('entry_test_issue_unlabeled', { repository, number: input.number })
+      return
+    }
+    if (state.entryTestIssues.some(same)) return
+    const title = input.title.trim()
+    if (title.length < 5) throw new MockError('A issue precisa de um título.')
+    db.set((s) => ({
+      ...s,
+      entryTestIssues: [...s.entryTestIssues, { id: newId(), repository, number: input.number, title, url: `https://github.com/${GITHUB_ORG}/${repository}/issues/${input.number}`, labeledBy: input.labeledBy, labeledAt: new Date().toISOString() }],
+    }))
+    touchSync()
+    track('entry_test_issue_labeled', { repository, number: input.number })
+  })
+}
+
+/**
+ * `push`, `pull_request_review.submitted`, `issue_comment.created` or `pull_request.opened` by someone in the project (04/12): what
+ * counts as activity for inactivity. A commit counts with or without a PR, draft or not; a review and a comment on a PR or an issue
+ * count; opening a PR counts once. Moving a board card is not here on purpose: it is not activity.
+ */
+export function activityRecorded(projectId: string, userId: string, kind: ProjectActivity['kind'], ref: string, at?: string) {
+  const event = { commit: 'push', review: 'pull_request_review.submitted', comment: 'issue_comment.created', 'pull-request': 'pull_request.opened' }[kind]
+  return mockAction(`github.webhook.${event}`, { projectId, userId, kind, ref }, () => {
+    const state = db.get()
+    if (!state.projects.some((p) => p.id === projectId)) throw new MockError('Projeto não encontrado.')
+    if (!ref.trim()) throw new MockError('Diga de onde veio a atividade.')
+    const next = withActivity(state, { projectId, userId, kind, ref: ref.trim(), at })
+    if (next === state) return { recorded: false }
+    db.set(() => next)
+    touchSync()
+    track('squad_activity_recorded', { projectId, userId, kind })
+    return { recorded: true }
   })
 }

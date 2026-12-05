@@ -6,9 +6,12 @@ import { canSee } from '@/lib/trajectory/visibility'
 import { itemKey, type StatePatch } from '@/mocks/api'
 import { db, makeUser, type MockDb, type Removal, type User } from '@/mocks/db'
 import { MockError } from '@/mocks/mock-action'
-import { projectCounts, reservedSeats, settleCaptainExits, settleInvites, settleMemberExits, settleOffers, settleSubcaptainVotes } from '@/mocks/squads'
+import { projectCounts, reservedSeats, settleInvites, settleMemberExits, settleOffers, settleSquadPeople, settleSubcaptainVotes } from '@/mocks/squads'
 import { appCredentials } from './github-app'
 import { distribute, releaseStale, remindDeadlines, unservedArea } from '@/mocks/validation'
+import { nominationProgress } from '@/mocks/validation-nominations'
+import { objectiveCheckInTotals } from '@/mocks/objective-check-ins'
+import { reportsFor } from '@/mocks/reports'
 import { completePendingGithubIdentity, enqueueGithubEffects } from './github-effects'
 import { all, first, insert, now, replaceRows, sql } from './database/connection'
 import { readState } from './database/read-state'
@@ -81,13 +84,7 @@ function authorize(module: string, fn: Fn, args: unknown[], state: MockDb, conte
   const [first] = parameterNames(fn)
   if (module.endsWith('/auth/actions')) {
     // Provider identities come from the trusted OAuth callback, never from browser arguments.
-    if (!DEBUG) {
-      const linking = fn.name === 'answerOnboardingStep' && args[1] === 'github'
-      const hasGithub = userOf(state, context.web)?.linkedAccounts.some((a) => a.provider === 'github')
-      if (fn.name === 'socialLogin' || (linking && !hasGithub)) {
-        throw new HttpError('Autentique pelo próprio provedor.', 403)
-      }
-    }
+    if (!DEBUG && fn.name === 'socialLogin') throw new HttpError('Autentique pelo próprio provedor.', 403)
     // Login and registration are public; onboarding still acts on the signed-in account.
     if (!ACTOR_PARAMS.includes(first)) return
   }
@@ -119,8 +116,8 @@ function strings(value: unknown, key = ''): { key: string; value: string }[] {
 function stateFor(context: Context, args: unknown[]): { state: MockDb; matched: Map<string, string> } {
   let state = readState()
   const hashes = new Map(all<{ id: string; password: string | null }>('SELECT id, password FROM users').map((u) => [u.id, u.password]))
-  // The scheduler's work: a captain whose day to leave has come leaves before anyone reads the squad.
-  const afterCaptains = settleCaptainExits(state, Date.now())
+  // The scheduler's work: succession steps that went unanswered, notices of inactivity and of a leave that ended.
+  const afterCaptains = settleSquadPeople(state, Date.now())
   const afterMembers = settleMemberExits(afterCaptains ?? state, Date.now()) ?? afterCaptains
   const afterOffers = settleOffers(afterMembers ?? state, Date.now()) ?? afterMembers
   const afterInvites = settleInvites(afterOffers ?? state, Date.now()) ?? afterOffers
@@ -158,6 +155,29 @@ function stateFor(context: Context, args: unknown[]): { state: MockDb; matched: 
   state.pendingSocialLink =
     pending?.kind === 'link' ? { provider: pending.provider as never, email: String(pending.email), handle: String(pending.handle) } : null
   return { state, matched }
+}
+
+/** A new password ends the member's other sessions, like Laravel's `logoutOtherDevices`; the one that sent it stays. */
+const PASSWORD_ACTIONS = new Set(['updatePassword', 'createPassword'])
+
+function endOtherSessions(context: Context, call: { module: string; export: string }) {
+  if (!context.web?.user_id || !call.module.endsWith('/account/settings/actions') || !PASSWORD_ACTIONS.has(call.export)) return
+  sql.query("DELETE FROM sessions WHERE user_id = $user AND guard = 'web' AND id != $id").run({ user: context.web.user_id, id: context.web.id })
+}
+
+/** A deleted account has no session left, on any device; the one that sent the request is dropped by `syncSession`. */
+function endAccountSessions(context: Context, call: { module: string; export: string }) {
+  if (!context.web?.user_id || !call.module.endsWith('/account/settings/actions') || call.export !== 'deleteAccount') return
+  sql.query("DELETE FROM sessions WHERE user_id = $user AND guard = 'web'").run({ user: context.web.user_id })
+}
+
+/**
+ * Whoever the staff suspended or deleted has no session left, on any device; whoever stopped being staff loses the
+ * admin one. The login refuses them from then on (src/modules/panel-app/features/auth/actions.ts).
+ */
+function endRevokedSessions() {
+  sql.run('DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE suspended_at IS NOT NULL OR deleted_at IS NOT NULL)')
+  sql.run("DELETE FROM sessions WHERE guard = 'admin' AND user_id IN (SELECT id FROM users WHERE role = 'member')")
 }
 
 /** Writes the state after the action, and signs users in or out as the action chose. */
@@ -255,11 +275,26 @@ export function viewState(context: Context): MockDb {
     passwords: {},
     passwordResets: DEBUG && isStaff(userOf(state, context.admin)) ? state.passwordResets : [],
     events: isStaff(userOf(state, context.admin)) ? state.events : [],
+    // The answer about the objective is its author's alone: not even the staff reads it (PRODUCT.md).
+    feedPosts: state.feedPosts.map((p) => (p.userId === me ? p : { ...p, objectiveProgress: null, revisions: p.revisions.map((r) => ({ ...r, objectiveProgress: null })) })),
     profileRevisions: isStaff(userOf(state, context.admin)) ? state.profileRevisions : state.profileRevisions.filter((revision) => revision.userId === me),
     projects: state.projects.map((p) => ({ ...p, ...projectCounts(state, p), reservedSeats: reservedSeats(state, p.id) })),
+    // A captain's draft is read only by the staff and by the squad's captain until the staff approves it.
+    projectReviews: state.projectReviews,
+    entryTestIssueSuggestions: state.entryTestIssueSuggestions,
     validationQueueSize: state.validationRequests.filter((r) => r.status === 'queued').length,
+    // A nomination is between the captain who made it and the member invited; its progress comes from the request.
+    validationNominations: (state.validationNominations ?? [])
+      .filter((n) => !!me && (n.captainId === me || n.memberId === me))
+      .map((n) => ({ ...n, progress: nominationProgress(state, n) })),
+    // The monthly poll is its author's alone. The staff reads totals: no name, no row, no note.
+    objectiveCheckIns: (state.objectiveCheckIns ?? []).filter((c) => c.userId === me),
+    objectiveCheckInDismissals: (state.objectiveCheckInDismissals ?? []).filter((d) => d.userId === me),
+    objectiveCheckInTotals: isStaff(userOf(state, context.admin)) ? objectiveCheckInTotals(state) : undefined,
+    ...reportsFor(state, me, userOf(state, context.admin)),
     // Notifications are their user's alone, the staff's included: nobody reads another person's bell.
     notifications: (state.notifications ?? []).filter((n) => n.notifiableId === me),
+    notificationOptOuts: (state.notificationOptOuts ?? []).filter((o) => o.userId === me),
   }
   if (isStaff(userOf(state, context.admin))) return { ...view, githubSync: { ...view.githubSync, appConfigured: appCredentials() !== null } }
   const viewer = (ownerId: string) => (ownerId === me ? 'owner' : me ? 'member' : 'visitor')
@@ -274,14 +309,20 @@ export function viewState(context: Context): MockDb {
   const assignedDeliveries = new Set(requests.filter((r) => r.validatorId === me).flatMap((r) => r.deliveryIds))
   // Whoever holds a request that answers a contestation reads the contested record and why (R2).
   const reassessed = new Set(requests.filter((r) => r.validatorId === me && r.supersedesId).map((r) => r.supersedesId!))
+  // The captain reads, on their own screen, the result of a validation they nominated and the member accepted.
+  const nominatedByMe = new Set(state.validationNominations.filter((n) => !!me && n.captainId === me && n.requestId).map((n) => n.requestId!))
   const validations = state.validations.filter((v) =>
-    (v.status === 'recorded' && (v.memberId === me || v.validatorId === me || reassessed.has(v.id) || (v.published && published.has(v.memberId)))) ||
+    (v.status === 'recorded' && (v.memberId === me || v.validatorId === me || reassessed.has(v.id) || nominatedByMe.has(v.requestId) || (v.published && published.has(v.memberId)))) ||
     (!!me && v.validatorId === me && requests.some((r) => r.id === v.requestId && r.validatorId === me)),
   )
   const visibleValidations = new Set(validations.map((v) => v.id))
   const feedPosts = state.feedPosts
     .filter((p) => p.userId === me || (!p.deletedAt && ((me && p.sharedOnFeed) || (p.shownOnProfile && published.has(p.userId)))))
-    .map((p) => p.userId === me ? { ...p, removal: hideRemover(p.removal) } : { ...p, revisions: [], reactions: p.showReactionCounts ? p.reactions : p.reactions.filter((r) => r.userId === me) })
+    .map((p) => p.userId === me ? { ...p, removal: hideRemover(p.removal) } : { ...p, objectiveProgress: null, revisions: [], reactions: p.showReactionCounts ? p.reactions : p.reactions.filter((r) => r.userId === me) })
+  const shownProjects = state.showcaseProjects.filter(
+    (p) => !p.deletedAt && ((me && (p.publishedAt || p.authorId === me)) || (!me && p.publishedAt && published.has(p.authorId))),
+  )
+  const shownProjectIds = new Set(shownProjects.map((p) => p.id))
   const visibleCollections = new Set(feedPosts.flatMap((p) => p.collectionIds))
   // Comments are for members reading the Feed; a deleted one stays only for moderation.
   const discussed = new Set(feedPosts.filter((p) => p.sharedOnFeed && !p.deletedAt).map((p) => p.id))
@@ -317,11 +358,18 @@ export function viewState(context: Context): MockDb {
     muralNotificationOptOuts: state.muralNotificationOptOuts.filter((o) => o.userId === me),
     // A draft is its author's until it is published. A visitor reads only the published projects
     // of a published profile, as the profile's Showcase tab; feedback stays between members.
-    showcaseProjects: state.showcaseProjects.filter((p) => (me && (p.publishedAt || p.authorId === me)) || (!me && p.publishedAt && published.has(p.authorId))),
-    showcaseFeedbacks: me ? state.showcaseFeedbacks : [],
-    showcaseFeedbackVotes: me ? state.showcaseFeedbackVotes : [],
+    // A project its author deleted is gone for everyone; its feedback stays archived with the staff.
+    showcaseProjects: shownProjects,
+    showcaseFeedbacks: me ? state.showcaseFeedbacks.filter((f) => shownProjectIds.has(f.projectId)) : [],
+    showcaseFeedbackVotes: me ? state.showcaseFeedbackVotes.filter((v) => state.showcaseFeedbacks.some((f) => f.id === v.feedbackId && shownProjectIds.has(f.projectId))) : [],
     // What a member saved is theirs alone.
-    showcaseSaves: state.showcaseSaves.filter((s) => s.userId === me),
+    showcaseSaves: state.showcaseSaves.filter((s) => s.userId === me && shownProjectIds.has(s.projectId)),
+    // The staff's log is the staff's. A manual achievement shows wherever the profile shows; who granted it does not.
+    activityLog: [],
+    staffAchievements: state.staffAchievements.map((a) => ({ ...a, createdBy: '' })),
+    achievementGrants: state.achievementGrants
+      .filter((g) => !g.revokedAt && (g.userId === me || published.has(g.userId)))
+      .map((g) => ({ ...g, grantedBy: '', revokedBy: null, revokeReason: null })),
     feedCollections: state.feedCollections.filter((c) => c.userId === me || visibleCollections.has(c.id)),
     feedBookmarks: state.feedBookmarks.filter((b) => b.userId === me),
     skillMatrices: state.skillMatrices.filter((m) => m.userId === me),
@@ -330,8 +378,18 @@ export function viewState(context: Context): MockDb {
     // answer, are private to that person and the captain.
     memberships: state.memberships.map((m) => (m.userId === me || manages(m.projectId) ? m : { ...m, exitFeedback: null, inactivityMessage: null, inactivityMessageAt: null, inactivityMessageBy: null, inactivityAnswer: null, inactivityAnsweredAt: null, inactivityRepeats: 0 })),
     projectEndRequests: (state.projectEndRequests ?? []).filter((r) => manages(r.projectId)),
+    projects: view.projects.filter((p) => p.status !== 'draft' || manages(p.id)),
+    projectReviews: (state.projectReviews ?? []).filter((r) => manages(r.projectId)),
+    // A suggestion is between the member and the staff.
+    entryTestIssueSuggestions: (state.entryTestIssueSuggestions ?? []).filter((g) => g.userId === me),
     // An invitation to be captain is between the staff and the person invited.
     captainInvitations: (state.captainInvitations ?? []).filter((i) => i.userId === me),
+    // The reason of a captain's exit is the staff's and the captain's alone; the squad reads who left and who took over in the log and the bell.
+    captainExits: (state.captainExits ?? []).filter((e) => e.captainId === me),
+    // A leave is public (who is away, who covers); its reason is not.
+    captainLeaves: (state.captainLeaves ?? []).map((l) => (l.captainId === me ? l : { ...l, reason: '' })),
+    // What a person did on GitHub is read by themselves and by whoever leads the squad.
+    projectActivities: (state.projectActivities ?? []).filter((a) => a.userId === me || manages(a.projectId)),
     // Approved extensions set the public end date; a request and its reasons stay with the squad's manager.
     projectExtensions: (state.projectExtensions ?? []).filter((e) => e.status === 'approved' || manages(e.projectId)).map((e) => (manages(e.projectId) ? e : { ...e, reason: '', refusalReason: null })),
     // Ballots are secret: each voter sees only their own, and nobody sees a count.
@@ -425,7 +483,8 @@ export async function execute(context: Context, call: { module: string; export: 
   if (!trusted) authorize(call.module, fn as Fn, call.args, before, context)
   const receiptGuard = call.module.startsWith('modules/panel-admin/') ? 'admin' : 'web'
   const receiptSession = context[receiptGuard]
-  const key = !trusted && !call.module.endsWith('/auth/actions') && call.module !== 'mocks/github'
+  // The data download is a read: its receipt would keep the whole file in the database for two days.
+  const key = !trusted && !call.module.endsWith('/auth/actions') && call.module !== 'mocks/github' && call.export !== 'exportMyData'
     && receiptSession?.user_id ? context.request.headers.get('idempotency-key') : null
   if (key !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)) throw new HttpError('Idempotency-Key inválida.', 400)
   const scope = createHash('sha256').update(JSON.stringify([receiptGuard, receiptSession?.id, receiptSession?.user_id])).digest('hex')
@@ -452,6 +511,9 @@ export async function execute(context: Context, call: { module: string; export: 
   // Like the mock, what the action wrote before refusing stays (an underage sign-up drops the social login).
   persist(context, db.get(), matched, failure ? undefined : () => {
     completePendingGithubIdentity(context.web?.id, db.get())
+    endOtherSessions(context, call)
+    endAccountSessions(context, call)
+    endRevokedSessions()
     enqueueGithubEffects(call, before, db.get())
     if (key) {
       sql.query('DELETE FROM action_receipts WHERE expires_at<=?').run(Date.now())

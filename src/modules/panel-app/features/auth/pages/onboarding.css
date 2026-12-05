@@ -59,3 +59,8 @@
     color: var(--brand-text);
   }
 }
+
+/* The error line stays reserved but hugs the field above it, so an empty one leaves no gap. */
+.onboarding > .form-message {
+  margin-block: calc(-1 * var(--space-3)) calc(-1 * var(--space-2));
+}

@@ -13,7 +13,7 @@ import { useActionRunner } from '@/hooks/use-action-runner'
 import { formatFullDate } from '@/lib/feed-post'
 import { db, type FeedComment, type FeedPost, type MockDb, useDb } from '@/mocks/db'
 import { useAdmin } from '@/modules/panel-admin/hooks/use-admin'
-import { removeComment, removePost } from '../actions'
+import { removeComment, removePost, restoreBlocker, restoreComment, restorePost } from '../actions'
 import './index.css'
 
 const TABS = ['publicacoes', 'comentarios', 'removidos'] as const
@@ -50,6 +50,14 @@ export default function Index() {
     ...state.feedComments.filter((c) => c.removal).map((c) => ({ kind: 'Comentário', id: c.id, userId: c.userId, text: c.body, removal: c.removal! })),
   ].toSorted((a, b) => b.removal.removedAt.localeCompare(a.removal.removedAt))
 
+  const blocker = (r: { id: string; kind: string }) => restoreBlocker(state, { kind: r.kind === 'Comentário' ? 'comment' : 'post', id: r.id })
+
+  function undo(r: { id: string; kind: string }) {
+    if (!admin) return
+    const comment = r.kind === 'Comentário'
+    run(() => (comment ? restoreComment : restorePost)(admin.id, r.id), comment ? 'Comentário de volta ao Feed. O autor foi avisado.' : 'Publicação de volta ao Feed. O autor foi avisado.')
+  }
+
   function open(next: Target) {
     setReason('')
     setTarget(next)
@@ -77,6 +85,14 @@ export default function Index() {
       label: 'Remover com motivo curto (erro esperado)',
       run: () => admin && posts[0] && run(() => removePost(admin.id, posts[0].id, 'Spam.')),
     },
+    {
+      label: 'Desfazer a última remoção',
+      run: () => {
+        const last = removed[0]
+        if (last && admin) run(() => (last.kind === 'Comentário' ? restoreComment : restorePost)(admin.id, last.id))
+        setParams({ aba: 'removidos' }, { replace: true })
+      },
+    },
     { label: 'Feed sem publicações', run: () => db.set((s) => ({ ...s, feedPosts: [] })) },
   ])
 
@@ -87,7 +103,7 @@ export default function Index() {
       <div className="moderation__head">
         <PageHeader
           title="Moderação"
-          description="Publicações e comentários do Feed. Remover pede motivo: o autor lê o motivo, os outros membros só deixam de ver."
+          description="Publicações e comentários do Feed. Remover pede motivo: o autor lê o motivo, os outros membros só deixam de ver. Dá para desfazer em Removidos."
         />
         <FormMessage tone={error ? 'error' : 'success'}>{error ?? success}</FormMessage>
       </div>
@@ -150,7 +166,15 @@ export default function Index() {
                     at={r.removal.removedAt}
                     text={r.text}
                     context={`Removido por ${name(r.removal.removedBy)}. Motivo: ${r.removal.reason}`}
-                  />
+                  >
+                    {blocker(r) ? (
+                      <p className="moderation__muted moderation__blocker">{blocker(r)}</p>
+                    ) : (
+                      <Button size="sm" variant="secondary" disabled={pending} onClick={() => undo(r)}>
+                        Desfazer remoção
+                      </Button>
+                    )}
+                  </ModerationItem>
                 ))}
               </ul>
             )}

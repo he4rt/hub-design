@@ -8,13 +8,14 @@ import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { Card } from '@/components/ui/card'
 import { HelpPopover } from '@/components/ui/help-popover'
+import { HelpLink } from '@/modules/panel-app/components/help-link'
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { GITHUB_ORG } from '@/lib/github'
 import { db, useDb } from '@/mocks/db'
 import { inviteAccepted } from '@/mocks/github'
 import { errorMessage } from '@/mocks/mock-action'
-import { SQUAD_ROLE_LABELS, formatDate, inviteEndsAt, offerEndsAt, ruleValue, waitingList } from '@/mocks/squads'
+import { GITHUB_REQUIRED, SQUAD_ROLE_LABELS, formatDate, githubHandle, inviteEndsAt, offerEndsAt, ruleValue, waitingList } from '@/mocks/squads'
 import { ExploreTabs } from '@/modules/panel-app/components/explore-tabs'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
 import { useNow } from '@/hooks/use-now'
@@ -99,7 +100,9 @@ export default function Index() {
                 { question: 'O que é a lista de espera?', answer: `Você atende aos critérios, mas faltou lugar. Quando um abrir, ele é oferecido a você, e você tem ${ruleValue(state, 'offer_days')} dias para confirmar.` },
                 { question: 'E o convite do GitHub?', answer: `Depois do aceite, a organização ${GITHUB_ORG} manda um convite. Sua participação é confirmada quando você aceita. Se o prazo vencer, o lugar pode ir para a lista de espera.` },
               ]}
-            />
+            >
+              <HelpLink question="cand-retorno" />
+            </HelpPopover>
           }
           description="Acompanhe suas candidaturas e leia o retorno do capitão."
         />
@@ -142,9 +145,18 @@ export default function Index() {
                         Um lugar abriu para você. Confirme até {formatDate(offerEndsAt(app.offeredAt))}.
                       </p>
                       <div className="my-applications__actions">
-                        <Button size="sm" loading={pending} onClick={() => run(() => confirmOffer(account?.id ?? '', app.id))}>
-                          Confirmar o lugar
-                        </Button>
+                        {githubHandle(account) ? (
+                          <Button size="sm" loading={pending} onClick={() => run(() => confirmOffer(account?.id ?? '', app.id))}>
+                            Confirmar o lugar
+                          </Button>
+                        ) : (
+                          <>
+                            <p className="my-applications__muted">{GITHUB_REQUIRED.squad}</p>
+                            <Button asChild size="sm">
+                              <Link to="/app/settings/profile#linked-accounts">Vincular o GitHub</Link>
+                            </Button>
+                          </>
+                        )}
                       </div>
                     </div>
                   )}

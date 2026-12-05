@@ -6,9 +6,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { DEMO_PASSWORD } from '@/mocks/db'
+import { LOGIN_MAX_ATTEMPTS } from '@/mocks/login-throttle'
 import { errorMessage } from '@/mocks/mock-action'
 import { useAdmin } from '@/modules/panel-admin/hooks/use-admin'
 import { login } from '../actions'
+
+/** An address with no account, to show the wait without locking anyone's. */
+const LOCKED_EMAIL = 'teste-bloqueio@he4rt.dev'
 
 export default function Login() {
   const admin = useAdmin()
@@ -35,6 +39,15 @@ export default function Login() {
       run: () => {
         setEmail('daniel@he4rt.dev')
         setPassword(DEMO_PASSWORD)
+      },
+    },
+    {
+      label: 'Errar a senha 5 vezes (bloqueia o e-mail)',
+      description: 'Usa um e-mail sem conta: a espera é a mesma. "Resetar dados mockados" libera.',
+      run: async () => {
+        setEmail(LOCKED_EMAIL)
+        setPassword('wrong')
+        for (let attempt = 0; attempt < LOGIN_MAX_ATTEMPTS; attempt++) await login({ email: LOCKED_EMAIL, password: 'wrong' }).catch(() => undefined)
       },
     },
     {

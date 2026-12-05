@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { DEMO_PASSWORD, useDb } from '@/mocks/db'
+import { LOGIN_MAX_ATTEMPTS } from '@/mocks/login-throttle'
 import { errorMessage } from '@/mocks/mock-action'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
 import { login, needsOnboarding, providerLabel } from '../actions'
@@ -14,6 +15,9 @@ import { SocialLogin } from '../components/social-login'
 import { ShieldCheck } from 'lucide-react'
 import { useRedirectTarget } from '../hooks/use-redirect-target'
 import './login.css'
+
+/** An address with no account, to show the wait without locking anyone's. */
+const LOCKED_EMAIL = 'teste-bloqueio@he4rt.dev'
 
 export default function Login() {
   const [params] = useSearchParams()
@@ -59,6 +63,14 @@ function LoginForm() {
       run: () => fill('pedro@jobfinder.dev'),
     },
     { label: 'Preencher senha errada (erro esperado)', run: () => fill('ana@he4rt.dev', 'wrong') },
+    {
+      label: 'Errar a senha 5 vezes (bloqueia o e-mail)',
+      description: 'Usa um e-mail sem conta: a espera é a mesma. "Resetar dados mockados" libera.',
+      run: async () => {
+        fill(LOCKED_EMAIL, 'wrong')
+        for (let attempt = 0; attempt < LOGIN_MAX_ATTEMPTS; attempt++) await login({ email: LOCKED_EMAIL, password: 'wrong' }).catch(() => undefined)
+      },
+    },
   ])
 
   if (account) return <Navigate to={!needsOnboarding(account) ? redirectTo : '/app/onboarding'} replace />

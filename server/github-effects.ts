@@ -27,8 +27,11 @@ export function enqueueGithubEffects(call: Call, before: MockDb, after: MockDb) 
   if (call.export === 'syncGithub') jobs.enqueue('sweep', `sweep:manual:${crypto.randomUUID()}`, {})
   for (const project of after.projects) {
     const previous = before.projects.find((p) => p.id === project.id)
-    if (!previous && project.status === 'provisioning') {
+    // A captain's draft keeps its intent until the staff approves it (draft -> provisioning); only then the repository is made.
+    if (!previous && (project.status === 'provisioning' || project.status === 'draft')) {
       saveResource(`intent:${project.id}`, { actorId: call.args[0], repositoryMode: (call.args[2] as { repositoryMode?: string } | undefined)?.repositoryMode })
+    }
+    if ((!previous && project.status === 'provisioning') || (previous?.status === 'draft' && project.status === 'provisioning')) {
       jobs.enqueue('provision', `provision:${project.id}`, { projectId: project.id })
     }
     const squad = after.squads.find((s) => s.id === project.squadId)

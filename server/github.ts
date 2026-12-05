@@ -21,7 +21,7 @@ const states = new Map<string, number>()
 const STATE_TTL_MS = 60 * 60 * 1000
 
 /** A custom portal hostname goes in HUB_PUBLIC_URL (.env.local); otherwise the portal's generated URL. */
-function publicUrl(): string {
+export function publicUrl(): string {
   const url = process.env.HUB_PUBLIC_URL ?? process.env.HUB_PORTAL_URL
   if (!url) throw new HttpError('Defina HUB_PUBLIC_URL com a URL pública do Hub.', 500)
   return url.replace(/\/$/, '')
@@ -36,7 +36,7 @@ function manifest(base: string, name: string) {
     // Private to the organization; members sign in through the separate OAuth App (GITHUB_OAUTH_*).
     public: false,
     redirect_url: `${base}/api/github/manifest/callback`,
-    // Sign in with GitHub and the onboarding's required GitHub link.
+    // Sign in with GitHub and linking it from the settings.
     callback_urls: [`${base}/api/github/oauth/callback`],
     request_oauth_on_install: false,
     // The portal reaches GitHub; deliveries are signed with the webhook secret (POST /api/github/webhook).
@@ -60,6 +60,10 @@ function manifest(base: string, name: string) {
       // Entry test and deliveries: opened, merged, closed.
       'pull_request',
       'pull_request_review',
+      // Activity for inactivity (04/12): commits, and comments on a PR or an issue.
+      'push',
+      'issue_comment',
+      'pull_request_review_comment',
       // Accepted invite (member_added) and members leaving the organization.
       'organization',
       'membership',
@@ -72,7 +76,7 @@ function manifest(base: string, name: string) {
   }
 }
 
-function page(title: string, body: string): Response {
+export function page(title: string, body: string): Response {
   return new Response(
     `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>
 <style>:root{color-scheme:light dark}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:Canvas;color:CanvasText}
@@ -84,7 +88,7 @@ button{font:inherit;padding:10px 16px;border-radius:8px;border:0;background:#6d2
   )
 }
 
-const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+export const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 /**
  * GET /api/github/manifest?org=&name=: the page that sends the manifest to GitHub. Without `org`
@@ -184,7 +188,7 @@ export async function manifestCallback(request: Request): Promise<Response> {
 }
 
 /*
- * Sign in with GitHub and the onboarding's GitHub link, through the App's user authorization (OAuth).
+ * Sign in with GitHub and linking it from the settings, through the App's user authorization (OAuth).
  * The callback runs the same actions the simulated flow runs (socialLogin, connectAccount), with the
  * identity GitHub returned, so the rules stay in the actions.
  */
@@ -301,7 +305,7 @@ export async function oauthCallback(request: Request): Promise<Response> {
         { module: 'modules/panel-app/features/account/settings/actions', export: 'connectAccount', args: [context.web.user_id, 'github', identity.handle] },
         true,
       )
-      // Linking it twice is not a failure: the onboarding just moves on.
+      // Linking it twice is not a failure.
       if (failure instanceof MockError && !failure.message.includes('já está vinculado.')) return back(failure.message)
       if (failure && !(failure instanceof MockError)) throw failure
       bindGithubIdentity(context.web.user_id, identity.githubId, identity.handle)
@@ -318,7 +322,7 @@ export async function oauthCallback(request: Request): Promise<Response> {
     if (legacy && legacy.id !== owner?.id && !identity.verifiedEmails.includes(legacy.email.toLowerCase())) return back('Entre com sua senha e vincule novamente o GitHub.')
     const email = owner?.email ?? identity.email
     if (!email) {
-      return back('Seu GitHub não mostra um e-mail. Crie a conta com e-mail e senha e vincule o GitHub nas perguntas do perfil.')
+      return back('Seu GitHub não mostra um e-mail. Crie a conta com e-mail e senha e vincule o GitHub depois, em Configurações.')
     }
     const { output, failure } = await execute(
       context,

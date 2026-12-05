@@ -13,11 +13,15 @@ import { errorMessage } from '@/mocks/mock-action'
 import { ProfileCompleteness } from '@/modules/panel-app/components/profile-completeness'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
 import { updateProfile } from '../actions'
+import { DataExport } from '../components/data-export'
+import { DeleteAccount } from '../components/delete-account'
 import { LinkedAccounts } from '../components/linked-accounts'
 import { MemberProfileForm } from '../components/member-profile-form'
+import { PasswordForm } from '../components/password-form'
 import { ProfilePublication } from '../components/profile-publication'
 import { TrajectorySettings } from '../components/trajectory-settings'
 import { MuralNotifications } from '@/modules/panel-app/components/mural-notifications'
+import { NotificationPreferences } from '../components/notification-preferences'
 import './profile.css'
 
 /** One page, three tabs: who the member is, the records of their trajectory, and who sees the profile. */
@@ -73,6 +77,9 @@ export default function Profile() {
           <MemberProfileForm key={`profile-${account.id}`} account={account} />
           <LinkedAccounts account={account} />
           <AccountForm key={`account-${account.id}`} account={account} />
+          <PasswordForm key={`password-${account.id}`} account={account} />
+          <DataExport account={account} />
+          <DeleteAccount account={account} />
         </TabsContent>
         <TabsContent value="trajetoria" className="profile-page">
           <TrajectorySettings key={`trajectory-${account.id}`} userId={account.id} />
@@ -81,6 +88,7 @@ export default function Profile() {
           <ProfilePublication account={account} />
         </TabsContent>
         <TabsContent value="notificacoes" className="profile-page">
+          <Card><NotificationPreferences key={`notices-${account.id}`} userId={account.id} /></Card>
           <Card><MuralNotifications userId={account.id} /></Card>
         </TabsContent>
       </Tabs>

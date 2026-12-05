@@ -10,10 +10,9 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
-import { useNow } from '@/hooks/use-now'
 import { db } from '@/mocks/db'
 import { errorMessage, MockError } from '@/mocks/mock-action'
-import { activeMemberships, endRequestBlocker, isStaff, reservedSeats, roleFreeSeats, ruleAt, SQUAD_ROLE_LABELS } from '@/mocks/squads'
+import { activeMemberships, endRequestBlocker, isStaff, lastEndReturn, reservedSeats, roleFreeSeats, ruleAt, SQUAD_ROLE_LABELS } from '@/mocks/squads'
 import { useSquadPage } from '../../hooks/use-squad-page'
 import { endProject, requestProjectEnd, updateProjectSettings } from '../actions'
 import '../../components/squad-page.css'
@@ -36,8 +35,8 @@ export default function Edit() {
     (project?.applicationQuestions ?? []).map((q) => ({ ...q, rowId: crypto.randomUUID() })),
   )
   const [endReason, setEndReason] = useState('')
+  const [criteriaMet, setCriteriaMet] = useState<string[]>([])
   const ending = useActionRunner()
-  const now = useNow()
 
   const [result, submit, pending] = useActionState(async () => {
     try {
@@ -57,6 +56,8 @@ export default function Edit() {
     { label: 'Passar de 8 pessoas (erro esperado)', run: () => setRoleSeats(Object.fromEntries((project?.roles ?? []).map((r) => [r.id, '5']))) },
     { label: 'Entrar como Rafael (capitão)', run: () => db.set((s) => ({ ...s, session: { userId: 'u6' } })) },
     { label: 'Preencher o motivo do encerramento', run: () => setEndReason('O checkout está pronto e entregue.') },
+    { label: 'Marcar todos os critérios de aceite', run: () => setCriteriaMet(project?.acceptanceCriteria.map((c) => c.id) ?? []) },
+    { label: 'Desistir do projeto (erro esperado: falta critério)', run: () => { setCriteriaMet([]); setEndReason('Não quero mais seguir com este projeto.') } },
     { label: 'Motivo curto (erro esperado)', run: () => setEndReason('Acabou.') },
   ])
 
@@ -64,7 +65,9 @@ export default function Edit() {
   // A captain's section: whoever cannot manage the squad goes back to Meu squad instead of a not-found page.
   if (!manager) return <Navigate to={`/app/squads/${squad.slug}`} replace />
   const staff = isStaff(state.users.find((u) => u.id === userId))
-  const endBlocker = endRequestBlocker(state, project, now)
+  const endBlocker = endRequestBlocker(state, project)
+  const returned = lastEndReturn(state, project.id)
+  const allMet = project.acceptanceCriteria.every((c) => criteriaMet.includes(c.id))
   // The size limit in force when the project started, as the action checks it.
   const SQUAD_MAX_PEOPLE = ruleAt(state, 'squad_max_people', project.applicationWindow?.opensAt ?? project.startedAt)
 
@@ -183,7 +186,21 @@ export default function Edit() {
             </>
           ) : (
             <>
-              <Field id="end-reason" label="Por que o projeto termina" hint="A staff lê o motivo antes de decidir.">
+              <fieldset className="project-settings__criteria" disabled={!!endBlocker || ending.pending}>
+                <legend>Critérios de aceite cumpridos</legend>
+                <p className="squad-page__muted">O projeto só encerra com todos cumpridos. Quem não quer seguir pede para sair do squad.</p>
+                {project.acceptanceCriteria.map((c) => (
+                  <label key={c.id} className="project-settings__check">
+                    <Checkbox
+                      checked={criteriaMet.includes(c.id)}
+                      onCheckedChange={(v) => setCriteriaMet(v === true ? [...criteriaMet, c.id] : criteriaMet.filter((id) => id !== c.id))}
+                    />
+                    {c.text}
+                  </label>
+                ))}
+              </fieldset>
+              {returned && !endBlocker && <p className="squad-page__muted">A staff devolveu o último pedido. O que falta: {returned.refusalReason}</p>}
+              <Field id="end-reason" label="O que foi entregue" hint="A staff lê antes de conferir os critérios.">
                 <Input id="end-reason" value={endReason} disabled={!!endBlocker || ending.pending} onChange={(e) => setEndReason(e.target.value)} />
               </Field>
               <label className="project-settings__check">
@@ -191,12 +208,12 @@ export default function Edit() {
                 Arquivar também o repositório no GitHub
               </label>
               <div className="squad-page__row">
-                <p className="squad-page__muted">{endBlocker ?? 'A staff aprova ou recusa o pedido.'}</p>
+                <p className="squad-page__muted">{endBlocker ?? 'A staff confere os critérios e aprova ou devolve dizendo o que falta.'}</p>
                 <Button
                   variant="secondary"
                   loading={ending.pending}
-                  disabled={!!endBlocker}
-                  onClick={() => ending.run(() => requestProjectEnd(userId, project.id, { reason: endReason, archiveRepository }), 'Pedido enviado à staff.')}
+                  disabled={!!endBlocker || !allMet}
+                  onClick={() => ending.run(() => requestProjectEnd(userId, project.id, { reason: endReason, criteriaMet, archiveRepository }), 'Pedido enviado à staff.')}
                 >
                   Pedir encerramento
                 </Button>

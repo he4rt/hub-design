@@ -4,8 +4,23 @@ Spec da etapa 2 do `PRODUCT.md` (Squads e validação), parte de squads. A valid
 [`validation.md`](./validation.md). Este documento é o "documento complementar de squads" que o
 `PRODUCT.md` cita: comportamento exato, limites e exceções.
 
-Toda URL, ação e evento abaixo é proposta para o protótipo mockado e para o port no Laravel. Nada
-aqui depende de backend real: no protótipo, o GitHub é simulado pelo banco fake e por ações de debug.
+As regras abaixo são o contrato do protótipo e do port no Laravel. A API usa Bun e SQLite; o GitHub
+tem integração real quando configurado e simulação por debug sem credenciais (`integracoes.md`).
+
+**Estado em 05/12:** há alterações parciais de projeto, entrada e pessoas no checkout. Elas continuam
+**pendentes do MVP**, não concluídas nem adiadas. O inventário de telas, modelos e verificação está em
+[`pendencias-mvp.md`](./pendencias-mvp.md). Descrições antigas do código abaixo são referências da
+conferência de 04/12; ausência de marca não comprova implementação verificada.
+
+**Decisões de 04/12/2026.** O time de produto fechou um conjunto de regras em 04/12 (Daniel e Renan
+não responderam). Este documento as incorpora assim:
+
+- **Decidido** (ou **Decidido, por maioria**) vira regra. Na maioria, a nota diz quem discordou.
+- Onde o código ainda não faz o que o time decidiu, a regra leva a marca **Decidido em 04/12, ainda
+  não implementado**, com uma frase sobre a conferência original. O estado atualizado de entrega está
+  em `pendencias-mvp.md`.
+- Quando uma regra mudou, vem a regra nova e uma linha **Mudou em 04/12: antes era …**.
+- **Proposta** e o que está **em aberto** não são regra: ficam em "Em aberto", no fim.
 
 ## Resumo
 
@@ -16,11 +31,15 @@ aqui depende de backend real: no protótipo, o GitHub é simulado pelo banco fak
   para leitura. Pessoas, capitão, candidaturas, entregas aceitas e log ficam no Hub.
 - Para entrar num squad são duas camadas: o **teste de entrada** (um PR merged num repositório da
   He4rt, revisado por qualquer pessoa da staff) e a **candidatura**, que o capitão aceita ou recusa
-  sempre com retorno.
+  sempre com retorno. O GitHub só é exigido daqui para a frente (04/12): para entrar em squad, se
+  candidatar e pedir validação.
 - O capitão aceita entregas contra os critérios de aceite e registra quem fez o quê. O validador lê o PR
   e o pedido de validação do membro; o capitão não escreve um contexto à parte.
 - O projeto é criado pela staff ou pelo capitão do próprio squad (decidido pela Dandan; a ADR-0003 citada antes não existe no repositório), e a staff aloca o capitão. O super admin pode tudo, e cada ação dele sobre pessoas
   entra no log do squad com autor e motivo.
+- O projeto do capitão nasce como rascunho e a staff o aprova com um checklist antes de abrir as
+  candidaturas; o da staff não passa por revisão (04/12). O squad tem um projeto ativo por vez, e só
+  encerra quando os critérios de aceite foram cumpridos.
 - O log é público na página do squad: cada nome com perfil publicado leva ao perfil, e o visitante vê
   "um membro" no lugar de quem não publicou. O motivo de uma saída ou realocação fica com o squad e
   com quem ele cita.
@@ -31,48 +50,65 @@ aqui depende de backend real: no protótipo, o GitHub é simulado pelo banco fak
 | --- | --- | --- |
 | Onde o projeto nasce | No Hub, com campos padronizados: objetivo e critérios de aceite | Daniel, rodada 1 |
 | Critérios de avaliação | Saem do projeto (03/12): o validador usa os focos da área. O campo fica só para ler pedidos de validação antigos | Dandan |
-| Quem segue para o projeto novo | O capitão escolhe pessoa por pessoa ao criar o projeto; quem não segue recebe um retorno privado (03/12) | Dandan |
-| Encerramento | O capitão pede, com motivo; a staff aprova ou recusa com motivo, e o capitão pede de novo só 7 dias depois (03/12) | Dandan |
+| Quem segue para o projeto novo | O capitão escolhe pessoa por pessoa ao criar o projeto; quem é levada pode recusar com "Não vou continuar" em 3 dias; quem não é levada recebe um retorno privado (03/12, confirmado em 04/12) | Dandan; time de produto, 04/12 |
+| Encerramento | O projeto só encerra com os critérios de aceite cumpridos. O capitão pede; a staff confere ou devolve dizendo o que falta. O capitão não encerra por desistência: se não quer seguir, pede para sair (04/12). Mudou em 04/12: antes era "a staff aprova ou recusa com motivo, e o capitão pede de novo só 7 dias depois" (03/12). Implementado em 04/12: `requestProjectEnd` pede os critérios marcados e a staff devolve com o que falta (`decideProjectEnd`); `end_request_retry_days` saiu | Time de produto, 04/12 |
 | Troca de capitão | Sempre com motivo: "a troca precisa de motivo, não pode ser porque alguém da staff quer" (03/12) | Dandan |
-| GitHub | Obrigatório para todo mundo na plataforma | Daniel, rodada 1 |
-| Teste de entrada | Um PR merged num repositório da organização He4rt, revisado por uma pessoa, sem merge automático | Daniel, rodadas 1 e 2 |
+| GitHub | Exigido só para entrar em squad, se candidatar e pedir validação. Para entrar no Hub e usar Feed e Mural, não é exigido (04/12, consenso). Mudou em 04/12: antes era "obrigatório para todo mundo na plataforma" (Daniel, rodada 1). Implementado em 04/12: o onboarding não pede mais o GitHub, e candidatura, lugar oferecido e pedido de validação recusam sem ele | Time de produto, 04/12 |
+| Teste de entrada | Um PR merged num repositório da organização He4rt, revisado por uma pessoa, sem merge automático. Vale para sempre e para qualquer squad, como piso; o nível do projeto fica nos critérios por função. Teste por nível de complexidade fica para depois do MVP (04/12) | Daniel, rodadas 1 e 2; time de produto, 04/12 |
 | Quem revisa o teste | Qualquer pessoa da staff da He4rt | Daniel, rodada 3 |
-| Seleção | O capitão decide 100%, pelos critérios de cada função; perguntas abertas são opcionais | Daniel, rodada 1; critérios por função, Dandan em 03/12 |
+| Seleção | O capitão decide 100%, pelos critérios de cada função; perguntas abertas são opcionais. Cada critério é "Essencial" ou "Desejável": apta é quem cumpre todos os essenciais e metade dos desejáveis, arredondando para cima (04/12). Mudou em 04/12: antes era "metade dos critérios, nenhum obrigatório". Implementado em 04/12 (`meetsCriteria`) | Daniel, rodada 1; critérios por função, Dandan em 03/12; Essencial e Desejável, time de produto, 04/12 |
 | Recusa | Sempre com motivo e retorno construtivo; um "não" sozinho não é enviado | Daniel, rodada 1 |
 | Retorno do capitão | Um retorno escrito em toda decisão (aceite, lista de espera, recusa), visível ao membro, ao capitão e à administração; substituiu as anotações e os dois campos da recusa | Daniel, rodada 2; retorno único, Dandan em 02/12 |
 | Acesso ao repositório | Dado quando o capitão aceita a candidatura | Daniel, rodada 1 |
 | Admin e super admin | Admin aloca o capitão; super admin faz tudo | Daniel, rodada 1 |
-| Quem cria o projeto | A staff ou o capitão, só no próprio squad, sem conferência da staff, os dois com lugares e critérios por função (03/12) | Dandan |
+| Quem cria o projeto | A staff ou o capitão, só no próprio squad, os dois com lugares e critérios por função (03/12). O capitão cria como rascunho e a staff aprova com um checklist antes de abrir as candidaturas; o projeto criado pela staff não passa por revisão (04/12). Mudou em 04/12: antes era "sem conferência da staff". Implementado em 04/12: o projeto do capitão nasce `draft` e a staff o aprova em Pedidos | Dandan; time de produto, 04/12 |
 | Regras das POCs de squads | Aprovadas como estão em "Regras aprovadas das POCs" | Dandan |
 | Grupo de código | `squads` (e `validation` para a validação) | Daniel, rodada 2 |
+| Funções do projeto | Um catálogo de áreas de desenvolvimento, definido pela staff numa tela (como Regras dos squads) e ligado às áreas da validação. Hoje: Front-end, Back-end, Mobile. O capitão escolhe as funções de que o projeto precisa; as demais ficam ocultas. Função nova entra abrindo antes a área na validação (04/12). Quais áreas entram no MVP está em aberto. Implementado em 04/12: o catálogo fica em `project_areas`, com a tela `/admin/squads/areas`; o código ainda usa `SQUAD_ROLE_LABELS` para os nomes | Time de produto, 04/12 |
+| Um projeto por vez | O squad tem um projeto ativo por vez, sem exceção. O projeto pausado continua sendo o projeto do squad. A pessoa pode fazer vários projetos no mesmo squad, um depois do outro (04/12, consenso). O código já limita a um projeto ativo; decidido em 04/12, ainda não implementado o estado pausado do projeto, que não existe | Time de produto, 04/12 |
+| Squad inativo | Nunca é apagado, porque guarda o histórico das pessoas. Sem projeto ativo, sai do Explorar padrão e aparece no filtro "Inativos" ou por link direto (04/12, consenso). Implementado em 04/12: o catálogo mostra os inativos só no filtro "Inativos" (`?filtro=inativos`) | Time de produto, 04/12 |
+| Brasão | O Hub sorteia um brasão ao criar o squad, evitando os que estão em uso; o capitão personaliza; a staff não escolhe (04/12, consenso). Mudou em 04/12: antes era "escolhido pela staff ao criar o squad". Implementado em 04/12: `createSquad` sorteia com `drawCrest` e a tela Novo squad não tem o seletor | Time de produto, 04/12 |
+| Inatividade | O capitão é avisado aos 7 dias sem atividade e pode liberar o lugar a partir de 14 dias sem atividade, contados da última atividade e não somados ao aviso; a pessoa tem 3 dias para responder (04/12). Mudou em 04/12: antes era 10 e 20 dias. Decidido em 04/12, ainda não implementado: o código usa 10 e 20 | Time de produto, 04/12 |
+| Saída do capitão | Sai na hora, sem período de transição; diz o motivo à staff, que é a única que o lê; o squad é avisado da saída e de quem assume, sem o motivo (04/12, maioria). Mudou em 04/12: antes era aviso com data, 7 dias recomendados. Decidido em 04/12, ainda não implementado | Time de produto, 04/12 |
+| Subcapitão | A votação abre sozinha 7 dias depois que o capitão assume, com 3 dias de inscrição e 3 de votação (04/12, maioria). Mudou em 04/12: antes eram 14, 7 e 7 dias. Decidido em 04/12, ainda não implementado | Time de produto, 04/12 |
+| Perfil | A participação em squad faz parte da trajetória e não sai do perfil; quem não quer aparecer deixa o perfil não publicado (04/12). Mudou em 04/12: antes a pessoa podia esconder um projeto. Decidido em 04/12, ainda não implementado: Configurações › Trajetória ainda tem o interruptor | Time de produto, 04/12 |
 
 ### Suposições que o Daniel pode vetar
 
 - **Staff** é quem acessa o painel admin: os papéis `admin` e `super-admin`. Hoje `User.role` só tem
   `admin` e `member`; o papel `super-admin` é novo.
 - ~~Um membro pode estar em mais de um squad ao mesmo tempo.~~ Substituída: o membro está em um squad por vez e troca por transferência (ver "Regras aprovadas das POCs").
-- O membro pode sair do squad sozinho, com aviso (decidido em 02/12): ele avisa que quer sair e tem
-  3 dias para repensar e cancelar. Durante o aviso, continua no squad e com acesso ao repositório.
-  Depois dos 3 dias, sai, e o lugar fica livre. Tirar alguém do squad é só do super admin; o capitão
+- O membro pode sair do squad sozinho (decidido em 04/12, maioria: Sther, Amanda e Dandan; o 7K pediu só um
+  "Tem certeza?", sem prazo): ele clica em "Sair do squad", confirma em "Tem certeza?" e tem 24 horas para
+  desfazer, sem aprovação da staff. Durante as 24 horas, continua no squad e com acesso ao repositório, e o
+  capitão e o super admin veem o aviso. Depois, sai, e o lugar fica livre. **Mudou em 04/12:** antes eram
+  3 dias. Implementado: regra `member_exit_undo_hours`, ajustável em Regras dos squads. Tirar alguém do squad é só do super admin; o capitão
   não tira. Quem saiu não abre mais Meu squad nem o Board: lê a página pública do squad (03/12).
 - A participação no squad aparece sempre no perfil público, porque é o maior feito da pessoa no Hub
-  (decidido em 03/12). Em Configurações, aba Trajetória, a pessoa pode esconder um projeto; o histórico
-  do squad não muda.
+  (decidido em 03/12). Em 04/12 o time decidiu que ela não sai do perfil: a participação em squad faz
+  parte da trajetória. Quem não quer aparecer deixa o perfil não publicado e aparece como "Um membro".
+  Mudou em 04/12: antes a pessoa podia esconder um projeto em Configurações, aba Trajetória. Decidido em 04/12, ainda não implementado: o
+  código ainda tem o interruptor (`shownOnProfile`).
 - O membro vê todo o histórico do squad: entradas, saídas, projetos, entregas, revisões creditadas e
   troca de capitão (decidido em 02/12).
 - O teste de entrada vale para sempre e para qualquer squad, como o XP "uma vez" do
-  `PRODUCT_METRICS.md`.
+  `PRODUCT_METRICS.md` (confirmado em 04/12).
 - O retorno de toda decisão de candidatura tem pelo menos 30 caracteres, para não virar "boa sorte".
 - O PR do próprio capitão é aprovado no GitHub por outra pessoa do time, escolhida pelo rodízio de
   revisores do time do squad. Quem aprovou é quem aceita a entrega; o super admin não entra no fluxo.
 
 ### Mudanças no `PRODUCT.md`
 
-O `PRODUCT.md` já traz estas decisões: GitHub obrigatório para todos, staff e super admin entre os
-papéis, projeto com objetivo e critérios, e a entrada em duas camadas. Ficam fora desta spec:
+O `PRODUCT.md` já traz estas decisões: staff e super admin entre os papéis, projeto com objetivo e
+critérios, e a entrada em duas camadas. Ficam fora desta spec:
 
-- O onboarding exige vincular o GitHub na primeira pergunta; quem entrou pelo GitHub já a tem
-  respondida, e uma conta antiga sem GitHub volta a essa pergunta ao entrar no app.
+- Em 04/12 o time decidiu que o GitHub só é exigido para entrar em squad, se candidatar e pedir
+  validação. O `PRODUCT.md` ainda diz "O GitHub é obrigatório para todos" e precisa ser atualizado por
+  quem cuida dele. Nada da lista de 04/12 está no `PRODUCT.md`: a regra vale por este documento.
+- O onboarding não pede o GitHub (decidido em 04/12). Quem não o vinculou entra no app e usa o Feed e o
+  Mural; ao tentar se candidatar, confirmar um lugar oferecido ou pedir validação, a ação recusa com
+  "Vincule o GitHub para participar de squads." (ou "...para pedir validação.") e a tela leva a
+  Configurações › Contas vinculadas.
 - A identidade é compartilhada com a Basement e o Job Finder, e quem cuida dela precisa saber da
   nova exigência.
 
@@ -87,16 +123,21 @@ papéis, projeto com objetivo e critérios, e a entrada em duas camadas. Ficam f
 | Definir perguntas e lugares do projeto | | do próprio squad | | sim |
 | Anotar, aceitar e recusar candidaturas | | do próprio squad | | sim |
 | Aceitar ou devolver entregas | | do próprio squad | | sim |
-| Sair do squad | sim | trocando o capitão antes | | |
-| Criar projeto | | do próprio squad | sim | sim |
+| Sair do squad | sim | sim, na hora (ver "Saída e troca de capitão") | | |
+| Criar projeto | | do próprio squad, como rascunho | sim | sim |
+| Aprovar o projeto do capitão (checklist) | | | sim | sim |
 | Criar squad, alocar capitão | | | sim | sim |
 | Pedir o encerramento do projeto | | do próprio squad | | |
-| Encerrar projeto, aprovar ou recusar o pedido | | | sim | sim |
+| Encerrar projeto, conferir ou devolver o pedido | | | sim | sim |
+| Marcar issues do teste de entrada | | sim | sim | sim |
+| Sugerir issues do teste de entrada | sim | | | |
 | Trocar capitão, tirar ou realocar membro | | | | sim |
 | Sincronizar com o GitHub | | | sim | sim |
 
 O capitão é um papel por squad (`Squad.captainId`), não um valor de `User.role`. Squad sem capitão é
 uma **vacancy**.
+
+As linhas "Aprovar o projeto do capitão", "Marcar issues" e "Sugerir issues" são regra de 04/12 e já estão no protótipo.
 
 ## Integração com o GitHub
 
@@ -180,10 +221,25 @@ uma **vacancy**.
    `squad-<slug>`, dá `maintain` ao capitão e escreve objetivo e critérios no README.
 3. O webhook confirma, o projeto fica `active`, o squad fica `active` e o log ganha "Projeto
    iniciado".
-4. Um squad tem no máximo um projeto `active` por vez.
-5. O projeto criado pelo capitão não passa pela staff: as candidaturas abrem quando o GitHub cria o
-   repositório (Dandan).
+4. Um squad tem um projeto ativo por vez, sem exceção (04/12). O projeto pausado continua contando como o
+   projeto do squad. A pessoa pode fazer vários projetos no mesmo squad, um depois do outro.
+5. O projeto criado pelo capitão é um rascunho: a staff o aprova com um checklist antes de abrir as
+   candidaturas (04/12). Checklist: o que é; para quem serve e quem se beneficia; escopo; stack; funções;
+   e um campo opcional "Observação" do capitão. O projeto criado pela staff não passa por revisão. A staff
+   tem 3 dias (regra "Prazo da staff para decidir um pedido"); sem resposta no prazo, o pedido fica em
+   destaque na fila de Pedidos, com alerta, e nada é aprovado sozinho. Mudou em 04/12: antes as
+   candidaturas abriam quando o GitHub criava o repositório, sem a staff (Dandan, 03/12). Hoje o projeto
+   do capitão nasce `draft` (chip "Aguardando a staff"), entra em Pedidos como "Projeto novo do capitão" e só vira
+   `provisioning` quando a staff marca o checklist inteiro (`approveProjectDraft`); o repositório só é criado nesse
+   momento. Os campos novos são `projects.audience`, `projects.scope`, a definição de pronto e a revisão em
+   `project_reviews` (com a Observação do capitão e a escolha de quem continua, que só vale na aprovação).
 6. O nome do projeto é único no squad, contando os encerrados, porque cada um mantém o seu endereço.
+7. O capitão escolhe, ao criar o projeto, as funções de que precisa, do catálogo de áreas da staff (ver
+   "Funções do projeto"). As demais ficam ocultas, e a validação segue as funções configuradas no projeto.
+   Hoje o catálogo está em `project_areas`, com a tela `/admin/squads/areas`; o projeto só abre funções ativas no catálogo, e o pedido de validação só oferece as áreas das funções do projeto (`projectValidationAreas`).
+8. O projeto tem uma definição de pronto (por exemplo: PR revisado, testes, README) que vale para toda
+   tarefa, e cada tarefa tem o seu "Pronto quando", o específico dela (04/12, consenso). A definição de pronto fica em `project_definition_of_done`
+   (ao menos 1 item, obrigatória) e o "Pronto quando" em `board_items.done_when`, lido da seção "Pronto quando" do corpo da issue.
 
 ### Teste de entrada
 
@@ -195,6 +251,17 @@ uma **vacancy**.
    aprova o teste. Não há merge automático.
 5. O Hub lista em **Testes de entrada** (admin) os PRs esperando revisão, do mais antigo para o mais
    novo, para nenhum ficar esquecido.
+6. O GitHub é exigido aqui, na candidatura e no pedido de validação; não para entrar no Hub (04/12).
+7. O teste vale para sempre e para qualquer squad, como piso. O nível do projeto fica nos critérios por
+   função. Teste por nível de complexidade (issues de iniciante, intermediário e avançado) fica para
+   depois do MVP.
+8. As issues do teste: a staff marca issues no GitHub com um rótulo (por exemplo "teste-de-entrada") e a
+   página do teste as lista. Capitães também marcam; membros de fora podem sugerir issues. Sem issues, a
+   página diz "Sem issues no momento" e oferece propor uma melhoria num repositório da He4rt. Dandan (04/12): quem aprova a issue sugerida por
+   membro de fora é a staff, na fila de Pedidos (aprova e a issue entra na lista, ou recusa com motivo; a pessoa é
+   avisada no sino). Implementado: a página lista `entry_test_issues`, mostra "Sem issues no momento" com o link para propor e
+   tem o formulário de sugestão (`suggestEntryTestIssue`); o webhook `issues.labeled` com "teste-de-entrada" só vale
+   de quem é da staff ou capitão (`entryTestIssueLabeled`).
 
 ### Candidatura
 
@@ -213,7 +280,8 @@ uma **vacancy**.
 5. Toda decisão (aceitar, pôr na lista de espera, recusar) leva um **retorno único** escrito, com pelo
    menos 30 caracteres: o que a pessoa já atende, o que faltou e o que fortalecer. O membro lê o retorno
    em Minhas candidaturas e, se recusado, pode se candidatar de novo. Oferecer o lugar a quem está na
-   lista não pede outro retorno.
+   lista não pede outro retorno. O Hub não cria conquista ligada a uma recusa, nem visível só para a
+   pessoa (04/12); "Segunda tentativa" e "Voltei mais forte" não existem, e já saíram do código.
 6. O retorno passa pela moderação automática antes de ser salvo, porque o membro lê.
 
 ### Entregas
@@ -234,31 +302,47 @@ uma **vacancy**.
 5. O App abre um PR que atualiza a seção "Quem fez" do README. O mesmo dado alimenta a divulgação.
 6. Entrega devolvida volta a `pending` quando o item muda de novo no board. Nada é apagado.
 
-### Indicação do capitão para validação (decidida em 02/12, sem tela)
+### Indicação do capitão para validação (02/12, revista em 05/12; implementação parcial)
 
-- O capitão indica alguém do squad para validação numa competência: a área (Front-end, Back-end,
-  Mobile) e os focos que a validação já usa. A indicação é um pedido feito pelo capitão, na mesma fila
-  do validador, a partir de uma entrega aceita da pessoa.
-- Na indicação, o validador marca o resultado: "confirma a competência" ou "ainda não".
-  - Confirma: o retorno vai ao capitão, e a pessoa recebe o aviso da indicação junto com a validação.
-  - Ainda não: o retorno fica só com o capitão, em particular, fora de qualquer perfil. A pessoa
-    nunca sabe que foi indicada, e o capitão usa o retorno para orientá-la no squad.
-- O capitão não aceita nem recusa: ele lê o retorno numa tela própria.
-- O membro continua podendo pedir a própria validação, como hoje. É o pedido voluntário, sem
-  resultado de "confirma".
-- Falta ajustar o PRODUCT.md, que diz que a validação "não é indicação": lá o sentido é indicação
-  de contratação.
+- O capitão indica alguém do squad para validação numa área (Front-end, Back-end, Mobile) e nos focos que
+  a validação já usa, a partir de uma entrega aceita da pessoa. A indicação vai para a mesma fila do
+  validador.
+- **Convite com aceite (04/12).** O capitão pergunta à pessoa: "Quero te indicar para validação em
+  Front-end. Topa?". Só vai ao validador se ela aceitar. Nada fica escondido da pessoa.
+  Mudou em 04/12: antes a pessoa nunca sabia que foi indicada quando o resultado era "ainda não", e o
+  retorno ficava só com o capitão. Há código parcial de indicação no checkout de 05/12; o fluxo completo
+  com aceite ainda precisa ser verificado para o MVP.
+- Pedir a própria validação continua possível. Se o capitão já indicou a pessoa na mesma área, o Hub
+  mostra a indicação e não deixa duplicar (04/12, consenso). O bloqueio de duplicação precisa ser
+  verificado junto da indicação no lote parcial do MVP.
+- Uma validação por entrega e área. Para pedir de novo, a pessoa precisa de uma entrega nova ou de um PR
+  que mostre a melhoria (04/12; 7K concorda). Decidido em 04/12, ainda não implementado: o pedido de validação limita a um aberto por projeto
+  (`docs/validation.md` tem o detalhe).
+- Validador que não pode pegar o pedido: o pedido passa para outro validador. A pessoa e o capitão veem
+  "aguardando outro validador", e o motivo fica só com a staff (04/12, consenso). O código já faz isso na
+  fila.
+- O capitão não aceita nem recusa o resultado: ele o lê numa tela própria.
+- Quem não pode validar um pedido: quem é ou foi do mesmo squad do membro (qualquer projeto, em qualquer época, capitão incluído) e quem trabalhou com ele em outro squad. Decidido pela Dandan em 04/12; o código já faz isso (`inConflict`, em `src/mocks/validation.ts`).
+- A indicação para validação não é indicação de contratação.
 
 ### Encerrar projeto e squad inativo
 
-1. O capitão pede o encerramento à staff, com um motivo (ao menos 10 caracteres) e a escolha do
-   repositório. O log ganha "Capitão pediu o encerramento", e o pedido aparece em Decidir agora, no
-   squad do admin e na lista de squads. Há um pedido por vez.
-2. A staff aprova (o projeto termina) ou recusa com motivo (ao menos 10 caracteres), que o capitão lê
-   em Meu squad. Depois de uma recusa, ele pede de novo só 7 dias depois.
-3. A staff e o super admin também encerram direto. O log ganha "Projeto encerrado".
-4. O repositório fica arquivado ou aberto a contribuições externas, à escolha de quem pediu ou encerrou.
-5. Sem projeto ativo, o squad fica `inactive`. Squad nunca é apagado; log e histórico ficam.
+1. O projeto só encerra quando os critérios de aceite foram cumpridos (04/12). O capitão pede o
+   encerramento à staff, com um motivo (ao menos 10 caracteres) e a escolha do repositório. O log ganha
+   "Capitão pediu o encerramento", e o pedido aparece em Decidir agora, no squad do admin e na lista de
+   squads. Há um pedido por vez.
+2. A staff confere os critérios. Aprova (o projeto termina) ou devolve, dizendo o que falta, e o capitão lê
+   em Meu squad. Mudou em 04/12: antes a staff "recusava com motivo" e o capitão pedia de novo só 7 dias
+   depois. Implementado: a regra `end_request_retry_days` saiu, o pedido grava os critérios marcados (`project_end_requests.criteria_met`) e a staff devolve com ao menos 10 caracteres do que falta.
+3. O capitão não encerra por desistência. Se não quer seguir, pede para sair (ver "Saída e troca de
+   capitão"). Implementado: `requestProjectEnd` recusa o pedido sem todos os critérios marcados, e o "descartado" não existe (Dandan, 04/12: o projeto só encerra quando concluído).
+4. A staff e o super admin também devem conferir todos os critérios ao encerrar direto. O log ganha
+   "Projeto encerrado". Não há exceção para encerrar por desistência nem descartar um projeto.
+5. O repositório fica arquivado ou aberto a contribuições externas, à escolha de quem pediu ou encerrou.
+6. Sem projeto ativo, o squad fica `inactive`. Squad nunca é apagado, porque guarda o histórico das
+   pessoas; log e histórico ficam. O squad inativo sai do Explorar padrão e aparece no filtro "Inativos" ou
+   por link direto (04/12, consenso). Implementado: o catálogo mostra os inativos só no filtro "Inativos" (`?filtro=inativos`); o link direto continua abrindo.
+7. Projeto encerrado com candidatura em aberto: ver "Projeto encerrado" em "Candidatura por função".
 
 ### Quem segue para o projeto novo (03/12)
 
@@ -268,19 +352,22 @@ uma **vacancy**.
 3. Quem segue ganha uma participação no projeto novo (`carried_from_id`), com a mesma função; o lugar
    conta na função. Abaixo de 8 pessoas, o projeto ainda abre ao menos 1 lugar.
 4. Quem segue lê em Meu squad que continua, com "Não vou continuar" por 3 dias (`continue_until`); sem
-   resposta, continua.
-5. Quem não segue recebe um retorno privado do capitão (ao menos 30 caracteres, com moderação),
-   gravado na participação encerrada (`exit_feedback`, `next_project_id`), e lê em Explorar squads
+   resposta, continua. O subcapitão tem o mesmo "Não vou continuar" de 3 dias (04/12; ver "Subcapitão e
+   votação"). {NI}: o subcapitão hoje segue sem confirmar.
+5. Quem não é levada sai com o fim do projeto, sem recusa. Ela recebe um retorno curto e privado do
+   capitão (ao menos 30 caracteres, com moderação), gravado na participação encerrada (`exit_feedback`, `next_project_id`), e lê em Explorar squads
    "O <projeto> terminou. Você pode se candidatar ao <próximo>." O histórico não muda.
 
 ### Ações do super admin
 
-Trocar capitão, tirar membro e realocar membro para outro squad exigem motivo. Cada uma grava uma
+A saída do capitão tem regras próprias, em "Saída e troca de capitão". Trocar capitão, tirar membro e
+realocar membro para outro squad exigem motivo. Cada uma grava uma
 entrada no log do squad com autor e motivo, e ajusta o time no GitHub. Desde a rodada 3, trocar ou
 alocar capitão é um convite (`squad_captain_invitations`): a pessoa aceita ou recusa no Hub. Ao aceitar,
 a participação do capitão anterior fecha com o motivo como `leftReason`, e o log grava a saída dele e o
 novo capitão. Alocar capitão numa vaga, ou escolher o sucessor durante o aviso de saída, não pede
-motivo. Nada do que a pessoa fez é removido do log nem do histórico dela.
+motivo. Nada do que a pessoa fez é removido do log nem do histórico dela. O "aviso de saída" do capitão
+mudou em 04/12 (o capitão sai na hora; ver "Saída e troca de capitão"); o fluxo acima é o que o código faz hoje.
 
 ## Regras aprovadas das POCs
 
@@ -308,25 +395,33 @@ números são os de "Regras dos squads" e ficam num lugar só (ver Números).
   conversa no meio. Toda extensão aprovada entra no log. Tabela `project_extensions`; ações
   `panel-app.squads.projects.extensions.store` e `panel-admin.squads.projects.extensions.update`.
 - Quem segue recebe o aviso de que continua no projeto novo, com "Não vou continuar" por 3 dias; sem
-  resposta, continua. O subcapitão segue no papel sem confirmar, e o aviso lembra que ele pode deixar
-  o papel quando quiser.
+  resposta, continua. O subcapitão segue no papel e tem o mesmo "Não vou continuar" de 3 dias, como os
+  outros (04/12). Mudou em 04/12: antes o subcapitão seguia sem confirmar, e o aviso só lembrava que ele
+  podia deixar o papel quando quisesse. Decidido em 04/12, ainda não implementado: o código ainda não pede a confirmação dele.
 - Quem não segue sai junto com o fim do projeto, sem recusa e sem motivo, e lê "O <projeto> terminou.
   Você pode se candidatar ao <próximo>." O histórico não muda.
-- O capitão só encerra o projeto com aprovação da staff.
+- O projeto só encerra com os critérios de aceite cumpridos, conferidos pela staff (ver "Encerrar projeto
+  e squad inativo"). O capitão não encerra por desistência.
 
 ### Brasão
 
-- Todo squad tem um brasão: forma, símbolo e cor, escolhidos pela staff ao criar o squad, que o
-  capitão pode trocar depois em Meu squad ("Mudar o brasão", `panel-app.squads.crest.update`). Colunas
-  `crest_shape`, `crest_symbol` e `crest_color` em `squads`; desenho em
-  `src/components/squads/squad-crest.tsx`. Aparece no squad do admin e em Meu squad; o catálogo e a
-  página pública do squad recebem `Squad.crest` e ainda não o mostram.
+- Todo squad tem um brasão: forma, símbolo e cor. O Hub sorteia um ao criar o squad, evitando os que já
+  estão em uso; o capitão o personaliza depois em Meu squad ("Mudar o brasão",
+  `panel-app.squads.crest.update`); a staff não escolhe (04/12, consenso). Mudou em 04/12: antes a staff
+  escolhia o brasão ao criar o squad. Implementado: a tela Novo squad do admin não tem mais o seletor, e `createSquad` sorteia com `drawCrest`, que evita os brasões em uso.
+- Colunas `crest_shape`, `crest_symbol` e `crest_color` em `squads`; desenho em
+  `src/components/squads/squad-crest.tsx`. Aparece no squad do admin e em Meu squad, e também na página
+  pública do squad, na do projeto e no catálogo (`Squad.crest`).
 
 ### Candidatura por função
 
 - **Piso da staff:** teste de entrada aprovado, GitHub vinculado e código de conduta aceito. É o mesmo em
   todo squad, eliminatório e conferido pelo Hub. O capitão vê e nunca muda.
-- **Critérios do capitão:** até 5 por função. A pessoa é apta com metade deles; nenhum é obrigatório.
+- **Critérios do capitão: Essencial e Desejável (04/12).** Até 5 critérios por função. O capitão marca
+  cada um como "Essencial" ou "Desejável"; são até 2 essenciais por função, no mínimo 1. A pessoa é apta
+  quando cumpre todos os essenciais e metade dos desejáveis, arredondando para cima. Pesos por critério
+  ficam para depois do MVP. Mudou em 04/12: antes era "apta com metade dos critérios, nenhum obrigatório".
+  Implementado: `project_role_criteria.essential`; a regra `role_essentials_max` (2) limita os essenciais e `meetsCriteria` decide a aptidão.
   Um critério descreve algo que dá para ver num PR ou repositório; não vale anos de experiência,
   formação, empresa ou traço pessoal. A tela de novo projeto mostra esse guia (decidido em 03/12). Cada
   critério leva um foco da validação da área da função (`src/lib/feedback-topics.ts`, os mesmos focos
@@ -337,8 +432,15 @@ números são os de "Regras dos squads" e ficam num lugar só (ver Números).
   candidatura aberta (`pending`) por projeto.
 - Em cada critério que diz atender, a pessoa dá um link (PR, commit ou repositório) e conta o que fez. O
   capitão abre o link para conferir; sem link, a candidatura não é enviada (decidido em 03/12).
-- As funções são Front-end, Back-end e Mobile, as mesmas áreas da validação. Não há função Full-stack:
-  quem faz as duas se candidata a uma e pode se candidatar de novo à outra (decidido em 03/12).
+- **Funções (04/12).** As funções do projeto vêm do catálogo de áreas da validação. A staff ajusta esse
+  catálogo numa tela parecida com a de Regras dos squads (`/admin/squads/rules`). Ao criar o projeto, o
+  capitão escolhe as funções de que precisa; as demais ficam ocultas. A validação segue as funções
+  configuradas no projeto. Função nova entra abrindo antes a área na validação. Hoje o catálogo tem
+  Front-end, Back-end e Mobile. No MVP, manter as áreas existentes da validação; ampliar a lista exige
+  abrir e definir a nova área nela antes, não apenas acrescentar uma função ao projeto.
+  Mudou em 04/12: antes as funções eram três, fixas. Implementado: as áreas vêm de `project_areas`,
+  a staff as ajusta em `/admin/squads/areas`, e o capitão escolhe as funções ao criar o projeto. Não há função Full-stack: quem faz as duas
+  se candidata a uma e pode se candidatar de novo à outra (decidido em 03/12).
 - A janela de candidaturas fecha sozinha com 3 candidaturas por lugar livre, até 15 por projeto.
 - Reabrir (decidido em 02/12): com a janela fechada, o capitão abre outra, com nova data, só quando há
   lugar livre e ninguém na lista de espera. Primeiro se esvazia a lista; quem entra apta e sem lugar na
@@ -346,8 +448,9 @@ números são os de "Regras dos squads" e ficam num lugar só (ver Números).
 - O capitão confere critério por critério, com um clique em cada, e escreve um retorno único no fim.
   Todo mundo recebe retorno escrito, inclusive quem é escolhido.
   No protótipo (03/12): cada critério com evidência tem "Confere" e "Não confere"; sem evidência, não
-  confere. Com metade dos critérios da função conferidos, a pessoa é apta:
-  o capitão aceita ou põe na lista de espera. Abaixo disso, só recusa. A conferência fica gravada na
+  confere. Com os essenciais e metade dos desejáveis conferidos (arredondando para cima), a pessoa é
+  apta: o capitão aceita ou põe na lista de espera. Abaixo disso, só recusa. Implementado: o capitão só aceita quem cumpre todos os
+  essenciais (`aptness`). A conferência fica gravada na
   candidatura (`squad_application_evidence.confirmed`).
 - Quem é apto e não cabe vai para a **lista de espera**: faltou lugar, não algo na pessoa.
 - Quem não atende recebe "Ainda não atende", com o retorno. Contestar fica para depois do MVP.
@@ -363,8 +466,10 @@ números são os de "Regras dos squads" e ficam num lugar só (ver Números).
 - Uma nova candidatura depois de "Ainda não atende" mostra "O que mudou" só nos critérios que faltaram; a
   anterior fica no histórico.
 - Projeto encerrado com candidatura aberta: a candidatura, a lista de espera, o lugar oferecido e o
-  convite pendente ficam "Encerrada", sem recusa e sem retorno do capitão. A pessoa lê "O projeto acabou
-  antes da decisão. Seu teste de entrada continua valendo." e pode se candidatar ao próximo (03/12).
+  convite pendente do GitHub não viram "Recusada", sem retorno do capitão. O nome na tela é "Projeto
+  encerrado", com uma curta justificativa, e o teste de entrada continua valendo: a pessoa pode se
+  candidatar ao próximo projeto (04/12). Mudou em 04/12: antes o estado se chamava "Encerrada", com o
+  texto "O projeto acabou antes da decisão. Seu teste de entrada continua valendo." (03/12). Implementado: o estado `ended` aparece como "Projeto encerrado" no chip, na jornada e no sino.
 
 ### Oferta de lugar e lista de espera
 
@@ -404,41 +509,55 @@ de novo. As regras abaixo ficam para quando ela entrar.
   para capitão" em Meu squad do squad atual, ou no Meu squad do squad do convite) e precisa aceitar: ao
   aceitar, sai do squad em que estava; se recusar, o pedido volta para a staff em Pedidos ("Alocar
   capitão"), até ela convidar outra pessoa.
+- Capitão de outro squad (04/12): a staff pode convidar quem é capitão de outro squad, e o capitão aceita ou
+  recusa, mas **só vale se o squad de origem já tem subcapitão pronto**, para nenhum squad ficar sem comando
+  (decidido pela Dandan em 04/12, depois da objeção do 7K de que o convite desfalca o squad; Amanda e Sther
+  já tinham aceitado o convite). O capitão precisa aceitar, e a staff escreve o motivo da mudança de squad (obrigatório, no convite). Se aceita, sai do squad atual pela regra da \"Saída do capitão\". Implementado
+  a trava (`captainElsewhereBlocker`, em `src/mocks/squads.ts`): criar squad, criar projeto e trocar capitão
+  recusam o convite sem subcapitão no squad de origem; o motivo é obrigatório em "Alocar capitão", e criar squad ou projeto com capitão de outro squad manda a staff para lá. Decidido em 04/12, ainda não implementado: ao aceitar, a
+  participação ainda fecha na hora com \"Transferência\", sem a saída do capitão (motivo à staff, aviso ao squad,
+  sucessor). Também falta exigir um subcapitão em todo squad.
 - O capitão não se candidata a outro squad que já tem capitão. Para trocar, ele avisa a saída e pede à
   staff um squad sem capitão, onde entra como capitão depois da data que informou. Até o pedido ter tela
-  (Pedidos), a candidatura dele é recusada.
+  (Pedidos), a candidatura dele é recusada. Mudou em 04/12: a saída do capitão passou a ser na hora (ver
+  "Saída e troca de capitão"); a "data que informou" é o que o código faz hoje.
 - Dentro de um squad, ele tem uma candidatura de transferência por vez. Confirmar o lugar no squad novo
   (convite do GitHub aceito, `inviteAccepted`) fecha a participação atual com "Transferência para
   <squad>"; o lugar livre aparece em Decidir agora para a próxima da lista de espera.
 
 ### Atividade
 
-- Não há pausa: um lugar parado é um lugar que outra pessoa poderia ocupar.
+- Não há pausa de membro: um lugar parado é um lugar que outra pessoa poderia ocupar.
 - Decidido em 03/12: o Hub não fala com a pessoa nem libera o lugar sozinho. Ele avisa o capitão, e a
   conversa acontece no Hub, entre os dois.
-- Aos 10 dias sem atividade no GitHub, só o capitão vê, em Decidir agora: "<Nome> está sem atividade há N
-  dias.", com "Mandar mensagem". O botão abre um formulário curto com um texto sugerido, que ele edita
-  ("Oi, <primeiro nome>! Percebemos que você está sem atividade no <projeto> há alguns dias. Está tudo
-  bem? Você pretende continuar no projeto?"), com ao menos 20 caracteres e moderação automática.
+- **Prazos (04/12).** Aos 7 dias sem atividade, só o capitão vê, em Decidir agora: "<Nome> está sem
+  atividade há N dias.", com "Mandar mensagem". Ele pode liberar o lugar a partir de 14 dias sem
+  atividade, contados da última atividade e não somados ao aviso. A pessoa tem 3 dias para responder à
+  mensagem do capitão. Os números ficam ajustáveis na tela Regras dos squads (`inactivity_warning_days`,
+  `inactivity_free_days`, `inactivity_answer_days`). Mudou em 04/12: antes eram 10 dias para o aviso e 20
+  para liberar. Decidido em 04/12, ainda não implementado: o código usa 10 e 20 (e 3 para a resposta, que já é o valor decidido).
+- O botão "Mandar mensagem" abre um formulário curto com um texto sugerido, que ele edita ("Oi, <primeiro
+  nome>! Percebemos que você está sem atividade no <projeto> há alguns dias. Está tudo bem? Você pretende
+  continuar no projeto?"), com ao menos 20 caracteres e moderação automática.
 - A pessoa lê a mensagem em Meu squad, como vinda do capitão (nome, foto, texto e data), com duas
   respostas: "Vou continuar" (a contagem recomeça) ou "Quero sair" (começa o aviso de saída do membro,
-  o mesmo de "Sair do squad", com 3 dias para repensar). O capitão lê a resposta em Decidir agora por 7
+  o mesmo de "Sair do squad", com 24 horas para desfazer). O capitão lê a resposta em Decidir agora por 7
   dias, e a saída entra no histórico do squad.
 - Prazo mínimo depois da mensagem (decidido em 03/12): o capitão ganha "Liberar o lugar", com
-  confirmação, só quando a pessoa tem 20 dias sem atividade **e** passaram 3 dias da mensagem sem
+  confirmação, só quando a pessoa tem 14 dias sem atividade (era 20) **e** passaram 3 dias da mensagem sem
   resposta (regra `inactivity_answer_days`, lida com `ruleAt` na data da mensagem). Antes disso, a
   linha dele em Decidir agora diz "Pode liberar o lugar a partir de <data>", a maior das duas datas
   (`inactivityFreeAt`). A participação fecha com "Lugar livre por inatividade", o lugar chama a lista
-  de espera e a saída entra no histórico. A ação recusa antes dos 20 dias, antes dos 3 dias da
+  de espera e a saída entra no histórico. A ação recusa antes dos 14 dias, antes dos 3 dias da
   mensagem, sem mensagem ou depois de uma resposta. Não é punição, e nada sai do histórico da pessoa.
   O capitão não entra na conta.
-- Ciclo de repetição: depois de um "Vou continuar", o próximo aviso vem com 7 dias sem atividade (regra
-  `inactivity_repeat_days`), não 10. A participação conta as respostas "Vou continuar"
-  (`inactivity_repeats`). Na repetição, a linha do capitão diz "<Nome> disse que ia continuar, mas está
-  sem atividade de novo há N dias.", e o texto sugerido só acolhe, sem prazo nem ameaça ("Oi, <nome>!
-  Sentimos sua falta no <projeto> de novo. Se a rotina apertou, tudo bem, acontece. Me conta como você
-  está e se quer seguir com a gente?"). A pessoa vê só a mensagem e os dois botões, sem prazo: sem
-  resposta, o capitão decide o que fazer. Os prazos ficam na linha do capitão.
+- **Segunda mensagem (04/12).** Depois de um "Vou continuar", a segunda mensagem tem os mesmos dois
+  botões ("Vou continuar", "Quero sair") e os mesmos prazos da primeira. O texto sugerido, que o capitão
+  edita: "Oi, Ana! Tudo certo? Você está sem atividade no Checkout há alguns dias. Me diz como prefere
+  seguir." Liberar o lugar exige retorno escrito à pessoa. Mudou em 04/12: antes o novo aviso vinha aos 7
+  dias (`inactivity_repeat_days`), o texto só acolhia, sem prazo nem ameaça, a pessoa via a mensagem e
+  os dois botões sem prazo, e sem resposta o capitão decidia. Decidido em 04/12, ainda não implementado: o código ainda usa o texto e o ciclo
+  antigos. A participação conta as respostas "Vou continuar" (`inactivity_repeats`).
 - Liberar o lugar exige um retorno do capitão para a pessoa (pelo menos 30 caracteres, moderado), guardado
   em `exit_feedback`. Só a pessoa lê: em Explorar squads ("Seu lugar no <squad> ficou livre…", com o
   retorno) e no sino de notificações. A mensagem do capitão também chega pelo sino.
@@ -449,38 +568,77 @@ de novo. As regras abaixo ficam para quando ela entrar.
   liberado (`inactivityCases`). A lista de squads marca "N sem atividade" (sem mensagem ou esperando
   resposta).
 - A mensagem não entra no histórico do squad; "Quero sair" e o lugar liberado entram.
-- Atividade (protótipo): a maior data entre `memberships.last_active_at` (entrada ou "Vou continuar"),
-  os itens do board e PRs da pessoa no projeto e as entregas com crédito dela (`lastActivity`). A
-  mensagem fica na participação (`inactivity_message`, `inactivity_message_at`, `inactivity_message_by`,
+- **O que conta como atividade (04/12).** Commits da pessoa no projeto, com ou sem PR, em rascunho ou
+  não; reviews; comentários dela em PR ou issue. Abrir um PR conta uma vez. Mexer em card do board não
+  conta. Decidido em 04/12, ainda não implementado: o código (`lastActivity`) usa a maior data entre `memberships.last_active_at` (entrada ou
+  "Vou continuar"), os itens do board e PRs da pessoa no projeto e as entregas com crédito dela; não conta
+  review nem comentário, e conta item do board.
+- A mensagem fica na participação (`inactivity_message`, `inactivity_message_at`, `inactivity_message_by`,
   `inactivity_answer`, `inactivity_answered_at`, `inactivity_repeats`, no lugar do antigo
   `inactivity_notice_at`) e só a pessoa, o capitão, o super admin e a staff a leem. Ela vale para o
-  trecho atual sem atividade: depois de uma atividade nova, o capitão é avisado de novo (aos 10 dias, ou
-  aos 7 depois de um "Vou continuar") e uma mensagem nova apaga a resposta anterior.
-  Regras em `needsInactivityMessage`, `awaitsInactivityAnswer` e `freeSeatBlocker`; nada roda sozinho.
+  trecho atual sem atividade: depois de uma atividade nova, o capitão é avisado de novo e uma mensagem
+  nova apaga a resposta anterior. Regras em `needsInactivityMessage`, `awaitsInactivityAnswer` e
+  `freeSeatBlocker`; nada roda sozinho.
 
-### Subcapitão e sucessão
+### Subcapitão e votação
 
-- Quando um capitão assume, o Hub avisa que ele abre a votação para subcapitão em até 14 dias. Ele
-  pode abrir antes; se não abrir até a data, a votação abre sozinha.
-- Aberta a votação, quem quer ser subcapitão se inscreve em 7 dias. Depois, o squad vota sim ou não em
-  cada inscrito em 7 dias, sem placar. Sem ninguém inscrito, o capitão convida.
+- Quando um capitão assume, a votação para subcapitão abre sozinha 7 dias depois (04/12, maioria: Sther,
+  Amanda e Dandan; o 7K pediu 1 a 2 dias). O capitão pode abrir antes. Mudou em 04/12: antes eram 14 dias.
+- Aberta a votação, quem quer ser subcapitão se inscreve em 3 dias. Depois, o squad vota sim ou não em
+  cada inscrito em 3 dias, sem placar. Sem ninguém inscrito, o capitão convida. Mudou em 04/12: antes eram
+  7 dias de inscrição e 7 de votação. Os prazos são ajustáveis na tela Regras dos squads.
+- Quando o subcapitão deixa o papel ou vira capitão, abre outra votação sozinha (04/12).
+- No projeto novo, quem era subcapitão segue no papel, com o mesmo "Não vou continuar" de 3 dias dos
+  outros (04/12). Mudou em 04/12: antes seguia sem confirmar.
+- Decidido em 04/12, ainda não implementado: o código usa 14, 7 e 7 dias. Ao deixar o papel, nenhuma votação nova abre; ao assumir como
+  capitão, a votação abre depois do prazo contado de novo da posse (como para qualquer capitão). O
+  subcapitão levado ao projeto novo segue sem confirmar.
 - O subcapitão deixa o papel quando quiser, sem sair do squad nem do lugar.
 - A votação é só para subcapitão. Não há votação para capitão.
-- Ninguém segura o capitão. Ele avisa a saída e informa a data em que sai, a partir do dia seguinte. A
-  tela sugere o aviso recomendado (7 dias), sem bloquear uma data mais próxima, e pede confirmação. O
-  aviso é definitivo: a data não muda e não há desistência. Se mudar de ideia, ele fala com a staff, que
-  pode alocá-lo de novo como capitão na data. O aviso entra no log, e o squad inteiro vê um card com a
-  data.
-- Até a data, ele continua capitão e ninguém é alocado no lugar dele, nem pela staff: o prazo é dele.
-- Na data, o capitão sai do squad. Durante o aviso, a staff pode escolher o sucessor ("Escolher
-  sucessor"); ele aceita e assume na data. Sem sucessor, o subcapitão assume e o squad elege um
-  subcapitão novo. Sem os dois, a staff aloca o capitão a partir desse dia; até ele assumir, o squad
-  fica `inactive` e o projeto fica parado, sem candidaturas e sem aceitar entregas. Nada é encerrado.
 - No protótipo (rodada 3): `squads.subcaptain_id`, `subcaptain_invitee_id` e `captain_since`; tabelas
   `squad_subcaptain_votes`, `squad_subcaptain_candidates` e `squad_subcaptain_ballots`. Cada membro só
   lê o próprio voto; o eleito é quem tem mais "sim" que "não" (empate: quem se inscreveu antes).
-  `settleSubcaptainVotes` abre a votação no prazo e a apura. O subcapitão levado ao projeto novo segue
-  no papel.
+  `settleSubcaptainVotes` abre a votação no prazo e a apura.
+
+### Saída e troca de capitão (04/12)
+
+Sair é direito do voluntário, e o squad não pode parar. Decidido por maioria; o registro das decisões
+não diz quem divergiu.
+
+- **O capitão sai na hora, sem período de transição.** Diz o motivo à staff: é obrigatório, e só a staff o
+  lê. Todo o squad é avisado da saída e de quem assume, sem o motivo. A staff responde ao capitão,
+  confirma a saída e agradece. A staff não aprova nem recusa a saída.
+- **Quem assume, nesta ordem:** o subcapitão, na hora; sem subcapitão, alguém do squad convidado pelo
+  capitão que sai, que aceita ou recusa; só em último caso, a staff aloca um capitão temporário. Cada passo
+  tem prazo curto. Enquanto isso, o super admin cobre entregas e candidaturas, e as pessoas seguem
+  trabalhando.
+- Mudou em 04/12: antes o capitão avisava a saída com uma data (7 dias recomendados), o aviso era
+  definitivo, até a data ninguém era alocado no lugar dele, e sem sucessor nem subcapitão o squad ficava
+  `inactive` com o projeto parado, sem candidaturas e sem aceitar entregas.
+- Decidido em 04/12, ainda não implementado: o código ainda tem o aviso com data (`captainLeavesAt`, `announceCaptainExit`,
+  `settleCaptainExits`, regra `captain_exit_notice_days`). Quem assume na data é o sucessor escolhido pela
+  staff ou o subcapitão. Sem os dois, o squad fica `inactive` e o projeto parado. Não há motivo à staff,
+  aviso ao squad com o sucessor, convite a alguém do squad pelo capitão que sai, capitão temporário nem
+  resposta da staff.
+- **Acompanhamento do capitão.** O motivo da saída fica só com a staff. Ao alocar um capitão, a staff vê o
+  histórico dele: projetos que conduziu, quantos concluiu e de quantos saiu antes, diferenciando quem
+  passou o bastão de quem saiu sem aviso. Não há bloqueio automático por qualquer saída; a exceção
+  aprovada é o bloqueio de 14 dias do capitão que pausou, ajustável nas regras. Quem saiu antes de concluir
+  duas vezes seguidas conversa com a staff antes de assumir de novo. Não é punição. Decidido em 04/12, ainda não implementado: não existe essa
+  visão na tela de alocar capitão.
+- **Afastamento temporário.** O subcapitão assume como interino. Sem subcapitão, a staff convida um
+  interino, que aceita ou recusa. Só se ninguém assumir, o projeto pausa. Decidido em 04/12, ainda não implementado: não existe interino nem
+  o estado pausado do projeto.
+- **Projeto que não tem como seguir.** Dandan confirmou: não existe "descartado". O projeto fica
+  **Pausado**, com motivo, e a staff recebe lembretes periódicos para reativá-lo. Só encerra quando
+  concluído. O checkout contém rotina de pausa/retomada e acompanhamento, mas a entrega está parcial
+  e pendente do MVP. A periodicidade dos lembretes precisa ser confirmada; 7 dias é valor de implementação,
+  não decisão registrada do time.
+- **Capitão que pausou.** Fica 14 dias sem conduzir outro projeto, com prazo ajustável em Regras dos
+  squads (confirmado pela Dandan). Isso é diferente de punir automaticamente qualquer saída. O interino
+  não pede encerramento por conclusão: espera o capitão voltar.
+- Trocar o capitão pela staff continua como nas "Ações do super admin" (03/12): com motivo, em convite. A
+  proposta de registrar no histórico só a troca e a data (em vez do motivo) está em "Em aberto".
 
 ### Números (Regras dos squads)
 
@@ -500,24 +658,26 @@ valem desde a rodada 3.
 | Candidaturas por lugar livre | 3 |
 | Teto de candidaturas por janela | 15 |
 | Critérios do capitão por função | 5 |
+| Critérios essenciais por função | No mínimo 1, no máximo 2 (04/12). Ainda não implementado |
+| Projeto sem capitão vai ao Acompanhamento | 14 dias (04/12, maioria). Ainda não implementado |
 | Tamanho máximo, com o capitão | 8 pessoas |
 | Prazo do convite do GitHub | 7 dias |
 | Reenvios do convite do GitHub | 1 |
 | Extensões sem a staff | 2 |
-| Capitão é avisado da inatividade | 10 dias |
-| Capitão pode liberar o lugar | 20 dias (sem resposta à mensagem) |
+| Capitão é avisado da inatividade | 7 dias (04/12). Ainda não implementado: o código usa 10 |
+| Capitão pode liberar o lugar | 14 dias sem atividade, sem resposta à mensagem (04/12). Ainda não implementado: o código usa 20 |
 | Prazo para responder ao capitão | 3 dias (o lugar só é liberado depois dele) |
-| Novo aviso depois de 'Vou continuar' | 7 dias |
-| Aviso recomendado de saída do capitão | 7 dias |
-| Capitão abre a votação de subcapitão | 14 dias |
-| Inscrição para subcapitão | 7 dias |
-| Votação de subcapitão | 7 dias |
+| Novo aviso depois de 'Vou continuar' | 7 dias hoje. Em 04/12 o aviso passou a ser aos 7 dias para todos e a segunda mensagem a ter os mesmos prazos; a regra perde a função própria (ver "Em aberto") |
+| Aviso recomendado de saída do capitão | Sai em 04/12: o capitão sai na hora. Ainda não implementado: o código mantém a regra de 7 dias |
+| Capitão abre a votação de subcapitão | 7 dias, depois a votação abre sozinha (04/12). Ainda não implementado: o código usa 14 |
+| Inscrição para subcapitão | 3 dias (04/12). Ainda não implementado: o código usa 7 |
+| Votação de subcapitão | 3 dias (04/12). Ainda não implementado: o código usa 7 |
 | Contestar e responder | 3 dias cada |
 | Prazo para dizer "Não vou continuar" | 3 dias |
-| Novo pedido de encerramento depois de uma recusa | 7 dias |
-| Prazo da staff para decidir um pedido | 3 dias |
+| Novo pedido de encerramento depois de uma recusa | Sai em 04/12. Ainda não implementado: o código mantém a regra de 7 dias |
+| Prazo da staff para decidir um pedido | 3 dias (vale também para aprovar o projeto do capitão, 04/12) |
 | Duração máxima da janela de candidaturas | 30 dias |
-| Aviso de saída do membro | 3 dias |
+| Prazo para desfazer a saída do membro | 24 horas (era 3 dias de aviso) |
 
 ### Pedidos da staff
 
@@ -529,13 +689,23 @@ valem desde a rodada 3.
   a fila é uma visão (`staffRequests`) sobre as tabelas de cada tipo, e a contestação entra nela quando
   tiver tela. O prazo conta da data do pedido pela
   regra "Prazo da staff para decidir um pedido".
-- Recusar o pedido de encerramento (03/12): a staff recusa com motivo, e o capitão pede de novo 7 dias depois.
+- Devolver o pedido de encerramento: a staff devolve dizendo o que falta dos critérios de aceite (04/12).
+  Mudou em 04/12: antes (03/12) a staff recusava com motivo e o capitão pedia de novo 7 dias depois.
+  Implementado.
+- Projeto novo do capitão (04/12): entra na fila com o checklist de aprovação. Pedido sem resposta em 3
+  dias fica em destaque, com alerta, e nada é aprovado sozinho. Implementado (`project-review`), e a sugestão de issue do teste de entrada também entra na fila (`entry-test-issue`, Dandan, 04/12).
 
 ## Modelo de dados
 
 Tipos do `src/mocks/db.ts`, espelhando as Data classes do Laravel. Datas em ISO 8601. O protótipo
 do perfil público (thread "Conceito do perfil público", não commitado) já tem `Squad`,
 `SquadProject`, `Delivery`, `ProjectParticipant` e `ProjectEvidence`; os tipos abaixo os estendem.
+
+Tabelas de 04/12 deste lote (veja `server/database/schema.sql`): `project_reviews` (revisão do rascunho: Observação,
+quem continua, checklist), `project_definition_of_done`, `project_areas` (catálogo de funções),
+`entry_test_issues` e `entry_test_issue_suggestions`; colunas `projects.audience`, `projects.scope`,
+`project_role_criteria.essential`, `board_items.done_when` e `project_end_requests.criteria_met`.
+O estado `draft` do projeto e o log `project-approved` são novos.
 
 ```ts
 type UserRole = 'member' | 'admin' | 'super-admin' // staff = admin | super-admin
@@ -575,7 +745,7 @@ type SquadMembership = {
   projectId: string
   userId: string
   responsibilities: string
-  shownOnProfile: boolean
+  shownOnProfile: boolean // decidido em 04/12: a participação não sai do perfil; o campo some quando o código seguir a regra
   joinedAt: string
   leftAt: string | null
   leftReason: string | null
@@ -685,7 +855,7 @@ type GithubSync = {
 
 | Página | URL | Arquivo | Conteúdo |
 | --- | --- | --- | --- |
-| Squads | `/squads` | `landing/features/squads/squads/pages/index.tsx` | Ativos e inativos (filtro na URL), projeto atual, stack, capitão ou "vacancy", lugares abertos |
+| Squads | `/squads` | `landing/features/squads/squads/pages/index.tsx` | Ativos (filtro "abertas" na URL) e, no fim, os inativos; projeto atual, stack, capitão ou "vacancy", lugares abertos. Em 04/12: inativos só no filtro "Inativos" ou por link direto (`?filtro=inativos`) |
 | Detalhe do squad | `/squads/:squad` | `.../squads/pages/show.tsx` | Objetivo e critérios de aceite do projeto atual, capitão, membros, log do squad, botão Candidatar-se |
 | Projeto | `/squads/:squad/projects/:project` | `.../squads/projects/pages/show.tsx` | Objetivo, critérios de aceite, membros com o que cada um fez, entregas aceitas, link do repositório |
 
@@ -696,7 +866,7 @@ junto. A URL do squad não muda depois de publicada.
 
 | Página | URL | Arquivo | Conteúdo e estados |
 | --- | --- | --- | --- |
-| Teste de entrada | `/app/squads/entry-test` | `panel-app/features/squads/entry-test/pages/show.tsx` | Instruções; estado: sem PR, PR aberto esperando a staff, aprovado, fechado sem merge (link para os comentários) |
+| Teste de entrada | `/app/squads/entry-test` | `panel-app/features/squads/entry-test/pages/show.tsx` | Instruções; estado: sem PR, PR aberto esperando a staff, aprovado, fechado sem merge (link para os comentários). Em 04/12: lista as issues marcadas, ou "Sem issues no momento" com a opção de propor uma melhoria; formulário para sugerir issue; a sugestão vai para Pedidos |
 | Candidatura | `/app/squads/:squad/projects/:project/applications/create` | `.../squads/squads/applications/pages/create.tsx` | Perguntas do capitão; bloqueada sem teste aprovado, sem lugar ou com candidatura pendente |
 | Minhas candidaturas | `/app/squads/applications` | `.../squads/applications/pages/index.tsx` | Estado de cada uma, retorno do capitão, convite do GitHub pendente |
 | Meu squad | `/app/squads/:squad` | `.../squads/squads/pages/show.tsx` | Visão geral: pessoas, entregas do projeto, card do projeto (duração e "Termina em"), convite para capitão (quem só foi convidado, sem estar no squad, vê o convite como a página inteira: "Convite para capitão do <squad>", brasão, descrição, quem convidou e quando, motivo, Aceitar e Recusar), mensagem do capitão sobre atividade, subcapitão e votação, Pedir validação, Sair do squad |
@@ -708,7 +878,7 @@ junto. A URL do squad não muda depois de publicada.
 | Seção | URL | Arquivo | Conteúdo |
 | --- | --- | --- | --- |
 | Candidaturas | `/app/squads/:squad/applications` | `.../squads/squads/applications/pages/index.tsx` | Lista por projeto; painel com evidências, perfil, PR do teste; retorno único com Aceitar, Lista de espera e Recusar |
-| Novo projeto | `/app/squads/:squad/projects/create` | `.../squads/squads/projects/pages/create.tsx` | Só sem projeto ativo: objetivo, critérios, lugares por função (até 8 pessoas), até 5 critérios por função, prazo das candidaturas e repositório |
+| Novo projeto | `/app/squads/:squad/projects/create` | `.../squads/squads/projects/pages/create.tsx` | Só sem projeto ativo: objetivo, critérios, lugares por função (até 8 pessoas), até 5 critérios por função, prazo das candidaturas e repositório. Em 04/12: cria um rascunho que a staff aprova, escolhe as funções do catálogo e marca cada critério como Essencial ou Desejável; define a definição de pronto e a Observação para a staff |
 | Formulário de candidatura (antes "Perguntas e lugares") | `/app/squads/:squad/projects/:project/edit` | `.../squads/squads/projects/pages/edit.tsx` | Lugares por função (até 8 pessoas com o capitão; nenhuma função abaixo de quem já ocupa ou tem lugar reservado), perguntas opcionais, encerrar projeto |
 | Entregas para aceitar | `/app/squads/:squad/deliveries` | `.../squads/squads/deliveries/pages/index.tsx` | Pendentes, com critério, crédito pré-preenchido e evidências; Aceitar e Devolver |
 | ~~Membros~~ | `/app/squads/:squad/members` | (removida) | Aba removida em 03/12: repetia a lista Pessoas da Visão geral. A URL redireciona para `/app/squads/:squad`; o botão Formulário de candidatura foi para o card do projeto, na coluna da direita de Meu squad |
@@ -718,13 +888,20 @@ junto. A URL do squad não muda depois de publicada.
 | Página | URL | Arquivo | Conteúdo |
 | --- | --- | --- | --- |
 | Squads | `/admin/squads` | `panel-admin/features/squads/squads/pages/index.tsx` | Todos os squads, estado, capitão, projeto atual ("N sem atividade" quando há casos de inatividade), pendências do capitão |
-| Novo squad | `/admin/squads/create` | `.../squads/squads/pages/create.tsx` | Nome, descrição, brasão, capitão (convidado) |
+| Novo squad | `/admin/squads/create` | `.../squads/squads/pages/create.tsx` | Nome, descrição, capitão (convidado). Desde 04/12 o brasão é sorteado pelo Hub e a staff não o escolhe |
 | Squad | `/admin/squads/:squad` | `.../squads/squads/pages/show.tsx` | Brasão; inativo numa linha ("Inativo, sem projeto." + Novo projeto, "Inativo, sem capitão." + Alocar capitão); convite de capitão com Cancelar; Escolher sucessor durante o aviso; subcapitão; lista "Pessoas" com a função sob o nome; "Acompanhamento" (quem está sem atividade, dias, estado da mensagem e quando o lugar pode ser liberado); log; ações de super admin com motivo |
 | Novo projeto | `/admin/squads/:squad/projects/create` | `.../squads/squads/projects/pages/create.tsx` | Campos padronizados, criar ou vincular repositório |
 | Testes de entrada | `/admin/squads/entry-tests` | `.../squads/entry-tests/pages/index.tsx` | PRs esperando revisão, mais antigos primeiro, com link para o GitHub |
-| Pedidos | `/admin/squads/requests` | `.../squads/squads/requests/pages/index.tsx` | Fila única de decisões da staff: tipo, squad, projeto, quem pediu, prazo, estado e decisão; Decidir abre a decisão |
+| Pedidos | `/admin/squads/requests` | `.../squads/squads/requests/pages/index.tsx` | Fila única de decisões da staff: tipo, squad, projeto, quem pediu, prazo, estado e decisão; Decidir abre a decisão. Em 04/12: ganha o projeto novo do capitão, com checklist, e a sugestão de issue do teste de entrada; o pedido vencido fica em destaque, com alerta |
 | Regras dos squads | `/admin/squads/rules` | `.../squads/rules/pages/index.tsx` | Os números dos squads, histórico de mudanças; Alterar só para o super admin |
+| Áreas dos projetos (catálogo de funções) | `/admin/squads/areas` | `.../squads/areas/pages/index.tsx` | A staff ativa e desativa as áreas da validação que viram funções de projeto; o catálogo nunca fica vazio |
 | Integração GitHub | `/admin/system/github` | `.../system/github/pages/show.tsx` | App instalado, último webhook, última varredura, divergências, Sincronizar agora |
+
+### Avisos
+
+O sino na barra lateral mostra as notificações não lidas, as mais recentes num painel lateral, e uma página lista
+todas (já no código). É por ele que chegam a mensagem do capitão sobre inatividade e o lugar liberado. Ao
+despausar um projeto, o Hub notificaria quem estava no squad; isso é só proposta (ver "Em aberto").
 
 ### Estados que toda tela cobre
 
@@ -771,17 +948,17 @@ o prefixo `/app/squads/` com `{squad}`.
 | `PUT /app/squads/{squad}/applications/{application}/notes` | `panel-app.squads.applications.notes.update` | `saveApplicationNotes` | Capitão, super admin | Candidatura do squad; moderação aprova o texto |
 | `PATCH /app/squads/{squad}/applications/{application}` | `panel-app.squads.applications.update` | `acceptApplication`, `declineApplication` | Capitão, super admin | `pending`; aceitar exige lugar livre; recusar exige `reason` e `nextSteps` com pelo menos 30 caracteres cada e aprovados pela moderação |
 | `PATCH /app/squads/{squad}/projects/{project}` | `panel-app.squads.projects.update` | `updateProjectSettings`, `endProject` | Capitão (lugares), staff (encerrar) | Lugares por função, até 8 pessoas, nenhuma função abaixo de quem ocupa ou tem lugar reservado; encerrar é da staff e exige projeto `active` |
-| `POST /app/squads/{squad}/projects/{project}/end-requests` | `panel-app.squads.projects.end-requests.store` | `requestProjectEnd` | Capitão | Projeto `active`; motivo com ao menos 10 caracteres; nenhum pedido pendente; 7 dias depois da última recusa |
+| `POST /app/squads/{squad}/projects/{project}/end-requests` | `panel-app.squads.projects.end-requests.store` | `requestProjectEnd` | Capitão | Projeto `active`; motivo com ao menos 10 caracteres; nenhum pedido pendente; todos os critérios de aceite marcados como cumpridos; sem espera depois de uma devolução (a regra dos 7 dias saiu em 04/12) |
 | `DELETE /app/squads/{squad}/projects/{project}/continuation` | `panel-app.squads.projects.continuation.destroy` | `declineContinuation` | Quem seguiu | Participação levada pelo capitão, ainda dentro dos 3 dias |
 | `PATCH /admin/squads/{squad}/projects/{project}` | `panel-admin.squads.projects.update` | `closeProject` | Staff | Projeto `active`; aprova um pedido pendente |
 | `PATCH /admin/squads/{squad}/end-requests/{request}` | `panel-admin.squads.projects.end-requests.update` | `decideProjectEnd` | Staff | Pedido `pending`; aprovar encerra; recusar exige motivo com ao menos 10 caracteres |
 | `PATCH /app/squads/{squad}/deliveries/{delivery}` | `panel-app.squads.deliveries.update` | `acceptDelivery`, `returnDelivery` | Capitão, super admin | `pending` (o que o merge do capitão não aceitou sozinho); aceitar exige ao menos um crédito com `part` preenchido, `context` e PR com merge; a entrega só do capitão é recusada (aceita no GitHub, pela aprovação de outra pessoa do time) |
 | ~~`PATCH /app/squads/{squad}/members/{membership}`~~ | ~~`panel-app.squads.members.update`~~ | (removida) | | Removida em 03/12 com a aba Membros. A responsabilidade em texto livre saiu do modelo: a função diz o que a pessoa faz, e as entregas, o que ela fez. Os textos já gravados foram para o histórico, no "Entrou no squad" de cada pessoa |
-| `POST /app/squads/{squad}/member-exit` | `panel-app.squads.member-exit.store` | `leaveSquad` | O próprio membro | Participação ativa, sem aviso dado; o capitão usa o aviso dele. Sai 3 dias depois, quando o lugar fica livre |
-| `DELETE /app/squads/{squad}/member-exit` | `panel-app.squads.member-exit.destroy` | `cancelLeaveSquad` | O próprio membro | Aviso dado e ainda dentro dos 3 dias |
+| `POST /app/squads/{squad}/member-exit` | `panel-app.squads.member-exit.store` | `leaveSquad` | O próprio membro | Participação ativa, sem aviso dado; o capitão usa o aviso dele. Sai 24 horas depois, quando o lugar fica livre |
+| `DELETE /app/squads/{squad}/member-exit` | `panel-app.squads.member-exit.destroy` | `cancelLeaveSquad` | O próprio membro | Aviso dado e ainda dentro das 24 horas |
 | `POST /admin/squads` | `panel-admin.squads.store` | `createSquad` | Staff | Nome e slug únicos |
 | `POST /admin/squads/{squad}/projects` | `panel-admin.squads.projects.store` | `createProject` | Staff | Squad sem projeto ativo; objetivo e ao menos um critério de aceite; capitão com GitHub vinculado; repositório inexistente (criar) ou da organização (vincular) |
-| `POST /app/squads/{squad}/projects` | `panel-app.squads.projects.store` | `createSquadProject` | Capitão do squad | Os mesmos campos do admin; decisão sobre cada pessoa do projeto anterior, com retorno de ao menos 30 caracteres a quem não segue; ao menos um lugar, até 8 pessoas com o capitão; de 1 a 5 critérios por função aberta; candidaturas fechando numa data futura; nome inédito no squad |
+| `POST /app/squads/{squad}/projects` | `panel-app.squads.projects.store` | `createSquadProject` | Capitão do squad | Os mesmos campos do admin; decisão sobre cada pessoa do projeto anterior, com retorno de ao menos 30 caracteres a quem não segue; ao menos um lugar, até 8 pessoas com o capitão; de 1 a 5 critérios por função aberta (de 1 a 2 essenciais, regra `role_essentials_max`); candidaturas fechando numa data futura; nome inédito no squad |
 | `PATCH /admin/squads/{squad}/captain` | `panel-admin.squads.captain.update` | `changeCaptain` | Staff para alocar em vaga ou escolher sucessor no aviso; super admin para trocar | Cria um convite; motivo obrigatório ao trocar (ao menos 10 caracteres); um convite aberto por squad; novo capitão com GitHub vinculado; lugar livre no projeto |
 | `DELETE /admin/squads/captain-invitations/{invitation}` | `panel-admin.squads.captain-invitations.destroy` | `cancelCaptainInvitation` | Staff | Convite pendente ou agendado |
 | `PATCH /app/squads/captain-invitations/{invitation}` | `panel-app.squads.captain-invitations.update` | `acceptCaptainInvitation`, `declineCaptainInvitation` | Convidado | Convite pendente dele; aceitar fecha a participação atual e assume (ou agenda para a data de saída); recusar volta a Pedidos |
@@ -794,11 +971,16 @@ o prefixo `/app/squads/` com `{squad}`.
 | `POST /app/squads/{squad}/subcaptain-invitations` | `panel-app.squads.subcaptain-invitations.store` | `inviteSubcaptain` | Capitão | Votação fechada sem eleito; convidado do squad |
 | `PATCH /app/squads/{squad}/subcaptain-invitations` | `panel-app.squads.subcaptain-invitations.update` | `answerSubcaptainInvitation` | Convidado | Convite dele |
 | `DELETE /app/squads/{squad}/subcaptain` | `panel-app.squads.subcaptain.destroy` | `leaveSubcaptainRole` | Subcapitão | É o subcapitão |
-| `POST /app/squads/{squad}/members/{membership}/inactivity-messages` | `panel-app.squads.members.inactivity-messages.store` | `sendInactivityMessage` | Capitão ou super admin | 10 dias sem atividade (7 depois de um "Vou continuar") e nenhuma mensagem esperando resposta; não para o capitão nem para quem avisou a saída; texto com ao menos 20 caracteres aprovado pela moderação |
+| `POST /app/squads/{squad}/members/{membership}/inactivity-messages` | `panel-app.squads.members.inactivity-messages.store` | `sendInactivityMessage` | Capitão ou super admin | 10 dias sem atividade (7 depois de um "Vou continuar"; em 04/12 passa a 7 para todos, ainda não implementado) e nenhuma mensagem esperando resposta; não para o capitão nem para quem avisou a saída; texto com ao menos 20 caracteres aprovado pela moderação |
 | `PATCH /app/squads/{squad}/members/inactivity-message` | `panel-app.squads.members.inactivity-messages.update` | `answerInactivityMessage` | O próprio membro | Mensagem do capitão sem resposta; "Vou continuar" recomeça a contagem e soma uma repetição, "Quero sair" começa o aviso de saída |
-| `DELETE /app/squads/{squad}/members/{membership}` | `panel-app.squads.members.destroy` | `freeInactiveSeat` | Capitão ou super admin | 20 dias sem atividade; mensagem mandada no trecho atual e sem resposta há 3 dias; sem aviso de saída. Fecha com "Lugar livre por inatividade" |
+| `DELETE /app/squads/{squad}/members/{membership}` | `panel-app.squads.members.destroy` | `freeInactiveSeat` | Capitão ou super admin | 20 dias sem atividade (em 04/12 passa a 14, ainda não implementado); mensagem mandada no trecho atual e sem resposta há 3 dias; sem aviso de saída. Fecha com "Lugar livre por inatividade" |
 | `DELETE /admin/squads/{squad}/members/{membership}` | `panel-admin.squads.members.destroy` | `removeMember` | Super admin | Motivo obrigatório |
 | `PATCH /admin/squads/{squad}/members/{membership}` | `panel-admin.squads.members.update` | `reassignMember` | Super admin | Motivo; squad de destino com projeto ativo |
+| `PATCH /admin/squads/projects/{project}/review` | `panel-admin.squads.projects.review.update` | `approveProjectDraft` | Staff | Projeto `draft` com revisão `pending`; os cinco itens do checklist marcados; o projeto vira `provisioning` |
+| `PATCH /admin/squads/areas/{area}` | `panel-admin.squads.areas.update` | `updateProjectArea` | Staff | Área aberta na validação; valor diferente do atual; o catálogo mantém ao menos uma função ativa |
+| `POST /app/squads/entry-test/issue-suggestions` | `panel-app.squads.entry-test.issue-suggestions.store` | `suggestEntryTestIssue` | Membro | Link de issue ou repositório da He4rt; título com ao menos 5 e texto de 20 a 280 caracteres; até 3 pendentes; sem duplicar a lista |
+| `PATCH /admin/squads/entry-test/issue-suggestions/{suggestion}` | `panel-admin.squads.entry-test.issue-suggestions.update` | `decideEntryTestIssueSuggestion` | Staff | Sugestão `pending`; aprovar põe a issue na lista, recusar exige motivo com ao menos 10 caracteres; a pessoa é avisada no sino |
+| `POST /webhooks/github` (`issues.labeled`) | `github.webhook.issues.labeled` | `entryTestIssueLabeled` | GitHub | Rótulo "teste-de-entrada" posto por quem é da staff ou capitão; tirar o rótulo tira a issue da lista |
 | `PATCH /admin/squads/rules/{rule}` | `panel-admin.squads.rules.update` | `updateSquadRule` | Super admin | Regra com efeito no Hub; inteiro dentro do limite; valor diferente do atual; motivo com ao menos 10 caracteres |
 | `POST /admin/system/github/sync` | `panel-admin.system.github.sync.store` | `syncGithub` | Staff | |
 | `POST /api/github/webhook` | (sem ação mockada; simulado pelas ações de debug) | | GitHub | Assinatura válida; entrega idempotente |
@@ -837,7 +1019,7 @@ Novos, já no `PRODUCT_METRICS.md`:
 | Explorar squads | Não segui para o projeto novo (com retorno) |
 | Entregas para aceitar | Gerar 10 entregas pendentes; Aceitar sem crédito (erro esperado) |
 | Admin Squads | Criar projeto com repositório existente (erro esperado); Provisionamento falha |
-| Admin Squad | Capitão pede o encerramento; Capitão avisa a saída para daqui a 3 dias; Convidado recusa o convite (vai para Pedidos); Entrar como Marina ou Daniel |
+| Admin Squad | Capitão pede o encerramento; Capitão avisa a saída para o dia seguinte; Convidado recusa o convite (vai para Pedidos); Entrar como Marina ou Daniel |
 | Integração GitHub | Gerar divergência de acesso; Webhook atrasado 2 dias |
 | Regras dos squads | Entrar como super admin ou staff; Mudar o prazo da oferta; Valor fora do limite (erro esperado); Sem motivo; Gerar 20 mudanças; Esvaziar o histórico |
 | Pedidos | Pedido vencido; Pedidos em todos os projetos; Capitão pede a terceira extensão; Convidado recusa ser capitão do Bot do Discord; Recusa curta (erro esperado); Esvaziar |
@@ -969,3 +1151,57 @@ Funcionalidade: Squad nunca é apagado
     Então o log registra a saída com autor e motivo
     E as entregas aceitas de "Bruno" continuam no log e no histórico dele
 ```
+
+## Em aberto
+
+Nada aqui é regra. Cada item é proposta, ou o time ainda não decidiu. O que cada um respondeu em 04/12 está
+junto.
+
+**Teste de entrada**
+
+- O que é "mudar a natureza do teste" (por exemplo, o teste por nível de complexidade depois do MVP) e quem
+  decide.
+- A staff aprova a sugestão de issue de membro de fora (decidido pela Dandan). A entrega ainda deve ser
+  conferida no lote parcial; não é mais uma pergunta de produto.
+
+**Projeto e funções**
+
+- Áreas adicionais: o MVP segue as atuais da validação. Análise de Dados, Infraestrutura, QA, DevOps,
+  Cybersecurity e PO foram sugestões do 7K, não novas habilitações aprovadas.
+- O que acontece com a candidatura e a lista de espera quando o projeto é pausado. O 7K respondeu "Sim", sem
+  dizer a quê.
+
+**Saída, troca e afastamento do capitão**
+
+- O prazo de cada passo da sucessão do capitão. A sugestão é 2 dias; o time só decidiu "prazo curto".
+- Troca de capitão (proposta, em discussão): o motivo é obrigatório e fica só com a staff, e o histórico do
+  squad registra só a troca e a data ("Júlia assumiu como capitã em 04/12"). Ninguém do time contestou.
+- Afastamento temporário: faltam duração, eventual prorrogação e detalhamento de quem pode ser interino
+  além do subcapitão. O prazo de 30 dias foi exemplo, não confirmação. Já está fechado que o interino
+  mantém o trabalho e espera o capitão voltar para pedir a conclusão.
+- Pausa e quem espera (Amanda, a única que respondeu): com o projeto pausado, as pessoas ficam livres para
+  participar de outro projeto da mesma área e perdem a vaga reservada no pausado; quem não achar pode esperar
+  a retomada; ao despausar, o Hub notifica quem estava no squad.
+
+**Inatividade**
+
+- A regra "Novo aviso depois de 'Vou continuar'" (7 dias): com o aviso em 7 dias para todos e a segunda
+  mensagem com os mesmos prazos, ela continua como regra à parte ou sai? Esta é uma lacuna deste documento, não
+  uma resposta do time.
+
+**Validação**
+
+- "Retorno para crescer" substitui "ainda não" por confirmação da Dandan. Não voltar ao retorno
+  escondido só do capitão; a indicação depende do aceite da pessoa.
+
+**Perfil**
+
+- "Aberta a oportunidades": o selo público fica para depois do MVP; o interruptor que só a staff vê
+  continua, por confirmação da Dandan.
+
+**Interface**
+
+- Central de ajuda (escopo solicitado pela Dandan, implementação parcial e pendente do MVP): ícone ao lado do sino e uma página com perguntas por tópico
+  (Squads, Candidatura, Inatividade, Validação, Perfil), com imagens e "Copiar como Markdown"; no fim,
+  "Ainda com dúvida?" manda para a fila de Pedidos. Descrições curtas; a explicação longa vai para um FAQ com
+  ícone de ajuda, só onde explica uma regra que a pessoa precisa entender para agir.

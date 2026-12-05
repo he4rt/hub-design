@@ -7,10 +7,12 @@ import {
   applicationWindow,
   applyBlocker,
   canResendInvite,
-  criteriaNeeded,
+  meetsCriteria,
   canManageSquad,
+  GITHUB_REQUIRED,
   inviteExpired,
   freeSeats,
+  requireGithub,
   requireText,
   roleFreeSeats,
   waitingList,
@@ -63,6 +65,7 @@ export function applyToProject(userId: string, projectId: string, input: Applica
     const project = state.projects.find((p) => p.id === projectId)
     if (!project) throw new MockError('Projeto não encontrado.')
     const blocker = applyBlocker(state, userId, project)
+    if (blocker === GITHUB_REQUIRED.squad) requireGithub(state, userId, 'squad_application', blocker, 'github')
     if (blocker) throw new MockError(blocker)
     const user = state.users.find((u) => u.id === userId)
     const now = new Date().toISOString()
@@ -121,7 +124,8 @@ export const FEEDBACK_MIN = 30
 export type CriterionCheck = { roleId: RoleId; criterionId: string; confirmed: boolean }
 
 /**
- * Apt or not, from the captain's checks: apt with half of the criteria of the application's role. Null
+ * Apt or not, from the captain's checks: every essential criterion of the application's role and half of the desirable
+ * ones, rounded up (04/12). Null
  * while a criterion is unchecked. Applications from before roles have no criteria.
  */
 export function aptness(state: MockDb, applicationId: string, checks: CriterionCheck[]): boolean | null {
@@ -132,7 +136,7 @@ export function aptness(state: MockDb, applicationId: string, checks: CriterionC
   if (!role) return false
   const confirmed = (criterionId: string) => checks.find((c) => c.roleId === role.id && c.criterionId === criterionId)?.confirmed
   if (role.criteria.some((c) => confirmed(c.id) === undefined)) return null
-  return role.criteria.filter((c) => confirmed(c.id)).length >= criteriaNeeded(role)
+  return meetsCriteria(role, (id) => confirmed(id) === true)
 }
 
 /** Checks the captain's clicks and returns the evidence with them; a criterion without evidence is never confirmed. */

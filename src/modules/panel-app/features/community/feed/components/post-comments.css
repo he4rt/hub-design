@@ -85,7 +85,12 @@
   white-space: pre-line;
 }
 
-.post-comments__delete {
+.post-comments__tools {
+  display: flex;
+  align-self: flex-end;
+}
+
+.post-comments__tool {
   display: inline-grid;
   place-items: center;
   width: 28px;
@@ -100,6 +105,10 @@
 
   &:hover {
     background: var(--surface-2);
+    color: var(--text);
+  }
+
+  &[data-danger]:hover {
     color: var(--danger-text);
   }
 
@@ -123,6 +132,27 @@
   color: var(--text-muted);
   font: var(--text-caption);
   text-align: center;
+}
+
+.post-comments__edited {
+  color: var(--text-faint);
+}
+
+.post-comments__edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+
+  .ui-input {
+    width: 100%;
+  }
+}
+
+.post-comments__edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 
 /* The field closes the card, under a divider as wide as the card, like the action bar. */

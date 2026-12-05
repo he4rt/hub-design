@@ -4,10 +4,13 @@ Mapa dos estados do domínio para a família semântica de cor. Um estado nunca 
 
 | Estado | Entidade | Família | Texto do chip |
 | --- | --- | --- | --- |
+| `draft` | projeto do capitão, antes da aprovação da staff | warning | Aguardando a staff |
 | `provisioning` | projeto | neutral | Preparando |
+| `paused` | projeto sem quem o conduza, último recurso | neutral | Pausado |
 | `active` | projeto, squad | success | Ativo |
 | `inactive` | squad | neutral | Inativo |
 | vacancy | squad sem capitão | warning | Sem capitão · vacancy |
+| awaiting-captain | squad cujo capitão saiu e a sucessão está em andamento | warning | Aguardando capitão |
 | `open` | teste de entrada | info | Aguardando revisão |
 | `approved` | teste de entrada | success | Teste aprovado |
 | `closed` | teste de entrada | neutral | Fechado sem merge |
@@ -17,10 +20,18 @@ Mapa dos estados do domínio para a família semântica de cor. Um estado nunca 
 | `accepted` | candidatura | success | Aceita |
 | `declined` | candidatura | neutral | Recusada com retorno |
 | `invite-expired` | candidatura | neutral | Convite não aceito |
-| `ended` | candidatura (o projeto acabou antes da decisão) | neutral | Encerrada |
+| `ended` | candidatura (o projeto acabou antes da decisão) | neutral | Projeto encerrado (com uma curta justificativa) |
 | devolvida | entrega | warning | Devolvida |
+| `returned` | pedido de encerramento devolvido pela staff, com o que falta | neutral | Devolvido |
 | `queued` | pedido de validação | neutral | Na fila |
 | `offered` | pedido de validação | info | Oferecido a um validador |
+| `awaiting-other-validator` | andamento do pedido de validação (membro e capitão) | warning | Aguardando outro validador |
+| `invited` | indicação do capitão | warning | Aguardando resposta |
+| `received` | denúncia ou mensagem à staff | warning | Recebida |
+| `acknowledged` | denúncia ou mensagem à staff | info | Em análise |
+| `decided` | denúncia ou mensagem à staff | success | Decidida |
+| `accepted` | indicação do capitão | success | Aceita |
+| `declined` | indicação do capitão | neutral | Não aceita |
 | `assigned` | pedido de validação | info | Com um validador |
 | `recorded` | validação | success | Registrada |
 | ativo | validador | success | Ativo |

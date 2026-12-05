@@ -34,6 +34,7 @@ export default function FeedShow() {
           userId: others[i % others.length].id,
           body: `Comentário gerado ${i + 1}: anotei para estudar também, obrigado por compartilhar o que funcionou.`,
           createdAt: new Date(now - (25 - i) * 60_000).toISOString(),
+          editedAt: null,
           deletedAt: null,
           removal: null,
         }))

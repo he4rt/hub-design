@@ -1,12 +1,12 @@
 import { ageOn, MIN_AGE, PROVIDERS } from '@/lib/member-profile'
 import { track } from '@/mocks/analytics'
 import { db, findUser, makeUser, newId, updateUser, type SocialProvider, type User } from '@/mocks/db'
+import { loginThrottle, tooManyAttempts } from '@/mocks/login-throttle'
 import { MockError, mockAction } from '@/mocks/mock-action'
 import { linkAccount } from '@/modules/panel-app/lib/linked-accounts'
 import { validateDevProfile, type DevProfileInput } from '@/modules/panel-app/lib/dev-profile'
 import { authMailGateway } from '@/modules/panel-app/lib/auth-mail'
-
-export const PASSWORD_MIN_LENGTH = 8
+import { assertNewPassword, PASSWORD_MIN_LENGTH } from '@/modules/panel-app/lib/password'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 /** 3 to 30 lowercase letters, digits or hyphens; no hyphen at the ends. */
@@ -15,6 +15,12 @@ const USERNAME_PATTERN = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/
 function findByEmail(email: string): User | undefined {
   const normalized = email.trim().toLowerCase()
   return db.get().users.find((user) => user.email.toLowerCase() === normalized)
+}
+
+/** A suspended member does not get in: the screen says why, with the reason the staff wrote (docs/staff.md). */
+function assertNotSuspended(user: User) {
+  if (!user.suspension) return
+  throw new MockError(`Sua conta está suspensa. Motivo: "${user.suspension.reason}". Só a staff reativa: fale com ela pelo e-mail da He4rt.`)
 }
 
 /** Sends a member without the Hub profile to the questions, and records the start once. */
@@ -35,14 +41,25 @@ function startSession(userId: string) {
 /**
  * Password login. Works for accounts created in the Basement or the Job
  * Finder too: the identity is shared. A social login waiting for this account
- * is linked now that the member proved it is theirs.
+ * is linked now that the member proved it is theirs. After LOGIN_MAX_ATTEMPTS wrong passwords in a row for
+ * the same e-mail it waits LOGIN_LOCK_MINUTES, whether or not the e-mail has an account.
  */
 export function login(input: { email: string; password: string }) {
   return mockAction('panel-app.session.store', { email: input.email }, () => {
+    const throttle = loginThrottle()
+    const blocked = throttle.blockedFor('web', input.email)
+    if (blocked !== null) throw tooManyAttempts(blocked)
     const user = findByEmail(input.email)
     if (!user || db.get().passwords[user.id] !== input.password) {
+      const locked = throttle.failed('web', input.email)
+      if (locked !== null) {
+        track('login_locked', { guard: 'web' })
+        throw tooManyAttempts(locked)
+      }
       throw new MockError('E-mail ou senha inválidos.')
     }
+    throttle.cleared('web', input.email)
+    assertNotSuspended(user)
     const pending = db.get().pendingSocialLink
     let linked: SocialProvider | null = null
     if (pending && pending.email.toLowerCase() === user.email.toLowerCase()) {
@@ -67,6 +84,7 @@ export type SocialIdentity = { name: string; email: string; emailVerified: boole
 export function socialLogin(provider: SocialProvider, identity: SocialIdentity) {
   return mockAction('panel-app.social-session.store', { provider, handle: identity.handle }, () => {
     const existing = findByEmail(identity.email)
+    if (existing) assertNotSuspended(existing)
     if (!existing) {
       db.set((state) => ({ ...state, pendingSocialSignUp: { provider, ...identity }, pendingSocialLink: null }))
       return { status: 'needs-sign-up' as const }
@@ -154,6 +172,7 @@ export function register(input: RegisterInput) {
       username: input.username,
       birthDate: input.birthDate,
       emailVerifiedAt: pending?.emailVerified ? at : null,
+      hasPassword: !pending,
       usageNoticeAcceptedAt: at,
       termsAcceptedAt: at,
       createdAt: at,
@@ -170,26 +189,25 @@ export function register(input: RegisterInput) {
   })
 }
 
-/** The GitHub comes first: it is required for everyone, as the squads' workplace and the source of evidence. */
-export const ONBOARDING_STEPS = ['github', 'objective', 'areas', 'startingPoint', 'languages'] as const
+/** The profile questions, in order. The GitHub is not one: it is optional until a squad or a validation asks for it. */
+export const ONBOARDING_STEPS = ['objective', 'areas', 'startingPoint', 'languages'] as const
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number]
 
 export function hasGithub(user: User): boolean {
   return user.linkedAccounts.some((account) => account.provider === 'github')
 }
 
-/** An account enters the app only with the profile questions answered and the GitHub linked. */
+/** An account enters the app with the profile questions answered. The GitHub is only asked for squads and validation. */
 export function needsOnboarding(user: User): boolean {
-  return !user.onboardedAt || !hasGithub(user)
+  return !user.onboardedAt
 }
 
 /** First profile question the member has not answered; the onboarding opens there. */
 export function firstUnansweredStep(user: User): number {
-  if (!hasGithub(user)) return 0
-  if (!user.objective) return 1
-  if (user.areas.length === 0) return 2
-  if (!user.startingPoint) return 3
-  return 4
+  if (!user.objective) return 0
+  if (user.areas.length === 0) return 1
+  if (!user.startingPoint) return 2
+  return 3
 }
 
 /** Only the languages may be skipped. */
@@ -213,18 +231,6 @@ export function answerOnboardingStep(
       throw new MockError('Responda às etapas anteriores antes de continuar.', 'step')
     }
     if (options.skip && !SKIPPABLE_STEPS.includes(step)) throw new MockError('Esta pergunta não pode ser pulada.')
-    if (step === 'github') {
-      if (hasGithub(user)) return { userId, done: !!user.onboardedAt }
-      // Stands in for the GitHub OAuth callback, which returns the handle.
-      const owner = db
-        .get()
-        .users.find((u) => u.id !== userId && u.linkedAccounts.some((a) => a.provider === 'github' && a.handle === user.username))
-      if (owner) throw new MockError('Este GitHub já está vinculado a outra conta.', step)
-      linkAccount(userId, 'github', user.username)
-      track('onboarding_step_completed', { userId, step })
-      // A member who answered the questions before the GitHub became required is done now.
-      return { userId, done: !!user.onboardedAt }
-    }
 
     const value = options.skip ? (step === 'languages' ? [] : null) : answer[step]
     if (!options.skip) {
@@ -271,10 +277,7 @@ export function sendPasswordResetLink(input: { email: string }) {
 
 export function resetPassword(input: { token: string; password: string; confirmation: string }) {
   return mockAction('panel-app.new-password.store', { token: '[redacted]' }, () => {
-    if (input.password.length < PASSWORD_MIN_LENGTH) {
-      throw new MockError(`A senha precisa ter ao menos ${PASSWORD_MIN_LENGTH} caracteres.`, 'password')
-    }
-    if (input.password !== input.confirmation) throw new MockError('As senhas não conferem.', 'confirmation')
+    assertNewPassword(input.password, input.confirmation)
 
     authMailGateway().consume('password-reset', input.token, db.get().users, (user) => {
       db.set((state) => ({

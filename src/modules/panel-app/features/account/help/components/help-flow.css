@@ -1,0 +1,55 @@
+.help-flow {
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.help-flow__steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-flow__step {
+  display: flex;
+  flex: 1 1 10rem;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.help-flow__badge {
+  flex: none;
+}
+
+.help-flow__circle {
+  fill: var(--surface-2);
+  stroke: var(--border);
+}
+
+.help-flow__number {
+  fill: var(--text);
+  font: var(--text-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.help-flow__text {
+  min-width: 0;
+  font: var(--text-body);
+  overflow-wrap: anywhere;
+}
+
+.help-flow__caption {
+  margin-top: var(--space-2);
+  color: var(--text-muted);
+  font: var(--text-caption);
+}

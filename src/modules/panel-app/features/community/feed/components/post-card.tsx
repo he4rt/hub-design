@@ -26,6 +26,7 @@ import {
   updatePostVisibility,
 } from '../actions'
 import { CollectionPicker } from './collection-picker'
+import { ReportDialog } from '@/modules/panel-app/components/report-dialog'
 import { PostComments } from './post-comments'
 import { PostSaveButton } from './post-save-button'
 import { ReactButton, ReactionSummary } from './reaction-bar'
@@ -58,6 +59,7 @@ export function PostCard({
   const now = useNow()
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [editingCollections, setEditingCollections] = useState(false)
+  const [reporting, setReporting] = useState(false)
   const [draftCollections, setDraftCollections] = useState(post.collectionIds)
   // Dialogs open from the menu, so closing one puts the focus back on the menu button.
   const menuButton = useRef<HTMLButtonElement>(null)
@@ -141,6 +143,19 @@ export function PostCard({
             </p>
           )}
         </div>
+        {!own && !post.deletedAt && (
+          <>
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button ref={menuButton} variant="ghost" size="sm" aria-label="Mais ações da publicação">•••</Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuItem onSelect={() => setReporting(true)}>Denunciar</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <ReportDialog open={reporting} onOpenChange={setReporting} onClose={refocusMenu} targetType="feed-post" targetId={post.id} userId={viewerId} />
+          </>
+        )}
         {own && (
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
@@ -255,7 +270,7 @@ export function PostCard({
             </div>
           </dl>
           {/* How close it got to the objective is the author's own reading: nobody else sees it. */}
-          {own && (
+          {own && post.objectiveProgress && (
             <p className="post-card__progress" title="Só você vê esta linha.">
               <Target size={14} aria-hidden />
               {labelOf(OBJECTIVE_PROGRESS, post.objectiveProgress)} do objetivo

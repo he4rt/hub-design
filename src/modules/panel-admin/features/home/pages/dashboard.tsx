@@ -13,7 +13,7 @@ function count(n: number, one: string, many: string) {
 }
 
 export default function Dashboard() {
-  const users = useDb((state) => state.users)
+  const users = useDb((state) => state.users).filter((user) => !user.deletedAt)
   const admins = users.filter(isStaff).length
   const members = users.length - admins
 

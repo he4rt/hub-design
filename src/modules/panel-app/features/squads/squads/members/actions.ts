@@ -7,12 +7,18 @@ import {
   appendLog,
   awaitsInactivityAnswer,
   canManageSquad,
-  dayOf,
-  formatDate,
+  captainExitState,
+  captainLeaveBlocker,
+  captainLeaveState,
+  captainPauseBlocker,
+  leaveReturnState,
+  openLeave,
+  formatDateTime,
   freeSeatBlocker,
   INACTIVITY_MESSAGE_MIN,
   INACTIVITY_REASON,
   isCaptain,
+  isInactivityRepeat,
   inactivityWarningDays,
   needsInactivityMessage,
   openVote,
@@ -30,8 +36,8 @@ export function canLeave(captainId: string | null, userId: string): boolean {
 }
 
 /**
- * The member says they leave and has the rule `member_exit_notice_days` to rethink (docs/squads.md). Until then they
- * stay, with access to the repository; on that day `settleMemberExits` takes them out and frees the seat.
+ * The member says they leave and has the rule `member_exit_undo_hours` to undo it (docs/squads.md). Until then they
+ * stay, with access to the repository; when the time passes `settleMemberExits` takes them out and frees the seat.
  */
 export function leaveSquad(userId: string, squadId: string) {
   return mockAction('panel-app.squads.member-exit.store', { squadId }, () => {
@@ -39,11 +45,11 @@ export function leaveSquad(userId: string, squadId: string) {
     const squad = state.squads.find((s) => s.id === squadId)
     const active = state.memberships.filter((m) => m.squadId === squadId && m.userId === userId && m.leftAt === null)
     if (!squad || active.length === 0) throw new MockError('Você não está neste squad.')
-    if (!canLeave(squad.captainId, userId)) throw new MockError('O capitão avisa a saída com a data em que sai.')
-    if (active[0].leavesAt) throw new MockError(`Você já avisou que sai em ${formatDate(active[0].leavesAt)}.`)
-    const leavesAt = dayOf(Date.now() + ruleValue(state, 'member_exit_notice_days') * 24 * 60 * 60 * 1000)
+    if (!canLeave(squad.captainId, userId)) throw new MockError('O capitão sai da capitania em Sair da capitania.')
+    if (active[0].leavesAt) throw new MockError(`Você já avisou que sai em ${formatDateTime(active[0].leavesAt)}.`)
+    const leavesAt = new Date(Date.now() + ruleValue(state, 'member_exit_undo_hours') * 60 * 60 * 1000).toISOString()
     db.set((s) => ({ ...s, memberships: s.memberships.map((m) => (active.includes(m) ? { ...m, leavesAt } : m)) }))
-    appendLog({ squadId, projectId: active[0].projectId, kind: 'member-leaving', actorId: userId, subjectId: userId, detail: `sai em ${formatDate(leavesAt)}` })
+    appendLog({ squadId, projectId: active[0].projectId, kind: 'member-leaving', actorId: userId, subjectId: userId, detail: `sai em ${formatDateTime(leavesAt)}` })
     track('squad_leave_announced', { squadId, projectId: active[0].projectId, userId, role: 'member' })
   })
 }
@@ -58,19 +64,52 @@ export function cancelLeaveSquad(userId: string, squadId: string) {
 }
 
 /**
- * Nobody holds the captain: they say the day they leave, from tomorrow on, and the day does not change
- * (docs/squads.md). Until then nobody takes their place; on that day `settleCaptainExits` takes them out.
+ * The captain leaves at once, with no transition (docs/squads.md, 04/12). The reason is mandatory and only the staff reads it;
+ * the whole squad hears of the exit and of who takes over. Who takes over, in order: the subcaptain, at once; without one,
+ * whoever of the squad the captain invites now (`inviteeId`, optional), who accepts or declines in `captain_succession_days`;
+ * last, the staff allocates a captain. The staff answers the captain; it never approves or refuses the exit.
  */
-export function announceCaptainExit(userId: string, squadId: string, leavesAt: string) {
-  return mockAction('panel-app.squads.captain-exit.store', { squadId, leavesAt }, () => {
-    const squad = db.get().squads.find((s) => s.id === squadId)
-    if (!squad || !isCaptain(squad, userId)) throw new MockError('Só o capitão avisa a saída.')
-    if (squad.captainLeavesAt) throw new MockError(`Você já avisou que sai em ${formatDate(squad.captainLeavesAt)}.`)
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(leavesAt)) throw new MockError('Escolha o dia em que você sai.', 'leavesAt')
-    if (leavesAt <= dayOf(Date.now())) throw new MockError('Escolha um dia a partir de amanhã.', 'leavesAt')
-    db.set((s) => ({ ...s, squads: s.squads.map((x) => (x.id === squadId ? { ...x, captainLeavesAt: leavesAt } : x)) }))
-    appendLog({ squadId, projectId: activeProject(db.get(), squadId)?.id ?? null, kind: 'captain-leaving', actorId: userId, subjectId: userId, detail: `sai em ${formatDate(leavesAt)}` })
+export function leaveCaptaincy(userId: string, squadId: string, input: { reason: string; inviteeId?: string | null }) {
+  return mockAction('panel-app.squads.captain-exit.store', { squadId, ...input }, () => {
+    const state = db.get()
+    const squad = state.squads.find((s) => s.id === squadId)
+    if (!squad || !isCaptain(squad, userId)) throw new MockError('Só o capitão sai da capitania.')
+    if (openLeave(state, squadId)) throw new MockError('Há um afastamento em andamento. Volte do afastamento antes de sair.')
+    const reason = requireText(input.reason ?? '', 10, 'Diga à staff o motivo, com ao menos 10 caracteres. Só a staff lê.', 'reason')
+    const inviteeId = input.inviteeId || null
+    if (inviteeId && !subcaptainOf(state, squad)) {
+      if (inviteeId === userId || !squadVoters(state, squadId).includes(inviteeId)) throw new MockError('Convide alguém do squad.', 'inviteeId')
+      const blocker = captainPauseBlocker(state, inviteeId, squadId, Date.now())
+      if (blocker) throw new MockError(blocker, 'inviteeId')
+    }
+    db.set((s) => captainExitState(s, squadId, userId, reason, inviteeId, Date.now()))
     track('squad_leave_announced', { squadId, userId, role: 'captain' })
+    return { successor: subcaptainOf(state, squad) ? 'subcaptain' : inviteeId ? 'invitee' : 'staff' }
+  })
+}
+
+/**
+ * The captain steps away for a while (04/12): the subcaptain takes over as interim at once; without one the staff invites an
+ * interim, and only if nobody takes the project the staff pauses it. It lasts the rule `captain_leave_days`. The reason is for the staff.
+ */
+export function startCaptainLeave(userId: string, squadId: string, reason: string) {
+  return mockAction('panel-app.squads.captain-leave.store', { squadId, reason }, () => {
+    const state = db.get()
+    const blocker = captainLeaveBlocker(state, squadId, userId)
+    if (blocker) throw new MockError(blocker)
+    const text = requireText(reason ?? '', 10, 'Diga à staff o motivo, com ao menos 10 caracteres. Só a staff lê.', 'reason')
+    db.set((s) => captainLeaveState(s, squadId, userId, text, Date.now()))
+    track('squad_captain_leave_started', { squadId, userId })
+  })
+}
+
+/** The captain comes back from the leave: the interim steps down, and a project paused for the leave resumes. */
+export function returnFromCaptainLeave(userId: string, squadId: string) {
+  return mockAction('panel-app.squads.captain-leave.destroy', { squadId }, () => {
+    const leave = openLeave(db.get(), squadId)
+    if (!leave || leave.captainId !== userId) throw new MockError('Você não está afastado deste squad.')
+    db.set((s) => leaveReturnState(s, leave.id, Date.now()))
+    track('squad_captain_leave_ended', { squadId, outcome: 'returned' })
   })
 }
 
@@ -142,7 +181,8 @@ export function leaveSubcaptainRole(userId: string, squadId: string) {
   return mockAction('panel-app.squads.subcaptain.destroy', { squadId }, () => {
     const squad = db.get().squads.find((s) => s.id === squadId)
     if (!squad || squad.subcaptainId !== userId) throw new MockError('Você não é o subcapitão deste squad.')
-    db.set((s) => ({ ...s, squads: s.squads.map((x) => (x.id === squadId ? { ...x, subcaptainId: null } : x)) }))
+    // Leaving the role opens another vote by itself (04/12).
+    db.set((s) => ({ ...s, squads: s.squads.map((x) => (x.id === squadId ? { ...x, subcaptainId: null, subcaptainVacatedAt: new Date().toISOString() } : x)) }))
     appendLog({ squadId, projectId: activeProject(db.get(), squadId)?.id ?? null, kind: 'subcaptain-changed', actorId: userId, subjectId: userId, detail: 'deixou o papel' })
   })
 }
@@ -170,6 +210,7 @@ export function sendInactivityMessage(userId: string, membershipId: string, mess
       ),
     }))
     notify(m.userId, 'inactivity-message', { title: `Mensagem do capitão do ${squad.name}`, url: `/app/squads/${squad.slug}` })
+    track('squad_inactivity_message_sent', { squadId: squad.id, projectId: m.projectId, repeat: isInactivityRepeat(m), by: userId === squad.captainId ? 'captain' : 'super-admin' })
   })
 }
 
@@ -184,7 +225,7 @@ export function answerInactivityMessage(userId: string, squadId: string, answer:
     if (!m || !awaitsInactivityAnswer(state, m)) throw new MockError('Não há mensagem do capitão para responder.')
     if (answer !== 'continue' && answer !== 'leave') throw new MockError('Responda "Vou continuar" ou "Quero sair".')
     const at = new Date().toISOString()
-    const leavesAt = answer === 'leave' ? dayOf(Date.now() + ruleValue(state, 'member_exit_notice_days') * 24 * 60 * 60 * 1000) : null
+    const leavesAt = answer === 'leave' ? new Date(Date.now() + ruleValue(state, 'member_exit_undo_hours') * 60 * 60 * 1000).toISOString() : null
     db.set((s) => ({
       ...s,
       memberships: s.memberships.map((x) =>
@@ -193,8 +234,9 @@ export function answerInactivityMessage(userId: string, squadId: string, answer:
           : x,
       ),
     }))
+    track('squad_inactivity_answered', { squadId, projectId: m.projectId, answer })
     if (leavesAt) {
-      appendLog({ squadId, projectId: m.projectId, kind: 'member-leaving', actorId: userId, subjectId: userId, detail: `sai em ${formatDate(leavesAt)}` })
+      appendLog({ squadId, projectId: m.projectId, kind: 'member-leaving', actorId: userId, subjectId: userId, detail: `sai em ${formatDateTime(leavesAt)}` })
       track('squad_leave_announced', { squadId, projectId: m.projectId, userId, role: 'member' })
     }
   })

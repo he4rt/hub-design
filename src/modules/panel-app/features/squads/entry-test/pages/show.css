@@ -159,3 +159,49 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The issues of the entry test: the GitHub reference in mono, the title beside it. */
+.entry-test__issues {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    min-width: 0;
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--border);
+    font: var(--text-body);
+
+    &:first-child {
+      padding-top: 0;
+      border-top: none;
+    }
+  }
+
+  .entry-test__title {
+    flex: 1 1 200px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.entry-test__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin: 0;
+
+  p {
+    margin: 0;
+    font: var(--text-body);
+  }
+}

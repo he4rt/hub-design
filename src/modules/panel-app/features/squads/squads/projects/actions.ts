@@ -1,5 +1,5 @@
 import { track } from '@/mocks/analytics'
-import { db, newId, type ApplicationQuestion, type RoleId } from '@/mocks/db'
+import { db, newId, type ApplicationQuestion, type MockDb, type RoleId } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
 import { notify, notifyEndedApplications } from '@/mocks/notifications'
 import {
@@ -12,6 +12,7 @@ import {
   canManageSquad,
   closeProjectState,
   endRequestBlocker,
+  unmetCriteria,
   EXTENSION_WEEKS,
   extensionBlocker,
   extensionNeedsStaff,
@@ -41,12 +42,15 @@ export type NewProjectInput = ProjectBaseInput &
   ProjectRolesInput & {
     /** Person by person, who from the previous project continues; whoever does not gets the captain's feedback. */
     carry?: CarryChoice[]
+    /** The captain's optional "Observação" to the staff, who reads it with the draft. */
+    note?: string
   }
 
 /**
- * The captain creates the squad's next project (ADR-0003), with no staff review in between: the standard
- * fields, the open seats by role with their criteria, and the application window. Only the staff picks
- * the captain, so the project keeps the squad's.
+ * The captain creates the squad's next project as a draft (04/12): the standard fields, the open seats by role with
+ * their criteria, and the application window. The staff approves it with a checklist before the applications open,
+ * and a person of the staff who creates it skips the review. Only the staff picks the captain, so the project keeps
+ * the squad's.
  */
 export function createSquadProject(actorId: string, squadId: string, input: NewProjectInput) {
   return mockAction('panel-app.squads.projects.store', input, () => {
@@ -58,6 +62,11 @@ export function createSquadProject(actorId: string, squadId: string, input: NewP
     if (!captain) throw new MockError('O squad está sem capitão. A staff aloca um antes do próximo projeto.')
     if (!githubHandle(captain)) throw new MockError('O capitão precisa ter o GitHub vinculado.')
     const base = projectBase(state, squadId, input)
+    // The staff's own project is not reviewed; the captain's is a draft until the staff approves it.
+    const draft = !isStaff(state.users.find((u) => u.id === actorId))
+    const note = (input.note ?? '').trim()
+    if (note) requireText(note, 1, '', 'note')
+    if (note.length > 500) throw new MockError('A observação cabe em 500 caracteres.', 'note')
     // Whoever continues keeps their role and seat, which count in the new project's seats.
     const carry = projectCarry(state, squadId, input.carry)
     const carried = carry.filter((c) => c.continues).map((c) => c.membership.roleId)
@@ -67,36 +76,39 @@ export function createSquadProject(actorId: string, squadId: string, input: NewP
 
     const id = newId()
     const now = Date.now()
-    db.set((s) =>
-      applyCarry(
+    const createdAt = new Date(now).toISOString()
+    const withProject = (s: MockDb): MockDb => ({
+      ...s,
+      projects: [
+        ...s.projects,
         {
-          ...s,
-          projects: [
-            ...s.projects,
-            {
-              ...base,
-              id,
-              repository,
-              seats: people,
-              // The criteria decide who is apt; questions are the captain's optional extras. Availability is suggested.
-              applicationQuestions: [{ id: newId(), text: AVAILABILITY_QUESTION, required: false }],
-              roles: withCriteria,
-              applicationWindow,
-            },
-          ],
+          ...base,
+          id,
+          status: draft ? ('draft' as const) : base.status,
+          repository,
+          seats: people,
+          // The criteria decide who is apt; questions are the captain's optional extras. Availability is suggested.
+          applicationQuestions: [{ id: newId(), text: AVAILABILITY_QUESTION, required: false }],
+          roles: withCriteria,
+          applicationWindow,
         },
-        id,
-        carry,
-        now,
-      ),
-    )
-    // Whoever the captain carried hears it, with the days to say "Não vou continuar" on Meu squad.
-    for (const c of carry.filter((c) => c.continues)) {
-      notify(c.membership.userId, 'project-continued', { title: `Você segue no ${base.name}, o projeto novo do ${squad.name}. Confirme ou diga que não vai continuar.`, url: `/app/squads/${squad.slug}` })
+      ],
+      projectReviews: draft
+        ? [...(s.projectReviews ?? []), { projectId: id, requestedBy: actorId, note, carry: input.carry ?? [], status: 'pending' as const, createdAt, decidedBy: null, decidedAt: null, checklist: null }]
+        : s.projectReviews,
+    })
+    // A draft carries nobody yet: the choice waits in the review and applies when the staff approves.
+    db.set((s) => (draft ? withProject(s) : applyCarry(withProject(s), id, carry, now)))
+    if (!draft) {
+      // Whoever the captain carried hears it, with the days to say "Não vou continuar" on Meu squad.
+      for (const c of carry.filter((c) => c.continues)) {
+        notify(c.membership.userId, 'project-continued', { title: `Você segue no ${base.name}, o projeto novo do ${squad.name}. Confirme ou diga que não vai continuar.`, url: `/app/squads/${squad.slug}` })
+      }
     }
-    track('squad_project_created', { squadId, projectId: id, repositoryMode: input.repositoryMode })
-    if (carry.length > 0) track('squad_project_members_carried', { squadId, projectId: id, carried: carried.length, notCarried: carry.length - carried.length })
-    return { projectId: id, slug: base.slug }
+    track('squad_project_created', { squadId, projectId: id, repositoryMode: input.repositoryMode, draft })
+    if (draft) track('squad_project_review_requested', { squadId, projectId: id })
+    if (!draft && carry.length > 0) track('squad_project_members_carried', { squadId, projectId: id, carried: carried.length, notCarried: carry.length - carried.length })
+    return { projectId: id, slug: base.slug, draft }
   })
 }
 
@@ -196,25 +208,30 @@ export function endProject(actorId: string, projectId: string, options = { archi
 }
 
 /**
- * The captain asks the staff to end the project, with a short reason. One request at a time; after a
- * refusal, a new one only PROJECT_END_RETRY_DAYS later.
+ * The captain asks the staff to end the project, marking every acceptance criterion as met (04/12): the project ends
+ * only when they are, and giving up is not an end: whoever does not want to go on asks to leave. One request at a
+ * time; when the staff returns one saying what is missing, the captain asks again whenever they want.
  */
-export function requestProjectEnd(actorId: string, projectId: string, input: { reason: string; archiveRepository: boolean }) {
+export function requestProjectEnd(actorId: string, projectId: string, input: { reason: string; criteriaMet: string[]; archiveRepository: boolean }) {
   return mockAction('panel-app.squads.projects.end-requests.store', { projectId, ...input }, () => {
     const state = db.get()
     const project = state.projects.find((p) => p.id === projectId)
     if (!project) throw new MockError('Projeto não encontrado.')
     if (!isCaptain(state.squads.find((s) => s.id === project.squadId), actorId)) throw new MockError('Só o capitão pede o encerramento.')
-    const blocker = endRequestBlocker(state, project, Date.now())
+    const blocker = endRequestBlocker(state, project)
     if (blocker) throw new MockError(blocker)
-    const reason = requireText(input.reason ?? '', 10, 'Diga em ao menos 10 caracteres por que o projeto termina.', 'reason')
+    const missing = unmetCriteria(project, input.criteriaMet ?? [])
+    if (missing.length > 0) {
+      throw new MockError(`O projeto só encerra com os critérios de aceite cumpridos. Falta marcar: ${missing.map((c) => `"${c.text}"`).join('; ')}. Quem não quer seguir pede para sair do squad.`, 'criteriaMet')
+    }
+    const reason = requireText(input.reason ?? '', 10, 'Conte em ao menos 10 caracteres o que foi entregue, para a staff conferir.', 'reason')
     if (typeof input.archiveRepository !== 'boolean') throw new MockError('Escolha se o repositório deve ser arquivado.')
     const id = newId()
     db.set((s) => ({
       ...s,
       projectEndRequests: [
         ...(s.projectEndRequests ?? []),
-        { id, projectId, requestedBy: actorId, reason, archiveRepository: input.archiveRepository, status: 'pending', decidedBy: null, decidedAt: null, refusalReason: null, createdAt: new Date().toISOString() },
+        { id, projectId, requestedBy: actorId, reason, criteriaMet: project.acceptanceCriteria.map((c) => c.id), archiveRepository: input.archiveRepository, status: 'pending', decidedBy: null, decidedAt: null, refusalReason: null, createdAt: new Date().toISOString() },
       ],
     }))
     appendLog({ squadId: project.squadId, projectId, kind: 'project-end-requested', actorId, reason })

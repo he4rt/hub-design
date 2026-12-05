@@ -2,6 +2,7 @@ import { Database } from 'bun:sqlite'
 import { randomUUIDv7 } from 'bun'
 import { readFileSync } from 'node:fs'
 import { migrateGithub } from '../github-queue'
+import { migrateCaptainExit } from './migrate-captain-exit'
 import { migrateCertifications } from './migrate-certifications'
 import { migrateFeed } from './migrate-feed'
 import { migrateFeedRemoval } from './migrate-feed-removal'
@@ -26,7 +27,7 @@ function open(): Database {
   // A fresh database has no tables yet: the seed creates them from the schema.
   if (database.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users'").get()) {
     // Data migrations read old columns and values, so they run before the schema sync drops them.
-    for (const migrate of [migrateProfileAbout, migrateFeed, migrateProfileCover, migrateFeedRemoval, migrateSpokenLanguages, migrateMural, migrateReactions, migrateResponsibilities, migrateCertifications, migrateValidationReview])
+    for (const migrate of [migrateProfileAbout, migrateFeed, migrateProfileCover, migrateFeedRemoval, migrateSpokenLanguages, migrateMural, migrateReactions, migrateResponsibilities, migrateCertifications, migrateValidationReview, migrateCaptainExit])
       migrate(database)
     migrateSchema(database)
     migrateNotices(database)
@@ -103,6 +104,9 @@ const DROPPED: Record<string, Record<string, string>> = {
     notes_updated_at: 'replaced by decided_at',
     second_role: 'MVP has one role per application (03/12); old applications count by their main role',
   },
+  // The announced exit day and the invitation's start day left the model (04/12): the captain leaves at once now.
+  squads: { captain_leaves_at: 'the notice of an exit with a date was dropped by migrateCaptainExit; the captain stays' },
+  squad_captain_invitations: { starts_on: 'the exit day is gone: the captain leaves at once; scheduled invitations went back to pending' },
   squad_memberships: {
     responsibilities: 'moved to the squad log by migrateResponsibilities, as the detail of "Entrou no squad"',
     // The automatic notice had no text nor author; the captain now writes the message (inactivity_message*).
@@ -186,7 +190,7 @@ export function migrateFresh() {
 }
 
 /** Tables that hold the model; the session tables are kept when the model is rewritten. */
-const SESSION_TABLES = ['sessions', 'pending_social_identities', 'github_jobs', 'github_resources', 'github_identities', 'action_receipts']
+const SESSION_TABLES = ['sessions', 'pending_social_identities', 'login_attempts', 'github_jobs', 'github_resources', 'github_identities', 'action_receipts']
 
 /**
  * Replaces every model row in one transaction, then checks every foreign key before committing.

@@ -239,6 +239,20 @@
   -webkit-line-clamp: 3;
 }
 
+.squad-board__task-done {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-muted);
+  font: var(--text-caption);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+
+  strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+}
+
 .squad-board__task-foot {
   display: flex;
   align-items: center;

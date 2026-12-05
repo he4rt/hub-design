@@ -3,6 +3,7 @@ import { BadgeCheck, Route, UsersRound } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router'
 import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
+import { CriterionKind } from '@/components/squads/criterion-kind'
 import { MemberList } from '@/components/squads/member-list'
 import { PastProjects } from '@/components/squads/past-projects'
 import { ProjectSummary } from '@/components/squads/project-summary'
@@ -19,7 +20,7 @@ import {
   SQUAD_ROLE_LABELS,
   activeMemberships,
   activeProject,
-  criteriaNeeded,
+  aptRuleText,
   findSquadBySlug,
   formatDate,
   roleFreeSeats,
@@ -309,12 +310,12 @@ function Roles({ project }: { project: Project }) {
             <div className="squad-show__role-head">
               <h3>{SQUAD_ROLE_LABELS[role.id]}</h3>
               <p className="squad-show__muted">
-                Apta ou apto com {criteriaNeeded(role)} de {role.criteria.length} critérios
+                Apta ou apto com {aptRuleText(role)}
               </p>
             </div>
             <ul className="squad-show__criteria">
               {role.criteria.map((c) => (
-                <li key={c.id}>{c.text} {c.topic && <Badge variant="comp">{c.topic}</Badge>}</li>
+                <li key={c.id}>{c.text} <CriterionKind essential={c.essential} /> {c.topic && <Badge variant="comp">{c.topic}</Badge>}</li>
               ))}
             </ul>
           </li>

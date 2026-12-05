@@ -1,3 +1,4 @@
+import { ObjectiveHistory } from '@/modules/panel-app/components/objective-history'
 import { useActionState, useOptimistic, useRef, useState, useTransition, type ReactNode } from 'react'
 import { Bug, CalendarClock, ChartColumn, Check, Clock, Target, TrendingUp, ChevronDown, CodeXml, Lock, UsersRound, Server, ShieldCheck, type LucideIcon } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
@@ -162,6 +163,7 @@ export default function Matriz() {
         <GoalStep key="goal" userId={userId} matrix={matrix} onBack={() => go('today')} onDone={() => go('summary')} />
       )}
       {step === 'summary' && matrix && <Summary userId={userId} matrix={matrix} />}
+      {step === 'summary' && matrix && <ObjectiveHistory userId={userId} />}
     </div>
   )
 }

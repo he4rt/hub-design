@@ -1,10 +1,13 @@
 import { LANGUAGE_LEVELS, LINKED_PROVIDERS, SITUATIONS, SPOKEN_LANGUAGES } from '@/lib/member-profile'
 import { track } from '@/mocks/analytics'
 import { db, findUser, updateUser, type City, type LinkedProvider, type Situation, type SpokenLanguage } from '@/mocks/db'
+import { anonymizeAccount, deletionBlocker } from '@/mocks/account-deletion'
+import { exportOf } from '@/mocks/data-export'
 import { MockError, mockAction } from '@/mocks/mock-action'
 import { MUNICIPALITIES } from '@/mocks/municipalities'
 import { validateDevProfile, type DevProfileInput } from '@/modules/panel-app/lib/dev-profile'
 import { canUnlink, linkAccount } from '@/modules/panel-app/lib/linked-accounts'
+import { assertNewPassword } from '@/modules/panel-app/lib/password'
 import { assertProfileOwner, moderateProfileText } from '@/mocks/member-profile'
 import { locksValidatorRequirements, VALIDATOR_LOCK } from '@/mocks/validation'
 
@@ -33,6 +36,78 @@ export function updateProfile(userId: string, input: { name: string; email: stri
       emailVerifiedAt: u.email === email ? u.emailVerifiedAt : null,
     }))
     return { userId }
+  })
+}
+
+export type PasswordInput = { currentPassword: string; password: string; confirmation: string }
+
+/**
+ * "Trocar senha": the account has a password, so the current one is asked first. The API ends the member's other
+ * sessions after it (server/actions.ts); this session stays. The password never goes in the logged input.
+ */
+export function updatePassword(userId: string, input: PasswordInput) {
+  return mockAction('panel-app.settings.password.update', { userId }, () => {
+    assertProfileOwner(userId)
+    if (db.get().passwords[userId] === undefined) {
+      throw new MockError('Sua conta entra só com login social. Crie uma senha primeiro.')
+    }
+    if (db.get().passwords[userId] !== input.currentPassword) throw new MockError('A senha atual está incorreta.', 'currentPassword')
+    assertNewPassword(input.password, input.confirmation)
+    if (input.password === input.currentPassword) throw new MockError('A nova senha precisa ser diferente da atual.', 'password')
+    db.set((s) => ({ ...s, passwords: { ...s.passwords, [userId]: input.password } }))
+    track('password_changed', { userId })
+    return { userId }
+  })
+}
+
+/** "Criar senha": an account that signs in only with a social login adds a password, without one to confirm. */
+export function createPassword(userId: string, input: Pick<PasswordInput, 'password' | 'confirmation'>) {
+  return mockAction('panel-app.settings.password.store', { userId }, () => {
+    assertProfileOwner(userId)
+    if (db.get().passwords[userId] !== undefined) throw new MockError('Sua conta já tem senha. Troque a senha.')
+    assertNewPassword(input.password, input.confirmation)
+    db.set((s) => ({ ...s, passwords: { ...s.passwords, [userId]: input.password } }))
+    updateUser(userId, (u) => ({ ...u, hasPassword: true }))
+    track('password_created', { userId })
+    return { userId }
+  })
+}
+
+/**
+ * "Baixar meus dados": the member's own data as the API holds it (src/mocks/data-export.ts), for the screen to save as
+ * a JSON file. Reading it is not a change, so it leaves no receipt (the file would sit in the database for two days).
+ */
+export function exportMyData(userId: string) {
+  return mockAction('panel-app.settings.data-export.show', { userId }, () => {
+    assertProfileOwner(userId)
+    track('data_exported', { userId })
+    return exportOf(db.get(), userId, new Date().toISOString())
+  })
+}
+
+export type AccountDeletionInput = { password?: string; email?: string }
+
+/**
+ * "Excluir minha conta", confirmed with the password, or with the e-mail typed for an account that has none. Refuses a
+ * captain and an active validator, who have to hand over first. The account is anonymized, not erased: see
+ * `anonymizeAccount`. The API ends every session of the account (server/actions.ts).
+ */
+export function deleteAccount(userId: string, input: AccountDeletionInput) {
+  return mockAction('panel-app.settings.account.destroy', { userId }, () => {
+    assertProfileOwner(userId)
+    const blocker = deletionBlocker(db.get(), userId)
+    if (blocker) throw new MockError(blocker)
+    const user = findUser(userId)
+    if (!user) throw new MockError('Conta não encontrada.')
+    const password = db.get().passwords[userId]
+    if (password !== undefined) {
+      if (!input.password || input.password !== password) throw new MockError('A senha está incorreta.', 'password')
+    } else if ((input.email ?? '').trim().toLowerCase() !== user.email.toLowerCase()) {
+      throw new MockError('Digite o seu e-mail como está na conta.', 'email')
+    }
+    db.set((s) => anonymizeAccount(s, userId, new Date().toISOString()))
+    track('account_deleted', { userId })
+    return { deleted: true }
   })
 }
 

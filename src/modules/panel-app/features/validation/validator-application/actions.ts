@@ -3,7 +3,7 @@ import { track } from '@/mocks/analytics'
 import { db, newId, type LearningRecord, type MockDb, type ValidationArea } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
 import { approvers, notifyOnce } from '@/mocks/notifications'
-import { formatDate, requireText } from '@/mocks/squads'
+import { formatDate, GITHUB_REQUIRED, requireGithub, requireText } from '@/mocks/squads'
 import { NO_EMPLOYER, reapplyAt, VALIDATION_AREAS } from '@/mocks/validation'
 import { linkAccount } from '@/modules/panel-app/lib/linked-accounts'
 
@@ -91,7 +91,7 @@ export function applyAsValidator(userId: string, input: ValidatorApplicationInpu
     )
     if (communityContribution.length > COMMUNITY_MAX) throw new MockError(`Use até ${COMMUNITY_MAX} caracteres.`, 'communityContribution')
 
-    if (!source.github) throw new MockError('Vincule o seu GitHub para validar.', 'github')
+    requireGithub(state, userId, 'validator_application', GITHUB_REQUIRED.validator, 'github')
     let linkedin = source.linkedin
     if (!linkedin) {
       const match = LINKEDIN_PATTERN.exec(input.linkedinUrl.trim())

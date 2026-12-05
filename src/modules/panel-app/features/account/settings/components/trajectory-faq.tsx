@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { HelpPopover } from '@/components/ui/help-popover'
+import { HelpLink } from '@/modules/panel-app/components/help-link'
 
 /** The questions members ask about the Trajetória tab, behind the help button next to its intro. */
 export function TrajectoryFaq() {
@@ -18,8 +19,10 @@ export function TrajectoryFaq() {
           ),
         },
         { question: 'E meus cursos e certificados?', answer: 'Entram em Cursos e certificações, com o link do certificado. Aparecem como declarados por você.' },
-        { question: 'Como escondo um projeto de squad?', answer: 'No card Squads, desligue o projeto. O histórico do squad não muda.' },
+        { question: 'Posso esconder um projeto de squad?', answer: 'Não: a participação em squad faz parte da sua trajetória e aparece sempre no perfil publicado. Quem não quer aparecer deixa o perfil não publicado e aparece como "Um membro".' },
       ]}
-    />
+    >
+      <HelpLink question="perf-trajetoria" />
+    </HelpPopover>
   )
 }

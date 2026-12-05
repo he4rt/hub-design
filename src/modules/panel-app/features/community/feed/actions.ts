@@ -9,7 +9,6 @@ import {
   type FeedComment,
   type FeedPost,
   type MemberProject,
-  type ObjectiveProgress,
   type ReactionType,
 } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
@@ -94,7 +93,7 @@ export function createProject(userId: string, input: ProjectInput) {
       userId,
       learned: '',
       applied: '',
-      objectiveProgress: 'none',
+      objectiveProgress: null,
       learningId: null,
       projectId: project.id,
       sharedOnFeed: true,
@@ -160,7 +159,6 @@ export function updateProject(userId: string, postId: string, input: ProjectInpu
 export type PostInput = {
   learned: string
   applied: string
-  objectiveProgress: ObjectiveProgress | null
   sharedOnFeed: boolean
   shownOnProfile: boolean
   /** Everyone sees the reaction counts; off means only the author sees them. */
@@ -168,7 +166,7 @@ export type PostInput = {
   collectionIds: string[]
 }
 
-export type PostField = 'learned' | 'applied' | 'objectiveProgress'
+export type PostField = 'learned' | 'applied'
 
 /** Same rules in the form (so nothing is sent) and in the action (the source of truth). */
 export function validatePost(input: PostInput): Partial<Record<PostField, string>> {
@@ -179,7 +177,6 @@ export function validatePost(input: PostInput): Partial<Record<PostField, string
     if (!value) errors[field] = `Conte ${text[field]}.`
     else if (value.length > POST_TEXT_MAX) errors[field] = `Use até ${POST_TEXT_MAX} caracteres.`
   }
-  if (!input.objectiveProgress) errors.objectiveProgress = 'Escolha quanto isso aproximou você do objetivo.'
   return errors
 }
 
@@ -213,7 +210,8 @@ export function createPost(userId: string, input: PostInput) {
       userId,
       learned: input.learned.trim(),
       applied: input.applied.trim(),
-      objectiveProgress: input.objectiveProgress!,
+      // The monthly poll of the objective replaced the question on each publication (04/12).
+      objectiveProgress: null,
       learningId: null,
       projectId: null,
       sharedOnFeed: input.sharedOnFeed,
@@ -254,8 +252,7 @@ export function updatePost(userId: string, postId: string, input: PostInput) {
     const editedAt = new Date().toISOString()
     const changedText =
       post.learned !== input.learned.trim() ||
-      post.applied !== input.applied.trim() ||
-      post.objectiveProgress !== input.objectiveProgress
+      post.applied !== input.applied.trim()
     db.set((state) => ({
       ...state,
       feedPosts: state.feedPosts.map((p) =>
@@ -264,7 +261,6 @@ export function updatePost(userId: string, postId: string, input: PostInput) {
               ...p,
               learned: input.learned.trim(),
               applied: input.applied.trim(),
-              objectiveProgress: input.objectiveProgress!,
               sharedOnFeed: input.sharedOnFeed,
               shownOnProfile: input.shownOnProfile,
               showReactionCounts: input.showReactionCounts,
@@ -461,10 +457,44 @@ export function createComment(userId: string, postId: string, body: string) {
       createdAt: new Date().toISOString(),
       deletedAt: null,
       removal: null,
+      editedAt: null,
     }
     db.set((state) => ({ ...state, feedComments: [...state.feedComments, comment] }))
     track('feed_comment_created', { postId, commentId: comment.id, ownPost: post.userId === userId })
     return comment
+  })
+}
+
+/** Only who wrote a comment edits it, while it still stands (not deleted, not removed by the staff). */
+export function canEditComment(comment: FeedComment, userId: string): boolean {
+  return comment.userId === userId && comment.deletedAt === null
+}
+
+/**
+ * The author edits their own comment: same limit and same automatic moderation as writing it. A changed text
+ * carries the mark "editado" with the date; the same text changes nothing.
+ */
+export function updateComment(userId: string, commentId: string, body: string) {
+  return mockAction('panel-app.feed.posts.comments.update', { userId, commentId, body }, () => {
+    const comment = db.get().feedComments.find((c) => c.id === commentId)
+    if (!comment || comment.deletedAt) throw new MockError('Este comentário não existe mais.')
+    if (!canEditComment(comment, userId)) throw new MockError('Só quem escreveu pode editar este comentário.')
+    const invalid = validateComment(body)
+    if (invalid) throw new MockError(invalid, 'body')
+    const term = findBlockedTerm(body)
+    if (term) {
+      track('feed_comment_blocked', { postId: comment.postId })
+      throw new MockError(`Barrado pela moderação automática: linguagem ofensiva ("${term}").`, 'body')
+    }
+    const text = body.trim()
+    if (text === comment.body) return { editedAt: comment.editedAt }
+    const editedAt = new Date().toISOString()
+    db.set((state) => ({
+      ...state,
+      feedComments: state.feedComments.map((c) => (c.id === commentId ? { ...c, body: text, editedAt } : c)),
+    }))
+    track('feed_comment_edited', { commentId })
+    return { editedAt }
   })
 }
 

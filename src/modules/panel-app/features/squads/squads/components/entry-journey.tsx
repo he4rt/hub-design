@@ -45,7 +45,7 @@ export function EntryJourney({ state, userId }: { state: MockDb; userId: string 
             : app.status === 'declined'
               ? { name: 'Candidatura', state: 'current', text: 'Recusada com retorno. Pode tentar de novo.' }
               : app.status === 'ended'
-                ? { name: 'Candidatura', state: 'current', text: 'O projeto acabou antes da decisão.' }
+                ? { name: 'Candidatura', state: 'current', text: 'Projeto encerrado antes da decisão. O teste continua valendo para o próximo.' }
                 : { name: 'Candidatura', state: 'done', text: `Aceita no ${project?.name ?? 'projeto'}.` },
   ]
 

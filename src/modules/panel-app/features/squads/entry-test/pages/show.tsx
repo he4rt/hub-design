@@ -6,13 +6,15 @@ import { StateChip } from '@/components/state-chip'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader } from '@/components/ui/card'
 import { HelpPopover } from '@/components/ui/help-popover'
+import { HelpLink } from '@/modules/panel-app/components/help-link'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { ENTRY_TEST_REPOSITORY, GITHUB_ORG } from '@/lib/github'
 import { db, useDb } from '@/mocks/db'
-import { entryTestClosed, entryTestOpened } from '@/mocks/github'
+import { entryTestClosed, entryTestIssueLabeled, entryTestOpened } from '@/mocks/github'
 import { errorMessage } from '@/mocks/mock-action'
-import { formatDate, githubHandle } from '@/mocks/squads'
+import { ENTRY_TEST_LABEL, ENTRY_TEST_PROPOSE_URL, formatDate, githubHandle, isStaff } from '@/mocks/squads'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
+import { IssueSuggestionForm } from '../components/issue-suggestion-form'
 import './show.css'
 
 type StepState = 'done' | 'current' | 'upcoming'
@@ -27,6 +29,9 @@ const REPOSITORY_URL = `https://github.com/${ENTRY_TEST_REPOSITORY}`
 export default function Show() {
   const account = useAccount()
   const test = useDb((s) => s.entryTests.find((t) => t.userId === s.session?.userId) ?? null)
+  const issues = useDb((s) => s.entryTestIssues)
+  const suggestions = useDb((s) => s.entryTestIssueSuggestions)
+  const staffHandle = useDb((s) => githubHandle(s.users.find((u) => isStaff(u))) ?? '')
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   const github = githubHandle(account)
@@ -43,6 +48,7 @@ export default function Show() {
   }
 
   const userId = account?.id ?? ''
+  const mine = suggestions.filter((g) => g.userId === userId)
   useDebugActions('Teste de entrada', [
     { label: 'Sem PR', description: 'Apaga o teste da conta atual.', run: () => db.set((s) => ({ ...s, entryTests: s.entryTests.filter((t) => t.userId !== userId) })) },
     { label: 'Abrir PR do teste (webhook)', run: () => run(() => entryTestOpened(userId)) },
@@ -57,6 +63,12 @@ export default function Show() {
           users: s.users.map((u) => (u.id === userId ? { ...u, linkedAccounts: u.linkedAccounts.filter((a) => a.provider !== 'github') } : u)),
         })),
     },
+    {
+      label: 'Staff marca uma issue com o rótulo (webhook)',
+      run: () => run(() => entryTestIssueLabeled({ repository: 'hub', number: 100 + issues.length, title: `Ajustar o espaçamento da tela ${issues.length + 1}`, labeledBy: staffHandle, labeled: true })),
+    },
+    { label: 'Sem issues no momento', run: () => db.set((s) => ({ ...s, entryTestIssues: [] })) },
+    { label: 'Sem sugestões minhas', run: () => db.set((s) => ({ ...s, entryTestIssueSuggestions: s.entryTestIssueSuggestions.filter((g) => g.userId !== userId) })) },
     { label: 'Entrar como Gustavo (PR aberto)', run: () => db.set((s) => ({ ...s, session: { userId: 'u11' } })) },
   ])
 
@@ -103,7 +115,9 @@ export default function Show() {
               { question: 'Quem revisa?', answer: 'Qualquer pessoa da staff, nos comentários do PR. O merge feito por ela aprova o teste; não há merge automático.' },
               { question: 'E se o PR for fechado?', answer: 'Sem merge, o teste não é aprovado. Leia os comentários no PR e abra outro quando quiser.' },
             ]}
-          />
+          >
+            <HelpLink question="cand-teste" />
+          </HelpPopover>
         }
         description="Você faz uma vez e vale para qualquer squad."
       />
@@ -169,6 +183,67 @@ export default function Show() {
             </li>
           </ol>
           <p className="entry-test__muted">Não precisa colar link aqui: o Hub encontra o seu PR sozinho.</p>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <h2>Issues para o teste</h2>
+          <span className="entry-test__muted">Rótulo &quot;{ENTRY_TEST_LABEL}&quot; no GitHub</span>
+        </CardHeader>
+        {issues.length === 0 ? (
+          <div className="entry-test__empty">
+            <p>Sem issues no momento.</p>
+            <p className="entry-test__muted">Que tal propor uma melhoria num repositório da He4rt? A staff avalia e a issue entra na lista.</p>
+            <Button asChild variant="secondary">
+              <a href={ENTRY_TEST_PROPOSE_URL} target="_blank" rel="noreferrer">
+                Propor uma melhoria
+              </a>
+            </Button>
+          </div>
+        ) : (
+          <ul className="entry-test__issues" aria-label="Issues do teste de entrada">
+            {issues.map((issue) => (
+              <li key={issue.id}>
+                <a href={issue.url} target="_blank" rel="noreferrer" className="entry-test__mono" title={`${issue.repository}${issue.number ? `#${issue.number}` : ''}`}>
+                  {issue.repository}
+                  {issue.number ? `#${issue.number}` : ''}
+                </a>
+                <span className="entry-test__title" title={issue.title}>
+                  {issue.title}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <div className="entry-test__grid">
+        <Card>
+          <CardHeader>
+            <h2>Sugerir uma melhoria</h2>
+          </CardHeader>
+          <IssueSuggestionForm userId={userId} />
+        </Card>
+        <Card>
+          <CardHeader>
+            <h2>Suas sugestões</h2>
+          </CardHeader>
+          {mine.length === 0 ? (
+            <p className="entry-test__muted">Você ainda não sugeriu nenhuma issue.</p>
+          ) : (
+            <ul className="entry-test__issues" aria-label="Suas sugestões">
+              {mine.map((g) => (
+                <li key={g.id}>
+                  <span className="entry-test__title" title={g.title}>
+                    {g.title}
+                  </span>
+                  <StateChip entity="staff-request" state={g.status} />
+                  {g.refusalReason && <span className="entry-test__muted">{g.refusalReason}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
       </div>
     </div>

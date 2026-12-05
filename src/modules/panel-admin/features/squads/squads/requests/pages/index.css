@@ -99,3 +99,24 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+
+/* An overdue request: the whole row and a line above the table stand out; nothing is approved by itself. */
+.staff-requests__alert {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font: var(--text-body);
+}
+
+.staff-requests tr[data-late] td {
+  background: var(--warning-bg);
+}
+
+.staff-requests__link {
+  color: var(--brand-text);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}

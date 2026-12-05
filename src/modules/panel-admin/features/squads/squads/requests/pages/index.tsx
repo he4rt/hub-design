@@ -12,18 +12,20 @@ import { useDebugActions } from '@/debug/use-debug-actions'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import { useNow } from '@/hooks/use-now'
 import { db, useDb } from '@/mocks/db'
-import { formatDate, staffRequests, STAFF_REQUEST_LABELS, userName, type StaffRequest } from '@/mocks/squads'
+import { formatDate, projectReviewOf, staffRequests, STAFF_REQUEST_LABELS, userName, type StaffRequest } from '@/mocks/squads'
 import { useAdmin } from '@/modules/panel-admin/hooks/use-admin'
 import { Field } from '@/components/field'
 import { Input } from '@/components/ui/input'
-import { decideProjectEnd, decideProjectExtension } from '../../actions'
+import { decideProjectEnd, decideProjectExtension, approveProjectDraft } from '../../actions'
+import { decideEntryTestIssueSuggestion } from '../../../entry-tests/actions'
 import { EndRequestDecision } from '../../components/end-request-decision'
+import { ProjectReviewDecision } from '../../components/project-review-decision'
 import './index.css'
 
 /** A request asked by the captain of an active project, as `requestProjectEnd` records it. */
-function fakeEndRequest(projectId: string, requestedBy: string, daysAgo: number) {
+function fakeEndRequest(projectId: string, requestedBy: string, daysAgo: number, criteriaMet: string[]) {
   return {
-    id: crypto.randomUUID().slice(-12), projectId, requestedBy, reason: 'O projeto entregou o objetivo final.', archiveRepository: false,
+    id: crypto.randomUUID().slice(-12), projectId, requestedBy, reason: 'O projeto entregou o objetivo final.', criteriaMet, archiveRepository: false,
     status: 'pending' as const, decidedBy: null, decidedAt: null, refusalReason: null, createdAt: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
   }
 }
@@ -47,6 +49,10 @@ export default function Index() {
   const pendingCount = all.filter((r) => r.status === 'pending').length
   const opened = state.projectEndRequests.find((r) => r.id === openId && r.status === 'pending')
   const openedExtension = state.projectExtensions.find((e) => e.id === openId && e.status === 'pending')
+  const openedDraft = state.projects.find((p) => p.id === openId && p.status === 'draft')
+  const openedReview = openedDraft ? projectReviewOf(state, openedDraft.id) : undefined
+  const openedSuggestion = state.entryTestIssueSuggestions.find((g) => g.id === openId && g.status === 'pending')
+  const overdue = all.filter((r) => r.status === 'pending' && new Date(r.deadline).getTime() < now)
   const squadOf = (r: StaffRequest) => state.squads.find((s) => s.id === r.squadId)
   const projectOf = (r: StaffRequest) => state.projects.find((p) => p.id === r.projectId)
 
@@ -57,7 +63,7 @@ export default function Index() {
       run: () => {
         const p = activeProjects[0]
         const captain = state.squads.find((s) => s.id === p?.squadId)?.captainId
-        if (p && captain) db.set((s) => ({ ...s, projectEndRequests: [...s.projectEndRequests, fakeEndRequest(p.id, captain, 5)] }))
+        if (p && captain) db.set((s) => ({ ...s, projectEndRequests: [...s.projectEndRequests, fakeEndRequest(p.id, captain, 5, p.acceptanceCriteria.map((c) => c.id))] }))
       },
     },
     {
@@ -69,9 +75,17 @@ export default function Index() {
             ...s.projectEndRequests,
             ...activeProjects.flatMap((p, i) => {
               const captain = s.squads.find((q) => q.id === p.squadId)?.captainId
-              return captain ? [fakeEndRequest(p.id, captain, i)] : []
+              return captain ? [fakeEndRequest(p.id, captain, i, [])] : []
             }),
           ],
+        })),
+    },
+    {
+      label: 'Sugestão de issue de um membro (vencida há 4 dias)',
+      run: () =>
+        db.set((s) => ({
+          ...s,
+          entryTestIssueSuggestions: [...s.entryTestIssueSuggestions, { id: crypto.randomUUID().slice(-12), userId: 'u3', url: 'https://github.com/he4rt/hub/issues/77', title: 'Ajustar o contraste do chip de estado', note: 'Boa para quem está começando em CSS.', status: 'pending', decidedBy: null, decidedAt: null, refusalReason: null, createdAt: new Date(Date.now() - 7 * 86_400_000).toISOString() }],
         })),
     },
     { label: 'Preencher motivo da recusa', run: () => setRefusal('Ainda falta o critério de testes do cupom.') },
@@ -105,6 +119,11 @@ export default function Index() {
     <div className="staff-requests-page">
       <PageHeader title="Pedidos" description="Decisões que esperam a staff, as mais antigas primeiro." />
       <FormMessage tone={error ? 'error' : 'success'}>{error ?? success}</FormMessage>
+      {overdue.length > 0 && !decided && (
+        <p className="staff-requests__alert" role="alert">
+          {overdue.length === 1 ? '1 pedido passou do prazo.' : `${overdue.length} pedidos passaram do prazo.`} Nada é aprovado sozinho: decida os destacados primeiro.
+        </p>
+      )}
 
       <Card>
         <CardHeader>
@@ -143,7 +162,7 @@ export default function Index() {
                   const squad = squadOf(r)
                   const late = r.status === 'pending' && new Date(r.deadline).getTime() < now
                   return (
-                    <tr key={r.id}>
+                    <tr key={r.id} data-late={late || undefined}>
                       <td>{STAFF_REQUEST_LABELS[r.kind]}</td>
                       <td className="staff-requests__name">
                         {squad && (
@@ -198,11 +217,64 @@ export default function Index() {
         )}
       </Card>
 
+      <Dialog open={!!openedDraft && !!openedReview} onOpenChange={(o) => !pending && !o && setOpenId(null)}>
+        {openedDraft && openedReview && (
+          <DialogContent title={STAFF_REQUEST_LABELS['project-review']} description={openedDraft.name}>
+            <ProjectReviewDecision
+              key={openedDraft.id}
+              project={openedDraft}
+              review={openedReview}
+              requesterName={userName(state, openedReview.requestedBy)}
+              pending={pending}
+              onApprove={(checklist) => run(() => approveProjectDraft(admin.id, openedDraft.id, { checklist }).then(() => setOpenId(null)), 'Projeto aprovado. As candidaturas abrem em seguida.')}
+            />
+            <FormMessage tone="error">{error}</FormMessage>
+          </DialogContent>
+        )}
+      </Dialog>
+
+      <Dialog open={!!openedSuggestion} onOpenChange={(o) => !pending && !o && setOpenId(null)}>
+        {openedSuggestion && (
+          <DialogContent title={STAFF_REQUEST_LABELS['entry-test-issue']} description={openedSuggestion.title}>
+            <div className="staff-requests__decision-body">
+              <p>
+                {userName(state, openedSuggestion.userId)} sugeriu esta issue para o teste de entrada: {openedSuggestion.note}
+              </p>
+              <p>
+                <a href={openedSuggestion.url} target="_blank" rel="noreferrer" className="staff-requests__link">
+                  {openedSuggestion.url.replace('https://github.com/', '')}
+                </a>
+              </p>
+              <Field id="suggestion-refusal" label="Motivo da recusa" hint="Obrigatório para recusar; a pessoa lê no sino.">
+                <Input id="suggestion-refusal" value={refusal} onChange={(e) => setRefusal(e.target.value)} />
+              </Field>
+              <div className="staff-requests__buttons">
+                <Button
+                  variant="secondary"
+                  disabled={pending}
+                  onClick={() => run(() => decideEntryTestIssueSuggestion(admin.id, openedSuggestion.id, { decision: 'refused', reason: refusal }).then(() => setOpenId(null)), 'Sugestão recusada.')}
+                >
+                  Recusar
+                </Button>
+                <Button
+                  loading={pending}
+                  onClick={() => run(() => decideEntryTestIssueSuggestion(admin.id, openedSuggestion.id, { decision: 'approved', reason: '' }).then(() => setOpenId(null)), 'Issue incluída na lista do teste de entrada.')}
+                >
+                  Aprovar
+                </Button>
+              </div>
+              <FormMessage tone="error">{error}</FormMessage>
+            </div>
+          </DialogContent>
+        )}
+      </Dialog>
+
       <Dialog open={!!opened} onOpenChange={(o) => !pending && !o && setOpenId(null)}>
         {opened && (
           <DialogContent title={STAFF_REQUEST_LABELS['project-end']} description={state.projects.find((p) => p.id === opened.projectId)?.name}>
             <EndRequestDecision
               request={opened}
+              criteria={state.projects.find((p) => p.id === opened.projectId)?.acceptanceCriteria ?? []}
               requesterName={userName(state, opened.requestedBy)}
               refusal={refusal}
               onRefusalChange={setRefusal}
@@ -210,7 +282,7 @@ export default function Index() {
               onDecide={(decision) =>
                 run(
                   () => decideProjectEnd(admin.id, opened.id, { decision, reason: decision === 'refused' ? refusal : '' }).then(() => setOpenId(null)),
-                  decision === 'refused' ? 'Pedido recusado.' : 'Projeto encerrado.',
+                  decision === 'refused' ? 'Pedido devolvido ao capitão.' : 'Projeto encerrado.',
                 )
               }
             />

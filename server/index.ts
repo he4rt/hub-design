@@ -3,6 +3,7 @@ import { all, hasSchema } from './database/connection'
 import { currentSession } from './auth'
 import { seed } from './database/seed'
 import { startGithubWorker } from './github-sync'
+import { socialOauthCallback, socialOauthStart } from './social-oauth'
 import { manifestCallback, manifestPage, oauthCallback, oauthStart, webhook } from './github'
 import { applyDebugPatch, DEBUG, HttpError, resetState, runAction, showState, sweepValidation } from './actions'
 import { confirmEmailVerification, developmentMail, dispatchAuthMail, emailVerificationPage } from './mail-auth'
@@ -54,6 +55,8 @@ const routes: [string, string, Handler][] = [
   ['GET', '/api/github/manifest/callback', (r) => manifestCallback(r)],
   ['GET', '/api/github/oauth/start', (r) => oauthStart(r)],
   ['GET', '/api/github/oauth/callback', (r) => oauthCallback(r)],
+  ['GET', '/api/oauth/:provider/start', (r, [provider]) => socialOauthStart(r, provider)],
+  ['GET', '/api/oauth/:provider/callback', (r, [provider]) => socialOauthCallback(r, provider)],
   ['POST', '/api/github/webhook', (r) => webhook(r)],
   ['POST', '/webhooks/github', (r) => webhook(r)],
   ['GET', '/api/github/jobs', (r) => {

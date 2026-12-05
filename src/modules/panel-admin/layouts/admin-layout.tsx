@@ -1,8 +1,11 @@
 import { useTransition } from 'react'
 import {
+  Award,
   BadgeCheck,
+  History,
   GitPullRequest,
   Inbox,
+  Layers,
   SlidersHorizontal,
   House,
   ListChecks,
@@ -12,6 +15,7 @@ import {
   ShieldAlert,
   Settings2,
   Cog,
+  Flag,
   UserRound,
   UsersRound,
 } from 'lucide-react'
@@ -24,6 +28,7 @@ import { Button } from '@/components/ui/button'
 import { logout } from '@/modules/panel-admin/features/auth/actions'
 import { useAdmin } from '@/modules/panel-admin/hooks/use-admin'
 import { useDb } from '@/mocks/db'
+import { isReportHandler, pendingReports } from '@/mocks/reports'
 import { pendingStaffRequests } from '@/mocks/squads'
 import './admin-layout.css'
 
@@ -35,6 +40,8 @@ export function AdminLayout() {
   const [loggingOut, startLogout] = useTransition()
   const state = useDb((s) => s)
   const requests = pendingStaffRequests(state)
+  // The count shows only to the designated group, who are the only ones the API sends the reports to.
+  const reports = isReportHandler(state, admin?.id) ? pendingReports(state) : 0
 
   if (!admin) return <Navigate to={`/admin/login?redirect=${encodeURIComponent(pathname + search)}`} replace />
 
@@ -73,6 +80,10 @@ export function AdminLayout() {
               <SlidersHorizontal size={18} aria-hidden />
               <span>Regras dos squads</span>
             </NavLink>
+            <NavLink to="/admin/squads/areas" className="sidebar-nav__item">
+              <Layers size={18} aria-hidden />
+              <span>Áreas dos projetos</span>
+            </NavLink>
           </SidebarGroup>
           <SidebarGroup label="Validação">
             <NavLink to="/admin/validation/validators" className="sidebar-nav__item">
@@ -97,8 +108,21 @@ export function AdminLayout() {
               <ShieldAlert size={18} aria-hidden />
               <span>Moderação</span>
             </NavLink>
+            <NavLink to="/admin/community/reports" className="sidebar-nav__item">
+              <Flag size={18} aria-hidden />
+              <span>Denúncias e pedidos</span>
+              {reports > 0 && <Badge variant="count" aria-label={`${reports} pendentes`}>{reports}</Badge>}
+            </NavLink>
+            <NavLink to="/admin/community/achievements" className="sidebar-nav__item">
+              <Award size={18} aria-hidden />
+              <span>Conquistas</span>
+            </NavLink>
           </SidebarGroup>
           <SidebarGroup label="Sistema">
+            <NavLink to="/admin/system/activity" className="sidebar-nav__item">
+              <History size={18} aria-hidden />
+              <span>Atividade</span>
+            </NavLink>
             <NavLink to="/admin/system/github" className="sidebar-nav__item">
               <Settings2 size={18} aria-hidden />
               <span>Integração GitHub</span>

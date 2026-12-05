@@ -1,7 +1,9 @@
 import { redirect, type RouteObject } from 'react-router'
 import { AuthLayout } from '@/components/auth-layout'
+import Help from './features/account/help/pages/index'
 import Notifications from './features/account/notifications/pages/index'
 import Profile from './features/account/settings/pages/profile'
+import StaffContact from './features/community/reports/pages/index'
 import FeedEdit from './features/community/feed/pages/edit'
 import FeedSaved from './features/community/feed/pages/saved'
 import FeedIndex from './features/community/feed/pages/index'
@@ -21,6 +23,7 @@ import DiscussionShow from './features/community/discussions/pages/show'
 import DiscussionFeedback from './features/community/discussions/pages/feedback'
 import ShowcaseCreate from './features/community/showcase/pages/create'
 import ShowcaseIndex from './features/community/showcase/pages/index'
+import ShowcaseEdit from './features/community/showcase/pages/edit'
 import ShowcaseShow from './features/community/showcase/pages/show'
 import Matriz from './features/matriz/matriz/pages/index'
 import MyApplications from './features/squads/applications/pages/index'
@@ -36,6 +39,7 @@ import MySquadBoard from './features/squads/squads/pages/board'
 import MySquadHistory from './features/squads/squads/pages/history'
 import ProjectCreate from './features/squads/squads/projects/pages/create'
 import ProjectEdit from './features/squads/squads/projects/pages/edit'
+import ValidationNominations from './features/validation/nominations/pages/index'
 import ValidationQueue from './features/validation/queue/pages/index'
 import ValidationRecord from './features/validation/queue/pages/show'
 import ValidatorSettings from './features/validation/queue/settings/pages/index'
@@ -109,6 +113,7 @@ export const panelAppRoutes: RouteObject = {
         { path: 'showcase/new', Component: ShowcaseCreate },
         // The project page: its header, stepper and two columns in the same 1240px frame.
         { path: 'showcase/:slug', Component: ShowcaseShow },
+        { path: 'showcase/:slug/edit', Component: ShowcaseEdit },
       ],
     },
     {
@@ -123,9 +128,12 @@ export const panelAppRoutes: RouteObject = {
         { path: 'projects/:projectId', Component: FeedProject },
         { path: 'settings/profile', Component: Profile },
         { path: 'notifications', Component: Notifications },
+        { path: 'staff', Component: StaffContact },
+        { path: 'help', Component: Help },
         { path: 'squads/entry-test', Component: EntryTest },
         { path: 'squads/applications', Component: MyApplications },
         { path: 'validation', Component: Validations },
+        { path: 'validation/nominations', Component: ValidationNominations },
         { path: 'validation/requests/create', Component: ValidationRequestCreate },
         { path: 'validation/validator-application', Component: ValidatorApplication },
         { path: 'validation/queue', Component: ValidationQueue },

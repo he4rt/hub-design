@@ -1,6 +1,7 @@
 import { GITHUB_ORG } from '@/lib/github'
 import type { BoardItem, BoardStatus } from '@/mocks/db'
 import { MockError } from '@/mocks/mock-action'
+import { templateSection } from '@/mocks/squads'
 import { execute, withContext } from './actions'
 import { readState } from './database/read-state'
 import { sql } from './database/connection'
@@ -236,6 +237,11 @@ async function onPullRequest(payload: PullRequestPayload) {
     }
   }
 
+  // Opening a PR in a squad's repository counts once as the author's activity (04/12).
+  if (authorId && (payload.action === 'opened' || payload.action === 'reopened')) {
+    const active = state.projects.find((p) => p.repository?.fullName.toLowerCase() === repository && p.status !== 'ended')
+    if (active) await run('activityRecorded', [active.id, authorId, 'pull-request', `${repository.split('/')[1]}#${pr.number}`])
+  }
   if (payload.action !== 'closed' || !pr.merged || !authorId) return
   saveResource(`merged:${repository}:${pr.number}`, payload)
   const project = state.projects.find((p) => p.repository?.fullName.toLowerCase() === repository && p.status !== 'ended')
@@ -293,6 +299,7 @@ type ItemNode = {
     __typename: string
     number?: number
     title?: string
+    body?: string
     url?: string
     labels?: { nodes: { name: string }[] }
     assignees?: { nodes: { databaseId: number; login: string }[] }
@@ -309,7 +316,7 @@ async function onBoardItem(payload: { action: string; projects_v2_item: { node_i
       status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
       criterion: fieldValueByName(name: "Critério") { ... on ProjectV2ItemFieldTextValue { text } ... on ProjectV2ItemFieldSingleSelectValue { name } }
       kind: fieldValueByName(name: "Tipo") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
-      content { __typename ... on Issue { number title url labels(first: 20) { nodes { name } } assignees(first: 100) { nodes { databaseId login } } } }
+      content { __typename ... on Issue { number title body url labels(first: 20) { nodes { name } } assignees(first: 100) { nodes { databaseId login } } } }
     } } }`,
     { id: payload.projects_v2_item.node_id },
   )
@@ -319,9 +326,11 @@ async function onBoardItem(payload: { action: string; projects_v2_item: { node_i
   if (!project) return
   const issue = node.content
   const labels = (issue.labels?.nodes ?? []).map((l) => l.name.toLowerCase())
-  const item: Pick<BoardItem, 'issue' | 'status' | 'kind' | 'assigneeIds' | 'criterionId'> = {
+  const item: Pick<BoardItem, 'issue' | 'status' | 'kind' | 'assigneeIds' | 'criterionId' | 'doneWhen'> = {
     issue: { number: issue.number!, title: issue.title!, url: issue.url! },
     status: boardStatus(node.status?.name),
+    // The "Pronto quando" section of the issue template: what makes this task done, in the captain's words.
+    doneWhen: templateSection(issue.body ?? '', 'Pronto quando') || null,
     kind: [...labels, node.kind?.name?.toLowerCase()].some((l) => ['non-technical', 'não técnica', 'nao tecnica'].includes(l ?? '')) ? 'non-technical' : 'technical',
     criterionId: project.acceptanceCriteria.find((c) => c.id === node.criterion?.text || c.text === (node.criterion?.text ?? node.criterion?.name))?.id ?? null,
     assigneeIds: (issue.assignees?.nodes ?? []).map((a) => userIdByGithub(state, { id: a.databaseId, login: a.login })).filter((id): id is string => !!id),
@@ -341,6 +350,18 @@ async function onMemberAdded(user: RemoteUser) {
   }
 }
 
+/**
+ * What a person did on GitHub in a squad's project counts as activity for inactivity (04/12): commits, reviews, and comments on a
+ * PR or an issue. The person is the numeric GitHub account that sent it. Anything outside a squad's repository is ignored.
+ */
+async function onActivity(repository: string, sender: RemoteUser | null | undefined, kind: 'commit' | 'review' | 'comment', refs: string[]) {
+  const state = readState()
+  const userId = userIdByGithub(state, sender)
+  const project = state.projects.find((p) => p.repository?.fullName.toLowerCase() === repository.toLowerCase() && p.status !== 'ended')
+  if (!userId || !project) return
+  for (const ref of refs) await run('activityRecorded', [project.id, userId, kind, ref])
+}
+
 /** Dispatches one webhook delivery GitHub already signed and the API accepted. */
 export async function handleWebhook(_request: Request, event: string, payload: Record<string, unknown>) {
   const action = payload.action as string | undefined
@@ -351,6 +372,22 @@ export async function handleWebhook(_request: Request, event: string, payload: R
   }
   if (event === 'membership' && action === 'added') await onMemberAdded((payload as { member: RemoteUser }).member)
   if (event === 'membership' && action === 'removed') await diverged('Uma participação no time foi removida diretamente no GitHub; reconciliação pendente.')
+  if (event === 'push') {
+    const data = payload as unknown as { repository: { full_name: string }; sender?: RemoteUser; commits?: { id: string }[] }
+    await onActivity(data.repository.full_name, data.sender, 'commit', (data.commits ?? []).map((c) => c.id))
+  }
+  if (event === 'issue_comment' && action === 'created') {
+    const data = payload as unknown as { repository: { full_name: string }; issue: { number: number }; comment: { id: number; user: RemoteUser } }
+    await onActivity(data.repository.full_name, data.comment.user, 'comment', [`${data.repository.full_name.split('/')[1]}#${data.issue.number}:comment:${data.comment.id}`])
+  }
+  if (event === 'pull_request_review_comment' && action === 'created') {
+    const data = payload as unknown as { repository: { full_name: string }; pull_request: { number: number }; comment: { id: number; user: RemoteUser } }
+    await onActivity(data.repository.full_name, data.comment.user, 'comment', [`${data.repository.full_name.split('/')[1]}#${data.pull_request.number}:comment:${data.comment.id}`])
+  }
+  if (event === 'pull_request_review' && action === 'submitted') {
+    const data = payload as unknown as { repository: { full_name: string }; pull_request: { number: number }; review: { id: number; user: RemoteUser } }
+    await onActivity(data.repository.full_name, data.review.user, 'review', [`${data.repository.full_name.split('/')[1]}#${data.pull_request.number}:review:${data.review.id}`])
+  }
   if (event === 'pull_request_review') {
     const data = payload as unknown as { repository: { full_name: string }; pull_request: { number: number } }
     const pr = await rest<PullRequestPayload['pull_request']>(ORG, 'GET', `/repos/${data.repository.full_name}/pulls/${data.pull_request.number}`)

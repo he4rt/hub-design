@@ -10,10 +10,11 @@ import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { Card, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
+import { RadioCard, RadioCards } from '@/components/ui/radio-cards'
 import { Textarea } from '@/components/ui/textarea'
 import { RequestBrief } from '@/modules/panel-app/components/request-brief'
 import { useDebugActions } from '@/debug/use-debug-actions'
-import { useDb } from '@/mocks/db'
+import { useDb, type ValidationOutcome } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
 import { recordExpiresAt, requestFocus } from '@/mocks/validation'
 import { formatDate } from '@/mocks/squads'
@@ -45,6 +46,9 @@ export default function Show() {
   const [conflictDescription, setConflictDescription] = useState(draft?.conflictOfInterest.description ?? '')
   const [insufficientEvidence, setInsufficientEvidence] = useState(draft?.insufficientEvidence ?? false)
   const [blockingConflict, setBlockingConflict] = useState('')
+  const [outcome, setOutcome] = useState<ValidationOutcome | null>(draft?.outcome ?? null)
+  const [missing, setMissing] = useState(draft?.growth?.missing ?? '')
+  const [practice, setPractice] = useState(draft?.growth?.practice ?? '')
 
   const current = (): ValidationDraft => ({
     context,
@@ -55,6 +59,8 @@ export default function Show() {
     conflictDeclared,
     conflictDescription,
     insufficientEvidence,
+    outcome: request?.nominationId ? outcome : null,
+    growth: outcome === 'grow' ? { missing, practice } : null,
   })
 
   const [result, submit, pending] = useActionState(async (_: Result, form: FormData): Promise<Result> => {
@@ -97,6 +103,15 @@ export default function Show() {
     {
       label: 'Ponto de melhoria sem evidência (erro esperado)',
       run: () => setImprovements([{ ...newPoint(), text: 'Poderia testar mais.', suggestion: 'Testar a borda.' }]),
+    },
+    {
+      label: 'Resultado: retorno para crescer (indicação)',
+      description: 'Só em pedido nascido de uma indicação do capitão.',
+      run: () => {
+        setOutcome('grow')
+        setMissing('Faltam testes para os cenários de falha da integração com a API.')
+        setPractice('Pratique escrever um teste por caminho de erro, começando pelo timeout.')
+      },
     },
     { label: 'Texto ofensivo (moderação)', run: () => setStrengths([{ ...newPoint(), text: 'Não é preguiçoso.', evidenceRef: 'loja-checkout#34' }]) },
   ])
@@ -189,6 +204,25 @@ export default function Show() {
               <Field id="contribution" label="Contribuição observada" hint="O que as evidências mostram sobre a participação descrita no pedido.">
                 <Textarea id="contribution" value={contribution} onChange={(e) => setContribution(e.target.value)} />
               </Field>
+              {request.nominationId && (
+                <fieldset className="validation-record-page__outcome">
+                  <legend id="outcome-label">Resultado da indicação do capitão</legend>
+                  <RadioCards aria-labelledby="outcome-label" value={outcome ?? ''} onValueChange={(value) => setOutcome(value as ValidationOutcome)} disabled={pending}>
+                    <RadioCard value="confirms" label="Confirma a competência" description="O trabalho mostra a competência pedida." />
+                    <RadioCard value="grow" label="Retorno para crescer" description="Diga o que falta e o que praticar. A pessoa lê tudo." />
+                  </RadioCards>
+                  {outcome === 'grow' && (
+                    <>
+                      <Field id="growth-missing" label="O que falta" hint="Ao menos 20 caracteres, sobre o trabalho e não sobre a pessoa.">
+                        <Textarea id="growth-missing" rows={3} value={missing} onChange={(e) => setMissing(e.target.value)} />
+                      </Field>
+                      <Field id="growth-practice" label="O que praticar" hint="Ao menos 20 caracteres: um caminho concreto.">
+                        <Textarea id="growth-practice" rows={3} value={practice} onChange={(e) => setPractice(e.target.value)} />
+                      </Field>
+                    </>
+                  )}
+                </fieldset>
+              )}
               <PointsEditor legend="Pontos fortes" tone="success" rows={strengths} onChange={setStrengths} evidence={evidence} />
               <PointsEditor legend="Pontos de melhoria" tone="warning" rows={improvements} onChange={setImprovements} evidence={evidence} withSuggestion />
               <label className="validation-page__check">

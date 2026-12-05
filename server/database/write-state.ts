@@ -44,6 +44,10 @@ export function writeState(state: MockDb) {
       profile_reminder_hidden_until: user.profileReminder.hiddenUntil,
       created_at: user.createdAt,
       updated_at: user.createdAt,
+      deleted_at: user.deletedAt,
+      suspended_at: user.suspension?.at,
+      suspension_reason: user.suspension?.reason,
+      suspended_by: user.suspension?.by,
     })
     user.areas.forEach((area, position) => insert('user_areas', { user_id: user.id, area, position }))
     user.languages.forEach((language, position) => insert('user_languages', { user_id: user.id, language, position }))
@@ -208,6 +212,7 @@ export function writeState(state: MockDb) {
   for (const c of state.feedComments) {
     insert('feed_comments', { id: c.id, post_id: c.postId, user_id: c.userId, body: c.body, created_at: c.createdAt, deleted_at: c.deletedAt,
       removal_reason: c.removal?.reason ?? null, removed_by: c.removal?.removedBy ?? null, removed_at: c.removal?.removedAt ?? null,
+      edited_at: c.editedAt,
     })
   }
   insert('community_settings', {
@@ -265,6 +270,7 @@ export function writeState(state: MockDb) {
       commercial: p.commercial,
       shared_on_feed: p.sharedOnFeed,
       shown_on_profile: p.shownOnProfile,
+      deleted_at: p.deletedAt,
       created_at: p.createdAt,
       updated_at: p.updatedAt,
       published_at: p.publishedAt,
@@ -306,7 +312,46 @@ export function writeState(state: MockDb) {
   for (const s of state.showcaseSaves) insert('showcase_saves', { project_id: s.projectId, user_id: s.userId, created_at: s.createdAt })
 
   writeValidation(state)
+  for (const n of state.validationNominations ?? []) {
+    insert('validation_nominations', {
+      id: n.id, captain_id: n.captainId, member_id: n.memberId, squad_id: n.squadId, delivery_id: n.deliveryId, area: n.area,
+      question: n.question, status: n.status, request_id: n.requestId, created_at: n.createdAt, answered_at: n.answeredAt,
+    })
+    n.topics.forEach((topic, position) => insert('validation_nomination_topics', { nomination_id: n.id, topic, position }))
+  }
+  // The request points to its nomination, which points back to it: set once both exist.
+  for (const r of state.validationRequests) {
+    if (r.nominationId) update('validation_requests', { id: r.id }, { nomination_id: r.nominationId })
+    if (r.improvement) update('validation_requests', { id: r.id }, { improves_validation_id: r.improvement.validationId, improvement_pr_url: r.improvement.prUrl })
+  }
+  for (const c of state.objectiveCheckIns ?? []) {
+    insert('objective_check_ins', { id: c.id, user_id: c.userId, objective: c.objective, progress: c.progress, note: c.note, answered_at: c.answeredAt })
+  }
+  for (const d of state.objectiveCheckInDismissals ?? []) insert('objective_check_in_dismissals', { user_id: d.userId, month: d.month })
+  for (const r of state.reports ?? []) {
+    insert('reports', {
+      id: r.id, kind: r.kind, author_id: r.authorId, subject_user_id: r.subjectUserId, target_type: r.targetType, target_id: r.targetId,
+      reason: r.reason, subject: r.subject, message: r.message, evidence_url: r.evidenceUrl, status: r.status,
+      first_response_at: r.firstResponseAt, first_response_by: r.firstResponseBy, outcome: r.outcome, facts: r.facts,
+      measure_note: r.measureNote, reply: r.reply, decided_at: r.decidedAt, decided_by: r.decidedBy,
+      appeal_text: r.appealText, appealed_at: r.appealedAt, created_at: r.createdAt,
+    })
+  }
+  for (const h of state.reportHandlers ?? []) insert('report_handlers', { user_id: h.userId, designated_by: h.designatedBy, designated_at: h.designatedAt })
   writeMural(state)
+  for (const o of state.notificationOptOuts ?? []) insert('notification_opt_outs', { user_id: o.userId, preference: o.preference })
+  for (const a of state.activityLog ?? []) {
+    insert('activity_log', { id: a.id, actor_id: a.actorId, action: a.action, subject_type: a.subjectType, subject_id: a.subjectId, reason: a.reason, at: a.at })
+  }
+  for (const a of state.staffAchievements ?? []) {
+    insert('staff_achievements', { id: a.id, name: a.name, description: a.description, glyph: a.glyph, created_by: a.createdBy, created_at: a.createdAt })
+  }
+  for (const g of state.achievementGrants ?? []) {
+    insert('achievement_grants', {
+      id: g.id, user_id: g.userId, key: g.key, granted_by: g.grantedBy, reason: g.reason, granted_at: g.grantedAt,
+      revoked_at: g.revokedAt, revoked_by: g.revokedBy, revoke_reason: g.revokeReason,
+    })
+  }
   for (const n of state.notifications ?? []) {
     insert('notifications', { id: n.id, type: n.type, notifiable_id: n.notifiableId, data: n.data, read_at: n.readAt, created_at: n.createdAt })
   }
@@ -320,9 +365,10 @@ function writeSquads(state: MockDb) {
       name: s.name,
       description: s.description,
       captain_id: s.captainId,
-      captain_leaves_at: s.captainLeavesAt,
       captain_since: s.captainSince ?? null,
+      captainless_since: s.captainlessSince ?? null,
       subcaptain_id: s.subcaptainId ?? null,
+      subcaptain_vacated_at: s.subcaptainVacatedAt ?? null,
       subcaptain_invitee_id: s.subcaptainInviteeId ?? null,
       crest_shape: s.crest?.shape ?? null,
       crest_symbol: s.crest?.symbol ?? null,
@@ -344,8 +390,14 @@ function writeSquads(state: MockDb) {
       board_number: p.board?.number,
       board_url: p.board?.url,
       status: p.status,
+      audience: p.audience ?? '',
+      scope: p.scope ?? '',
       started_at: p.startedAt,
       ended_at: p.endedAt,
+      paused_at: p.pausedAt ?? null,
+      pause_reason: p.pauseReason ?? null,
+      paused_captain_id: p.pausedCaptainId ?? null,
+      paused_reminded_at: p.pausedRemindedAt ?? null,
       window_opens_at: p.applicationWindow?.opensAt,
       window_closes_at: p.applicationWindow?.closesAt,
       duration_weeks: p.durationWeeks ?? null,
@@ -353,9 +405,10 @@ function writeSquads(state: MockDb) {
     const project_id = p.id
     p.roles.forEach((r, position) => {
       insert('project_roles', { project_id, role: r.id, seats: r.seats, position })
-      r.criteria.forEach((c, i) => insert('project_role_criteria', { project_id, role: r.id, id: c.id, text: c.text, topic: c.topic ?? null, position: i }))
+      r.criteria.forEach((c, i) => insert('project_role_criteria', { project_id, role: r.id, id: c.id, text: c.text, topic: c.topic ?? null, essential: c.essential ?? false, position: i }))
     })
     p.acceptanceCriteria.forEach((c, position) => insert('project_acceptance_criteria', { project_id, id: c.id, text: c.text, position }))
+    ;(p.definitionOfDone ?? []).forEach((c, position) => insert('project_definition_of_done', { project_id, id: c.id, text: c.text, position }))
     p.evaluationCriteria.forEach((c, position) =>
       insert('project_evaluation_criteria', { project_id, id: c.id, competency: c.competency, description: c.description, position }),
     )
@@ -431,6 +484,7 @@ function writeSquads(state: MockDb) {
     insert('board_items', {
       id: b.id,
       project_id: b.projectId,
+      done_when: b.doneWhen ?? null,
       issue_number: b.issue.number,
       issue_title: b.issue.title,
       issue_url: b.issue.url,
@@ -485,11 +539,29 @@ function writeSquads(state: MockDb) {
       at: l.at,
     })
   }
+  for (const e of state.captainExits ?? []) {
+    insert('squad_captain_exits', {
+      id: e.id, squad_id: e.squadId, project_id: e.projectId, captain_id: e.captainId, reason: e.reason, successor_id: e.successorId,
+      successor_kind: e.successorKind, invitee_id: e.inviteeId, staff_reply: e.staffReply, staff_reply_by: e.staffReplyBy,
+      staff_replied_at: e.staffRepliedAt, created_at: e.createdAt,
+    })
+  }
+  for (const l of state.captainLeaves ?? []) {
+    insert('squad_captain_leaves', {
+      id: l.id, squad_id: l.squadId, project_id: l.projectId, captain_id: l.captainId, reason: l.reason, interim_id: l.interimId,
+      ends_at: l.endsAt, extended_at: l.extendedAt, extended_by: l.extendedBy, status: l.status, outcome: l.outcome, ended_at: l.endedAt,
+      created_at: l.createdAt,
+    })
+  }
   for (const i of state.captainInvitations ?? []) {
     insert('squad_captain_invitations', {
-      id: i.id, squad_id: i.squadId, user_id: i.userId, invited_by: i.invitedBy, reason: i.reason, starts_on: i.startsOn,
-      status: i.status, created_at: i.createdAt, decided_at: i.decidedAt,
+      id: i.id, squad_id: i.squadId, user_id: i.userId, invited_by: i.invitedBy, reason: i.reason, status: i.status,
+      created_at: i.createdAt, decided_at: i.decidedAt, kind: i.kind ?? 'captain', exit_id: i.exitId ?? null, leave_id: i.leaveId ?? null,
+      expires_at: i.expiresAt ?? null,
     })
+  }
+  for (const a of state.projectActivities ?? []) {
+    insert('project_activities', { id: a.id, project_id: a.projectId, user_id: a.userId, kind: a.kind, ref: a.ref, at: a.at })
   }
   for (const e of state.projectExtensions ?? []) {
     insert('project_extensions', {
@@ -517,12 +589,33 @@ function writeSquads(state: MockDb) {
       project_id: r.projectId,
       requested_by: r.requestedBy,
       reason: r.reason,
+      criteria_met: JSON.stringify(r.criteriaMet ?? []),
       archive_repository: r.archiveRepository,
       status: r.status,
       decided_by: r.decidedBy,
       decided_at: r.decidedAt,
       refusal_reason: r.refusalReason,
       created_at: r.createdAt,
+    })
+  }
+  for (const r of state.projectReviews ?? []) {
+    insert('project_reviews', {
+      project_id: r.projectId, requested_by: r.requestedBy, note: r.note, carry: JSON.stringify(r.carry), status: r.status, created_at: r.createdAt,
+      decided_by: r.decidedBy, decided_at: r.decidedAt,
+      check_what: r.checklist?.what ?? null, check_audience: r.checklist?.audience ?? null, check_scope: r.checklist?.scope ?? null,
+      check_stack: r.checklist?.stack ?? null, check_roles: r.checklist?.roles ?? null,
+    })
+  }
+  for (const a of state.projectAreas ?? []) {
+    insert('project_areas', { area: a.area, active: a.active, position: a.position, updated_by: a.updatedBy, updated_at: a.updatedAt })
+  }
+  for (const i of state.entryTestIssues ?? []) {
+    insert('entry_test_issues', { id: i.id, repository: i.repository, number: i.number, title: i.title, url: i.url, labeled_by: i.labeledBy, labeled_at: i.labeledAt })
+  }
+  for (const g of state.entryTestIssueSuggestions ?? []) {
+    insert('entry_test_issue_suggestions', {
+      id: g.id, user_id: g.userId, url: g.url, title: g.title, note: g.note, status: g.status, decided_by: g.decidedBy, decided_at: g.decidedAt,
+      refusal_reason: g.refusalReason, created_at: g.createdAt,
     })
   }
   insert('github_sync_state', { id: 1, last_webhook_at: state.githubSync.lastWebhookAt, last_sweep_at: state.githubSync.lastSweepAt })
@@ -636,6 +729,9 @@ function writeValidation(state: MockDb) {
       read_at: v.readAt,
       published: v.published,
       published_at: v.publishedAt,
+      outcome: v.outcome,
+      growth_missing: v.growth?.missing,
+      growth_practice: v.growth?.practice,
     })
     v.strengths.forEach((p, position) =>
       insert('validation_points', { validation_id: v.id, kind: 'strength', position, text: p.text, evidence_ref: p.evidenceRef }),

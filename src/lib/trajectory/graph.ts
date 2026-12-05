@@ -144,9 +144,9 @@ export function trajectoryGraph(
     label: `${project.name}, squad ${squadOf(project)?.name ?? ''}`,
     path: `/squads/${squadOf(project)?.slug}/projects/${project.slug}`,
   })
-  // A participation the member hid stays in the squad log, but not on the profile.
+  // Squad participation is part of the trajectory and always shows (04/12); who does not want it public leaves the profile unpublished.
   const participations = memberships
-    .filter((membership) => membership.userId === userId && membership.shownOnProfile)
+    .filter((membership) => membership.userId === userId)
     .flatMap((membership) => {
       const project = projects.find((candidate) => candidate.id === membership.projectId)
       return project ? [{ project, membership, end: membership.leftAt ?? project.endedAt }] : []

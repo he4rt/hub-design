@@ -70,7 +70,7 @@ export default function Index() {
                         </Link>
                       </td>
                       <td>
-                        <StateChip entity="squad" state={squad.status} />
+                        <StateChip entity="squad" state={!squad.captainId && project && project.status !== 'paused' && squad.status === 'active' ? 'awaiting-captain' : squad.status} />
                       </td>
                       <td>{state.users.find((u) => u.id === squad.captainId)?.name ?? <StateChip entity="squad" state="vacancy" />}</td>
                       <td>

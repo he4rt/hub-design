@@ -279,9 +279,11 @@ export function Post({ post, state, viewer, now }: { post: FeedPost; state: Mock
                 <p className="tx-pub__text">{post.applied}</p>
               </div>
             </div>
-            <p className="tx-pub__goal">
-              <b>{labelOf(OBJECTIVE_PROGRESS, post.objectiveProgress)}</b> do objetivo
-            </p>
+            {post.objectiveProgress && (
+              <p className="tx-pub__goal">
+                <b>{labelOf(OBJECTIVE_PROGRESS, post.objectiveProgress)}</b> do objetivo
+              </p>
+            )}
           </>
         )}
       </div>

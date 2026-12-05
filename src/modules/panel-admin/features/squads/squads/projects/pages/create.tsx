@@ -1,6 +1,7 @@
 import { useActionState, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Field } from '@/components/field'
+import { ProjectBriefFields, type DoneItem } from '@/components/squads/project-brief-fields'
 import { FormMessage } from '@/components/form-message'
 import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
@@ -17,6 +18,7 @@ import { GITHUB_ORG } from '@/lib/github'
 import { useDb, type Project, type RoleId, type StartingPoint } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
 import {
+  activeProjectAreas,
   AVAILABILITY_QUESTION,
   dayOf,
   findSquadBySlug,
@@ -24,6 +26,7 @@ import {
   PROJECT_DURATIONS,
   ruleValue,
   SQUAD_ROLE_LABELS,
+  SUGGESTED_DEFINITION_OF_DONE,
 } from '@/mocks/squads'
 import { useAdmin } from '@/modules/panel-admin/hooks/use-admin'
 import { canCreateProject, createProject } from '../../actions'
@@ -31,11 +34,11 @@ import { CaptainField } from '../../components/captain-field'
 import './create.css'
 
 type Text = { rowId: string; text: string }
-type Criterion = Text & { topic: string }
+type Criterion = Text & { topic: string; essential: boolean }
 
 const row = () => crypto.randomUUID()
-const blankCriterion = (): Criterion[] => [{ rowId: row(), text: '', topic: '' }]
-const ROLE_IDS: RoleId[] = ['back-end', 'front-end', 'mobile']
+const blankCriterion = (): Criterion[] => [{ rowId: row(), text: '', topic: '', essential: false }]
+const ALL_ROLE_IDS: RoleId[] = ['back-end', 'front-end', 'mobile']
 const NO_SEATS: Record<RoleId, number> = { 'back-end': 0, 'front-end': 0, mobile: 0 }
 
 /** Project sizes, the same as the captain's: the size counts everyone, the captain included. */
@@ -45,7 +48,7 @@ const SIZES: { id: string; label: string; text: string; seats: Partial<Record<Ro
   { id: 'quinteto', label: 'Quinteto', text: 'Um produto pequeno.', seats: { 'back-end': 2, 'front-end': 2 } },
   { id: 'grande', label: 'Grande', text: 'Frentes em paralelo. Exige mais do capitão para acompanhar todo mundo.', seats: { 'back-end': 3, 'front-end': 3 } },
 ]
-const sizeOf = (seats: Record<RoleId, number>) => SIZES.find((s) => ROLE_IDS.every((r) => (s.seats[r] ?? 0) === seats[r]))?.id ?? ''
+const sizeOf = (seats: Record<RoleId, number>) => SIZES.find((s) => ALL_ROLE_IDS.every((r) => (s.seats[r] ?? 0) === seats[r]))?.id ?? ''
 
 /** The squad's latest ended project with criteria for the role: the staff can start from them. */
 function previousCriteria(projects: Project[], squadId: string, roleId: RoleId) {
@@ -72,12 +75,19 @@ export default function Create() {
   // The rules in force now: a new project uses them.
   const SQUAD_MAX_PEOPLE = useDb((s) => ruleValue(s, 'squad_max_people'))
   const ROLE_CRITERIA_MAX = useDb((s) => ruleValue(s, 'role_criteria_max'))
+  const ROLE_ESSENTIALS_MAX = useDb((s) => ruleValue(s, 'role_essentials_max'))
+  // The functions come from the staff's catalog; one that is not offered stays hidden.
+  const fullState = useDb((s) => s)
+  const ROLE_IDS = activeProjectAreas(fullState)
   const windowMaxDays = useDb((s) => ruleValue(s, 'application_window_max_days'))
   // The day the page opened: the window's default end and its limit, read once.
   const [now] = useState(() => Date.now())
   const [name, setName] = useState('')
   const [goal, setGoal] = useState('')
   const [acceptance, setAcceptance] = useState<Text[]>(() => [{ rowId: row(), text: '' }])
+  const [audience, setAudience] = useState('')
+  const [scope, setScope] = useState('')
+  const [done, setDone] = useState<DoneItem[]>(() => SUGGESTED_DEFINITION_OF_DONE.map((text) => ({ rowId: row(), text })))
   const [stack, setStack] = useState('')
   const [levels, setLevels] = useState<StartingPoint[]>(['junior'])
   const [durationWeeks, setDurationWeeks] = useState(8)
@@ -99,9 +109,12 @@ export default function Create() {
         name,
         goal,
         acceptanceCriteria: acceptance.map((a) => a.text),
+        audience,
+        scope,
+        definitionOfDone: done.map((d) => d.text),
         stack,
         expectedLevel: levels,
-        roles: open.map((id) => ({ id, seats: seats[id], criteria: criteria[id].map(({ text, topic }) => ({ text, topic })) })),
+        roles: open.map((id) => ({ id, seats: seats[id], criteria: criteria[id].map(({ text, topic, essential }) => ({ text, topic, essential })) })),
         closesOn,
         durationWeeks,
         criteriaConfirmed,
@@ -124,14 +137,16 @@ export default function Create() {
         setName('Bot de avisos')
         setGoal('Bot que avisa no Discord quando sai validação, entrega ou projeto novo no Hub.')
         setAcceptance([{ rowId: row(), text: 'Aviso chega em até 1 minuto' }, { rowId: row(), text: 'Membro escolhe quais avisos recebe' }])
+        setAudience('Membros da comunidade, que recebem o aviso no Discord, e a staff, que deixa de avisar à mão.')
+        setScope('Entra: avisos de validação, entrega e projeto novo. Fica de fora: avisos de feed e de mural.')
         setStack('TypeScript, discord.js')
         setSeats({ ...NO_SEATS, 'back-end': 2, 'front-end': 1 })
         setCriteria({
           'back-end': [
-            { rowId: row(), text: 'Integra a API do Discord com tratamento de falha', topic: 'APIs e integrações' },
-            { rowId: row(), text: 'Escreve teste para a regra de quem recebe o aviso', topic: 'Testes' },
+            { rowId: row(), text: 'Integra a API do Discord com tratamento de falha', topic: 'APIs e integrações', essential: true },
+            { rowId: row(), text: 'Escreve teste para a regra de quem recebe o aviso', topic: 'Testes', essential: false },
           ],
-          'front-end': [{ rowId: row(), text: 'Monta a tela de preferências de aviso', topic: 'Layout e hierarquia' }],
+          'front-end': [{ rowId: row(), text: 'Monta a tela de preferências de aviso', topic: 'Layout e hierarquia', essential: true }],
           mobile: blankCriterion(),
         })
         setQuestions([{ rowId: row(), text: AVAILABILITY_QUESTION }])
@@ -143,6 +158,8 @@ export default function Create() {
       },
     },
     { label: 'Nove pessoas com o capitão (erro esperado)', run: () => setSeats({ ...NO_SEATS, 'back-end': 4, 'front-end': 4 }) },
+    { label: 'Critérios sem nenhum essencial (erro esperado)', run: () => setCriteria((c) => ({ ...c, 'back-end': c['back-end'].map((x) => ({ ...x, essential: false })) })) },
+    { label: 'Projeto sem escopo (erro esperado)', run: () => setScope('') },
     { label: 'Função aberta sem critério (erro esperado)', run: () => setCriteria((c) => ({ ...c, 'back-end': blankCriterion() })) },
     { label: 'Candidaturas por 45 dias (erro esperado)', run: () => setClosesOn(dayOf(now + 45 * 86_400_000)) },
     { label: 'Sem critério de aceite (erro esperado)', run: () => setAcceptance([{ rowId: row(), text: '' }]) },
@@ -210,6 +227,7 @@ export default function Create() {
           <CardHeader>
             <h2>Time</h2>
           </CardHeader>
+          <ProjectBriefFields audience={audience} onAudience={setAudience} scope={scope} onScope={setScope} done={done} onDone={setDone} />
           <Field id="stack" label="Stack" hint="Separe por vírgula.">
             <Input id="stack" value={stack} onChange={(e) => setStack(e.target.value)} />
           </Field>
@@ -283,7 +301,7 @@ export default function Create() {
             <h2>O que o capitão confere em cada função</h2>
           </CardHeader>
           <p className="project-create__muted">
-            Até {ROLE_CRITERIA_MAX} por função, que dê para conferir num PR ou numa resposta. A pessoa é apta com metade deles. O piso da staff
+            Até {ROLE_CRITERIA_MAX} por função, que dê para conferir num PR ou numa resposta. Marque 1{ROLE_ESSENTIALS_MAX > 1 ? ` a ${ROLE_ESSENTIALS_MAX}` : ''} como Essencial e os outros ficam Desejáveis: é apta a pessoa que cumpre todos os essenciais e metade dos desejáveis, arredondando para cima. O piso da staff
             (teste de entrada, GitHub e código de conduta) o Hub confere sozinho.
           </p>
           <Card variant="inset" className="project-create__guide" aria-label="Como escrever um critério">
@@ -303,7 +321,7 @@ export default function Create() {
                 <h3>
                   {SQUAD_ROLE_LABELS[r]}
                   <span className="project-create__num">
-                    {criteria[r].length}/{ROLE_CRITERIA_MAX}
+                    {criteria[r].length}/{ROLE_CRITERIA_MAX}, {criteria[r].filter((c) => c.essential).length}/{ROLE_ESSENTIALS_MAX} essenciais
                   </span>
                 </h3>
                 {previous && (
@@ -313,7 +331,7 @@ export default function Create() {
                       variant="secondary"
                       size="sm"
                       onClick={() =>
-                        setCriteria({ ...criteria, [r]: previous.criteria.slice(0, ROLE_CRITERIA_MAX).map((c) => ({ rowId: row(), text: c.text, topic: c.topic })) })
+                        setCriteria({ ...criteria, [r]: previous.criteria.slice(0, ROLE_CRITERIA_MAX).map((c) => ({ rowId: row(), text: c.text, topic: c.topic, essential: c.essential })) })
                       }
                     >
                       Usar os critérios de {previous.name}
@@ -334,6 +352,13 @@ export default function Create() {
                         </Button>
                       )}
                     </div>
+                    <label className="project-create__essential">
+                      <Checkbox
+                        checked={c.essential}
+                        onCheckedChange={(v) => setCriteria({ ...criteria, [r]: updateList(criteria[r], c.rowId, { essential: v === true }) })}
+                      />
+                      <span>Essencial</span>
+                    </label>
                     <ToggleGroup
                       type="single"
                       variant="chips"

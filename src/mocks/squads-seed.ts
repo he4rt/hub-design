@@ -15,11 +15,18 @@ export const squadsSeed: Pick<
   | 'deliveries'
   | 'squadLog'
   | 'projectEndRequests'
+  | 'projectReviews'
+  | 'projectAreas'
+  | 'entryTestIssues'
+  | 'entryTestIssueSuggestions'
   | 'squadRules'
   | 'squadRuleChanges'
   | 'captainInvitations'
   | 'projectExtensions'
   | 'subcaptainVotes'
+  | 'captainExits'
+  | 'captainLeaves'
+  | 'projectActivities'
   | 'githubSync'
   | 'validatorApplications'
   | 'validators'
@@ -35,7 +42,6 @@ export const squadsSeed: Pick<
       description: 'Loja de produtos da comunidade, feita do catálogo ao checkout.',
       captainId: 'u6',
       captainSince: '2026-03-02T12:00:00Z',
-      captainLeavesAt: null,
       status: 'active',
       createdAt: '2026-03-02T12:00:00Z',
       crest: { shape: 'shield', symbol: 'braces', color: 1 },
@@ -47,7 +53,6 @@ export const squadsSeed: Pick<
       description: 'Calendário dos eventos e calls da comunidade.',
       captainId: 'u1',
       captainSince: '2025-11-10T12:00:00Z',
-      captainLeavesAt: null,
       status: 'inactive',
       createdAt: '2025-11-10T12:00:00Z',
       crest: { shape: 'banner', symbol: 'compass', color: 3 },
@@ -58,7 +63,6 @@ export const squadsSeed: Pick<
       name: 'Bot do Discord',
       description: 'Bot que avisa no Discord o que acontece no Hub.',
       captainId: null,
-      captainLeavesAt: null,
       status: 'inactive',
       createdAt: '2026-08-20T12:00:00Z',
       crest: { shape: 'hexagon', symbol: 'bolt', color: 2 },
@@ -81,6 +85,13 @@ export const squadsSeed: Pick<
       stack: ['Laravel', 'Livewire', 'Pest'],
       expectedLevel: ['junior', 'mid'],
       seats: 5,
+      audience: 'Comerciantes da comunidade que vendem pela internet e quem compra deles: o pedido fecha sem erro de frete nem de cupom.',
+      scope: 'Entra: frete por CEP, cupom e fechamento do pedido. Fica de fora: pagamento e emissão de nota fiscal.',
+      definitionOfDone: [
+        { id: 'dod1', text: 'PR revisado por outra pessoa do squad' },
+        { id: 'dod2', text: 'Testes automatizados passando' },
+        { id: 'dod3', text: 'README atualizado com o que mudou' },
+      ],
       applicationQuestions: [
         { id: 'q1', text: 'O que você quer praticar neste projeto?', required: true },
         { id: 'q2', text: 'Já escreveu testes automatizados? Conte como foi.', required: true },
@@ -91,19 +102,19 @@ export const squadsSeed: Pick<
           id: 'front-end',
           seats: 2,
           criteria: [
-            { id: 'fe1', text: 'Monta telas em Livewire a partir do design', topic: 'Layout e hierarquia' },
-            { id: 'fe2', text: 'Escreve teste de componente', topic: 'Testes' },
-            { id: 'fe3', text: 'Explica as escolhas no PR', topic: 'Organização de componentes' },
-            { id: 'fe4', text: 'Cuida de acessibilidade básica', topic: 'Acessibilidade' },
+            { id: 'fe1', text: 'Monta telas em Livewire a partir do design', topic: 'Layout e hierarquia', essential: true },
+            { id: 'fe2', text: 'Escreve teste de componente', topic: 'Testes', essential: false },
+            { id: 'fe3', text: 'Explica as escolhas no PR', topic: 'Organização de componentes', essential: false },
+            { id: 'fe4', text: 'Cuida de acessibilidade básica', topic: 'Acessibilidade', essential: false },
           ],
         },
         {
           id: 'back-end',
           seats: 2,
           criteria: [
-            { id: 'be1', text: 'Modela regra de negócio com teste em Pest', topic: 'Regras de negócio' },
-            { id: 'be2', text: 'Revisa o PR de outra pessoa', topic: 'Estrutura e arquitetura' },
-            { id: 'be3', text: 'Escreve migration reversível', topic: 'Modelagem de dados' },
+            { id: 'be1', text: 'Modela regra de negócio com teste em Pest', topic: 'Regras de negócio', essential: true },
+            { id: 'be2', text: 'Revisa o PR de outra pessoa', topic: 'Estrutura e arquitetura', essential: false },
+            { id: 'be3', text: 'Escreve migration reversível', topic: 'Modelagem de dados', essential: false },
           ],
         },
       ],
@@ -121,6 +132,9 @@ export const squadsSeed: Pick<
       slug: 'catalogo',
       name: 'Catálogo',
       goal: 'Catálogo de produtos com busca e filtros por categoria.',
+      audience: 'Quem compra na loja da comunidade e precisa achar um produto rápido.',
+      scope: 'Entra: busca por nome e filtro por categoria. Fica de fora: recomendação de produtos.',
+      definitionOfDone: [],
       acceptanceCriteria: [
         { id: 'ac1', text: 'Busca por nome com resultado em menos de um segundo' },
         { id: 'ac2', text: 'Filtro por categoria refletido na URL' },
@@ -144,6 +158,9 @@ export const squadsSeed: Pick<
       slug: 'calendario',
       name: 'Calendário',
       goal: 'Calendário público das calls diárias e eventos da comunidade.',
+      audience: 'Membros e visitantes que querem saber quando é a próxima call.',
+      scope: 'Entra: lista e exportação dos eventos. Fica de fora: inscrição em evento.',
+      definitionOfDone: [],
       acceptanceCriteria: [{ id: 'ac1', text: 'Eventos exportáveis para Google Agenda e iCal' }],
       evaluationCriteria: [],
       stack: ['TypeScript', 'React'],
@@ -234,9 +251,9 @@ export const squadsSeed: Pick<
     boardItem('b2', 15, 'Aplicar cupom no carrinho', 'done', 'technical', 'ac2', ['u7'], [
       { number: 38, merged: true, authorId: 'u7', coAuthorIds: [] },
     ]),
-    boardItem('b3', 16, 'Testes do cupom', 'in-progress', 'technical', 'ac3', ['u7'], []),
+    { ...boardItem('b3', 16, 'Testes do cupom', 'in-progress', 'technical', 'ac3', ['u7'], []), doneWhen: 'Cupom vencido, cupom já usado e cupom válido têm teste, e os três passam.' },
     boardItem('b4', 17, 'Documentar o fluxo do checkout', 'in-review', 'non-technical', null, ['u2'], []),
-    boardItem('b5', 19, 'Fechar pedido', 'ready', 'technical', null, [], []),
+    { ...boardItem('b5', 19, 'Fechar pedido', 'ready', 'technical', null, [], []), doneWhen: 'O pedido fecha com frete e cupom, e a tela mostra o número do pedido.' },
     boardItem('b6', 20, 'Página de pedido confirmado', 'backlog', 'technical', null, [], []),
   ],
   deliveries: [
@@ -282,6 +299,18 @@ export const squadsSeed: Pick<
     },
   ],
   projectEndRequests: [],
+  projectReviews: [],
+  projectAreas: [
+    { area: 'front-end', active: true, position: 0, updatedBy: null, updatedAt: null },
+    { area: 'back-end', active: true, position: 1, updatedBy: null, updatedAt: null },
+    { area: 'mobile', active: true, position: 2, updatedBy: null, updatedAt: null },
+  ],
+  // The staff and the captains label issues "teste-de-entrada" on GitHub; the entry test page lists them.
+  entryTestIssues: [
+    { id: 'eti1', repository: 'primeiro-commit', number: 12, title: 'Corrigir o link quebrado no README de boas-vindas', url: 'https://github.com/he4rt/primeiro-commit/issues/12', labeledBy: 'marina-staff', labeledAt: '2026-11-20T12:00:00Z' },
+    { id: 'eti2', repository: 'hub-docs', number: 31, title: 'Traduzir a seção de contribuição para português', url: 'https://github.com/he4rt/hub-docs/issues/31', labeledBy: 'rafael-capitao', labeledAt: '2026-11-28T12:00:00Z' },
+  ],
+  entryTestIssueSuggestions: [],
   squadRules: [],
   squadRuleChanges: [],
   captainInvitations: [],
@@ -290,6 +319,10 @@ export const squadsSeed: Pick<
     { id: 'ext1', projectId: 'p1', weeks: 4, reason: 'O cupom precisou de uma revisão de regras com a loja.', requestedBy: 'u6', status: 'approved', decidedBy: 'u6', decidedAt: '2026-11-10T12:00:00Z', refusalReason: null, createdAt: '2026-11-10T12:00:00Z' },
   ],
   subcaptainVotes: [],
+  captainExits: [],
+  captainLeaves: [],
+  // Seeded members have no tracked activity (`lastActiveAt` is null), so nobody starts as inactive.
+  projectActivities: [],
   squadLog: [
     log('l1', 's2', 'p2', 'project-started', 'u8', null, 'Calendário', '2025-11-15T12:00:00Z'),
     log('l11', 's2', 'p2', 'captain-changed', 'u8', 'u1', null, '2025-11-15T12:00:00Z'),

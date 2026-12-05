@@ -17,6 +17,7 @@ import { formatFullDate } from '@/lib/feed-post'
 import { useDb, type ShowcaseFeedback, type ShowcaseProject, type User } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
 import { MarkdownText } from '@/modules/panel-app/components/markdown-text'
+import { ReportButton } from '@/modules/panel-app/components/report-dialog'
 import { canDeleteShowcaseFeedback, createShowcaseFeedback, deleteShowcaseFeedback, unvoteShowcaseFeedback, voteShowcaseFeedback } from '../actions'
 import { feedbackFilters, filterFeedbacks, helpLabel, LIMITS } from '../lib/showcase'
 import './contributions-step.css'
@@ -274,6 +275,7 @@ function FeedbackItem({
                 </Toggle>
               </Tooltip>
             </TooltipProvider>
+            {!own && <ReportButton targetType="showcase-feedback" targetId={feedback.id} userId={viewerId} className="feedback-item__action" />}
             {canReply && (
               <Button variant="ghost" size="sm" className="feedback-item__action" aria-expanded={replying} onClick={() => setReplying(!replying)}>
                 <Reply size={15} aria-hidden />

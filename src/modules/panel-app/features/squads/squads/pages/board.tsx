@@ -165,6 +165,11 @@ export default function Board() {
                                     </span>
                                   )}
                                   <span className="squad-board__task-title">{item.issue.title}</span>
+                                  {item.doneWhen && (
+                                    <span className="squad-board__task-done" title={item.doneWhen}>
+                                      <strong>Pronto quando</strong> {item.doneWhen}
+                                    </span>
+                                  )}
                                   <span className="squad-board__task-foot">
                                     <span className="squad-board__task-ref">#{item.issue.number}</span>
                                     <span className="squad-board__task-people" title={people.map((u) => u.name).join(', ') || 'Sem responsável'}>

@@ -4,12 +4,14 @@ import { Field } from '@/components/field'
 import { FormMessage } from '@/components/form-message'
 import { NotFound } from '@/components/not-found'
 import { PageHeader } from '@/components/page-header'
+import { CriterionKind } from '@/components/squads/criterion-kind'
 import { ProjectSummary } from '@/components/squads/project-summary'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { HelpPopover } from '@/components/ui/help-popover'
+import { HelpLink } from '@/modules/panel-app/components/help-link'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioCard, RadioCards } from '@/components/ui/radio-cards'
@@ -23,9 +25,10 @@ import {
   SQUAD_ROLE_LABELS,
   applicationWindow,
   applyBlocker,
-  criteriaNeeded,
+  aptRuleText,
   findSquadBySlug,
   floorChecks,
+  GITHUB_REQUIRED,
   formatDate,
   roleFreeSeats,
   ruleValue,
@@ -83,7 +86,9 @@ export default function Create() {
                   answer: 'Cada candidatura é a uma função só, com uma aberta por projeto. Para trocar, desista desta em Minhas candidaturas e envie outra. Se o capitão recusar, o retorno pode sugerir outra função, e você se candidata de novo.',
                 },
               ]}
-            />
+            >
+              <HelpLink question="cand-criterios" />
+            </HelpPopover>
           )
         }
         description={
@@ -97,9 +102,13 @@ export default function Create() {
           <div className="squad-page__row">
             <p>{blocker}</p>
             <Button asChild variant="secondary">
-              <Link to={blocker.includes('teste') ? '/app/squads/entry-test' : '/app/squads/applications'}>
-                {blocker.includes('teste') ? 'Ir para o teste de entrada' : 'Ver minhas candidaturas'}
-              </Link>
+              {blocker === GITHUB_REQUIRED.squad ? (
+                <Link to="/app/settings/profile#linked-accounts">Vincular o GitHub</Link>
+              ) : (
+                <Link to={blocker.includes('teste') ? '/app/squads/entry-test' : '/app/squads/applications'}>
+                  {blocker.includes('teste') ? 'Ir para o teste de entrada' : 'Ver minhas candidaturas'}
+                </Link>
+              )}
             </Button>
           </div>
         </Card>
@@ -244,7 +253,7 @@ function RoleForm({ state, project, squadSlug, userId }: { state: MockDb; projec
                   description={
                     free === 0
                       ? 'Sem lugar livre agora'
-                      : `${free === 1 ? '1 lugar livre' : `${free} lugares livres`}. Apta ou apto com ${criteriaNeeded(r)} de ${r.criteria.length}.`
+                      : `${free === 1 ? '1 lugar livre' : `${free} lugares livres`}. Apta ou apto com ${aptRuleText(r)}.`
                   }
                 />
               )
@@ -265,7 +274,7 @@ function RoleForm({ state, project, squadSlug, userId }: { state: MockDb; projec
             <p className="application-form__muted">
               Em cada critério que você atende, coloque o link que mostra isso (um PR, um commit ou um repositório) e conte o
               que você fez. O capitão abre o link para conferir. Nos outros, marque &quot;Ainda não tenho&quot;. Com{' '}
-              {criteriaNeeded(r)} de {r.criteria.length}, você é apta ou apto.
+              Você é apta ou apto com {aptRuleText(r)}. O que é essencial vem marcado: sem ele o capitão não aceita a candidatura.
             </p>
             <ul className="application-form__criteria">
               {r.criteria.map((c) => {
@@ -278,6 +287,7 @@ function RoleForm({ state, project, squadSlug, userId }: { state: MockDb; projec
                     <div className="application-form__criterion">
                       <div className="application-form__criterion-text">
                         <span className="application-form__criterion-title">{c.text}</span>
+                        <CriterionKind essential={c.essential} />
                         {c.topic && <Badge variant="comp">{c.topic}</Badge>}
                       </div>
                       <ToggleGroup

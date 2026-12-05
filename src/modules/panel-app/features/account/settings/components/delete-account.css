@@ -1,0 +1,47 @@
+.delete-account__title {
+  font: var(--text-subheading);
+}
+
+.delete-account__hint {
+  max-width: 560px;
+  margin-block: var(--space-2) var(--space-4);
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+.delete-account__blocker {
+  max-width: 560px;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text);
+  font: var(--text-body);
+}
+
+.delete-account {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.delete-account__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  h3 {
+    font: var(--text-body-strong);
+  }
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding-left: var(--space-5);
+    color: var(--text-muted);
+    font: var(--text-body);
+  }
+}

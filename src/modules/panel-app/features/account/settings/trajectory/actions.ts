@@ -149,15 +149,3 @@ export function deleteTrajectoryRecord(userId: string, collection: TrajectoryCol
     return { recordId }
   })
 }
-
-/** A squad participation shows on the profile by default; the member can hide one, and show it again. */
-export function setSquadParticipationShown(userId: string, membershipId: string, shown: boolean) {
-  return mockAction('panel-app.settings.trajectory.squad-participations.update', { userId, membershipId, shown }, () => {
-    assertProfileOwner(userId)
-    const membership = db.get().memberships.find((m) => m.id === membershipId && m.userId === userId)
-    if (!membership) throw new MockError('Esta participação não existe mais.')
-    if (typeof shown !== 'boolean') throw new MockError('Escolha se a participação aparece no perfil.')
-    db.set((state) => ({ ...state, memberships: state.memberships.map((m) => (m.id === membershipId ? { ...m, shownOnProfile: shown } : m)) }))
-    return { membershipId }
-  })
-}
