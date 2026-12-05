@@ -1,0 +1,31 @@
+.captain-succession {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* One decision per block, set apart by a hairline. */
+.captain-succession__block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  & + & {
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--border);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.captain-succession__reason {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  overflow-wrap: anywhere;
+}

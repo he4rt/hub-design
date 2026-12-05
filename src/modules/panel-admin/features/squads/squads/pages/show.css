@@ -127,3 +127,8 @@
     font: var(--text-body);
   }
 }
+
+/* A squad that needs the staff now (no captain for days, a paused project) stands out in Acompanhamento. */
+.admin-squad__strong {
+  color: var(--warning-text);
+}

@@ -1,5 +1,10 @@
 # Mural da He4rt
 
+**Revisão de 05/12:** comunicado fixado permanece no Feed, sem destaque de fixado na landing.
+A preferência por rascunho automático com revisão da staff e lista "Para publicar" continua anotada
+em [`proximos-passos.md`](./proximos-passos.md), não como anúncio automático aprovado. Usar a lista de
+espera antes de anunciar reabertura. O Mural da comunidade não é o mural de vagas de emprego.
+
 Regras do Mural da He4rt (`/app/mural`): a página oficial de comunicados, novidades, candidaturas de
 projetos e eventos. O código está em `src/modules/panel-app/features/community/mural`, nos componentes
 `src/modules/panel-app/components/mural-*` e em `src/modules/panel-app/lib/mural.ts`.
@@ -33,7 +38,7 @@ do `PRODUCT.md` não vale para ele. O que o time só decidiu, sem código, está
 | Notificações | Simuladas nesta POC | PRODUCT.md; código |
 | Vagas exclusivas | Não fazem parte do Mural | PRODUCT.md |
 | Convite do WhatsApp | A tela só o mostra a quem está logado | Código. A anotação da Dandan de 04/12 pede o mesmo, mas não é regra do time |
-| GitHub | Não é exigido para usar o Mural | Decidido em 04/12 (consenso). Ainda não implementado: o onboarding exige hoje |
+| GitHub | Não é exigido para usar o Mural | Consenso; onboarding já não exige |
 
 ## Regras
 

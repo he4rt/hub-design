@@ -43,6 +43,17 @@ export function ValidationRecord({ validation, projectName, showHistory = true }
         {validation.insufficientEvidence && <StateChip entity="validation" state="insufficient-evidence" />}
       </header>
 
+      {validation.outcome && (
+        <section className="validation-record__section validation-record__outcome">
+          <h4>{validation.outcome === 'grow' ? 'Retorno para crescer' : 'Confirma a competência'}</h4>
+          {validation.outcome === 'grow' && validation.growth && (
+            <dl className="validation-record__growth">
+              <div><dt>O que falta</dt><dd className="validation-record__text">{validation.growth.missing}</dd></div>
+              <div><dt>O que praticar</dt><dd className="validation-record__text">{validation.growth.practice}</dd></div>
+            </dl>
+          )}
+        </section>
+      )}
       {validation.answer && (
         <section className="validation-record__section validation-record__answer">
           <h4>Resposta à dúvida</h4>

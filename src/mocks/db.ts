@@ -146,24 +146,26 @@ export type Squad = {
   description: string
   /** Null is a vacancy: a squad without a captain. */
   captainId: string | null
-  /** The day the captain said they leave (docs/squads.md, Subcapitão e sucessão). Null when they stay. */
-  captainLeavesAt: string | null
   status: 'active' | 'inactive'
   createdAt: string
   /** Shape, symbol and color, chosen by the staff; the captain can change it. Null on old squads. */
   crest?: Crest | null
-  /** Elected by the squad or invited by the captain; takes over on the captain's exit day. */
+  /** Elected by the squad or invited by the captain; takes over at once when the captain leaves. */
   subcaptainId?: string | null
   /** Whom the captain invited as subcaptain when the vote elected nobody; they accept or decline. */
   subcaptainInviteeId?: string | null
-  /** When the current captain took over: the subcaptain vote opens by itself 14 days later. Null on old data. */
+  /** When the current captain took over: the subcaptain vote opens by itself after the rule `subcaptain_vote_open_days`. Null on old data. */
   captainSince?: string | null
+  /** Since when the squad has no captain (first seen without one); null with a captain. Feeds the staff's Acompanhamento after 14 days. */
+  captainlessSince?: string | null
+  /** The subcaptain left the role or became captain: another vote opens by itself as soon as it can (04/12). Null otherwise. */
+  subcaptainVacatedAt?: string | null
 }
 
 /**
- * The staff allocates a captain by invitation: the person accepts (and leaves their current squad) or
- * declines (the allocation goes back to the staff in Pedidos). `startsOn` is the exit day of a captain on
- * notice: an accepted invitation is `scheduled` until that day.
+ * A captain is invited by the staff, or by the captain who is leaving, or the staff invites an interim during a captain's
+ * leave. The person accepts (and leaves their current squad, when captain) or declines (the allocation goes back to the
+ * staff in Pedidos). A succession step has `expiresAt` (rule `captain_succession_days`): unanswered, it expires.
  */
 export type CaptainInvitation = {
   id: string
@@ -171,10 +173,71 @@ export type CaptainInvitation = {
   userId: string
   invitedBy: string
   reason: string | null
-  startsOn: string | null
-  status: 'pending' | 'scheduled' | 'accepted' | 'declined' | 'cancelled'
+  status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'expired'
   createdAt: string
   decidedAt: string | null
+  /** `interim` covers a captain's leave; absent means a captain invitation. */
+  kind?: 'captain' | 'interim'
+  /** The captain's exit the invitation answers (the leaving captain invited someone of the squad). */
+  exitId?: string | null
+  /** The captain's leave the interim invitation covers. */
+  leaveId?: string | null
+  expiresAt?: string | null
+}
+
+/**
+ * The captain leaves at once (04/12): the reason is for the staff alone. Who takes over, in order: the subcaptain, at once;
+ * without one, whoever of the squad the leaving captain invited (`inviteeId`, answers in `squad_captain_invitations`);
+ * last, the staff allocates a captain. The staff answers the captain (`staffReply`) but never approves or refuses the exit.
+ */
+export type CaptainExit = {
+  id: string
+  squadId: string
+  projectId: string | null
+  captainId: string
+  /** Only the staff and the captain who wrote it read it. */
+  reason: string
+  successorId: string | null
+  /** Who took over: the subcaptain, the invited member, or whoever the staff allocated. Null while the squad waits. */
+  successorKind: 'subcaptain' | 'invitee' | 'staff' | null
+  inviteeId: string | null
+  staffReply: string | null
+  staffReplyBy: string | null
+  staffRepliedAt: string | null
+  createdAt: string
+}
+
+/**
+ * A captain's temporary leave (04/12): the subcaptain steps in as interim at once; without one, the staff invites an interim
+ * who accepts or declines; if nobody takes the project, the staff pauses it. It lasts `captain_leave_days`, extended once by
+ * the staff; then the staff invites the interim to be captain. The reason is for the staff alone.
+ */
+export type CaptainLeave = {
+  id: string
+  squadId: string
+  projectId: string
+  captainId: string
+  reason: string
+  interimId: string | null
+  endsAt: string
+  extendedAt: string | null
+  extendedBy: string | null
+  status: 'open' | 'ended'
+  /** `returned`: the captain came back; `replaced`: someone else became captain (the interim, as the staff invites at the end). */
+  outcome: 'returned' | 'replaced' | null
+  endedAt: string | null
+  createdAt: string
+}
+
+/** What a person did in a project on GitHub: a commit, a review, a comment, or a pull request opened (once). Moving a board card is not activity. */
+export type ProjectActivity = {
+  id: string
+  projectId: string
+  userId: string
+  kind: 'commit' | 'review' | 'comment' | 'pull-request'
+  /** The commit, review, comment or pull request it came from: `repo#34`, a sha. */
+  ref: string
+  at: string
 }
 
 /** A captain's extension of the project's deadline. The first ones are the captain's; the next is a request to the staff. */
@@ -270,9 +333,16 @@ export type Project = {
    * `draft`: created by the captain, waiting for the staff to approve it before the applications open (04/12);
    * the staff's own projects skip it and start `provisioning`.
    */
-  status: 'draft' | 'provisioning' | 'active' | 'ended'
+  status: 'draft' | 'provisioning' | 'active' | 'paused' | 'ended'
   startedAt: string | null
   endedAt: string | null
+  /** Paused (04/12): nobody leads it; it still counts as the squad's one project. The staff pauses it, with a reason. */
+  pausedAt?: string | null
+  pauseReason?: string | null
+  /** The captain on leave when it was paused: blocked from leading another project for a short time. */
+  pausedCaptainId?: string | null
+  /** When the staff was last reminded to reactivate it (the bell, every `paused_reminder_days`). */
+  pausedRemindedAt?: string | null
   /** Planned duration in weeks (4, 6, 8 or 12), counted from the start. Null on old projects. */
   durationWeeks?: number | null
 }
@@ -305,7 +375,7 @@ export type ProjectReview = {
 export type ProjectArea = { area: ValidationArea; active: boolean; position: number; updatedBy: string | null; updatedAt: string | null }
 
 /** An issue labeled "teste-de-entrada" in a He4rt repository: the page of the entry test lists them. */
-export type EntryTestIssue = { id: string; repository: string; number: number; title: string; url: string; labeledBy: string; labeledAt: string }
+export type EntryTestIssue = { id: string; repository: string; number: number | null; title: string; url: string; labeledBy: string; labeledAt: string }
 
 /** A member's suggestion of an issue for the entry test; the staff approves it (it joins the list) or refuses with a reason. */
 export type EntryTestIssueSuggestion = {
@@ -381,6 +451,8 @@ export type ProjectEndRequest = {
   projectId: string
   requestedBy: string
   reason: string
+  /** The acceptance criteria (ids) the captain marked as met when asking; the project ends only with all of them. */
+  criteriaMet: string[]
   archiveRepository: boolean
   status: 'pending' | 'approved' | 'refused'
   decidedBy: string | null
@@ -501,8 +573,15 @@ export type SquadLogKind =
   | 'subcaptain-changed'
   | 'project-extended'
   | 'crest-changed'
+  | 'captain-exited'
+  | 'captain-leave-started'
+  | 'captain-leave-ended'
+  | 'interim-started'
+  | 'project-paused'
+  | 'project-resumed'
   | 'project-end-requested'
   | 'project-end-refused'
+  | 'project-approved'
   | 'delivery-accepted'
 
 /** Permanent record of what the squad did, project by project. */
@@ -630,6 +709,20 @@ export type ValidationRequest = {
   requeuedAt?: string | null
   /** A correction after a contestation: the new validation points to this one. */
   supersedesId?: string | null
+  /** Set when the request is the captain's nomination, accepted by the member (docs/validation.md, Indicação do capitão). */
+  nominationId?: string | null
+  /**
+   * Asked again for a delivery and area that already had a request: the member marks the new delivery as the
+   * improvement of a previous validation and links the PR. The Hub does not check the PR (open item).
+   */
+  improvement?: { validationId: string; prUrl: string } | null
+  /** Set when the request is the captain's nomination, accepted by the member (docs/validation.md, Indicação do capitão). */
+  nominationId?: string | null
+  /**
+   * Asked again for a delivery and area that already had a request: the member marks the new delivery as the
+   * improvement of a previous validation and links the PR. The Hub does not check the PR (open item).
+   */
+  improvement?: { validationId: string; prUrl: string } | null
   createdAt: string
   /** Read only, from the API: a queued request whose area has no available validator. Not stored. */
   unservedArea?: ValidationArea | null
@@ -666,6 +759,37 @@ export type Validation = {
   published: boolean
   publishedAt: string | null
   supersedesId: string | null
+  /** Only on a validation born from a captain's nomination: the validator's verdict, never "ainda não". */
+  outcome?: ValidationOutcome | null
+  /** With `outcome: 'grow'`: what is missing and what to practice. */
+  growth?: { missing: string; practice: string } | null
+}
+
+/** "Confirma a competência" or "Retorno para crescer": the two results of a validation the captain nominated. */
+export type ValidationOutcome = 'confirms' | 'grow'
+
+/**
+ * The captain's invitation for a squad member to be validated in an area: "Quero te indicar para validação em
+ * Front-end. Topa?". It reaches a validator only if the member accepts; nothing is hidden from the member.
+ */
+export type ValidationNomination = {
+  id: string
+  captainId: string
+  memberId: string
+  squadId: string
+  /** An accepted delivery the member is credited on. */
+  deliveryId: string
+  area: ValidationArea
+  topics: string[]
+  /** What the captain asks the validator to look at. */
+  question: string
+  status: 'invited' | 'accepted' | 'declined'
+  /** The validation request an acceptance creates. */
+  requestId: string | null
+  createdAt: string
+  answeredAt: string | null
+  /** Read only, computed by the API from the request: where an accepted nomination stands. Not stored. */
+  progress?: 'queued' | 'awaiting-other-validator' | 'with-validator' | 'recorded' | 'cancelled' | null
 }
 
 /**
@@ -688,6 +812,71 @@ export type Contestation = {
   decision: { by: string; note: string; at: string } | null
   createdAt: string
 }
+
+/** Where the member says they are, once a month, in relation to their objective. A label, never a score; no "nada". */
+export type ObjectiveCheckInProgress = 'starting' | 'advancing' | 'close' | 'arrived'
+
+/**
+ * One answer of the monthly poll ("Como você está em relação ao seu objetivo?"). `objective` is the snapshot of the
+ * member's objective when they answered. One per member and month. Only the member reads it; the staff reads totals.
+ */
+export type ObjectiveCheckIn = {
+  id: string
+  userId: string
+  objective: Objective
+  progress: ObjectiveCheckInProgress
+  note: string | null
+  answeredAt: string
+}
+
+/** What a report is about: a Feed publication or comment, or a Showcase project or feedback. */
+export type ReportTargetType = 'feed-post' | 'feed-comment' | 'showcase-project' | 'showcase-feedback'
+
+/** Why the member reports; a prototype list, the team has not decided it (docs/denuncias-e-pedidos.md, Em aberto). */
+export type ReportReason = 'offensive' | 'spam' | 'private-data' | 'other'
+
+/**
+ * A report (denúncia) or a request to the staff. A report is anonymous to the person reported and the staff knows who
+ * reported; it needs proof (a link, a print as a link, or a description). `support` is "Falar com a staff" and
+ * `help` is "Ainda com dúvida?" of the help center. Status: `received`, then `acknowledged` ("recebemos e estamos
+ * olhando", within the rule `report_first_response_days`), then `decided` (no fixed deadline).
+ */
+export type StaffReport = {
+  id: string
+  kind: 'report' | 'support' | 'help'
+  /** Who reported or asked. */
+  authorId: string
+  /** The person reported: the author of the target. Null for a request. */
+  subjectUserId: string | null
+  targetType: ReportTargetType | null
+  targetId: string | null
+  reason: ReportReason | null
+  /** The title of a request; empty on a report. */
+  subject: string
+  /** The description of what happened, or the message of the request. */
+  message: string
+  /** The link of the proof (a print goes as a link too). */
+  evidenceUrl: string | null
+  status: 'received' | 'acknowledged' | 'decided'
+  firstResponseAt: string | null
+  firstResponseBy: string | null
+  /** A report decision: whether the staff took a measure. Only that reaches who reported. */
+  outcome: 'measure' | 'no-measure' | null
+  /** The facts the person reported reads, without anything that identifies who reported. */
+  facts: string
+  /** What the measure was; only the staff reads it. */
+  measureNote: string
+  /** The staff's answer to a request. */
+  reply: string
+  decidedAt: string | null
+  decidedBy: string | null
+  /** The person reported can appeal; who analyzes it and how soon is open. */
+  appealText: string | null
+  appealedAt: string | null
+  createdAt: string
+}
+
+export type ReportHandler = { userId: string; designatedBy: string; designatedAt: string }
 
 export type AnalyticsEvent = { event: string; props: Record<string, unknown>; at: string }
 
@@ -1083,7 +1272,11 @@ export type FeedPost = {
   userId: string
   learned: string
   applied: string
-  objectiveProgress: ObjectiveProgress
+  /**
+   * Obsolete (04/12): the monthly poll of the objective replaced this question on each publication. Old posts
+   * keep their answer for the author to read; new ones are null. The API never sends it to other authors.
+   */
+  objectiveProgress: ObjectiveProgress | null
   /** Learning record of the author's trajectory this publication belongs to, when they chose one. */
   learningId: string | null
   /**
@@ -1193,6 +1386,12 @@ export type NotificationType =
   | 'moderation-restored'
   /** The staff made the person staff or took the role away. */
   | 'role-changed'
+  /** Who leads the squad changed (captain left or away, interim, project paused or resumed): said to the squad, never the reason. */
+  | 'squad-captain'
+  /** What the captain or the staff must watch: inactivity, no subcaptain, a paused project, a leave that ended. */
+  | 'squad-follow-up'
+  /** A report or a request to the staff: its first answer and its decision, said to each party. */
+  | 'report'
 
 /**
  * What the bell shows: a short pt-BR sentence and the screen it opens. A validation notification also
@@ -1270,6 +1469,9 @@ export type MockDb = {
   captainInvitations: CaptainInvitation[]
   projectExtensions: ProjectExtension[]
   subcaptainVotes: SubcaptainVote[]
+  captainExits: CaptainExit[]
+  captainLeaves: CaptainLeave[]
+  projectActivities: ProjectActivity[]
   githubSync: GithubSync
   validatorApplications: ValidatorApplication[]
   validators: Validator[]
@@ -1284,6 +1486,18 @@ export type MockDb = {
   staffAchievements: StaffAchievement[]
   /** Manual achievements the staff granted to members, with the reason. */
   achievementGrants: AchievementGrant[]
+  /** Captain's invitations to be validated; a captain reads their own, a member the ones for them. */
+  validationNominations: ValidationNomination[]
+  /** The monthly poll of the objective: each member reads only their own answers. */
+  objectiveCheckIns: ObjectiveCheckIn[]
+  /** The months a member dismissed the poll card; their own, like the answers. */
+  objectiveCheckInDismissals: { userId: string; month: string }[]
+  /** Read only, for the staff: how many answered each way in each month. No names, no rows. Not stored. */
+  objectiveCheckInTotals?: { month: string; progress: ObjectiveCheckInProgress; count: number }[]
+  /** Reports and requests to the staff; only the designated group reads them all. */
+  reports: StaffReport[]
+  /** The two or three staff who read reports and requests (docs/denuncias-e-pedidos.md). */
+  reportHandlers: ReportHandler[]
 }
 
 /** One thing the staff did, for the administration's log (Laravel's `activity_log`). */
@@ -1881,6 +2095,15 @@ const seed: MockDb = {
   activityLog: [],
   staffAchievements: [],
   achievementGrants: [],
+  validationNominations: [],
+  objectiveCheckIns: [],
+  objectiveCheckInDismissals: [],
+  reports: [],
+  // The group the super admin designated to read reports and requests (04/12): Daniel and Marina.
+  reportHandlers: [
+    { userId: 'u1', designatedBy: 'u1', designatedAt: '2026-12-04T12:00:00Z' },
+    { userId: 'u8', designatedBy: 'u1', designatedAt: '2026-12-04T12:00:00Z' },
+  ],
   // A few notices from what the seed already tells, so the bell is not empty after db:fresh.
   notifications: [
     {

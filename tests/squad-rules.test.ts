@@ -54,12 +54,15 @@ test('a new project uses the size in force: with 10 people allowed, the staff op
     name: 'Bot de avisos',
     goal: 'Bot que avisa no Discord quando sai validação, entrega ou projeto novo no Hub.',
     acceptanceCriteria: ['Aviso chega em até 1 minuto'],
+    audience: 'Quem modera a comunidade e precisa saber das validações.',
+    scope: 'Avisos de validação, entrega e projeto novo; fica de fora o comando por chat.',
+    definitionOfDone: ['PR revisado por outra pessoa do squad'],
     stack: 'TypeScript',
     expectedLevel: ['junior' as const],
   durationWeeks: 8,
     repositoryMode: 'create' as const,
     repository: 'he4rt/hub-bot',
-    roles: [{ id: 'back-end' as const, seats: 9, criteria: [{ text: 'Integra a API do Discord com tratamento de falha', topic: 'APIs e integrações' }] }],
+    roles: [{ id: 'back-end' as const, seats: 9, criteria: [{ text: 'Integra a API do Discord com tratamento de falha', topic: 'APIs e integrações', essential: true }] }],
     closesOn: dayOf(Date.now() + 7 * DAY),
     criteriaConfirmed: true,
     questions: [],
@@ -72,7 +75,7 @@ test('a new project uses the size in force: with 10 people allowed, the staff op
 })
 
 test('Pedidos lists the end requests, pending and oldest first, with the deadline of the rule', async () => {
-  await requestProjectEnd('u6', 'p1', { reason: 'O checkout está pronto e entregue.', archiveRepository: false })
+  await requestProjectEnd('u6', 'p1', { reason: 'O checkout está pronto e entregue.', criteriaMet: db.get().projects.find((p) => p.id === 'p1')!.acceptanceCriteria.map((c) => c.id), archiveRepository: false })
   const [row] = staffRequests(db.get())
   expect(row).toMatchObject({ kind: 'project-end', squadId: 's1', projectId: 'p1', requestedBy: 'u6', status: 'pending' })
   expect(Date.parse(row.deadline) - Date.parse(row.createdAt)).toBe(3 * DAY)

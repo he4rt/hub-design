@@ -21,13 +21,15 @@ function freeRoles(state: MockDb, project: Project) {
 }
 
 /**
- * The squads of the community, for a visitor on the landing and for a member in the Hub. Squads open
- * to applications come first, then the other active ones, then the inactive ones in their own group.
+ * The squads of the community, for a visitor on the landing and for a member in the Hub. The default list is the
+ * active squads, the ones open to applications first. An inactive squad (no active project) is never in it: it
+ * shows only in the "Inativos" filter (`?filtro=inativos`) or by its own link (docs/squads.md, Squad inativo).
  */
 /** `publicPage` leaves out what only the community needs to know, such as a squad without a captain. */
 export function SquadCatalog({ state, publicPage = false }: { state: MockDb; publicPage?: boolean }) {
   const [params, setParams] = useSearchParams()
-  const onlyOpen = params.get('filtro') === 'abertas'
+  const filter = params.get('filtro') === 'abertas' ? 'open' : params.get('filtro') === 'inativos' ? 'inactive' : 'active'
+  const onlyOpen = filter === 'open'
   const now = useNow()
 
   const rows = state.squads.map((squad) => {
@@ -36,30 +38,31 @@ export function SquadCatalog({ state, publicPage = false }: { state: MockDb; pub
     return { squad, project, window, open: !!window && OPEN.includes(window.status) }
   })
   const active = rows
-    .filter((r) => r.squad.status === 'active' && (!onlyOpen || r.open))
+    .filter((r) => filter !== 'inactive' && r.squad.status === 'active' && (!onlyOpen || r.open))
     .sort((a, b) => Number(b.open) - Number(a.open))
-  const inactive = onlyOpen ? [] : rows.filter((r) => r.squad.status === 'inactive')
+  const inactive = filter === 'inactive' ? rows.filter((r) => r.squad.status === 'inactive') : []
 
   return (
     <div className="squad-catalog">
       <ToggleGroup
         type="single"
-        value={onlyOpen ? 'open' : 'all'}
+        value={filter}
         aria-label="Filtrar squads"
         className="squad-catalog__filter"
         onValueChange={(value) => {
           if (!value) return
-          setParams(value === 'open' ? { filtro: 'abertas' } : {}, { replace: true })
+          setParams(value === 'open' ? { filtro: 'abertas' } : value === 'inactive' ? { filtro: 'inativos' } : {}, { replace: true })
         }}
       >
-        <ToggleGroupItem value="all">Todos</ToggleGroupItem>
+        <ToggleGroupItem value="active">Ativos</ToggleGroupItem>
         <ToggleGroupItem value="open">Com candidaturas abertas</ToggleGroupItem>
+        <ToggleGroupItem value="inactive">Inativos</ToggleGroupItem>
       </ToggleGroup>
 
       {active.length === 0 && inactive.length === 0 ? (
         <Card>
           <p className="squad-catalog__muted">
-            {onlyOpen ? 'Nenhum squad com candidaturas abertas agora.' : 'Nenhum squad ainda.'}
+            {onlyOpen ? 'Nenhum squad com candidaturas abertas agora.' : filter === 'inactive' ? 'Nenhum squad inativo.' : 'Nenhum squad ativo agora.'}
           </p>
         </Card>
       ) : (
@@ -74,16 +77,13 @@ export function SquadCatalog({ state, publicPage = false }: { state: MockDb; pub
             </ul>
           )}
           {inactive.length > 0 && (
-            <section className="squad-catalog__group" aria-labelledby="squad-catalog-inactive">
-              <h2 id="squad-catalog-inactive">Inativos</h2>
-              <ul className="squad-catalog__list">
-                {inactive.map((r) => (
-                  <li key={r.squad.id}>
-                    <SquadCard state={state} publicPage={publicPage} {...r} />
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <ul className="squad-catalog__list">
+              {inactive.map((r) => (
+                <li key={r.squad.id}>
+                  <SquadCard state={state} publicPage={publicPage} {...r} />
+                </li>
+              ))}
+            </ul>
           )}
         </>
       )}

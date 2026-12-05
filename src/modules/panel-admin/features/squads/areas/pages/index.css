@@ -1,0 +1,54 @@
+.project-areas-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+
+  .page-header {
+    margin-bottom: 0;
+  }
+}
+
+.project-areas__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project-areas__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 64px;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border);
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  /* The button keeps its width, so the row does not jump between staff and the empty state. */
+  .ui-button {
+    flex-shrink: 0;
+  }
+}
+
+.project-areas__name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+
+  strong {
+    font: var(--text-body);
+    font-weight: 500;
+  }
+}
+
+.project-areas__muted {
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--text-caption);
+}

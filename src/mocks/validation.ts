@@ -2,6 +2,7 @@ import { track } from './analytics'
 import { expireNotifications, notifyOnce } from './notifications'
 import { db, type Contestation, type DeclineMotive, type MockDb, type OfferDeclineReason, type Validation, type ValidationArea, type ValidationRequest, type Validator, type ValidatorApplication } from './db'
 import { AREAS, labelOf } from '@/lib/member-profile'
+import { notifyAwaitingOtherValidator } from './validation-nominations'
 
 /** Areas a validator can ask for in v1: development only. */
 export const VALIDATION_AREAS: ValidationArea[] = ['front-end', 'back-end', 'mobile']
@@ -337,7 +338,10 @@ export function distribute() {
       progressed = true
       break
     }
-    if (!progressed) return assigned
+    if (!progressed) {
+      notifyAwaitingOtherValidator()
+      return assigned
+    }
   }
 }
 

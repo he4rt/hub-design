@@ -60,6 +60,10 @@ function manifest(base: string, name: string) {
       // Entry test and deliveries: opened, merged, closed.
       'pull_request',
       'pull_request_review',
+      // Activity for inactivity (04/12): commits, and comments on a PR or an issue.
+      'push',
+      'issue_comment',
+      'pull_request_review_comment',
       // Accepted invite (member_added) and members leaving the organization.
       'organization',
       'membership',

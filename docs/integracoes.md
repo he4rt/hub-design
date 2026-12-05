@@ -1,5 +1,9 @@
 # Integrações
 
+**Revisão de 05/12:** login com Discord/Google deve permanecer disponível como opção. Há OAuth real
+escrito, mas configuração e teste com os provedores continuam pendentes do MVP, assim como PostHog e
+Clarity. Integração escrita não equivale a serviço configurado. Ver [`pendencias-mvp.md`](./pendencias-mvp.md).
+
 Spec das integrações do `PRODUCT.md` ("A identidade tem uma fonte oficial única", "Integrações preservam
 origem, integridade e histórico dos dados"). É o "documento complementar de integrações" que o
 `PRODUCT.md` cita. Para cada integração: o que é real, o que é simulado e o que não existe. O login e o
@@ -261,26 +265,26 @@ Não são regra. Cada item diz o que o código faz hoje.
 - **Fonte oficial única da identidade.** O `PRODUCT.md` diz que há uma fonte oficial compartilhada, sem
   cópia divergente. O Hub guarda a conta numa tabela própria e a origem é um campo. Falta decidir quem é a
   fonte (um serviço de identidade, ou o Hub) e como a conta de um produto chega aos outros.
-- **18+ para contas da Basement e do Job Finder.** O cadastro do Hub confere a idade; o login de uma conta
-  vinda de lá não confere (levantamento de lacunas).
+- **Aplicação do 18+ a contas externas.** A regra foi confirmada: também vale para Basement e Job Finder.
+  Falta completar a aplicação no fluxo; não há base antiga de produção a migrar.
 - **Complemento da conta.** O `PRODUCT.md` fala em "pequenas complementações quando necessário". Hoje o
   onboarding pergunta objetivo, áreas, ponto de partida e linguagens a quem veio de fora. Falta dizer quais
   campos viram obrigatórios na identidade comum.
 - **Basement e Job Finder: contrato.** Sem API, evento, fila ou formato de dados definidos. Falta decidir o
   que cada um manda ao Hub (cursos concluídos, preparação concluída) e o que o Hub devolve.
-- **Job Finder (Vagalupa).** O nome só aparece no levantamento de lacunas. Falta confirmar se é o nome do
-  Job Finder.
+- **Job Finder (Vagalupa).** Dandan confirmou que Job Finder é o nome fantasia do Vagalupa. Não é mais
+  dúvida de identidade do produto.
 - **LinkedIn do validador.** O `PRODUCT.md` o exige como prova técnica. O vínculo é declarado e qualquer
   pessoa pode informar o perfil de outra. Falta decidir se haverá OAuth ou outra conferência.
 - **Discord e Google.** O OAuth está escrito e falta criar o app em cada provedor, cadastrar a URL de retorno e
   definir as credenciais na API. Sem isso o botão mostra "login não configurado".
-- **GitHub opcional.** O `PRODUCT.md` o exige de todos; o time decidiu exigir só para squad, candidatura e
-  validação. Falta decidir quando a pessoa vincula, por exemplo, para publicar um projeto pessoal.
+- **GitHub opcional.** A entrada no Hub já não exige vínculo. A prévia de repositório no Feed continua
+  exigindo a conta vinculada como fonte; ajustar orientação sem voltar a obrigar GitHub no onboarding.
 - **Canal oficial.** O `PRODUCT.md` diz que o WhatsApp é a comunidade oficial. A landing mostra o botão
   "Entrar no Discord" e só mostra o convite do WhatsApp quando a staff o cadastra. Ver
   [`landing.md`](./landing.md).
-- **PostHog e Clarity.** Os eventos só gravam na tabela local, e o aviso de coleta diz que a coleta é ativa.
-  Falta decidir se o aviso muda ou se a integração entra antes do lançamento.
+- **PostHog e Clarity.** Integração já aprovada para o MVP. Faltam configuração, mascaramento e teste;
+  o aviso de coleta deve refletir a operação real, sem prometer uma ferramenta inativa.
 - **Envio de e-mail.** Sem Resend configurado, nenhuma mensagem sai; o desenvolvimento lê a caixa local.
   Falta decidir o provedor de produção e quem recebe falha de envio.
 - **Notificações do Mural.** Gravam a preferência e não enviam nada. Falta decidir o canal (sino, e-mail).

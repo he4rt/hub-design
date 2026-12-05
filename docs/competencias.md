@@ -1,5 +1,10 @@
 # Competências e Matriz
 
+**Revisão de 05/12:** ligar Matriz e competências e manter informações coerentes entre telas é regra
+confirmada para o MVP. As áreas seguem as existentes da validação. Essa ligação e o catálogo ainda
+precisam de integração; ver [`pendencias-mvp.md`](./pendencias-mvp.md). Reduzir meta e rever senioridade
+ficam para discussão com Amanda em [`proximos-passos.md`](./proximos-passos.md), sem inventar regra agora.
+
 Spec do item "Competências" do domínio "Identidade e trajetória" do `PRODUCT.md`. É o "documento
 complementar de competências" que o `PRODUCT.md` cita. Cobre as **competências declaradas** na trajetória e
 a **Matriz** (`/app/matriz`), a autoavaliação por área. A competência demonstrada e a validada vêm de
@@ -40,7 +45,7 @@ port no Laravel.
 | Grau de força de um grupo | Cinco graus, lidos da média das notas. Nenhum grau diz que o membro é ruim | Código |
 | Competência declarada | Registro da trajetória, privado por padrão, com data e nível declarado | Código |
 | Evidência e validação | Competência declarada não vira demonstrada nem validada sozinha | `PRODUCT.md` |
-| Enquete mensal do objetivo | Depende da Matriz. Decidido em 04/12, ainda não implementado: não existe no código (ver [`identidade-e-perfil.md`](./identidade-e-perfil.md)) | Time de produto, 04/12 (consenso) |
+| Enquete mensal do objetivo | Substitui a pergunta obrigatória do diário. Card, histórico e modelo têm código parcial, pendente do MVP; não depende de decidir uma nova senioridade | Time de produto, 04/12 (consenso) |
 
 ## Competências declaradas
 
@@ -224,8 +229,8 @@ Não são regra. Cada item diz o que o código faz hoje.
 
 ## Ainda não implementado
 
-- **Enquete mensal do objetivo.** Decidido em 04/12, consenso. Depende da Matriz. Sem tela, tabela ou
-  evento.
+- **Enquete mensal do objetivo.** Consenso do time, com card, histórico, ações e modelo parciais.
+  Falta integração e verificação de privacidade; ver `pendencias-mvp.md` e `metricas.md`.
 - **Lembrete da data de reavaliação.**
 - **Ligação entre a Matriz e as competências declaradas, validadas e demonstradas.**
 - **Competência com critérios próprios por área.** O `PRODUCT.md` fala em estrutura comum e critérios

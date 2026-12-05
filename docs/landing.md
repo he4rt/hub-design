@@ -1,5 +1,11 @@
 # Landing
 
+**Revisão de 05/12:** comunicado fixado continua no Feed, mas não deve ganhar destaque de fixado na
+landing. Conferir a prévia pública é pendência do MVP; a prévia de Instagram é proposta para retomar
+depois. A revisão de como cadastrar, publicar e gerenciar os eventos da comunidade na landing também
+fica nos próximos passos, por solicitação da Dandan. Estado em [`pendencias-mvp.md`](./pendencias-mvp.md).
+GitHub já é opcional no onboarding.
+
 Regras da landing page do Hub (`/`): os blocos, a chamada para o cadastro (CTA) e a prévia do Mural. O
 código está em `src/modules/landing/features/home/pages/welcome.tsx` e em
 `src/modules/landing/layouts/landing-layout.tsx`.
@@ -30,7 +36,7 @@ como **Decidido em 04/12, ainda não implementado**.
 | Squad inativo | Não aparece na landing, porque não diz nada a quem chega | Código (`welcome.tsx`) |
 | Capitão | O nome só aparece se o perfil dele estiver publicado | Código |
 | Mural na landing | Três posts publicados, sem eventos. Qualquer pessoa pode ler | Código |
-| GitHub | Só é exigido para entrar em squad, se candidatar e pedir validação. Entrar no Hub não exige | Decidido em 04/12 (consenso). Ainda não implementado: o onboarding exige hoje |
+| GitHub | Só é exigido para entrar em squad, se candidatar e pedir validação. Entrar no Hub não exige | Consenso; onboarding já não exige |
 
 ## Regras
 

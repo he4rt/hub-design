@@ -1,0 +1,134 @@
+.admin-reports {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+
+  .page-header {
+    margin-bottom: 0;
+  }
+}
+
+.admin-reports__scroll {
+  overflow-x: auto;
+}
+
+.admin-reports__table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+
+  th {
+    padding: 0 var(--space-3) var(--space-2);
+    border-bottom: 1px solid var(--border);
+    color: var(--text-muted);
+    font: var(--text-label);
+    text-align: left;
+  }
+
+  td {
+    height: 52px;
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--border);
+    font: var(--text-body);
+  }
+
+  th:first-child,
+  td:first-child {
+    padding-left: 0;
+  }
+
+  th:last-child,
+  td:last-child {
+    padding-right: 0;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+}
+
+.admin-reports__name {
+  max-width: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-reports__action {
+  width: 1%;
+  text-align: right;
+}
+
+.admin-reports__muted {
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--text-body);
+}
+
+.admin-reports__num {
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-reports__alert {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font: var(--text-body);
+}
+
+.admin-reports__detail,
+.admin-reports__step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.admin-reports__facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+
+  dt {
+    color: var(--text-muted);
+    font: var(--text-label);
+  }
+
+  dd {
+    margin: 0;
+    font: var(--text-body);
+    overflow-wrap: anywhere;
+  }
+}
+
+.admin-reports__quote {
+  white-space: pre-line;
+}
+
+.admin-reports__link {
+  color: var(--brand-text);
+}
+
+.admin-reports__handlers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-reports__handler {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font: var(--text-body);
+}
+
+.admin-reports__table tr[data-late] td:first-child {
+  font: var(--text-body-strong);
+}

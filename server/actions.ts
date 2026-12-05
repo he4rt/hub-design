@@ -6,9 +6,12 @@ import { canSee } from '@/lib/trajectory/visibility'
 import { itemKey, type StatePatch } from '@/mocks/api'
 import { db, makeUser, type MockDb, type Removal, type User } from '@/mocks/db'
 import { MockError } from '@/mocks/mock-action'
-import { projectCounts, reservedSeats, settleCaptainExits, settleInvites, settleMemberExits, settleOffers, settleSubcaptainVotes } from '@/mocks/squads'
+import { projectCounts, reservedSeats, settleInvites, settleMemberExits, settleOffers, settleSquadPeople, settleSubcaptainVotes } from '@/mocks/squads'
 import { appCredentials } from './github-app'
 import { distribute, releaseStale, remindDeadlines, unservedArea } from '@/mocks/validation'
+import { nominationProgress } from '@/mocks/validation-nominations'
+import { objectiveCheckInTotals } from '@/mocks/objective-check-ins'
+import { reportsFor } from '@/mocks/reports'
 import { completePendingGithubIdentity, enqueueGithubEffects } from './github-effects'
 import { all, first, insert, now, replaceRows, sql } from './database/connection'
 import { readState } from './database/read-state'
@@ -113,8 +116,8 @@ function strings(value: unknown, key = ''): { key: string; value: string }[] {
 function stateFor(context: Context, args: unknown[]): { state: MockDb; matched: Map<string, string> } {
   let state = readState()
   const hashes = new Map(all<{ id: string; password: string | null }>('SELECT id, password FROM users').map((u) => [u.id, u.password]))
-  // The scheduler's work: a captain whose day to leave has come leaves before anyone reads the squad.
-  const afterCaptains = settleCaptainExits(state, Date.now())
+  // The scheduler's work: succession steps that went unanswered, notices of inactivity and of a leave that ended.
+  const afterCaptains = settleSquadPeople(state, Date.now())
   const afterMembers = settleMemberExits(afterCaptains ?? state, Date.now()) ?? afterCaptains
   const afterOffers = settleOffers(afterMembers ?? state, Date.now()) ?? afterMembers
   const afterInvites = settleInvites(afterOffers ?? state, Date.now()) ?? afterOffers
@@ -272,9 +275,23 @@ export function viewState(context: Context): MockDb {
     passwords: {},
     passwordResets: DEBUG && isStaff(userOf(state, context.admin)) ? state.passwordResets : [],
     events: isStaff(userOf(state, context.admin)) ? state.events : [],
+    // The answer about the objective is its author's alone: not even the staff reads it (PRODUCT.md).
+    feedPosts: state.feedPosts.map((p) => (p.userId === me ? p : { ...p, objectiveProgress: null, revisions: p.revisions.map((r) => ({ ...r, objectiveProgress: null })) })),
     profileRevisions: isStaff(userOf(state, context.admin)) ? state.profileRevisions : state.profileRevisions.filter((revision) => revision.userId === me),
     projects: state.projects.map((p) => ({ ...p, ...projectCounts(state, p), reservedSeats: reservedSeats(state, p.id) })),
+    // A captain's draft is read only by the staff and by the squad's captain until the staff approves it.
+    projectReviews: state.projectReviews,
+    entryTestIssueSuggestions: state.entryTestIssueSuggestions,
     validationQueueSize: state.validationRequests.filter((r) => r.status === 'queued').length,
+    // A nomination is between the captain who made it and the member invited; its progress comes from the request.
+    validationNominations: (state.validationNominations ?? [])
+      .filter((n) => !!me && (n.captainId === me || n.memberId === me))
+      .map((n) => ({ ...n, progress: nominationProgress(state, n) })),
+    // The monthly poll is its author's alone. The staff reads totals: no name, no row, no note.
+    objectiveCheckIns: (state.objectiveCheckIns ?? []).filter((c) => c.userId === me),
+    objectiveCheckInDismissals: (state.objectiveCheckInDismissals ?? []).filter((d) => d.userId === me),
+    objectiveCheckInTotals: isStaff(userOf(state, context.admin)) ? objectiveCheckInTotals(state) : undefined,
+    ...reportsFor(state, me, userOf(state, context.admin)),
     // Notifications are their user's alone, the staff's included: nobody reads another person's bell.
     notifications: (state.notifications ?? []).filter((n) => n.notifiableId === me),
     notificationOptOuts: (state.notificationOptOuts ?? []).filter((o) => o.userId === me),
@@ -292,14 +309,16 @@ export function viewState(context: Context): MockDb {
   const assignedDeliveries = new Set(requests.filter((r) => r.validatorId === me).flatMap((r) => r.deliveryIds))
   // Whoever holds a request that answers a contestation reads the contested record and why (R2).
   const reassessed = new Set(requests.filter((r) => r.validatorId === me && r.supersedesId).map((r) => r.supersedesId!))
+  // The captain reads, on their own screen, the result of a validation they nominated and the member accepted.
+  const nominatedByMe = new Set(state.validationNominations.filter((n) => !!me && n.captainId === me && n.requestId).map((n) => n.requestId!))
   const validations = state.validations.filter((v) =>
-    (v.status === 'recorded' && (v.memberId === me || v.validatorId === me || reassessed.has(v.id) || (v.published && published.has(v.memberId)))) ||
+    (v.status === 'recorded' && (v.memberId === me || v.validatorId === me || reassessed.has(v.id) || nominatedByMe.has(v.requestId) || (v.published && published.has(v.memberId)))) ||
     (!!me && v.validatorId === me && requests.some((r) => r.id === v.requestId && r.validatorId === me)),
   )
   const visibleValidations = new Set(validations.map((v) => v.id))
   const feedPosts = state.feedPosts
     .filter((p) => p.userId === me || (!p.deletedAt && ((me && p.sharedOnFeed) || (p.shownOnProfile && published.has(p.userId)))))
-    .map((p) => p.userId === me ? { ...p, removal: hideRemover(p.removal) } : { ...p, revisions: [], reactions: p.showReactionCounts ? p.reactions : p.reactions.filter((r) => r.userId === me) })
+    .map((p) => p.userId === me ? { ...p, removal: hideRemover(p.removal) } : { ...p, objectiveProgress: null, revisions: [], reactions: p.showReactionCounts ? p.reactions : p.reactions.filter((r) => r.userId === me) })
   const shownProjects = state.showcaseProjects.filter(
     (p) => !p.deletedAt && ((me && (p.publishedAt || p.authorId === me)) || (!me && p.publishedAt && published.has(p.authorId))),
   )
@@ -359,8 +378,18 @@ export function viewState(context: Context): MockDb {
     // answer, are private to that person and the captain.
     memberships: state.memberships.map((m) => (m.userId === me || manages(m.projectId) ? m : { ...m, exitFeedback: null, inactivityMessage: null, inactivityMessageAt: null, inactivityMessageBy: null, inactivityAnswer: null, inactivityAnsweredAt: null, inactivityRepeats: 0 })),
     projectEndRequests: (state.projectEndRequests ?? []).filter((r) => manages(r.projectId)),
+    projects: view.projects.filter((p) => p.status !== 'draft' || manages(p.id)),
+    projectReviews: (state.projectReviews ?? []).filter((r) => manages(r.projectId)),
+    // A suggestion is between the member and the staff.
+    entryTestIssueSuggestions: (state.entryTestIssueSuggestions ?? []).filter((g) => g.userId === me),
     // An invitation to be captain is between the staff and the person invited.
     captainInvitations: (state.captainInvitations ?? []).filter((i) => i.userId === me),
+    // The reason of a captain's exit is the staff's and the captain's alone; the squad reads who left and who took over in the log and the bell.
+    captainExits: (state.captainExits ?? []).filter((e) => e.captainId === me),
+    // A leave is public (who is away, who covers); its reason is not.
+    captainLeaves: (state.captainLeaves ?? []).map((l) => (l.captainId === me ? l : { ...l, reason: '' })),
+    // What a person did on GitHub is read by themselves and by whoever leads the squad.
+    projectActivities: (state.projectActivities ?? []).filter((a) => a.userId === me || manages(a.projectId)),
     // Approved extensions set the public end date; a request and its reasons stay with the squad's manager.
     projectExtensions: (state.projectExtensions ?? []).filter((e) => e.status === 'approved' || manages(e.projectId)).map((e) => (manages(e.projectId) ? e : { ...e, reason: '', refusalReason: null })),
     // Ballots are secret: each voter sees only their own, and nobody sees a count.

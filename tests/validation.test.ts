@@ -430,3 +430,93 @@ test('leaving preserves recorded contributions, returns open work and requires a
   expect(db.get().validators[0]).toMatchObject({ exit: null, approvedAreas: ['mobile'], primaryArea: 'mobile' })
   expect(db.get().validations).toEqual([recorded])
 })
+
+// ---- Decided on 04/12: one validation per delivery and area, the captain's nomination as an invitation ----
+
+const { nominateForValidation, acceptNomination, declineNomination } = await import('@/modules/panel-app/features/validation/nominations/actions')
+const { requestProgress } = await import('@/mocks/validation-nominations')
+
+/** Diego validates front-end and back-end; nobody else takes offers, so every request goes to him. */
+function onlyDiego() {
+  db.set((s) => ({
+    ...s,
+    validationRequests: [],
+    validations: [],
+    validationNominations: [],
+    notifications: [],
+    validators: s.validators.filter((v) => v.userId === 'u9').map((v) => ({ ...v, approvedAreas: ['front-end', 'back-end'], primaryArea: 'back-end', secondaryArea: 'front-end', lastAssignedAt: null })),
+  }))
+}
+const question = 'Olhe como a entrega trata os cenários de erro e diga o que falta para a competência ficar clara.'
+
+test('one validation per delivery and area: asking again needs a new delivery or the improvement with a PR link', async () => {
+  onlyDiego()
+  db.set((s) => ({
+    ...s,
+    validationRequests: [{ ...seedState.validationRequests[0], brief, status: 'recorded' }],
+    validations: [{ ...original, requestId: seedState.validationRequests[0].id }],
+  }))
+  await expect(requestValidation('u2', { deliveryIds: ['d1'], brief })).rejects.toThrow('já teve uma validação nesta área')
+  await expect(requestValidation('u2', { deliveryIds: ['d1'], brief, improvement: { prUrl: 'loja-checkout#40' } })).rejects.toThrow('https')
+  // Another area of the same delivery is a new question.
+  await expect(requestValidation('u2', { deliveryIds: ['d1'], brief: { ...brief, area: 'front-end', topics: ['Testes'] } })).resolves.toHaveProperty('id')
+  db.set((s) => ({ ...s, validationRequests: s.validationRequests.filter((r) => r.status === 'recorded') }))
+  const { id } = await requestValidation('u2', { deliveryIds: ['d1'], brief, improvement: { prUrl: 'https://github.com/he4rt/loja/pull/40' } })
+  expect(db.get().validationRequests.find((r) => r.id === id)?.improvement).toEqual({ validationId: original.id, prUrl: 'https://github.com/he4rt/loja/pull/40' })
+  expect(db.get().events.some((e) => e.event === 'validation_request_improvement_sent')).toBe(true)
+})
+
+test('the captain\'s nomination reaches no validator until the member accepts, and the member cannot duplicate it', async () => {
+  onlyDiego()
+  const { id } = await nominateForValidation('u6', { memberId: 'u2', deliveryId: 'd1', area: 'front-end', topics: ['Testes'], question })
+  expect(db.get().validationRequests).toEqual([])
+  expect(db.get().notifications.find((n) => n.notifiableId === 'u2')?.data.title).toContain('Quero te indicar para validação em Front-end. Topa?')
+  // The same area is not asked twice, by the captain or by the member.
+  await expect(nominateForValidation('u6', { memberId: 'u2', deliveryId: 'd1', area: 'front-end', topics: ['Testes'], question })).rejects.toThrow('indicação aberta')
+  await expect(requestValidation('u2', { deliveryIds: ['d1'], brief: { ...brief, area: 'front-end', topics: ['Testes'] } })).rejects.toThrow('já indicou você para esta área')
+  // Only the captain of the squad nominates, and only people of that squad.
+  await expect(nominateForValidation('u3', { memberId: 'u2', deliveryId: 'd1', area: 'back-end', topics: ['Testes'], question })).rejects.toThrow('capitão')
+  // Only the person invited answers.
+  await expect(acceptNomination('u7', id, 'x'.repeat(30))).rejects.toThrow('não encontrada')
+  await acceptNomination('u2', id, 'Escrevi os testes e o cálculo do frete desta entrega.')
+  expect(db.get().validationRequests).toHaveLength(1)
+  expect(db.get().validationRequests[0]).toMatchObject({ nominationId: id, status: 'offered', validatorId: 'u9' })
+  await expect(declineNomination('u2', id)).rejects.toThrow('já respondeu')
+})
+
+test('a declined nomination sends nothing to a validator and the captain is told', async () => {
+  onlyDiego()
+  const { id } = await nominateForValidation('u6', { memberId: 'u2', deliveryId: 'd1', area: 'back-end', topics: ['Testes'], question })
+  await declineNomination('u2', id)
+  expect(db.get().validationRequests).toEqual([])
+  expect(db.get().validationNominations[0].status).toBe('declined')
+  expect(db.get().notifications.some((n) => n.notifiableId === 'u6' && n.data.title.includes('não aceitou'))).toBe(true)
+})
+
+test('a nominated validation ends in "confirma a competência" or "retorno para crescer" with what is missing, never "ainda não"', async () => {
+  onlyDiego()
+  const { id } = await nominateForValidation('u6', { memberId: 'u2', deliveryId: 'd1', area: 'back-end', topics: ['Testes'], question })
+  await acceptNomination('u2', id, 'Escrevi os testes e o cálculo do frete desta entrega.')
+  const requestId = db.get().validationRequests[0].id
+  await acceptValidationRequest('u9', requestId)
+  await expect(recordValidation('u9', requestId, draft)).rejects.toThrow('Escolha o resultado')
+  await expect(recordValidation('u9', requestId, { ...draft, outcome: 'not-yet' as never })).rejects.toThrow('Escolha o resultado')
+  await expect(recordValidation('u9', requestId, { ...draft, outcome: 'grow', growth: { missing: 'curto', practice: 'curto' } })).rejects.toThrow('o que falta')
+  await recordValidation('u9', requestId, { ...draft, outcome: 'grow', growth: { missing: 'Faltam testes para os cenários de falha da API.', practice: 'Escreva um teste por caminho de erro, começando pelo timeout.' } })
+  expect(db.get().validations[0]).toMatchObject({ outcome: 'grow', growth: { missing: expect.stringContaining('testes'), practice: expect.stringContaining('timeout') } })
+  expect(db.get().notifications.some((n) => n.notifiableId === 'u6' && n.data.title.includes('Retorno para crescer'))).toBe(true)
+})
+
+test('a request a validator turned down waits for another validator, and the member and the captain are told without the reason', async () => {
+  onlyDiego()
+  db.set((s) => ({ ...s, validators: [...s.validators, { ...s.validators[0], userId: 'u3', approvedAreas: ['back-end'], primaryArea: 'back-end', secondaryArea: null, lastAssignedAt: '2026-12-02T12:00:00Z' }] }))
+  const { id } = await nominateForValidation('u6', { memberId: 'u2', deliveryId: 'd1', area: 'back-end', topics: ['Testes'], question })
+  await acceptNomination('u2', id, 'Escrevi os testes e o cálculo do frete desta entrega.')
+  const first = db.get().validationRequests[0]
+  expect(requestProgress(first)).toBe('offered')
+  await declineValidationRequest(first.validatorId!, first.id, { reason: 'knows-member', note: 'Conheço a pessoa do trabalho.' })
+  expect(requestProgress(db.get().validationRequests[0])).toBe('awaiting-other-validator')
+  const told = db.get().notifications.filter((n) => n.data.title.includes('aguarda outro validador'))
+  expect(told.map((n) => n.notifiableId).toSorted()).toEqual(['u2', 'u6'])
+  expect(JSON.stringify(told)).not.toContain('Conheço')
+})

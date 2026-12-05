@@ -1,5 +1,10 @@
 # Showcase: publicação e convivência
 
+**Estado em 05/12:** edição e exclusão pelo autor já têm implementação registrada. Denúncia,
+encaminhamento à staff e permissões têm alterações parciais e continuam **pendentes do MVP**;
+ver [`pendencias-mvp.md`](./pendencias-mvp.md). Showcase é o domínio vigente; restos do Fórum no código
+não voltam a ser regra por aparecerem em uma rota antiga.
+
 Regras de publicação, retornos, visibilidade e moderação do Showcase (`/app/showcase`), a área onde
 membros, em squad ou não, apresentam projetos de qualquer área para receber retorno da comunidade.
 Este documento traz a política [Showcase — Publicação e convivência](https://ampcode.com/artifacts/showcase-publicacao-e-convivencia-25accbb0-bfd3-41df-bd8b-57bf33920c6c),

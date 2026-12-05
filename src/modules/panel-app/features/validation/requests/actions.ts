@@ -1,8 +1,9 @@
 import { track } from '@/mocks/analytics'
 import { db, newId, type MockDb, type ValidationRequestBrief } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
-import { GITHUB_REQUIRED, requireGithub } from '@/mocks/squads'
+import { GITHUB_REQUIRED, projectValidationAreas, requireGithub } from '@/mocks/squads'
 import { distribute } from '@/mocks/validation'
+import { DELIVERY_AREA_REFUSAL, deliveryAreaUsed, improvableValidation, improvementPrError, nominationDuplicateMessage, openNomination } from '@/mocks/validation-nominations'
 import { requestBriefError } from '@/modules/panel-app/lib/validation-request'
 
 export function openRequests(state: MockDb, memberId: string) {
@@ -15,7 +16,7 @@ export function validatableDeliveries(state: MockDb, memberId: string) {
 }
 
 /** "Pedir validação": enters the single queue and goes to the next validator with a free slot. */
-export function requestValidation(memberId: string, input: { deliveryIds: string[]; brief: ValidationRequestBrief }) {
+export function requestValidation(memberId: string, input: { deliveryIds: string[]; brief: ValidationRequestBrief; improvement?: { prUrl: string } | null }) {
   return mockAction('panel-app.validation-requests.store', input, () => {
     const state = db.get()
     requireGithub(state, memberId, 'validation_request', GITHUB_REQUIRED.validationRequest, 'github')
@@ -28,6 +29,20 @@ export function requestValidation(memberId: string, input: { deliveryIds: string
       throw new MockError('Você já tem um pedido ou uma contestação em andamento neste projeto.')
     const invalid = requestBriefError(input.brief)
     if (invalid) throw new MockError(invalid)
+    // The validation follows the functions of the project (04/12): only an area the project opens can be asked.
+    if (!projectValidationAreas(state, projectId).includes(input.brief.area)) throw new MockError('Esta área não é uma função do projeto da entrega.', 'area')
+    // The captain already invited this person in this area: the Hub shows it and does not duplicate (04/12).
+    const nomination = openNomination(state, memberId, input.brief.area)
+    if (nomination) throw new MockError(nominationDuplicateMessage(nomination))
+    // One validation per delivery and area: asking again needs a new delivery, or this one marked as the improvement of the last.
+    let improvement: { validationId: string; prUrl: string } | null = null
+    if (deliveryAreaUsed(state, memberId, input.deliveryIds[0], input.brief.area)) {
+      const previous = improvableValidation(state, memberId, input.deliveryIds[0], input.brief.area)
+      if (!input.improvement || !previous) throw new MockError(DELIVERY_AREA_REFUSAL, 'improvement')
+      const invalidLink = improvementPrError(input.improvement.prUrl)
+      if (invalidLink) throw new MockError(invalidLink, 'improvement')
+      improvement = { validationId: previous.id, prUrl: input.improvement.prUrl.trim() }
+    }
     const brief = {
       ...input.brief,
       contributionKinds: [...new Set(input.brief.contributionKinds)],
@@ -48,6 +63,7 @@ export function requestValidation(memberId: string, input: { deliveryIds: string
           deliveryIds: input.deliveryIds,
           criterionId: null,
           brief,
+          improvement,
           status: 'queued',
           validatorId: null,
           assignedAt: null,
@@ -57,6 +73,7 @@ export function requestValidation(memberId: string, input: { deliveryIds: string
       ],
     }))
     track('validation_requested', { requestId: id })
+    if (improvement) track('validation_request_improvement_sent', { requestId: id })
     distribute()
     return { id }
   })

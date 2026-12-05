@@ -3,9 +3,9 @@ import { beforeEach, expect, test } from 'bun:test'
 // Run the public action handlers against an in-memory store only, never the API/database.
 Object.assign(globalThis, { __HUB_SERVER__: true, window: { matchMedia: () => ({ matches: false }) } })
 const { db, seedState } = await import('@/mocks/db')
-const { applyBlocker, dayOf, settleCaptainExits, settleMemberExits } = await import('@/mocks/squads')
+const { applyBlocker, settleMemberExits } = await import('@/mocks/squads')
 const { inviteAccepted } = await import('@/mocks/github')
-const { announceCaptainExit, cancelLeaveSquad, leaveSquad } = await import('@/modules/panel-app/features/squads/squads/members/actions')
+const { cancelLeaveSquad, leaveCaptaincy, leaveSquad } = await import('@/modules/panel-app/features/squads/squads/members/actions')
 const { changeCaptain } = await import('@/modules/panel-admin/features/squads/squads/actions')
 const { acceptCaptainInvitation } = await import('@/modules/panel-app/features/squads/squads/actions')
 
@@ -50,20 +50,16 @@ test('entering the new squad takes the member out of the old one, and both logs 
   expect(db.get().squadLog.some((e) => e.squadId === 's1' && e.kind === 'member-left' && e.subjectId === 'u2')).toBe(true)
 })
 
-test('the captain leaves on the day they chose; with nobody in their place the project stalls until the staff allocates one', async () => {
-  const DAY = 24 * 60 * 60 * 1000
-  await expect(announceCaptainExit('u6', 's1', dayOf(Date.now()))).rejects.toThrow('Escolha um dia a partir de amanhã.')
-  const tomorrow = dayOf(Date.now() + DAY)
-  await announceCaptainExit('u6', 's1', tomorrow)
-  // The notice is the captain's: nobody takes the place before the day (a successor picked now takes over on it).
-  // The day before, nothing moves; on the day, Rafael leaves.
-  expect(settleCaptainExits(db.get(), Date.now())).toBeNull()
-  db.set((s) => settleCaptainExits(s, Date.now() + DAY)!)
+test('the captain leaves at once: the project goes on while the squad awaits a captain, and the staff allocates one', async () => {
+  await expect(leaveCaptaincy('u6', 's1', { reason: 'curto' })).rejects.toThrow('10 caracteres')
+  await leaveCaptaincy('u6', 's1', { reason: 'Mudei de emprego e não tenho mais tempo.' })
   const squad = db.get().squads.find((q) => q.id === 's1')!
-  expect([squad.captainId, squad.status]).toEqual([null, 'inactive'])
+  // Nothing is left for a date: the squad is active, without a captain, and the project is not stopped.
+  expect([squad.captainId, squad.status]).toEqual([null, 'active'])
   expect(db.get().memberships.some((m) => m.squadId === 's1' && m.userId === 'u6' && m.leftAt === null)).toBe(false)
   expect(project('p1').status).toBe('active')
-  expect(applyBlocker(db.get(), 'u3', project('p1'))).toBe('O projeto está parado até um capitão novo assumir.')
+  // The window and applications stay open: the super admin covers the decisions.
+  expect(applyBlocker(db.get(), 'u5', project('p1'))).not.toContain('parado')
   const { invitationId } = await changeCaptain('u1', 's1', 'u2', '')
   await acceptCaptainInvitation('u2', invitationId)
   expect(db.get().squads.find((q) => q.id === 's1')!.status).toBe('active')
@@ -130,7 +126,7 @@ test('applications reopen only with a free seat and nobody in the waiting list',
   expect(applicationWindow(db.get(), p(), Date.now())?.status).toBe('open')
 })
 
-test('the captain checks each criterion: apt with half of them is accepted, below half is declined', async () => {
+test('the captain checks each criterion: apt needs every essential and half of the desirable ones, rounded up', async () => {
   const { acceptApplication, declineApplication } = await import('@/modules/panel-app/features/squads/squads/applications/actions')
   const feedback = 'Atende aos critérios de front-end e explica bem as escolhas no PR.'
   const evidence = ['fe1', 'fe2', 'fe3'].map((criterionId) => ({ roleId: 'front-end' as const, criterionId, met: true, text: 'Telas do catálogo com testes.', url: 'https://github.com/he4rt/loja/pull/41' }))
@@ -142,14 +138,17 @@ test('the captain checks each criterion: apt with half of them is accepted, belo
   await expect(acceptApplication('u6', 'c1', { feedback, checks: checks('fe1', 'fe2').slice(0, 2) })).rejects.toThrow('Confira cada critério')
   // Without evidence, the captain cannot confirm it.
   await expect(acceptApplication('u6', 'c1', { feedback, checks: checks('fe1', 'fe4') })).rejects.toThrow('evidência')
-  // 1 of 4 is below half: no acceptance, only a decline.
-  await expect(acceptApplication('u6', 'c1', { feedback, checks: checks('fe1') })).rejects.toThrow('ainda não atende')
-  // 2 of 4 is apt: a decline is refused.
-  await expect(declineApplication('u6', 'c1', { feedback, checks: checks('fe1', 'fe3') })).rejects.toThrow('ela atende')
-  await acceptApplication('u6', 'c1', { feedback, checks: checks('fe1', 'fe3') })
+  // fe1 is essential; fe2, fe3 and fe4 are desirable, so apt is fe1 and 2 of the 3.
+  // Both desirable ones without the essential one is not apt: the captain only accepts who meets every essential.
+  await expect(acceptApplication('u6', 'c1', { feedback, checks: checks('fe2', 'fe3') })).rejects.toThrow('ainda não atende')
+  // The essential one with only 1 of 3 desirable is below half rounded up.
+  await expect(acceptApplication('u6', 'c1', { feedback, checks: checks('fe1', 'fe2') })).rejects.toThrow('ainda não atende')
+  // fe1 and 2 desirable is apt: a decline is refused.
+  await expect(declineApplication('u6', 'c1', { feedback, checks: checks('fe1', 'fe2', 'fe3') })).rejects.toThrow('ela atende')
+  await acceptApplication('u6', 'c1', { feedback, checks: checks('fe1', 'fe2', 'fe3') })
   const saved = db.get().applications.find((a) => a.id === 'c1')!
   expect(saved.status).toBe('accepted')
-  expect(saved.evidence.map((e) => [e.criterionId, e.confirmed])).toEqual([['fe1', true], ['fe2', false], ['fe3', true], ['fe4', false]])
+  expect(saved.evidence.map((e) => [e.criterionId, e.confirmed])).toEqual([['fe1', true], ['fe2', true], ['fe3', true], ['fe4', false]])
 })
 
 test('evidence of a criterion needs a link the captain can open', async () => {

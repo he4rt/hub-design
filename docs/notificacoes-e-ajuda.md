@@ -1,13 +1,14 @@
 # Notificações e ajuda
 
 Regras do sino de notificações (`/app/notifications`) e da ajuda dentro das telas. O código está em
-`src/modules/panel-app/components/notification-bell.tsx`, `notification-item.tsx`, `notices-panel.tsx`,
+`src/modules/panel-app/components/notification-bell.tsx`, `notification-item.tsx`,
 em `src/modules/panel-app/features/account/notifications`, em `src/mocks/notifications.ts` e em
 `src/components/ui/help-popover.tsx`.
 
-A **central de ajuda** (página de perguntas por tópico) não existe no código. O que o time só decidiu ou
-sugeriu, sem tela, está marcado como **Decidido em 04/12, ainda não implementado** ou fica em "Em
-aberto". As notificações do Mural são simuladas e têm regras próprias: ver [`mural.md`](./mural.md).
+**Estado em 05/12:** sino e preferências têm código registrado. A central em `/app/help`, o filtro
+"Validação" e a retirada do painel duplicado têm implementação parcial, ainda **pendente do MVP**.
+Falta integrar e verificar; ver [`pendencias-mvp.md`](./pendencias-mvp.md). As notificações do Mural
+continuam simuladas e têm regras próprias em [`mural.md`](./mural.md).
 
 ## Resumo
 
@@ -17,8 +18,8 @@ aberto". As notificações do Mural são simuladas e têm regras próprias: ver 
 - Cada notificação é uma frase curta e um link para a tela de que ela fala. Abrir a notificação marca
   como lida e leva à tela.
 - Uma notificação é só de quem a recebe. Nem a staff lê a de outra pessoa.
-- Os avisos da validação são notificações do mesmo sino. Têm uma linha de detalhe e um painel lateral
-  na fila do validador.
+- Os avisos da validação ficam só no mesmo sino. A página completa tem o filtro "Validação";
+  não há painel próprio duplicado na fila do validador no comportamento decidido.
 - A ajuda hoje é o botão de interrogação (`HelpPopover`) ao lado do título de uma tela, só onde há uma
   regra para entender.
 - Nem o sino nem a ajuda disparam evento de métrica; só salvar as preferências de aviso dispara um.
@@ -34,7 +35,7 @@ aberto". As notificações do Mural são simuladas e têm regras próprias: ver 
 | Aviso de validação | Enviado uma vez por evento e destinatário | Código (`notifyOnce`) |
 | Notificações do Mural | Simuladas. Nenhuma mensagem é enviada | PRODUCT.md; código |
 | Ajuda no ponto da regra | Ícone de interrogação, só onde explica uma regra que a pessoa precisa entender para agir. Não serve para regra que se vê antes de agir (`Callout`) nem para erro (`FormMessage`) | Código; `docs/design-system/components/help-popover.md` |
-| Central de ajuda | Ideia da Dandan, sem tela. Ver "Em aberto" | Dandan, 04/12 (não é regra) |
+| Central de ajuda | Página por tópicos, com imagens, cópia Markdown e envio de dúvida à staff; código parcial, pendente do MVP | Solicitação da Dandan |
 
 ## Regras
 
@@ -53,7 +54,7 @@ aberto". As notificações do Mural são simuladas e têm regras próprias: ver 
 ### Página `/app/notifications`
 
 - Título "Notificações", com a descrição "Respostas a candidaturas, entregas e pedidos seus."
-- Abas "Todas (N)" e "Não lidas (N)", na URL como `?filtro=nao-lidas`.
+- Filtros "Todas", "Não lidas" e "Validação", na URL como `?filtro=nao-lidas` ou `?filtro=validacao`.
 - A mais recente primeiro, vinte por vez, com "Carregar mais" (`?limit=`).
 - "Marcar todas como lidas" fica desabilitado sem não lidas.
 - Uma não lida tem um ponto e o texto mais forte. Nada de borda colorida.
@@ -102,13 +103,13 @@ URL que abre.
 - O código só envia o que está na tabela. Não há aviso de reação ou comentário do Feed, nem de
   resposta no Fórum.
 
-### Painel "Avisos da validação"
+### Avisos da validação, sem painel duplicado
 
-- Abre pela fila do validador (`/app/validation/queue`), em painel lateral.
-- Lista só as notificações de tipo `validation`, a mais nova primeiro. Cada uma traz o título, uma linha
-  de detalhe, a data e o link para onde o trabalho está.
-- "Marcar todos como lidos" marca só as de validação.
-- Vazio: "Nenhum aviso por enquanto. Pedidos, prazos e decisões aparecem aqui e no sino."
+- Decisão confirmada: os avisos ficam só no sino, com acesso a todos pelo filtro "Validação".
+- O painel próprio da fila foi removido no checkout. A integração do filtro continua pendente de verificação.
+- Ler um aviso não aceita uma oferta nem registra validação. O link leva à tela em que a pessoa age.
+- Central de ajuda: `/app/help`, com tópicos Squads, Candidatura, Inatividade, Validação e Perfil,
+  imagens e "Copiar como Markdown". O fim da página envia a dúvida ao canal restrito da staff.
 
 ### Ajuda nas telas
 
@@ -177,27 +178,19 @@ gravam evento. Os eventos do Mural (`mural_viewed` e os outros) estão em
 
 ## Ainda não implementado
 
-- **Central de ajuda.** Não há ícone ao lado do sino nem página de perguntas. É ideia da Dandan de
-  04/12, sem tela e sem decisão do time.
+- **Central de ajuda.** Código parcial em `/app/help`, com tópicos, imagens, cópia Markdown e envio de
+  dúvida. Conferir conteúdo, interface e entrega à fila restrita da staff; pendente do MVP.
+- **Unificação dos avisos.** Filtro "Validação" e retirada do painel duplicado têm código parcial;
+  falta verificar o fluxo completo pelo sino.
 - **Envio das notificações do Mural.** São simuladas. Ver [`mural.md`](./mural.md).
 
 ## Em aberto
 
-Ideia da Dandan de 04/12, **não é regra**:
+Não reabrir o escopo da central de ajuda já solicitado. As questões restantes são:
 
-- **Ícone de ajuda ao lado do sino**, abrindo uma página com perguntas por tópico: Squads, Candidatura,
-  Inatividade, Validação e Perfil.
-- **Imagens e "Copiar como Markdown"** em cada resposta.
-- **"Ainda com dúvida?"** no fim da página, mandando para a fila de Pedidos. Hoje a fila de Pedidos só
-  recebe decisões de squads, e o membro não tem como enviar uma pergunta a ela. Ver
-  [`denuncias-e-pedidos.md`](./denuncias-e-pedidos.md).
-- **Descrições curtas nas telas e FAQ com ícone** só onde explica uma regra necessária. Já é o jeito
-  do `HelpPopover`, mas o time não confirmou como regra.
-
-Do código:
-
-- **Quais avisos ainda faltam.** Squads e validação enviam. Reação e comentário do Feed, resposta do
-  Fórum, e o resultado de uma denúncia não enviam. O time não definiu se devem.
+- **Avisos opcionais adicionais.** Reação e comentário do Feed não têm envio definido. Os avisos
+  obrigatórios de denúncias e validação precisam de verificação no lote parcial; não são opcionais só
+  porque a implementação não terminou. O Fórum não é o domínio vigente.
 - **Notificação por e-mail ou outro canal.** O código só tem o canal do banco, como o Laravel.
 - **Medição.** O `PRODUCT.md` pede evento definido para toda funcionalidade nova. O sino não tem; só as preferências têm.
 - **Sino na administração.** O `/admin` não tem sino, e uma pessoa da staff só lê os avisos no `/app`.

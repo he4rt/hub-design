@@ -393,7 +393,7 @@ const STAGE_ORDER: JourneyStage[] = ['member', 'prepared', 'practicing', 'delive
  */
 export function memberJourney(state: MockDb, userId: string): MemberJourney {
   const f = factsOf(state, userId)
-  const shownProjects = new Set(f.memberships.filter((m) => m.shownOnProfile).map((m) => m.projectId))
+  const shownProjects = new Set(f.memberships.map((m) => m.projectId))
   const reached = (stages: boolean[]) => STAGE_ORDER[stages.lastIndexOf(true)]
   return {
     stage: reached([true, f.test?.status === 'approved', f.memberships.length > 0, f.accepted.length > 0, f.validations.length > 0]),

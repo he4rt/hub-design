@@ -6,6 +6,14 @@ import { Card } from '@/components/ui/card'
 import { useActionRunner } from '@/hooks/use-action-runner'
 import type { CaptainInvitation, MockDb } from '@/mocks/db'
 import { formatDate, myCaptainInvitations } from '@/mocks/squads'
+
+/** What accepting means, by kind: the staff's captain, the invitee of the captain who left, or the interim of a leave. */
+function invitationText(i: CaptainInvitation, inSquad: boolean): string {
+  const lead = i.kind === 'interim' ? 'Você cobre o squad como capitão interino até o capitão voltar.' : 'Você assume ao aceitar.'
+  const by = i.exitId ? ' O capitão que saiu convidou você.' : ''
+  const until = i.expiresAt ? ` Responda até ${formatDate(i.expiresAt)}.` : ''
+  return `${lead}${by}${until}${inSquad && i.kind !== 'interim' ? ' Se você é capitão de outro squad, sai de lá pela regra da saída do capitão, e o subcapitão assume. Sua participação no squad atual termina.' : ''}`
+}
 import { acceptCaptainInvitation, declineCaptainInvitation } from '../actions'
 import './captain-invitation-card.css'
 
@@ -25,11 +33,10 @@ export function CaptainInvitationCard({ state, userId }: { state: MockDb; userId
         return (
           <Card key={i.id} className="captain-invitation-card" aria-label="Convite para capitão">
             <h2>
-              Convite para capitão de <Link to={`/squads/${squad?.slug}`}>{squad?.name}</Link>
+              {i.kind === 'interim' ? 'Convite para interino de' : 'Convite para capitão de'} <Link to={`/squads/${squad?.slug}`}>{squad?.name}</Link>
             </h2>
             <p className="captain-invitation-card__text">
-              {i.startsOn ? `Você assume em ${formatDate(i.startsOn)}.` : 'Você assume ao aceitar.'}
-              {inSquad ? ' Sua participação no squad atual termina.' : ''}
+              {invitationText(i, inSquad)}
             </p>
             <div className="captain-invitation-card__buttons">
               <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => declineCaptainInvitation(userId, i.id))}>
@@ -83,10 +90,9 @@ export function CaptainInvitationMain({ state, userId, invitation }: { state: Mo
           </div>
         )}
         <div>
-          <dt>Quando você assume</dt>
+          <dt>O que muda</dt>
           <dd>
-            {invitation.startsOn ? `Em ${formatDate(invitation.startsOn)}.` : 'Ao aceitar.'}
-            {inSquad ? ' Sua participação no squad atual termina.' : ''}
+            {invitationText(invitation, inSquad)}
           </dd>
         </div>
       </dl>

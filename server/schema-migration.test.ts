@@ -1,6 +1,7 @@
 import { test, expect } from 'bun:test'
 import { Database } from 'bun:sqlite'
 import { mkdirSync, rmSync } from 'node:fs'
+import { migrateCaptainExit } from './database/migrate-captain-exit'
 import { migrateResponsibilities } from './database/migrate-responsibilities'
 
 /**
@@ -82,6 +83,19 @@ if (process.env.HUB_SCHEMA_MIGRATION_CHILD !== '1') test('moves each written res
   expect(joined.u3.detail).toBe('Veio do squad Agenda. Busca.')
   expect(joined.u4).toBeUndefined()
   expect((db.query("SELECT detail FROM squad_log_entries WHERE id = 'l-left'").get() as { detail: null }).detail).toBeNull()
+})
+
+if (process.env.HUB_SCHEMA_MIGRATION_CHILD !== '1') test('the captain exit with a date is forgotten: an invitation scheduled for that day is asked again, and the two rules that ended lose their value', () => {
+  const db = new Database(':memory:')
+  db.run('CREATE TABLE squad_captain_invitations (id TEXT PRIMARY KEY, starts_on TEXT, status TEXT, decided_at TEXT)')
+  db.run("INSERT INTO squad_captain_invitations VALUES ('a', '2026-12-10', 'scheduled', '2026-12-02'), ('b', NULL, 'accepted', '2026-12-02'), ('c', NULL, 'pending', NULL)")
+  db.run('CREATE TABLE squad_rules (key TEXT PRIMARY KEY, value INTEGER)')
+  db.run("INSERT INTO squad_rules VALUES ('captain_exit_notice_days', 3), ('inactivity_repeat_days', 5), ('offer_days', 4)")
+  migrateCaptainExit(db)
+  expect(db.query('SELECT id, status, decided_at FROM squad_captain_invitations ORDER BY id').all()).toEqual([
+    { id: 'a', status: 'pending', decided_at: null }, { id: 'b', status: 'accepted', decided_at: '2026-12-02' }, { id: 'c', status: 'pending', decided_at: null },
+  ])
+  expect(db.query('SELECT key FROM squad_rules').all()).toEqual([{ key: 'offer_days' }])
 })
 
 if (process.env.HUB_SCHEMA_MIGRATION_CHILD !== '1') test.each(['empty', 'populated', 'existing-ids'] as const)(
@@ -181,7 +195,7 @@ function snapshot(path: string): Snapshot {
  * dropped columns declared in DROPPED may be gone. A row count alone would not catch a wrong copy.
  */
 function expectPreserved(before: Snapshot, after: Snapshot) {
-  const declaredDrops: Record<string, string[]> = { validator_applications: ['summary', 'show_employer'], validators: ['show_employer'] }
+  const declaredDrops: Record<string, string[]> = { validator_applications: ['summary', 'show_employer'], validators: ['show_employer'], squads: ['captain_leaves_at'], squad_captain_invitations: ['starts_on'] }
   for (const [table, old] of Object.entries(before)) {
     const now = after[table]
     expect(now, table).toBeDefined()
@@ -204,6 +218,25 @@ function downgrade(path: string) {
   db.transaction(() => {
     for (const table of ['validator_approved_areas', 'validation_request_declines', 'validation_request_contributions', 'validation_request_topics']) db.run(`DROP TABLE ${table}`)
     for (const column of ['feedback_area', 'contribution', 'feedback_question', 'feedback_reference']) db.run(`ALTER TABLE validation_requests DROP COLUMN ${column}`)
+    // From before the project draft, the catalog of functions and the entry test issues (04/12).
+    for (const table of ['project_definition_of_done', 'project_reviews', 'project_areas', 'entry_test_issue_suggestions', 'entry_test_issues']) db.run(`DROP TABLE ${table}`)
+    db.run('ALTER TABLE projects DROP COLUMN audience')
+    db.run('ALTER TABLE projects DROP COLUMN scope')
+    db.run('ALTER TABLE project_role_criteria DROP COLUMN essential')
+    db.run('ALTER TABLE board_items DROP COLUMN done_when')
+    db.run('ALTER TABLE project_end_requests DROP COLUMN criteria_met')
+    // From before the captain's exit at once (04/12): the announced day and the invitation's start day existed, the rest did not.
+    for (const table of ['squad_captain_invitations', 'squad_captain_exits', 'squad_captain_leaves', 'project_activities']) db.run(`DROP TABLE ${table}`)
+    for (const column of ['captainless_since', 'subcaptain_vacated_at']) db.run(`ALTER TABLE squads DROP COLUMN ${column}`)
+    db.run('ALTER TABLE squads ADD COLUMN captain_leaves_at TEXT')
+    db.run("UPDATE squads SET captain_leaves_at = '2026-12-10' WHERE id = 's1'")
+    for (const column of ['paused_at', 'pause_reason', 'paused_captain_id', 'paused_reminded_at']) db.run(`ALTER TABLE projects DROP COLUMN ${column}`)
+    db.run(`CREATE TABLE squad_captain_invitations (
+  id TEXT PRIMARY KEY, squad_id TEXT NOT NULL REFERENCES squads (id), user_id TEXT NOT NULL REFERENCES users (id),
+  invited_by TEXT NOT NULL REFERENCES users (id), reason TEXT, starts_on TEXT,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'scheduled', 'accepted', 'declined', 'cancelled')), created_at TEXT NOT NULL, decided_at TEXT
+)`)
+    db.run("INSERT INTO squad_captain_invitations VALUES ('old-inv', 's3', 'u7', 'u8', NULL, '2026-12-10', 'pending', '2026-12-01T12:00:00Z', NULL)")
     db.run('ALTER TABLE validations DROP COLUMN read_at')
     db.run('ALTER TABLE validations DROP COLUMN answer')
     db.run('DROP TABLE validator_application_links')

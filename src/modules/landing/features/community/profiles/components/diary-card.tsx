@@ -124,7 +124,7 @@ export function DiaryCard({
                   {post.applied}
                 </p>
                 {/* The author's own reading of the objective: only they see it. */}
-                {ownerView && <p className="diary-card__muted">{labelOf(OBJECTIVE_PROGRESS, post.objectiveProgress)} do objetivo</p>}
+                {ownerView && post.objectiveProgress && <p className="diary-card__muted">{labelOf(OBJECTIVE_PROGRESS, post.objectiveProgress)} do objetivo</p>}
               </>}
               </div>
             </li>

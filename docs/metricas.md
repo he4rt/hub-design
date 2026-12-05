@@ -1,7 +1,25 @@
 # Eventos de medição
 
-Catálogo dos eventos que o protótipo grava hoje, conferido no código em 04/12/2026. Lê com o
-`PRODUCT_METRICS.md`, que define o que medir e as metas. Este arquivo mostra o que de fato dispara.
+Catálogo de referência dos eventos do protótipo, com conferência original de 04/12/2026 e atualização
+documental em 05/12. Lê com o `PRODUCT_METRICS.md`, que define o contrato de medição e as metas.
+
+## Revisão de 05/12: pendências do MVP
+
+- PostHog e Clarity estão aprovados e ainda não integrados. Não é mais uma escolha entre integrar ou
+  retirar as ferramentas: a integração, o mascaramento e a conferência do aviso continuam pendentes do MVP.
+- Lotes parciais acrescentaram eventos de revisão de projeto, catálogo, issues de entrada, sucessão,
+  afastamento, pausa/retomada, indicação de validação, enquete e denúncias. Esses fluxos ainda precisam de
+  verificação conjunta; referências no código não comprovam execução nem envio externo.
+- Administração, conquistas manuais e preferências já têm eventos no código. O contrato central está em
+  `PRODUCT_METRICS.md`; as marcações "No PRODUCT_METRICS" das tabelas abaixo são da conferência anterior,
+  não uma comparação atualizada automaticamente.
+- `discussion_*` pertence aos restos do Fórum; não é escopo aprovado. `job_*` pertence ao pós-MVP.
+- **Bloqueio de privacidade encontrado:** `answerObjectiveCheckIn`, em
+  `src/modules/panel-app/features/matriz/matriz/check-ins/actions.ts`, envia `objective` e `progress` nas
+  propriedades de `objective_check_in_answered`. Isso contraria a decisão de resposta só da pessoa e o
+  contrato do evento, que exige a resposta fora das propriedades. Corrigir antes de habilitar coleta externa;
+  nesta rodada o código não foi alterado.
+- Inventário de entrega e verificações restantes: [`pendencias-mvp.md`](./pendencias-mvp.md).
 
 ## Estado atual
 
@@ -24,19 +42,9 @@ O que o código mostra:
 - Não existe mapa de calor nem fluxo de navegação. Os eventos cobrem só ações com handler.
 - As propriedades levam ids e escolhas, nunca texto livre do membro.
 
-Resumo da conferência:
-
-| Contagem | Eventos |
-| --- | --- |
-| Declarados em `AnalyticsEventName` | 115 |
-| Disparam hoje | 112 |
-| Declarados e nunca disparam | 3 |
-| Em "Core Events" do `PRODUCT_METRICS.md` | 49 |
-| Em "Core Events" e disparam | 46 |
-| Disparam e não estão em "Core Events" | 66 |
-
-Dois eventos não passam por `track()`: `squad_left` (saída do capitão ou do membro no dia marcado) e
-`squad_captain_changed` entram direto em `state.events` em `src/mocks/squads.ts`.
+As contagens anteriores foram retiradas: novos eventos e implementações parciais as tornaram
+desatualizadas. Conferir `AnalyticsEventName`, chamadas de `track()` e gravações diretas em
+`state.events` ao integrar os lotes; número de nomes declarados não mede eventos efetivamente executados.
 
 ## Como ler as tabelas
 
@@ -146,6 +154,13 @@ Squads, projetos, candidatura, teste de entrada, entregas e saída.
 | `squad_project_end_approved` | Staff aprova o pedido de encerramento | `squadId`, `projectId`, `requestId` | `src/modules/panel-admin/features/squads/squads/actions.ts` | Não |
 | `squad_project_end_refused` | Staff recusa o pedido, com motivo | `squadId`, `projectId`, `requestId` | `src/modules/panel-admin/features/squads/squads/actions.ts` | Não |
 | `squad_project_closed` | Projeto encerrado, pela staff direto ou por pedido aprovado | `squadId`, `projectId`, `by` (`staff` ou `request`) | `src/modules/panel-admin/features/squads/squads/actions.ts`, `squads/squads/projects/actions.ts` | Não |
+| `squad_project_review_requested` | Capitão cria o projeto como rascunho e ele entra em Pedidos | `squadId`, `projectId` | `src/modules/panel-app/features/squads/squads/projects/actions.ts` | Não |
+| `squad_project_review_approved` | Staff aprova o rascunho com o checklist completo | `squadId`, `projectId`, `requestId`, `daysWaiting` | `src/modules/panel-admin/features/squads/squads/actions.ts` | Não |
+| `squad_project_area_updated` | Staff ativa ou desativa uma função no catálogo de áreas | `area`, `active` | `src/modules/panel-admin/features/squads/areas/actions.ts` | Não |
+| `entry_test_issue_labeled` | Staff ou capitão marca uma issue com o rótulo "teste-de-entrada" (webhook simulado) | `repository`, `number` | `src/mocks/github.ts` | Não |
+| `entry_test_issue_unlabeled` | O rótulo sai da issue, que deixa a lista do teste | `repository`, `number` | `src/mocks/github.ts` | Não |
+| `entry_test_issue_suggested` | Membro sugere uma issue ou repositório da He4rt para o teste | `suggestionId`, `repository` | `src/modules/panel-app/features/squads/entry-test/actions.ts` | Não |
+| `entry_test_issue_suggestion_decided` | Staff aprova (a issue entra na lista) ou recusa a sugestão, com motivo | `suggestionId`, `decision` | `src/modules/panel-admin/features/squads/entry-tests/actions.ts` | Não |
 | `squad_application_submitted` | Candidatura enviada a um projeto | `userId`, `projectId` | `squads/squads/applications/actions.ts` | Sim |
 | `squad_application_decided` | Capitão põe na lista de espera, oferece o lugar, aceita ou recusa | `applicationId`, `decision` (`waitlisted`, `offered`, `accepted`, `declined`) | `squads/squads/applications/actions.ts` | Sim |
 | `squad_application_withdrawn` | Membro desiste da candidatura, ou diz "Não vou entrar" | `applicationId`, `projectId`, `from` | `squads/applications/actions.ts` | Não |
@@ -207,12 +222,14 @@ Nenhum evento dispara. O Hub não tem a área de vagas: não há rota, tela nem 
   `feed_collection_created`, `feed_post_collected`, `feed_post_saved`, `feed_comment_created`,
   `feed_comment_blocked`, `feed_comment_deleted`, `discussion_solution_changed`,
   `showcase_guidelines_accepted`.
-- **Squads (19):** `squad_created`, `squad_rule_updated`, `squad_project_members_carried`,
+- **Squads (26):** `squad_created`, `squad_rule_updated`, `squad_project_members_carried`,
   `squad_continuation_declined`, `squad_project_extended`, `squad_project_extension_decided`,
   `squad_project_end_requested`, `squad_project_end_approved`, `squad_project_end_refused`,
   `squad_project_closed`, `squad_application_withdrawn`, `squad_leave_announced`, `squad_left`,
   `squad_member_removed`, `squad_member_reassigned`, `squad_captain_invited`,
-  `squad_captain_invitation_answered`, `squad_captain_changed`, `squad_subcaptain_vote_opened`.
+  `squad_captain_invitation_answered`, `squad_captain_changed`, `squad_subcaptain_vote_opened`, `squad_project_review_requested`, `squad_project_review_approved`,
+  `squad_project_area_updated`, `entry_test_issue_labeled`, `entry_test_issue_unlabeled`,
+  `entry_test_issue_suggested`, `entry_test_issue_suggestion_decided`.
 - **Validação (3):** `validator_approver_updated`, `validation_request_released`,
   `validation_contestation_decided`.
 

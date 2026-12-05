@@ -5,24 +5,26 @@ comentários, e a moderação. O código está em
 `src/modules/panel-app/features/community/feed` e a moderação em
 `src/modules/panel-admin/features/community/moderation`.
 
-O Feed é de outra orb. Este documento descreve o que o código faz hoje e não propõe mudança. O que o
-time só decidiu, sem código, está marcado como **Decidido em 04/12, ainda não implementado**. Divulgar um
-projeto do Showcase no Feed está em [`showcase.md`](./showcase.md). O Fórum (`/app/discussions`) fica
-fora deste documento. A denúncia e o canal da staff estão em
-[`denuncias-e-pedidos.md`](./denuncias-e-pedidos.md).
+**Estado em 05/12:** enquete mensal e denúncias têm implementação parcial, ainda **pendente do MVP**.
+A regra atual substitui a pergunta obrigatória sobre o objetivo pela enquete; a existência de arquivos
+não comprova a entrega verificada. Ver [`pendencias-mvp.md`](./pendencias-mvp.md).
+Divulgar um projeto no Feed está em [`showcase.md`](./showcase.md). O Showcase substitui o Fórum;
+links de discussão que restem no código são pendência de alinhamento, não regra vigente.
+A denúncia e o canal da staff estão em [`denuncias-e-pedidos.md`](./denuncias-e-pedidos.md).
 
 ## Resumo
 
 - O Feed é a home do membro. Mostra aprendizados e projetos pessoais da comunidade, os mais novos
   primeiro, dez por vez. Nunca ordena por reação.
-- Há dois tipos de publicação. O **aprendizado** registra o que a pessoa aprendeu, como aplicou e
-  quanto isso a aproximou do objetivo. O **projeto pessoal** mostra um repositório da conta do GitHub
+- Há dois tipos de publicação. O **aprendizado** registra o que a pessoa aprendeu e como aplicou.
+  O **projeto pessoal** mostra um repositório da conta do GitHub
   vinculada, com um texto curto.
 - O autor escolhe onde cada publicação aparece: no Feed, no perfil público, nos dois ou em nenhum
   (privada). Por padrão vai só para o Feed.
 - Quem lê reage (quatro reações), comenta (até 300 caracteres) e salva em **Salvos**, uma lista só da
   pessoa.
-- A resposta "quanto isso aproximou você do objetivo" é só do autor. A tela só a mostra a ele.
+- A resposta sobre o objetivo sai da publicação e passa para a enquete mensal. Continua privada;
+  a staff só vê agregados, sem nomes. Dados antigos não se tornam públicos com a mudança.
 - A moderação tem duas camadas: um filtro automático de termos ofensivos e a remoção manual pela staff,
   sempre com motivo. A manual só cobre o Feed.
 - O Feed exige login. O visitante só lê, no perfil público, o que o autor mostrou lá.
@@ -35,7 +37,7 @@ fora deste documento. A denúncia e o canal da staff estão em
 | Ordem | Mais novo primeiro, sem ordem por reação, ranking ou popularidade | PRODUCT.md; código |
 | Resposta sobre o objetivo | É só do autor. Ninguém mais a vê | PRODUCT.md; código (`post-card.tsx`) |
 | Enquete mensal | Substitui a pergunta obrigatória "quanto isso aproximou você do objetivo". A resposta é só da pessoa e a staff vê só números agregados, sem nomes | Decidido em 04/12 (consenso). Ainda não implementado |
-| GitHub | Só é exigido para entrar em squad, se candidatar e pedir validação. Usar o Feed não exige | Decidido em 04/12 (consenso). Ainda não implementado: o onboarding exige hoje |
+| GitHub | Não é exigido para entrar no Hub nem usar o diário. Publicar prévia de repositório continua exigindo o vínculo da conta que é fonte dele | Consenso; onboarding já não exige GitHub |
 | Projeto pessoal | Vem da conta do GitHub vinculada. Não é entrega de squad nem competência validada e não gera XP de diário | PRODUCT.md; código |
 | Perfil público | Só aparece lá o que o autor escolhe mostrar | PRODUCT.md; código (`shownOnProfile`, padrão desligado) |
 | Contagem de reações | O autor escolhe se os outros veem. O padrão é ocultar. O autor sempre vê | Código |
@@ -52,7 +54,7 @@ fora deste documento. A denúncia e o canal da staff estão em
 | --- | --- |
 | O que você aprendeu | Obrigatório, até 500 caracteres |
 | Como você aplicou | Obrigatório, até 500 caracteres |
-| Quanto isso aproximou você do objetivo | Obrigatório. Quatro respostas: "Não aproximou", "Aproximou pouco", "Aproximou bastante", "Aproximou muito". Aparece sempre pelo nome, nunca como número, barra ou cor, e nunca é somada nem tirada em média |
+| Quanto isso aproximou você do objetivo | Retirado do formulário pela decisão da enquete mensal. Não exigir resposta a cada publicação nem publicar respostas antigas |
 | Trilhas | Opcional. Zero, uma ou várias |
 | Onde aparece | Três controles, na tabela de visibilidade abaixo |
 
@@ -300,22 +302,21 @@ O projeto pessoal não entra nela.
 
 ## Ainda não implementado
 
-- **Enquete mensal do objetivo** ("Como você está em relação ao seu objetivo?"). Decidido em 04/12,
-  consenso. Ela substitui a pergunta obrigatória do formulário, a resposta é só da pessoa e a staff vê só
-  números agregados. Não existe tela nem tabela. Depende do Feed e da Matriz, que são de outras orbs.
-  Hoje a pergunta antiga continua obrigatória.
-- **GitHub opcional para usar o Feed.** Decidido em 04/12, consenso. O onboarding ainda exige o
-  vínculo.
+- **Enquete mensal do objetivo** ("Como você está em relação ao seu objetivo?"). Consenso do time;
+  card, histórico, ações e modelo parciais. Falta integrar e verificar privacidade. O handler ainda
+  envia a resposta em propriedades de evento, contra a regra; ver `metricas.md`.
+- **GitHub opcional para usar o diário.** Já tem código no onboarding. Isso não elimina o vínculo
+  necessário para ler um repositório da conta na publicação de projeto pessoal.
 - **XP de diário.** O `PRODUCT_METRICS.md` prevê 5 de XP por publicação, até 20 por semana. O código não
   calcula XP.
-- **Denunciar uma publicação ou um comentário.** O canal está decidido em 04/12, sem tela. Ver
+- **Denunciar uma publicação ou um comentário.** O canal está decidido e tem código parcial. Ver
   [`denuncias-e-pedidos.md`](./denuncias-e-pedidos.md).
 
 ## Em aberto
 
 - **Enquete mensal.** O time não definiu a escala (a sugestão é "Começando", "Avançando", "Perto",
-  "Cheguei", sem "nada"), a data em que a enquete aparece, nem o que acontece com a pergunta atual e
-  com as respostas já gravadas em `objectiveProgress`.
+  "Cheguei", sem "nada") nem a data em que a enquete aparece. A pergunta obrigatória sai; o tratamento
+  das respostas antigas em `objectiveProgress` ainda precisa ser conferido, sempre sem torná-las públicas.
 - **A API entrega `objectiveProgress`.** A tela só mostra a resposta ao autor, mas o estado que a API
   manda para os outros membros ainda traz o campo. O `PRODUCT.md` diz que ninguém mais a vê.
 - **Publicação só no perfil público.** A lista de moderação só traz publicações compartilhadas no Feed.
@@ -327,6 +328,6 @@ O projeto pessoal não entra nela.
 - **Eventos fora do `PRODUCT_METRICS.md`.** Treze eventos do Feed existem no código e não estão no
   arquivo de métricas (os marcados "Não" na tabela de eventos).
 - **Moderação além do Feed.** O código só tem remoção manual para o Feed.
-- **Fórum.** As páginas `/app/discussions` continuam no código e o item saiu da barra lateral. O time
-  ainda não decidiu o que fica.
+- **Remanescentes do Fórum.** `/app/discussions` e links antigos continuam no código. O domínio
+  vigente é Showcase; alinhar os remanescentes é pendência técnica, não nova decisão sobre manter Fórum.
 - **`learningId`.** O campo liga a publicação a um registro da trajetória, mas nenhuma tela o preenche.

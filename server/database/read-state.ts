@@ -280,6 +280,7 @@ function readProjects(): Project[] {
   const levels = byProject('project_expected_levels', 'rowid')
   const roles = byProject('project_roles')
   const roleCriteria = byProject('project_role_criteria')
+  const doneDefinition = byProject('project_definition_of_done')
   return all<R>('SELECT * FROM projects ORDER BY rowid').map((p) => ({
     id: p.id,
     squadId: p.squad_id,
@@ -287,6 +288,9 @@ function readProjects(): Project[] {
     name: p.name,
     goal: p.goal,
     acceptanceCriteria: (acceptance.get(p.id) ?? []).map((c) => ({ id: c.id, text: c.text })),
+    audience: p.audience ?? '',
+    scope: p.scope ?? '',
+    definitionOfDone: (doneDefinition.get(p.id) ?? []).map((c) => ({ id: c.id, text: c.text })),
     evaluationCriteria: (evaluation.get(p.id) ?? []).map((c) => ({ id: c.id, competency: c.competency, description: c.description })),
     stack: (stack.get(p.id) ?? []).map((s) => s.technology),
     expectedLevel: (levels.get(p.id) ?? []).map((l) => l.level),
@@ -295,7 +299,7 @@ function readProjects(): Project[] {
     roles: (roles.get(p.id) ?? []).map((r) => ({
       id: r.role,
       seats: r.seats,
-      criteria: (roleCriteria.get(p.id) ?? []).filter((c) => c.role === r.role).map((c) => ({ id: c.id, text: c.text, topic: c.topic ?? null })),
+      criteria: (roleCriteria.get(p.id) ?? []).filter((c) => c.role === r.role).map((c) => ({ id: c.id, text: c.text, topic: c.topic ?? null, essential: bool(c.essential) })),
     })),
     applicationWindow: p.window_opens_at ? { opensAt: p.window_opens_at, closesAt: p.window_closes_at } : null,
     durationWeeks: p.duration_weeks ?? null,
@@ -304,6 +308,10 @@ function readProjects(): Project[] {
     status: p.status,
     startedAt: p.started_at,
     endedAt: p.ended_at,
+    pausedAt: p.paused_at ?? null,
+    pauseReason: p.pause_reason ?? null,
+    pausedCaptainId: p.paused_captain_id ?? null,
+    pausedRemindedAt: p.paused_reminded_at ?? null,
   }))
 }
 
@@ -341,6 +349,7 @@ function readBoardItems(): BoardItem[] {
     status: b.status,
     kind: b.kind,
     criterionId: b.criterion_id,
+    doneWhen: b.done_when ?? null,
     assigneeIds: (assignees.get(b.id) ?? []).map((a) => a.user_id),
     pullRequests: (pullRequests.get(b.id) ?? []).map((pr) => ({
       number: pr.number,
@@ -407,6 +416,8 @@ function readValidationRequests(): ValidationRequest[] {
     conflicts: (conflicts.get(r.id) ?? []).map((c) => ({ validatorId: c.validator_id, description: c.description, at: c.at })),
     requeuedAt: r.requeued_at,
     supersedesId: r.supersedes_id,
+    nominationId: r.nomination_id,
+    improvement: r.improves_validation_id ? { validationId: r.improves_validation_id, prUrl: r.improvement_pr_url } : null,
     createdAt: r.created_at,
   }))
 }
@@ -438,6 +449,8 @@ function readValidations(): Validation[] {
       published: bool(v.published),
       publishedAt: v.published_at,
       supersedesId: v.supersedes_id,
+      outcome: v.outcome,
+      growth: v.outcome === 'grow' ? { missing: v.growth_missing ?? '', practice: v.growth_practice ?? '' } : null,
     }
   })
 }
@@ -549,9 +562,10 @@ export function readState(): MockDb {
       name: s.name,
       description: s.description,
       captainId: s.captain_id,
-      captainLeavesAt: s.captain_leaves_at ?? null,
       captainSince: s.captain_since ?? null,
+      captainlessSince: s.captainless_since ?? null,
       subcaptainId: s.subcaptain_id ?? null,
+      subcaptainVacatedAt: s.subcaptain_vacated_at ?? null,
       subcaptainInviteeId: s.subcaptain_invitee_id ?? null,
       crest: s.crest_shape ? { shape: s.crest_shape, symbol: s.crest_symbol, color: s.crest_color } : null,
       status: s.status,
@@ -609,8 +623,22 @@ export function readState(): MockDb {
       at: l.at,
     })),
     captainInvitations: all<R>('SELECT * FROM squad_captain_invitations ORDER BY rowid').map((i) => ({
-      id: i.id, squadId: i.squad_id, userId: i.user_id, invitedBy: i.invited_by, reason: i.reason, startsOn: i.starts_on,
-      status: i.status, createdAt: i.created_at, decidedAt: i.decided_at,
+      id: i.id, squadId: i.squad_id, userId: i.user_id, invitedBy: i.invited_by, reason: i.reason, status: i.status,
+      createdAt: i.created_at, decidedAt: i.decided_at, kind: i.kind ?? 'captain', exitId: i.exit_id ?? null, leaveId: i.leave_id ?? null,
+      expiresAt: i.expires_at ?? null,
+    })),
+    captainExits: all<R>('SELECT * FROM squad_captain_exits ORDER BY rowid').map((e) => ({
+      id: e.id, squadId: e.squad_id, projectId: e.project_id, captainId: e.captain_id, reason: e.reason, successorId: e.successor_id,
+      successorKind: e.successor_kind, inviteeId: e.invitee_id, staffReply: e.staff_reply, staffReplyBy: e.staff_reply_by,
+      staffRepliedAt: e.staff_replied_at, createdAt: e.created_at,
+    })),
+    captainLeaves: all<R>('SELECT * FROM squad_captain_leaves ORDER BY rowid').map((l) => ({
+      id: l.id, squadId: l.squad_id, projectId: l.project_id, captainId: l.captain_id, reason: l.reason, interimId: l.interim_id,
+      endsAt: l.ends_at, extendedAt: l.extended_at, extendedBy: l.extended_by, status: l.status, outcome: l.outcome, endedAt: l.ended_at,
+      createdAt: l.created_at,
+    })),
+    projectActivities: all<R>('SELECT * FROM project_activities ORDER BY at, rowid').map((a) => ({
+      id: a.id, projectId: a.project_id, userId: a.user_id, kind: a.kind, ref: a.ref, at: a.at,
     })),
     projectExtensions: all<R>('SELECT * FROM project_extensions ORDER BY rowid').map((e) => ({
       id: e.id, projectId: e.project_id, weeks: e.weeks, reason: e.reason, requestedBy: e.requested_by, status: e.status,
@@ -626,6 +654,21 @@ export function readState(): MockDb {
         ballots: (ballots.get(v.id) ?? []).map((b: R) => ({ voterId: b.voter_id, candidateId: b.candidate_id, yes: bool(b.yes) })),
       }))
     })(),
+    projectReviews: all<R>('SELECT * FROM project_reviews ORDER BY rowid').map((r) => ({
+      projectId: r.project_id, requestedBy: r.requested_by, note: r.note, carry: JSON.parse(String(r.carry || '[]')), status: r.status,
+      createdAt: r.created_at, decidedBy: r.decided_by ?? null, decidedAt: r.decided_at ?? null,
+      checklist: r.check_what === null ? null : { what: bool(r.check_what), audience: bool(r.check_audience), scope: bool(r.check_scope), stack: bool(r.check_stack), roles: bool(r.check_roles) },
+    })),
+    projectAreas: all<R>('SELECT * FROM project_areas ORDER BY position').map((a) => ({
+      area: a.area, active: bool(a.active), position: a.position, updatedBy: a.updated_by ?? null, updatedAt: a.updated_at ?? null,
+    })),
+    entryTestIssues: all<R>('SELECT * FROM entry_test_issues ORDER BY labeled_at, rowid').map((i) => ({
+      id: i.id, repository: i.repository, number: i.number, title: i.title, url: i.url, labeledBy: i.labeled_by, labeledAt: i.labeled_at,
+    })),
+    entryTestIssueSuggestions: all<R>('SELECT * FROM entry_test_issue_suggestions ORDER BY rowid').map((g) => ({
+      id: g.id, userId: g.user_id, url: g.url, title: g.title, note: g.note, status: g.status, decidedBy: g.decided_by ?? null,
+      decidedAt: g.decided_at ?? null, refusalReason: g.refusal_reason ?? null, createdAt: g.created_at,
+    })),
     squadRules: all<R>('SELECT * FROM squad_rules ORDER BY key').map((r) => ({
       key: r.key, value: r.value, updatedBy: r.updated_by, reason: r.reason, updatedAt: r.updated_at,
     })),
@@ -637,6 +680,7 @@ export function readState(): MockDb {
       projectId: r.project_id,
       requestedBy: r.requested_by,
       reason: r.reason,
+      criteriaMet: JSON.parse(String(r.criteria_met || '[]')),
       archiveRepository: bool(r.archive_repository),
       status: r.status,
       decidedBy: r.decided_by,
@@ -710,6 +754,26 @@ export function readState(): MockDb {
     })(),
     validationRequests: readValidationRequests(),
     validations: readValidations(),
+    validationNominations: (() => {
+      const topics = groupBy(all('SELECT * FROM validation_nomination_topics ORDER BY position'), 'nomination_id')
+      return all<R>('SELECT * FROM validation_nominations ORDER BY rowid').map((n) => ({
+        id: n.id, captainId: n.captain_id, memberId: n.member_id, squadId: n.squad_id, deliveryId: n.delivery_id, area: n.area,
+        topics: (topics.get(n.id) ?? []).map((t) => t.topic), question: n.question, status: n.status, requestId: n.request_id,
+        createdAt: n.created_at, answeredAt: n.answered_at,
+      }))
+    })(),
+    objectiveCheckIns: all<R>('SELECT * FROM objective_check_ins ORDER BY answered_at, rowid').map((c) => ({
+      id: c.id, userId: c.user_id, objective: c.objective, progress: c.progress, note: c.note, answeredAt: c.answered_at,
+    })),
+    objectiveCheckInDismissals: all<R>('SELECT * FROM objective_check_in_dismissals ORDER BY rowid').map((d) => ({ userId: d.user_id, month: d.month })),
+    reports: all<R>('SELECT * FROM reports ORDER BY created_at, rowid').map((r) => ({
+      id: r.id, kind: r.kind, authorId: r.author_id, subjectUserId: r.subject_user_id, targetType: r.target_type, targetId: r.target_id,
+      reason: r.reason, subject: r.subject, message: r.message, evidenceUrl: r.evidence_url, status: r.status,
+      firstResponseAt: r.first_response_at, firstResponseBy: r.first_response_by, outcome: r.outcome, facts: r.facts,
+      measureNote: r.measure_note, reply: r.reply, decidedAt: r.decided_at, decidedBy: r.decided_by,
+      appealText: r.appeal_text, appealedAt: r.appealed_at, createdAt: r.created_at,
+    })),
+    reportHandlers: all<R>('SELECT * FROM report_handlers ORDER BY designated_at, rowid').map((h) => ({ userId: h.user_id, designatedBy: h.designated_by, designatedAt: h.designated_at })),
     activityLog: all<R>('SELECT * FROM activity_log ORDER BY at, rowid').map((a) => ({
       id: a.id, actorId: a.actor_id, action: a.action, subjectType: a.subject_type, subjectId: a.subject_id, reason: a.reason, at: a.at,
     })),

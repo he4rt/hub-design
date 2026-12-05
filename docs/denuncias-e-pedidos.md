@@ -2,12 +2,18 @@
 
 Regras do canal de denúncias e da fila de **Pedidos** da staff (`/admin/squads/requests`). A fila existe no
 código, em `src/modules/panel-admin/features/squads/squads/requests` e em `staffRequests`
-(`src/mocks/squads.ts`). O **canal de denúncias** só está decidido: não tem tela, tabela nem ação.
+(`src/mocks/squads.ts`). O **canal de denúncias** tem implementação parcial no checkout, ainda
+pendente de integração e verificação para o MVP.
 
 Este documento separa os dois com clareza:
 
-- **Pedidos** é o que o código faz hoje.
-- **Canal de denúncias** é **Decidido em 04/12, ainda não implementado**.
+- **Pedidos de squad:** fila existente, com alterações parciais de revisão de projeto e sugestões de issues.
+- **Canal de denúncias e dúvidas:** código parcial em `/app/staff` e `/admin/community/reports`,
+  com ações, tabelas e recorte por quem lê (`src/mocks/reports.ts`). Falta comprovar permissões,
+  anonimato, primeira resposta, decisão e recurso. Continua **pendente do MVP**.
+
+O estado atualizado de entrega prevalece sobre as notas de ausência da conferência anterior abaixo:
+[`pendencias-mvp.md`](./pendencias-mvp.md). Ter arquivos não comprova que o fluxo funciona.
 
 Os pedidos de squads (encerramento, extensão, alocar capitão) estão também em [`squads.md`](./squads.md).
 A moderação manual do Feed está em [`feed.md`](./feed.md). A denúncia no Showcase é proposta em
@@ -21,8 +27,8 @@ A moderação manual do Feed está em [`feed.md`](./feed.md). A denúncia no Sho
 - O prazo da staff é de 3 dias, ajustável na tela de Regras dos squads. Passado o prazo, a linha mostra
   "Venceu em [data]". Nada é decidido sozinho.
 - O membro não envia pedido nenhum à staff por essa fila. Quem pede é o capitão, por ações de squad.
-- O **canal de denúncias** foi decidido em 04/12 e não existe no código: quem vê, prazos e o que cada
-  parte recebe.
+- O **canal de denúncias** foi decidido em 04/12: quem vê, prazos e o que cada parte recebe.
+  A implementação parcial ainda não é uma entrega concluída.
 - A denúncia é anônima para a pessoa denunciada. A staff sabe quem denunciou. O capitão nunca vê.
 
 ## Decisões
@@ -159,15 +165,15 @@ O canal de denúncias não tem evento. O `showcase.md` propõe `showcase_report_
 
 ## Ainda não implementado
 
-- **Canal de denúncias.** Decidido em 04/12. Não há botão de denunciar, tela da staff, tabela, grupo
-  designado, aviso a quem denunciou, aviso à pessoa denunciada nem recurso.
-- **Revisão do projeto do capitão.** Decidido em 04/12: rascunho, checklist e prazo de 3 dias. Não
-  existe esse tipo de pedido. Hoje o capitão cria o projeto sem conferência da staff (`squads.md`).
+- **Canal de denúncias.** Botões, telas, ações, modelo e recorte têm código parcial. Falta integrar e
+  comprovar grupo designado, permissões, avisos, decisão e recurso. Pendente do MVP.
+- **Revisão do projeto do capitão.** Rascunho, checklist e prazo de 3 dias têm código parcial nas
+  páginas de projeto e Pedidos; ainda pendentes de integração e verificação para o MVP.
 - **Alerta de pedido sem resposta.** Decidido em 04/12 para a revisão do projeto: destaque na fila, com
   alerta. Hoje todo pedido vencido só mostra "Venceu em".
-- **Encerrar o projeto pela conferência da staff.** Decidido em 04/12: a staff confere ou devolve
-  dizendo o que falta, e sai o "pedir de novo em 7 dias". O código ainda recusa com motivo e usa a
-  regra `end_request_retry_days` (7).
+- **Encerrar o projeto pela conferência da staff.** Código parcial remove a espera de 7 dias e
+  registra critérios conferidos. Verificar pedido, devolução e encerramento direto; nenhum deles pode
+  dispensar a conclusão do projeto.
 - **Contestação na fila.** Entra quando tiver tela.
 
 ## Em aberto

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { HelpPopover } from '@/components/ui/help-popover'
+import { HelpLink } from '@/modules/panel-app/components/help-link'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -16,20 +17,21 @@ import { FEEDBACK_TOPICS } from '@/lib/feedback-topics'
 import { GITHUB_ORG } from '@/lib/github'
 import { db, type MockDb, type RoleId, type StartingPoint } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
-import { activeProject, carryCandidates, closeProjectState, LEVEL_LABELS, previousProject, PROJECT_DURATIONS, ruleValue, SQUAD_ROLE_LABELS } from '@/mocks/squads'
+import { activeProject, activeProjectAreas, carryCandidates, closeProjectState, LEVEL_LABELS, previousProject, PROJECT_DURATIONS, ruleValue, SQUAD_ROLE_LABELS, SUGGESTED_DEFINITION_OF_DONE } from '@/mocks/squads'
 import { Count, FlowField, FlowSection } from '@/modules/panel-app/components/flow-field'
+import { ProjectBriefFields, type DoneItem } from '@/components/squads/project-brief-fields'
 import { useSquadPage } from '../../hooks/use-squad-page'
 import { createSquadProject } from '../actions'
 import '../../components/squad-page.css'
 import './create.css'
 
 type Text = { rowId: string; text: string }
-type Criterion = Text & { topic: string }
+type Criterion = Text & { topic: string; essential: boolean }
 
 const row = () => crypto.randomUUID()
 const blank = (): Text[] => [{ rowId: row(), text: '' }]
-const blankCriterion = (): Criterion[] => [{ rowId: row(), text: '', topic: '' }]
-const ROLE_IDS: RoleId[] = ['back-end', 'front-end', 'mobile']
+const blankCriterion = (): Criterion[] => [{ rowId: row(), text: '', topic: '', essential: false }]
+const ALL_ROLE_IDS: RoleId[] = ['back-end', 'front-end', 'mobile']
 const NO_SEATS: Record<RoleId, number> = { 'back-end': 0, 'front-end': 0, mobile: 0 }
 
 /** Project sizes: the size counts everyone, the captain included, and fills the open seats by role. */
@@ -41,7 +43,7 @@ const SIZES: { id: string; label: string; text: string; seats: Partial<Record<Ro
 ]
 /** The size counts the carried people too: their seats plus the open ones. */
 const sizeOf = (seats: Record<RoleId, number>, carried: Record<RoleId, number>) =>
-  SIZES.find((s) => ROLE_IDS.every((r) => (s.seats[r] ?? 0) === seats[r] + carried[r]))?.id ?? ''
+  SIZES.find((s) => ALL_ROLE_IDS.every((r) => (s.seats[r] ?? 0) === seats[r] + carried[r]))?.id ?? ''
 
 /** The captain's choice for one person of the previous project; unset until they pick. */
 type Carry = { continues: boolean | null; feedback: string }
@@ -71,6 +73,10 @@ export default function Create() {
   const [name, setName] = useState('')
   const [goal, setGoal] = useState('')
   const [acceptance, setAcceptance] = useState<Text[]>(blank)
+  const [audience, setAudience] = useState('')
+  const [scope, setScope] = useState('')
+  const [done, setDone] = useState<DoneItem[]>(() => SUGGESTED_DEFINITION_OF_DONE.map((text) => ({ rowId: row(), text })))
+  const [note, setNote] = useState('')
   const [stack, setStack] = useState('')
   const [levels, setLevels] = useState<StartingPoint[]>(['junior'])
   const [durationWeeks, setDurationWeeks] = useState(8)
@@ -85,6 +91,9 @@ export default function Create() {
   // The rules in force now: a new project uses them.
   const SQUAD_MAX_PEOPLE = ruleValue(state, 'squad_max_people')
   const ROLE_CRITERIA_MAX = ruleValue(state, 'role_criteria_max')
+  const ROLE_ESSENTIALS_MAX = ruleValue(state, 'role_essentials_max')
+  // The functions come from the staff's catalog; one that is not offered stays hidden.
+  const ROLE_IDS = activeProjectAreas(state)
   const candidates = squad ? carryCandidates(state, squad.id) : []
   const previous = squad ? previousProject(state, squad.id) : undefined
   const choiceOf = (id: string): Carry => carry[id] ?? { continues: null, feedback: '' }
@@ -99,9 +108,13 @@ export default function Create() {
         name,
         goal,
         acceptanceCriteria: acceptance.map((a) => a.text),
+        audience,
+        scope,
+        definitionOfDone: done.map((d) => d.text),
+        note,
         stack,
         expectedLevel: levels,
-        roles: open.map((id) => ({ id, seats: seats[id], criteria: criteria[id].map(({ text, topic }) => ({ text, topic })) })),
+        roles: open.map((id) => ({ id, seats: seats[id], criteria: criteria[id].map(({ text, topic, essential }) => ({ text, topic, essential })) })),
         closesOn,
         durationWeeks,
         criteriaConfirmed,
@@ -147,14 +160,16 @@ export default function Create() {
         setName('Avaliações')
         setGoal('Avaliações de produto com nota, comentário e moderação antes de publicar.')
         setAcceptance([{ rowId: row(), text: 'Avaliação só de quem comprou o produto' }, { rowId: row(), text: 'Comentário passa pela moderação antes de aparecer' }])
+        setAudience('Quem compra na loja da comunidade e quem vende nela: a avaliação ajuda a escolher e mostra o que melhorar.')
+        setScope('Entra: nota, comentário e moderação. Fica de fora: resposta do vendedor e fotos nas avaliações.')
         setStack('Laravel, Livewire, Pest')
         setSeats({ ...NO_SEATS, 'back-end': 2, 'front-end': 1 })
         setCriteria({
           'back-end': [
-            { rowId: row(), text: 'Modela regra de negócio com teste em Pest', topic: 'Regras de negócio' },
-            { rowId: row(), text: 'Revisa o PR de outra pessoa', topic: 'Estrutura e arquitetura' },
+            { rowId: row(), text: 'Modela regra de negócio com teste em Pest', topic: 'Regras de negócio', essential: true },
+            { rowId: row(), text: 'Revisa o PR de outra pessoa', topic: 'Estrutura e arquitetura', essential: false },
           ],
-          'front-end': [{ rowId: row(), text: 'Monta telas em Livewire a partir do design', topic: 'Layout e hierarquia' }],
+          'front-end': [{ rowId: row(), text: 'Monta telas em Livewire a partir do design', topic: 'Layout e hierarquia', essential: true }],
           mobile: blankCriterion(),
         })
         setRepositoryMode('create')
@@ -169,6 +184,8 @@ export default function Create() {
       },
     },
     { label: 'Nove pessoas (erro esperado)', run: () => setSeats({ ...NO_SEATS, 'back-end': 4, 'front-end': 4 }) },
+    { label: 'Critérios sem nenhum essencial (erro esperado)', run: () => setCriteria((c) => ({ ...c, 'back-end': c['back-end'].map((x) => ({ ...x, essential: false })) })) },
+    { label: 'Projeto sem escopo (erro esperado)', run: () => setScope('') },
     { label: 'Função aberta sem critério (erro esperado)', run: () => setCriteria((c) => ({ ...c, 'back-end': blankCriterion() })) },
     { label: 'Desmarcar a conferência dos critérios (erro esperado)', run: () => setCriteriaConfirmed(false) },
   ])
@@ -198,9 +215,11 @@ export default function Create() {
               answer: `Você estende o prazo ${ruleValue(state, 'extensions_without_staff')} vezes sozinho, de 1 a 4 semanas cada, com motivo. Depois disso, cada extensão é um pedido que a staff aprova ou recusa.`,
             },
           ]}
-        />
+        >
+          <HelpLink question="sq-o-que-e" />
+        </HelpPopover>
       }
-      description="O próximo projeto do squad. Ele abre as candidaturas assim que o GitHub cria o repositório."
+      description="O próximo projeto do squad. Ele nasce como rascunho: a staff o aprova antes de abrir as candidaturas."
     />
   )
 
@@ -209,7 +228,9 @@ export default function Create() {
       <div className="squad-page">
         {header}
         <p className="squad-page__muted">
-          O squad está com o projeto {project.name}. Encerre-o antes de criar o próximo.
+          {project.status === 'draft'
+            ? `O projeto ${project.name} espera a aprovação da staff. As candidaturas abrem depois dela.`
+            : `O squad está com o projeto ${project.name}. Encerre-o antes de criar o próximo.`}
         </p>
       </div>
     )
@@ -230,6 +251,7 @@ export default function Create() {
             <FlowField id="goal" label="Objetivo final" hint="O que existe quando o projeto termina.">
               <Textarea id="goal" value={goal} onChange={(e) => setGoal(e.target.value)} />
             </FlowField>
+            <ProjectBriefFields audience={audience} onAudience={setAudience} scope={scope} onScope={setScope} done={done} onDone={setDone} />
             <FlowField id="stack" label="Stack" hint="Separe por vírgula.">
               <Input id="stack" value={stack} onChange={(e) => setStack(e.target.value)} />
             </FlowField>
@@ -358,7 +380,7 @@ export default function Create() {
           <FlowSection
             id="criteria-title"
             title="O que você confere em cada função"
-            hint={`Até ${ROLE_CRITERIA_MAX} por função, que dê para conferir num PR ou numa resposta. A pessoa é apta com metade deles. O piso da staff (teste de entrada, GitHub e código de conduta) o Hub confere sozinho.`}
+            hint={`Até ${ROLE_CRITERIA_MAX} por função, que dê para conferir num PR ou numa resposta. Marque 1${ROLE_ESSENTIALS_MAX > 1 ? ` a ${ROLE_ESSENTIALS_MAX}` : ''} como Essencial e os outros ficam Desejáveis: é apta a pessoa que cumpre todos os essenciais e metade dos desejáveis, arredondando para cima. O piso da staff (teste de entrada, GitHub e código de conduta) o Hub confere sozinho.`}
           >
             <Card variant="inset" className="project-new__guide" aria-label="Como escrever um critério">
               <p>
@@ -377,7 +399,7 @@ export default function Create() {
               <div key={r} className="project-new__role">
                 <h3>
                   {SQUAD_ROLE_LABELS[r]}
-                  <span className="project-new__num">{criteria[r].length}/{ROLE_CRITERIA_MAX}</span>
+                  <span className="project-new__num">{criteria[r].length}/{ROLE_CRITERIA_MAX}, {criteria[r].filter((c) => c.essential).length}/{ROLE_ESSENTIALS_MAX} essenciais</span>
                 </h3>
                 {previous && (
                   <Button
@@ -388,7 +410,7 @@ export default function Create() {
                     onClick={() =>
                       setCriteria({
                         ...criteria,
-                        [r]: previous.criteria.slice(0, ROLE_CRITERIA_MAX).map((c) => ({ rowId: row(), text: c.text, topic: c.topic })),
+                        [r]: previous.criteria.slice(0, ROLE_CRITERIA_MAX).map((c) => ({ rowId: row(), text: c.text, topic: c.topic, essential: c.essential })),
                       })
                     }
                   >
@@ -414,6 +436,13 @@ export default function Create() {
                           <X size={16} aria-hidden />
                         </Button>
                       )}
+                      <label className="project-new__essential">
+                        <Checkbox
+                          checked={c.essential}
+                          onCheckedChange={(v) => setCriteria({ ...criteria, [r]: updateList(criteria[r], c.rowId, { essential: v === true }) })}
+                        />
+                        <span>Essencial</span>
+                      </label>
                       <ToggleGroup
                         type="single"
                         variant="chips"
@@ -456,11 +485,17 @@ export default function Create() {
             )}
           </FlowSection>
 
+          <FlowSection id="note-title" title="Observação" hint="Opcional. Algo que a staff precisa saber antes de aprovar o projeto.">
+            <FlowField id="note" label="Observação para a staff" count={<Count value={note} max={500} />}>
+              <Textarea id="note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+            </FlowField>
+          </FlowSection>
+
           <FlowSection id="window-title" title="Candidaturas e repositório">
             <FlowField
               id="closes-on"
               label="Candidaturas abertas até"
-              hint="Abrem quando o projeto é criado. Fecham antes se chegarem a 3 por lugar livre, até 15."
+              hint="Contam da aprovação da staff, com esta duração. Fecham antes se chegarem a 3 por lugar livre, até 15."
             >
               <Input id="closes-on" type="date" value={closesOn} onChange={(e) => setClosesOn(e.target.value)} className="project-new__date" />
             </FlowField>
@@ -507,9 +542,9 @@ export default function Create() {
             </dl>
             <FormMessage tone="error">{result}</FormMessage>
             <Button type="submit" loading={pending} className="project-new__submit">
-              Criar projeto
+              Enviar para a staff
             </Button>
-            <p className="squad-page__muted">Não passa pela staff. O log do squad registra o início quando o GitHub cria o repositório.</p>
+            <p className="squad-page__muted">A staff confere o projeto com um checklist em até {ruleValue(state, 'staff_request_days')} dias. As candidaturas só abrem depois da aprovação.</p>
           </Card>
         </aside>
       </form>

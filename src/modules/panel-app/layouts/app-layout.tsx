@@ -3,6 +3,7 @@ import { AppTabBar } from '@/modules/panel-app/components/app-tab-bar'
 import { currentItem, type NavGroup } from '@/modules/panel-app/lib/nav'
 import {
   BadgeCheck,
+  CircleHelp,
   Bookmark,
   Flag,
   Grid3x3,
@@ -96,6 +97,7 @@ export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
           items: [
             { key: 'applications', to: `/app/squads/${captainOf.slug}/applications`, label: 'Candidaturas recebidas', icon: Inbox, count: pendingApplications(captainOf.id) },
             { key: 'deliveries', to: `/app/squads/${captainOf.slug}/deliveries`, label: 'Entregas para revisar', icon: PackageCheck, count: pendingDeliveries(captainOf.id) },
+            { key: 'nominations', to: '/app/validation/nominations', label: 'Indicar para validação', icon: BadgeCheck },
           ],
         }]
       : []),
@@ -192,6 +194,9 @@ export function AppLayout({ fullWidth = false }: { fullWidth?: boolean }) {
             {github && <span className="app-layout__handle">@{github}</span>}
           </span>
           <NotificationBell userId={account.id} />
+          <NavLink to="/app/help" className="sidebar-nav__icon" aria-label="Central de ajuda" title="Central de ajuda">
+            <CircleHelp size={18} aria-hidden />
+          </NavLink>
           <NavLink
             to="/app/settings/profile"
             className="sidebar-nav__icon"

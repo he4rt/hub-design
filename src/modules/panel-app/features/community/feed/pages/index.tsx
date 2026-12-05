@@ -9,9 +9,10 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDebugActions } from '@/debug/use-debug-actions'
-import { db, newId, useDb, type FeedPost, type ObjectiveProgress, type ReactionType } from '@/mocks/db'
+import { db, newId, useDb, type FeedPost, type ReactionType } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
+import { ObjectiveCheckInCard } from '@/modules/panel-app/components/objective-check-in-card'
 import { MuralPostCard } from '@/modules/panel-app/components/mural-post-card'
 import { canPublishMural, muralNow } from '@/modules/panel-app/lib/mural'
 import { useNow } from '@/hooks/use-now'
@@ -30,8 +31,6 @@ type Kind = keyof typeof KINDS
 /** Lowercase without accents, so "funcao" finds "função". */
 const fold = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
-const PROGRESS_CYCLE: ObjectiveProgress[] = ['none', 'little', 'a-lot', 'very-much']
-
 /** Fake publications from other members, spread over the last days. */
 function makeCommunityPosts(count: number, authorIds: string[]): FeedPost[] {
   const now = Date.now()
@@ -40,7 +39,7 @@ function makeCommunityPosts(count: number, authorIds: string[]): FeedPost[] {
     userId: authorIds[i % authorIds.length],
     learned: `Publicação gerada ${i + 1}: aprendi a separar regra de negócio da camada HTTP.`,
     applied: 'Movi a validação do controller para uma classe própria e escrevi um teste para ela.',
-    objectiveProgress: PROGRESS_CYCLE[i % PROGRESS_CYCLE.length],
+    objectiveProgress: null,
     learningId: null,
     projectId: null,
     sharedOnFeed: true,
@@ -438,6 +437,7 @@ export default function FeedIndex() {
       {/* The publications, and beside them a narrow column to explore. */}
       <div className="feed__contextual">
         {header}
+        <ObjectiveCheckInCard userId={account.id} />
         {filters}
         {list}
         <FeedAside />
@@ -477,7 +477,6 @@ export default function FeedIndex() {
           initial={{
             learned: '',
             applied: '',
-            objectiveProgress: null,
             sharedOnFeed: true,
             shownOnProfile: false,
             showReactionCounts: false,

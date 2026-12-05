@@ -19,6 +19,8 @@ import { RequestValidationButton } from '@/modules/panel-app/components/request-
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
 import { CONTRIBUTION_KINDS } from '@/modules/panel-app/lib/validation-request'
 import { cancelValidationRequest } from '../../requests/actions'
+import { NominationInvites } from '../../nominations/components/nomination-invites'
+import { requestProgress } from '@/mocks/validation-nominations'
 import { hasOpenContestation } from '../actions'
 import '@/components/validation/validation-page.css'
 import './index.css'
@@ -107,6 +109,8 @@ export default function Index() {
           <RequestValidationButton />
         }
       />
+
+      <NominationInvites memberId={memberId} />
 
       <section className="validations">
         <header className="validations__heading">
@@ -237,7 +241,7 @@ export default function Index() {
                               </span>
                             </span>
                             <span className="validation-page__chips">
-                              <StateChip entity="validation-request" state={r.status} />
+                              <StateChip entity="validation-progress" state={requestProgress(r)} />
                             </span>
                             <ChevronDown size={18} aria-hidden className="validations__chevron" />
                           </CollapsibleTrigger>
@@ -288,6 +292,11 @@ export default function Index() {
                             </>
                           )}
                           {!r.brief && <p className="validation-page__muted">Este pedido não tem um resumo detalhado.</p>}
+                          {requestProgress(r) === 'awaiting-other-validator' && !r.unservedArea && (
+                            <Callout icon={<Hourglass size={16} aria-hidden />}>
+                              Seu pedido aguarda outro validador. Ele segue na frente da fila e você não precisa fazer nada.
+                            </Callout>
+                          )}
                           {r.status === 'queued' && r.unservedArea && (
                             <Callout icon={<Hourglass size={16} aria-hidden />}>
                               Ainda não há validador disponível em {labelOf(AREAS, r.unservedArea)}, nem quem tenha essa área como secundária. Seu pedido continua na fila, na mesma posição, e vai para a primeira pessoa habilitada nessa área.

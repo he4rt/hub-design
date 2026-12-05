@@ -10,6 +10,7 @@ import { useNow } from '@/hooks/use-now'
 import { formatFullDate, formatRelative } from '@/lib/feed-post'
 import { useDb, type FeedComment, type User } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
+import { ReportFlag } from '@/modules/panel-app/components/report-dialog'
 import { canDeleteComment, canEditComment, COMMENT_MAX, createComment, deleteComment, updateComment, validateComment } from '../actions'
 import './post-comments.css'
 
@@ -164,6 +165,7 @@ function CommentItem({ comment, author, viewerId }: { comment: FeedComment; auth
         )}
         {!editing && (
           <div className="post-comments__tools">
+            {!mine && !comment.removal && comment.userId !== viewerId && <ReportFlag targetType="feed-comment" targetId={comment.id} userId={viewerId} className="post-comments__tool" />}
             {mine && (
               <button type="button" className="post-comments__tool" aria-label="Editar comentário"
                 title="Editar comentário" onClick={() => { setText(comment.body); setEditing(true) }}>

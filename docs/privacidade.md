@@ -1,5 +1,11 @@
 # Privacidade
 
+**Revisão de 05/12:** as regras de privacidade continuam obrigatórias mesmo nos lotes parciais.
+Denúncias, enquete e mudanças da trajetória ainda precisam de conferência do recorte da API; não
+estão aprovadas só porque a tela esconde dados. Estado em [`pendencias-mvp.md`](./pendencias-mvp.md).
+O Hub exige 18 anos ou mais, inclusive para contas de outros produtos. "Aberta a oportunidades"
+continua só para a staff. Não há consentimento de recrutamento implícito ao publicar o perfil.
+
 Spec das regras de privacidade do `PRODUCT.md` ("O membro controla a vitrine", "Nada sai da comunidade sem
 consentimento", "Informação privada nunca é publicada automaticamente", "Nada contorna a moderação"). É o
 "documento complementar de privacidade" que o `PRODUCT.md` cita. Cada domínio descreve os próprios dados;

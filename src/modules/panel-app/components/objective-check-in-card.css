@@ -1,0 +1,31 @@
+.objective-check-in__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.objective-check-in__title {
+  font: var(--text-subheading);
+}
+
+.objective-check-in__scale {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.objective-check-in__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.objective-check-in__objective {
+  color: var(--text-muted);
+  font: var(--text-caption);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  .objective-check-in__scale {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

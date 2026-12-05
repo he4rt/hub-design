@@ -30,7 +30,6 @@ export default function FeedEdit() {
         initial={{
           learned: post.learned,
           applied: post.applied,
-          objectiveProgress: post.objectiveProgress,
           sharedOnFeed: post.sharedOnFeed,
           shownOnProfile: post.shownOnProfile,
           showReactionCounts: post.showReactionCounts,

@@ -66,7 +66,7 @@ export function notifyEndedApplications(before: MockDb, projectId: string) {
   for (const app of before.applications) {
     if (app.status === 'ended' || !ended.has(app.id)) continue
     notify(app.userId, 'application-decided', {
-      title: `Sua candidatura ao ${project?.name ?? 'projeto'} foi encerrada: o projeto acabou.`,
+      title: `Sua candidatura ao ${project?.name ?? 'projeto'} virou "Projeto encerrado": o projeto terminou antes da decisão. O seu teste de entrada continua valendo.`,
       url: '/app/squads/applications',
     })
   }

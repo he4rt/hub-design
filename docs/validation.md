@@ -8,6 +8,14 @@ As decisões do time de produto de 04/12/2026 estão incorporadas abaixo. Onde o
 que o time decidiu, o texto diz "Decidido em 04/12, ainda não implementado". O que o time não fechou
 fica em [Em aberto](#em-aberto), no fim, e não vale como regra.
 
+**Estado em 05/12:** indicação com aceite, melhoria, catálogo e novos avisos têm código parcial no
+checkout, mas continuam **pendentes do MVP**. Não usar a presença dos arquivos como aceite da entrega.
+O inventário e o bloqueio de build estão em [`pendencias-mvp.md`](./pendencias-mvp.md).
+
+**Confirmações posteriores da Dandan:** "Retorno para crescer" substitui "ainda não"; não há mínimo
+de anos de atuação, mas é necessário ter 18 anos ou mais e cumprir a prova técnica; evidência
+insuficiente não leva ao estágio "Validado". A opção "Aberta a oportunidades" continua só para a staff.
+
 ## Resumo
 
 - O validador é alguém com domínio técnico numa área de desenvolvimento (hoje front-end, back-end e
@@ -191,15 +199,16 @@ Por área, cada item é "atende" ou "não atende". A tela de adesão mostra os m
    projeto, supondo que leu o retorno e melhorou, sem exigir nada. Decidido em 04/12, ainda não
    implementado: hoje o código só recusa um pedido ou uma contestação aberta no mesmo projeto.
    O membro pode pedir a própria validação. Se o capitão já o indicou na mesma área (ver "Indicação do
-   capitão"), o Hub mostra a indicação e não deixa duplicar. Decidido em 04/12, ainda não implementado:
-   hoje não existe indicação.
+   capitão"), o Hub mostra a indicação e não deixa duplicar. O checkout de 05/12 contém implementação
+   parcial de indicação; integração e bloqueio de duplicação seguem pendentes de verificação no MVP.
 3. O pedido entra na fila com estado `queued` e dispara `validation_requested`.
 4. O membro pode cancelar enquanto o pedido estiver `queued`.
 
 ### Indicação do capitão para validação
 
-Decidido em 04/12, ainda não implementado: hoje o código não tem indicação, só o próprio membro pede
-validação. O desenho de 02/12 está em [`squads.md`](./squads.md).
+Decidido em 04/12. Implementação parcial em `/app/validation/nominations`, nas ações e em
+`src/mocks/validation-nominations.ts`; falta concluir a integração e a verificação do MVP.
+O desenho anterior de 02/12 foi substituído pela regra de aceite abaixo.
 
 - O capitão indica alguém do squad para validação numa área, a partir de uma entrega aceita da pessoa.
 - A indicação é um convite com aceite. O capitão pergunta, por exemplo: "Quero te indicar para
@@ -209,12 +218,12 @@ validação. O desenho de 02/12 está em [`squads.md`](./squads.md).
   Amanda queriam a pessoa sabendo de tudo).
 - A pessoa pode pedir a própria validação a qualquer momento. Se o capitão já indicou na mesma área, o
   Hub mostra a indicação e não deixa duplicar.
-- Em aberto: o nome "Retorno para crescer" no lugar de "ainda não", e o que acontece com o resultado
-  "ainda não" agora que nada fica escondido da pessoa.
+- O nome é "Retorno para crescer", confirmado pela Dandan. A indicação não autoriza esconder
+  retorno da pessoa nem enviar pedido ao validador sem seu aceite.
 
 ### Catálogo de áreas
 
-Decidido em 04/12, ainda não implementado.
+Decidido em 04/12. O catálogo tem implementação parcial e continua pendente do MVP.
 
 - Existe um catálogo de áreas de desenvolvimento, definido e configurado pela staff numa tela (como a de
   Regras dos squads). Ele liga as funções dos projetos às áreas da validação. Hoje: Front-end, Back-end e
@@ -222,11 +231,10 @@ Decidido em 04/12, ainda não implementado.
 - O capitão escolhe, ao criar o projeto, as funções de que precisa. As demais ficam ocultas.
 - A validação segue as funções configuradas no projeto.
 - Uma função nova entra abrindo antes a área na validação.
-- Hoje no código: o catálogo é fixo (`ValidationArea` e `RoleId`, em `src/mocks/db.ts`, com as mesmas
-  três) e não há tela da staff. O projeto guarda as funções que o capitão configurou (`ProjectRole`), mas
-  o pedido de validação oferece sempre as três áreas (`VALIDATION_AREAS`), seja qual for a função do
-  projeto.
-- Em aberto: quais áreas entram no MVP e como a validação trata PO e QA.
+- Estado encontrado em 05/12: `/admin/squads/areas` ativa/desativa áreas já abertas na validação.
+  Isso não substitui a tela de regras da validação pedida pela Dandan; não há rota própria dela.
+- No MVP, manter Front-end, Back-end e Mobile, seguindo as áreas existentes da validação. Abrir
+  habilitações independentes de PO, QA ou outras áreas exige definição posterior, não só uma função nova.
 
 ### Distribuição (funil)
 
@@ -701,9 +709,9 @@ O que o time decidiu em 04/12 e toca a validação. Squads e o Feed estão em ou
 - **Enquete mensal do objetivo.** Decidido (consenso). A enquete mensal ("Como você está em relação ao seu
   objetivo?") substitui a pergunta obrigatória "quanto isso aproximou você do objetivo" no Feed. A resposta
   é só da pessoa. A staff vê só números agregados, sem nomes. A escala está em aberto. **Mudou em 04/12:**
-  antes, a pergunta era obrigatória em cada publicação. Decidido em 04/12, ainda não implementado: a
-  enquete não existe, e o Feed ainda faz a pergunta antiga (`src/lib/feed-post.ts`). Depende do Feed e
-  da Matriz. O `PRODUCT.md` ainda descreve a pergunta antiga.
+  antes, a pergunta era obrigatória em cada publicação. Há implementação parcial da enquete no checkout
+  de 05/12, ainda pendente do MVP. O `PRODUCT.md` já registra a substituição. Antes de entregar, corrigir
+  o envio de objetivo e progresso nas propriedades de analytics (ver `pendencias-mvp.md`).
 - **Notificações.** Sino com as não lidas, as mais recentes num painel lateral e uma página com todas. Já está no
   código (`NotificationBell`, `/app/notifications`). Os avisos da validação usam o mesmo sino.
 
@@ -732,18 +740,19 @@ spec, com as diferenças das seções de decisões de 04/12 (marcadas "ainda nã
   catálogo, sem regra.
 - O código declara três eventos que o `PRODUCT_METRICS.md` não lista: `validation_request_released`,
   `validation_contestation_decided` e `validator_approver_updated`.
-- Fica de fora a exclusão de conta do membro, que o Hub ainda não tem.
+- A exclusão da própria conta já tem tela e ação. O alinhamento do histórico das validações com os
+  Termos está em `identidade-e-perfil.md`; não é uma ausência de tela.
 
-### Decidido em 04/12, ainda não implementado
+### Decidido em 04/12, entrega ainda pendente do MVP
 
-- Uma validação por entrega e área (hoje: só um pedido aberto por projeto).
-- Indicação do capitão como convite com aceite (hoje: não existe indicação).
-- Pedido próprio mostra a indicação do capitão e não duplica (hoje: sem indicação).
-- "Aguardando outro validador" para a pessoa e o capitão (hoje: o membro vê "Na fila").
-- Catálogo de áreas configurado pela staff, com funções do projeto ligadas à validação (hoje: três áreas
-  fixas no código, e o pedido oferece sempre as três).
-- Projeto do squad sempre no perfil, sem o interruptor (hoje: o interruptor existe).
-- Enquete mensal do objetivo no lugar da pergunta do Feed (hoje: não existe).
+- Uma validação por entrega e área, novo pedido com melhoria, indicação com aceite e sem duplicação:
+  código parcial; conferir tipos, schema e recorte da API.
+- "Aguardando outro validador", motivo só para a staff e avisos apenas no sino: código parcial;
+  conferir a página completa com filtro "Validação", sem painel duplicado.
+- Catálogo e regras da validação: catálogo parcial em `/admin/squads/areas`; tela própria de regras ausente.
+- Participação no perfil e enquete mensal: código parcial nos domínios de perfil e Feed.
+- Evidência insuficiente fora do estágio "Validado": confirmar regra em todas as leituras da jornada.
+- Os fluxos acima continuam no MVP. Detalhes em [`pendencias-mvp.md`](./pendencias-mvp.md).
 
 ## Em aberto
 
@@ -753,19 +762,13 @@ Nada aqui vale como regra. Cada item espera o time.
 
 - **Pedir de novo.** A decisão exige "uma entrega nova ou um PR que mostre a melhoria". Falta definir como
   o Hub confere o PR.
-- **Retorno da indicação.** "Retorno para crescer" no lugar de "ainda não": ninguém respondeu. Falta dizer
-  o que acontece com esse resultado agora que nada fica escondido da pessoa.
-- **Áreas.** Quais entram no MVP e como a validação trata PO e QA. Proposta do 7K, sem confirmação: Análise
-  de Dados, Infraestrutura, QA, DevOps, Cybersecurity e PO (se o capitão não for o PO).
-- **"Aberta a oportunidades".** O selo público fica para depois do MVP, a decidir (7K). Falta decidir se o
-  interruptor que só a staff vê, já no código (`openToOpportunities`), continua. Sugestão: continua como
-  está.
+- **Áreas adicionais.** PO, QA e outras habilitações independentes ainda precisam de definição. O MVP
+  mantém as áreas existentes da validação, conforme confirmado pela Dandan.
 - **Conquistas 49 e 71.** `returned-and-accepted` (entrega devolvida) e `feedback-worked` (candidato recusado
   que voltou) seguem no catálogo e no código, privadas. A decisão de 04/12 diz que nenhuma conquista liga-se
   a uma recusa nem é visível só para a pessoa. O time não disse se elas saem.
 - **Conquista 74.** `no-training-wheels` depende da revisão das primeiras validações, que deixou de existir.
   Sem decisão se sai ou muda.
 - **Escala da enquete.** Sugestão, sem confirmação: Começando, Avançando, Perto, Cheguei.
-- **Central de ajuda.** Ideia da Dandan, sem tela e sem decisão: ícone ao lado do sino e página com perguntas
-  por tópico (Squads, Candidatura, Inatividade, Validação, Perfil), com imagens e "Copiar como Markdown". No
-  fim, "Ainda com dúvida?" manda para a fila de Pedidos.
+- **P19.** "Validação aberta" fica para próximos passos. Felipe precisa explicar a ideia antes de
+  qualquer modelagem ou implementação; não há definição suficiente no material recebido.

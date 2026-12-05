@@ -9,7 +9,6 @@ import {
   type FeedComment,
   type FeedPost,
   type MemberProject,
-  type ObjectiveProgress,
   type ReactionType,
 } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
@@ -94,7 +93,7 @@ export function createProject(userId: string, input: ProjectInput) {
       userId,
       learned: '',
       applied: '',
-      objectiveProgress: 'none',
+      objectiveProgress: null,
       learningId: null,
       projectId: project.id,
       sharedOnFeed: true,
@@ -160,7 +159,6 @@ export function updateProject(userId: string, postId: string, input: ProjectInpu
 export type PostInput = {
   learned: string
   applied: string
-  objectiveProgress: ObjectiveProgress | null
   sharedOnFeed: boolean
   shownOnProfile: boolean
   /** Everyone sees the reaction counts; off means only the author sees them. */
@@ -168,7 +166,7 @@ export type PostInput = {
   collectionIds: string[]
 }
 
-export type PostField = 'learned' | 'applied' | 'objectiveProgress'
+export type PostField = 'learned' | 'applied'
 
 /** Same rules in the form (so nothing is sent) and in the action (the source of truth). */
 export function validatePost(input: PostInput): Partial<Record<PostField, string>> {
@@ -179,7 +177,6 @@ export function validatePost(input: PostInput): Partial<Record<PostField, string
     if (!value) errors[field] = `Conte ${text[field]}.`
     else if (value.length > POST_TEXT_MAX) errors[field] = `Use até ${POST_TEXT_MAX} caracteres.`
   }
-  if (!input.objectiveProgress) errors.objectiveProgress = 'Escolha quanto isso aproximou você do objetivo.'
   return errors
 }
 
@@ -213,7 +210,8 @@ export function createPost(userId: string, input: PostInput) {
       userId,
       learned: input.learned.trim(),
       applied: input.applied.trim(),
-      objectiveProgress: input.objectiveProgress!,
+      // The monthly poll of the objective replaced the question on each publication (04/12).
+      objectiveProgress: null,
       learningId: null,
       projectId: null,
       sharedOnFeed: input.sharedOnFeed,
@@ -254,8 +252,7 @@ export function updatePost(userId: string, postId: string, input: PostInput) {
     const editedAt = new Date().toISOString()
     const changedText =
       post.learned !== input.learned.trim() ||
-      post.applied !== input.applied.trim() ||
-      post.objectiveProgress !== input.objectiveProgress
+      post.applied !== input.applied.trim()
     db.set((state) => ({
       ...state,
       feedPosts: state.feedPosts.map((p) =>
@@ -264,7 +261,6 @@ export function updatePost(userId: string, postId: string, input: PostInput) {
               ...p,
               learned: input.learned.trim(),
               applied: input.applied.trim(),
-              objectiveProgress: input.objectiveProgress!,
               sharedOnFeed: input.sharedOnFeed,
               shownOnProfile: input.shownOnProfile,
               showReactionCounts: input.showReactionCounts,

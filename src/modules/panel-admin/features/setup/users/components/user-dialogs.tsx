@@ -84,8 +84,8 @@ function UserDialogBody({ dialog, actor, state, pending, error, onCancel, onConf
         }
       >
         {dialog?.kind === 'delete' && (
-          <Callout variant="warning" icon={<TriangleAlert size={16} aria-hidden />} title="A exclusão é permanente. Não dá para desfazer.">
-            O nome, o e-mail, o perfil, a trajetória, as candidaturas e as notificações saem com a conta. As contribuições nos squads permanecem no log do
+          <Callout variant="warning" icon={<TriangleAlert size={16} aria-hidden />}>
+            <strong>A exclusão é permanente. Não dá para desfazer.</strong> O nome, o e-mail, o perfil, a trajetória, as candidaturas e as notificações saem com a conta. As contribuições nos squads permanecem no log do
             squad, e as validações dadas ou recebidas permanecem, sem o nome do titular.
           </Callout>
         )}

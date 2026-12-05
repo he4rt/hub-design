@@ -289,7 +289,8 @@ CREATE TABLE feed_posts (
   user_id TEXT NOT NULL REFERENCES users (id),
   learned TEXT NOT NULL,
   applied TEXT NOT NULL,
-  objective_progress TEXT NOT NULL CHECK (objective_progress IN ('none', 'little', 'a-lot', 'very-much')),
+  -- Obsolete (04/12): the monthly poll (objective_check_ins) replaced it; new posts leave it null. Only its author reads it.
+  objective_progress TEXT CHECK (objective_progress IN ('none', 'little', 'a-lot', 'very-much')),
   learning_id TEXT REFERENCES learning_records (id) ON DELETE SET NULL,
   -- Set when the post shares a member project; its text lives in the project and learned/applied stay empty.
   project_id TEXT REFERENCES member_projects (id),
@@ -314,7 +315,7 @@ CREATE TABLE feed_post_revisions (
   post_id TEXT NOT NULL REFERENCES feed_posts (id) ON DELETE CASCADE,
   learned TEXT NOT NULL,
   applied TEXT NOT NULL,
-  objective_progress TEXT NOT NULL CHECK (objective_progress IN ('none', 'little', 'a-lot', 'very-much')),
+  objective_progress TEXT CHECK (objective_progress IN ('none', 'little', 'a-lot', 'very-much')),
   replaced_at TEXT NOT NULL
 );
 CREATE INDEX feed_post_revisions_post_id_index ON feed_post_revisions (post_id, replaced_at);
@@ -621,12 +622,14 @@ CREATE TABLE squads (
   name TEXT NOT NULL,
   description TEXT NOT NULL,
   captain_id TEXT REFERENCES users (id),
-  -- The day the captain said they leave; on that day they leave the squad.
-  captain_leaves_at TEXT,
-  -- When the current captain took over: the subcaptain vote opens by itself 14 days later.
+  -- When the current captain took over: the subcaptain vote opens by itself after subcaptain_vote_open_days.
   captain_since TEXT,
-  -- Elected by the squad or invited by the captain; takes over on the captain's exit day.
+  -- Since when the squad has no captain (first seen without one); feeds the staff's Acompanhamento after 14 days.
+  captainless_since TEXT,
+  -- Elected by the squad or invited by the captain; takes over at once when the captain leaves.
   subcaptain_id TEXT REFERENCES users (id),
+  -- The subcaptain left the role or became captain: another vote opens by itself as soon as it can.
+  subcaptain_vacated_at TEXT,
   subcaptain_invitee_id TEXT REFERENCES users (id),
   -- The crest: shape, symbol and color, chosen by the staff; the captain can change it.
   crest_shape TEXT CHECK (crest_shape IN ('shield', 'banner', 'hexagon', 'diamond', 'circle')),
@@ -650,12 +653,19 @@ CREATE TABLE projects (
   board_number INTEGER,
   board_url TEXT,
   -- Draft: created by the captain, waits for the staff to approve it (project_reviews) before it provisions.
-  status TEXT NOT NULL CHECK (status IN ('draft', 'provisioning', 'active', 'ended')),
+  status TEXT NOT NULL CHECK (status IN ('draft', 'provisioning', 'active', 'paused', 'ended')),
   -- For whom the project is and who benefits; what is in and out. The staff checks them on a captain's draft.
   audience TEXT NOT NULL DEFAULT '',
   scope TEXT NOT NULL DEFAULT '',
   started_at TEXT,
   ended_at TEXT,
+  -- Paused: nobody leads it; it still counts as the squad's one project. The staff pauses it, with a reason.
+  paused_at TEXT,
+  pause_reason TEXT,
+  -- The captain on leave when it was paused: blocked from leading another project for a short time.
+  paused_captain_id TEXT REFERENCES users (id),
+  -- When the staff was last reminded to reactivate it.
+  paused_reminded_at TEXT,
   -- When the captain takes applications; it also closes when full (3 per free seat, up to 15).
   window_opens_at TEXT,
   window_closes_at TEXT,
@@ -727,10 +737,11 @@ CREATE TABLE project_areas (
 CREATE TABLE entry_test_issues (
   id TEXT PRIMARY KEY,
   repository TEXT NOT NULL,
-  number INTEGER NOT NULL,
+  -- Null when the staff approved a repository, not one issue.
+  number INTEGER,
   title TEXT NOT NULL,
   url TEXT NOT NULL,
-  -- GitHub handle of who labeled it.
+  -- GitHub handle of who labeled it, or the staff member who approved a member's suggestion.
   labeled_by TEXT NOT NULL,
   labeled_at TEXT NOT NULL,
   UNIQUE (repository, number)
@@ -817,7 +828,7 @@ CREATE TABLE squad_memberships (
   -- On an ended project's membership the captain did not carry: the next project, and the captain's private feedback.
   next_project_id TEXT REFERENCES projects (id),
   exit_feedback TEXT,
-  -- Last activity the Hub recorded; board items and deliveries count too. Null on old data: not tracked.
+  -- Last activity the Hub recorded (joining, "Vou continuar"); GitHub activity is in project_activities. Null on old data: not tracked.
   last_active_at TEXT,
   -- The captain's message after days without activity: private to the person, the captain and the staff.
   inactivity_message TEXT,
@@ -826,7 +837,7 @@ CREATE TABLE squad_memberships (
   -- The person's answer to it: continue (the count starts again) or leave (the member exit notice).
   inactivity_answer TEXT CHECK (inactivity_answer IN ('continue', 'leave')),
   inactivity_answered_at TEXT,
-  -- How many times the person answered continue: the next notice comes sooner (inactivity_repeat_days).
+  -- How many times the person answered continue; the second message has the same buttons and days as the first.
   inactivity_repeats INTEGER NOT NULL DEFAULT 0 CHECK (inactivity_repeats >= 0)
 );
 CREATE UNIQUE INDEX squad_memberships_one_active ON squad_memberships (project_id, user_id) WHERE left_at IS NULL;
@@ -899,6 +910,8 @@ CREATE TABLE board_items (
   status TEXT NOT NULL CHECK (status IN ('backlog', 'ready', 'in-progress', 'in-review', 'done')),
   kind TEXT NOT NULL CHECK (kind IN ('technical', 'non-technical')),
   criterion_id TEXT,
+  -- The task's own "Pronto quando", from the issue; the project's definition of done holds besides it.
+  done_when TEXT,
   updated_at TEXT NOT NULL,
   FOREIGN KEY (project_id, criterion_id) REFERENCES project_acceptance_criteria (project_id, id)
 );
@@ -1020,6 +1033,8 @@ CREATE TABLE project_end_requests (
   project_id TEXT NOT NULL REFERENCES projects (id),
   requested_by TEXT NOT NULL REFERENCES users (id),
   reason TEXT NOT NULL,
+  -- The acceptance criteria (ids, JSON) the captain marked as met; the project ends only with all of them.
+  criteria_met TEXT NOT NULL DEFAULT '[]',
   archive_repository INTEGER NOT NULL DEFAULT 0 CHECK (archive_repository IN (0, 1)),
   status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'refused')),
   decided_by TEXT REFERENCES users (id),
@@ -1052,21 +1067,72 @@ CREATE TABLE squad_rule_changes (
 );
 CREATE INDEX squad_rule_changes_key_index ON squad_rule_changes (key, at);
 
--- The staff allocates a captain by invitation; the person accepts or declines. A scheduled invitation
--- takes over on starts_on, the exit day of a captain on notice.
+-- A captain is invited by the staff or by the captain who is leaving; an interim, by the staff during a captain's leave.
+-- The person accepts or declines. A succession step has expires_at; unanswered, it expires.
 CREATE TABLE squad_captain_invitations (
   id TEXT PRIMARY KEY,
   squad_id TEXT NOT NULL REFERENCES squads (id),
   user_id TEXT NOT NULL REFERENCES users (id),
   invited_by TEXT NOT NULL REFERENCES users (id),
   reason TEXT,
-  starts_on TEXT,
-  status TEXT NOT NULL CHECK (status IN ('pending', 'scheduled', 'accepted', 'declined', 'cancelled')),
+  status TEXT NOT NULL CHECK (status IN ('pending', 'accepted', 'declined', 'cancelled', 'expired')),
   created_at TEXT NOT NULL,
-  decided_at TEXT
+  decided_at TEXT,
+  kind TEXT NOT NULL DEFAULT 'captain' CHECK (kind IN ('captain', 'interim')),
+  exit_id TEXT REFERENCES squad_captain_exits (id),
+  leave_id TEXT REFERENCES squad_captain_leaves (id),
+  expires_at TEXT
 );
 -- One open invitation per squad.
-CREATE UNIQUE INDEX squad_captain_invitations_one_open ON squad_captain_invitations (squad_id) WHERE status IN ('pending', 'scheduled');
+CREATE UNIQUE INDEX squad_captain_invitations_one_open ON squad_captain_invitations (squad_id) WHERE status = 'pending';
+
+-- The captain leaves at once. The reason is for the staff alone; the staff answers the captain, never approves the exit.
+CREATE TABLE squad_captain_exits (
+  id TEXT PRIMARY KEY,
+  squad_id TEXT NOT NULL REFERENCES squads (id),
+  project_id TEXT REFERENCES projects (id),
+  captain_id TEXT NOT NULL REFERENCES users (id),
+  reason TEXT NOT NULL,
+  -- Who took over: the subcaptain, whoever the captain invited, or whoever the staff allocated. Null while the squad waits.
+  successor_id TEXT REFERENCES users (id),
+  successor_kind TEXT CHECK (successor_kind IN ('subcaptain', 'invitee', 'staff')),
+  invitee_id TEXT REFERENCES users (id),
+  staff_reply TEXT,
+  staff_reply_by TEXT REFERENCES users (id),
+  staff_replied_at TEXT,
+  created_at TEXT NOT NULL
+);
+
+-- A captain's temporary leave: the subcaptain steps in as interim, or the staff invites one; one extension by the staff.
+CREATE TABLE squad_captain_leaves (
+  id TEXT PRIMARY KEY,
+  squad_id TEXT NOT NULL REFERENCES squads (id),
+  project_id TEXT NOT NULL REFERENCES projects (id),
+  captain_id TEXT NOT NULL REFERENCES users (id),
+  reason TEXT NOT NULL,
+  interim_id TEXT REFERENCES users (id),
+  ends_at TEXT NOT NULL,
+  extended_at TEXT,
+  extended_by TEXT REFERENCES users (id),
+  status TEXT NOT NULL CHECK (status IN ('open', 'ended')),
+  outcome TEXT CHECK (outcome IN ('returned', 'replaced')),
+  ended_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX squad_captain_leaves_one_open ON squad_captain_leaves (squad_id) WHERE status = 'open';
+
+-- What a person did in a project on GitHub: a commit, a review, a comment, a pull request opened (once).
+-- Moving a board card is not activity. Inactivity counts from the latest of these (docs/squads.md, Atividade).
+CREATE TABLE project_activities (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL REFERENCES projects (id),
+  user_id TEXT NOT NULL REFERENCES users (id),
+  kind TEXT NOT NULL CHECK (kind IN ('commit', 'review', 'comment', 'pull-request')),
+  ref TEXT NOT NULL,
+  at TEXT NOT NULL,
+  UNIQUE (project_id, user_id, kind, ref)
+);
+CREATE INDEX project_activities_project_user_index ON project_activities (project_id, user_id, at);
 
 -- Extensions of a project's deadline: the captain's own, or a request the staff decides.
 CREATE TABLE project_extensions (
@@ -1230,6 +1296,11 @@ CREATE TABLE validation_requests (
   requeued_at TEXT,
   -- A correction after a contestation points to the validation it replaces.
   supersedes_id TEXT REFERENCES validations (id),
+  -- Set when the request is a captain's nomination the member accepted.
+  nomination_id TEXT REFERENCES validation_nominations (id),
+  -- Asked again for a delivery and area: the validation it improves and the PR the member links (not checked).
+  improves_validation_id TEXT REFERENCES validations (id),
+  improvement_pr_url TEXT,
   created_at TEXT NOT NULL,
   FOREIGN KEY (project_id, criterion_id) REFERENCES project_evaluation_criteria (project_id, id)
 );
@@ -1297,7 +1368,11 @@ CREATE TABLE validations (
   read_at TEXT,
   published INTEGER NOT NULL DEFAULT 0 CHECK (published IN (0, 1)),
   published_at TEXT,
-  supersedes_id TEXT REFERENCES validations (id)
+  supersedes_id TEXT REFERENCES validations (id),
+  -- Only on a validation born from a captain's nomination: the verdict, and with 'grow' what is missing and what to practice.
+  outcome TEXT CHECK (outcome IN ('confirms', 'grow')),
+  growth_missing TEXT,
+  growth_practice TEXT
 );
 CREATE INDEX validations_member_id_index ON validations (member_id);
 
@@ -1378,3 +1453,81 @@ CREATE TABLE achievement_grants (
   CHECK ((revoked_at IS NULL) = (revoked_by IS NULL) AND (revoked_at IS NULL) = (revoke_reason IS NULL))
 );
 CREATE INDEX achievement_grants_user_id_index ON achievement_grants (user_id);
+
+-- The captain's invitation for a squad member to be validated in an area. It reaches a validator only when the member accepts.
+CREATE TABLE validation_nominations (
+  id TEXT PRIMARY KEY,
+  captain_id TEXT NOT NULL REFERENCES users (id),
+  member_id TEXT NOT NULL REFERENCES users (id),
+  squad_id TEXT NOT NULL REFERENCES squads (id),
+  delivery_id TEXT NOT NULL REFERENCES squad_deliveries (id),
+  area TEXT NOT NULL CHECK (area IN ('front-end', 'back-end', 'mobile')),
+  question TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('invited', 'accepted', 'declined')),
+  -- The validation request an acceptance creates.
+  request_id TEXT REFERENCES validation_requests (id),
+  created_at TEXT NOT NULL,
+  answered_at TEXT
+);
+CREATE INDEX validation_nominations_member_id_index ON validation_nominations (member_id, status);
+
+CREATE TABLE validation_nomination_topics (
+  nomination_id TEXT NOT NULL REFERENCES validation_nominations (id) ON DELETE CASCADE,
+  topic TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  PRIMARY KEY (nomination_id, topic)
+);
+
+-- The monthly poll of the objective: one answer per member and month, read only by the member (the staff reads totals).
+-- `objective` is the snapshot of users.objective when answered.
+CREATE TABLE objective_check_ins (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  objective TEXT NOT NULL CHECK (objective IN ('learn', 'get-job', 'grow')),
+  progress TEXT NOT NULL CHECK (progress IN ('starting', 'advancing', 'close', 'arrived')),
+  note TEXT CHECK (note IS NULL OR length(note) <= 280),
+  answered_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX objective_check_ins_month_index ON objective_check_ins (user_id, substr(answered_at, 1, 7));
+
+-- The months a member dismissed the poll card.
+CREATE TABLE objective_check_in_dismissals (
+  user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  month TEXT NOT NULL,
+  PRIMARY KEY (user_id, month)
+);
+
+-- Reports (denúncias) and requests to the staff. Only the designated group (report_handlers) reads them all.
+-- A report is anonymous to the person reported (subject_user_id); the staff knows who reported (author_id).
+CREATE TABLE reports (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('report', 'support', 'help')),
+  author_id TEXT NOT NULL REFERENCES users (id),
+  subject_user_id TEXT REFERENCES users (id),
+  target_type TEXT CHECK (target_type IN ('feed-post', 'feed-comment', 'showcase-project', 'showcase-feedback')),
+  target_id TEXT,
+  reason TEXT CHECK (reason IN ('offensive', 'spam', 'private-data', 'other')),
+  subject TEXT NOT NULL DEFAULT '',
+  message TEXT NOT NULL,
+  evidence_url TEXT,
+  status TEXT NOT NULL CHECK (status IN ('received', 'acknowledged', 'decided')),
+  first_response_at TEXT,
+  first_response_by TEXT REFERENCES users (id),
+  outcome TEXT CHECK (outcome IN ('measure', 'no-measure')),
+  facts TEXT NOT NULL DEFAULT '',
+  measure_note TEXT NOT NULL DEFAULT '',
+  reply TEXT NOT NULL DEFAULT '',
+  decided_at TEXT,
+  decided_by TEXT REFERENCES users (id),
+  appeal_text TEXT,
+  appealed_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX reports_status_index ON reports (status, created_at);
+
+-- The two or three staff designated by the super admin to read reports and requests.
+CREATE TABLE report_handlers (
+  user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+  designated_by TEXT NOT NULL REFERENCES users (id),
+  designated_at TEXT NOT NULL
+);

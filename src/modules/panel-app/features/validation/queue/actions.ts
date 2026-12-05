@@ -1,5 +1,5 @@
 import { track } from '@/mocks/analytics'
-import { db, newId, type ImprovementPoint, type OfferDeclineReason, type ValidationPoint } from '@/mocks/db'
+import { db, newId, type ImprovementPoint, type OfferDeclineReason, type ValidationOutcome, type ValidationPoint } from '@/mocks/db'
 import { MockError, mockAction } from '@/mocks/mock-action'
 import { expireNotifications, notifyOnce } from '@/mocks/notifications'
 import { moderate, requireText } from '@/mocks/squads'
@@ -14,6 +14,9 @@ export type ValidationDraft = {
   conflictDeclared: boolean
   conflictDescription: string
   insufficientEvidence: boolean
+  /** Only for a request born from the captain's nomination: "Confirma a competência" or "Retorno para crescer". */
+  outcome?: ValidationOutcome | null
+  growth?: { missing: string; practice: string } | null
 }
 
 /** The request is with this validator and still within RECORD_DAYS; past it, it goes back to the queue. */
@@ -131,6 +134,8 @@ function toValidation(state: ReturnType<typeof db.get>, validatorId: string, req
     improvements: draft.improvements,
     conflictOfInterest: { declared: draft.conflictDeclared, description: draft.conflictDeclared ? draft.conflictDescription.trim() : '' },
     insufficientEvidence: draft.insufficientEvidence,
+    outcome: request.nominationId ? draft.outcome ?? null : null,
+    growth: request.nominationId && draft.outcome === 'grow' ? draft.growth ?? null : null,
     status: 'draft' as const,
     recordedAt: null,
     readAt: null,
@@ -172,8 +177,17 @@ export function recordValidation(validatorId: string, requestId: string, draft: 
     if (improvements.some((p) => !p.suggestion.trim())) throw new MockError('Cada ponto de melhoria traz uma sugestão do que fazer.', 'improvements')
     for (const p of improvements) moderate(p.suggestion, 'improvements')
     if (draft.conflictDeclared) requireText(draft.conflictDescription, 10, 'Descreva o conflito declarado.', 'conflict')
+    // A nominated person never gets "ainda não": the result is a confirmation or a return to grow, with what is missing and what to practice.
+    if (request.nominationId) {
+      if (draft.outcome !== 'confirms' && draft.outcome !== 'grow') throw new MockError('Escolha o resultado: confirma a competência ou retorno para crescer.', 'outcome')
+      if (draft.outcome === 'grow') {
+        requireText(draft.growth?.missing ?? '', 20, 'Diga o que falta, em ao menos 20 caracteres.', 'growth')
+        requireText(draft.growth?.practice ?? '', 20, 'Diga o que praticar, em ao menos 20 caracteres.', 'growth')
+      }
+    }
     const now = new Date().toISOString()
-    const validation = { ...toValidation(state, validatorId, requestId, { ...draft, strengths, improvements }), status: 'recorded' as const, recordedAt: now }
+    const growth = draft.outcome === 'grow' && draft.growth ? { missing: draft.growth.missing.trim(), practice: draft.growth.practice.trim() } : null
+    const validation = { ...toValidation(state, validatorId, requestId, { ...draft, strengths, improvements, growth }), status: 'recorded' as const, recordedAt: now }
     const contestation = contestationOf(state, request)
     db.set((s) => ({
       ...s,
@@ -192,6 +206,11 @@ export function recordValidation(validatorId: string, requestId: string, draft: 
       'Leia o retorno inteiro. Ela fica privada até você decidir publicar.',
       `/app/validation/${validation.id}`,
     )
+    const nomination = state.validationNominations.find((n) => n.id === request.nominationId)
+    if (nomination) {
+      const member = state.users.find((u) => u.id === request.memberId)
+      notifyOnce(nomination.captainId, `nomination-result:${nomination.id}`, `Resultado da indicação de ${member?.name ?? 'quem você indicou'}: ${validation.outcome === 'grow' ? 'Retorno para crescer' : 'Confirma a competência'}.`, 'Leia o retorno na tela de indicações.', '/app/validation/nominations')
+    }
     distribute()
     return { status: validation.status }
   })

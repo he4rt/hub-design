@@ -45,6 +45,36 @@ export function ProjectSummary({ project, part }: { project: Project; part?: 'in
           </section>
         </div>
       )}
+      {details && part !== 'criteria' && (project.audience || project.scope || project.definitionOfDone.length > 0) && (
+        <section className="project-summary__brief">
+          {project.audience && (
+            <div>
+              <h3>Para quem serve</h3>
+              <p>{project.audience}</p>
+            </div>
+          )}
+          {project.scope && (
+            <div>
+              <h3>Escopo</h3>
+              <p>{project.scope}</p>
+            </div>
+          )}
+          {project.definitionOfDone.length > 0 && (
+            <div>
+              <h3>Definição de pronto</h3>
+              <p className="project-summary__hint">Vale para toda tarefa do projeto.</p>
+              <ul className="project-summary__list">
+                {project.definitionOfDone.map((d) => (
+                  <li key={d.id}>
+                    <CircleCheck size={16} aria-hidden className="project-summary__icon" />
+                    <span>{d.text}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
       {details && part !== 'criteria' && project.repository && (
         <section className="project-summary__github">
           <h3>No GitHub</h3>

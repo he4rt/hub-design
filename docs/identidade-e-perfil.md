@@ -1,5 +1,9 @@
 # Identidade e perfil
 
+**Revisão de 05/12:** este documento reúne regras e a conferência anterior do protótipo. O estado de
+entrega atualizado está em [`pendencias-mvp.md`](./pendencias-mvp.md): perfil e enquete têm alterações
+parciais, enquanto conta, senha e OAuth já têm código registrado. Não confundir isso com release verificado.
+
 Spec do domínio "Identidade e trajetória" do `PRODUCT.md`: cadastro, login, onboarding, perfil, trajetória
 e perfil público. É o "documento complementar de identidade" que o `PRODUCT.md` cita. A Matriz e as
 competências estão em [`competencias.md`](./competencias.md), o que cada dado mostra a quem está em
@@ -91,7 +95,8 @@ para o app, ou para o onboarding se ele não terminou.
   termina. Mora na API, na tabela `login_attempts` (`guard`, `email`, `attempts`, `locked_until`,
   `last_attempt_at`), fora do modelo: as ações a leem pelo `loginThrottle` de `src/mocks/login-throttle.ts`,
   que a API instala, e `replaceRows` não a apaga. Os números são constantes nomeadas (`LOGIN_MAX_ATTEMPTS`,
-  `LOGIN_LOCK_MINUTES`) e são sugestão; o time não decidiu (ver [Em aberto](#em-aberto)). Evento:
+  `LOGIN_LOCK_MINUTES`), aprovados pela Dandan: 5 erros e 15 minutos. Configuração pelo super admin
+  fica para próximos passos. Evento:
   `login_locked`, com `guard`, sem e-mail. A senha certa de um membro na entrada da administração não conta
   como erro. Login social e a troca de senha logada não passam por este limite.
 - **Login social.** Discord, GitHub e Google, nas telas de entrar e de cadastrar. O resultado depende do
@@ -152,7 +157,9 @@ só algumas perguntas para o Hub." e começa onde parou.
 
 - O cadastro confere a idade: 18 anos ou mais. É a única conferência.
 - O login de uma conta já existente (e-mail e senha, ou provedor social com e-mail de uma conta) não
-  confere a idade, inclusive nas contas vindas da Basement e do Job Finder. Ver [Em aberto](#em-aberto).
+  confere a idade, inclusive nas contas vindas da Basement e do Job Finder. **Regra confirmada:** 18+
+  também vale para essas contas. A integração precisa impedir entrada abaixo da idade; não há base antiga
+  de produção a migrar. O estado atual do código não é uma exceção à regra.
 - Os termos e o aviso de coleta dizem a mesma coisa: abaixo de 18 a conta não é criada e nenhum dado é
   guardado.
 
@@ -412,12 +419,9 @@ funcionam com `HUB_DEBUG=1`.
 
 Não são regra. Cada item diz o que o código faz hoje.
 
-- **Limite de tentativas de login.** O código limita a 5 senhas erradas seguidas, com espera de 15 minutos,
-  por e-mail e por entrada (membro e administração). Os números são sugestão; o time não os decidiu, nem se
-  a espera deve ser por e-mail, por IP ou pelos dois, nem se a troca de senha logada também deve ter limite.
-- **Idade no login.** O `PRODUCT.md` fala em proteção a menores e o cadastro bloqueia menores de 18. O
-  login de conta antiga, inclusive da Basement e do Job Finder, não confere a idade. O time ainda não
-  decidiu se o 18+ vale para essas contas e como conferir.
+- **Limite por IP e troca de senha.** O limite aprovado é 5 senhas erradas e 15 minutos, implementado
+  por e-mail e entrada. Proteções adicionais não foram definidas. Configuração pelo super admin é evolução
+  posterior, não motivo para retirar a proteção atual.
 - **Confirmação de e-mail sem tela.** A ação e a rota existem e nenhuma tela as chama. Falta decidir onde
   a pessoa pede e confirma, e se o e-mail confirmado muda alguma regra (hoje só a conquista "e-mail
   confirmado" lê o campo). `verifyEmail` também não dispara `email_verified`.
@@ -426,11 +430,12 @@ Não são regra. Cada item diz o que o código faz hoje.
   aceitou: as contribuições nos squads ficam no log e as validações, dadas ou recebidas, ficam **sem o nome do
   titular**. O levantamento de lacunas de 04/12 registra uma decisão do Daniel de 02/12 com outro texto:
   as validações **deixam de existir para o membro, inclusive no perfil público**, e continuam no histórico de
-  quem as registrou. Os dois não batem e o time não resolveu: o código não escolheu o lado do Daniel. Hoje, na
+  quem as registrou. Não afirmar contradição sem conferir o acesso resultante. Hoje, na
   conta excluída, a validação continua no histórico do validador (com o membro como "Um membro") e some do
-  perfil público porque o perfil deixa de existir; o que a decisão do Daniel pede a mais é apagar também o
-  registro do histórico de quem validou. Falta o time dizer qual texto vale (e então mudar os termos ou
-  `anonymizeAccount` em `src/mocks/account-deletion.ts`). Outros pontos em aberto da exclusão: o pedido por
+  perfil público porque o perfil deixa de existir. O texto citado da decisão também preserva o histórico
+  de quem registrou: ele **não autoriza apagá-lo**. Falta conferir a diferença concreta de acesso e alinhar
+  a redação dos termos, sem presumir conflito nem escolher uma remoção adicional. Se necessário, ajustar
+  `anonymizeAccount` em `src/mocks/account-deletion.ts`. Outros pontos em aberto da exclusão: o pedido por
   e-mail dos termos (seção 5) continua valendo e a seção não menciona a tela; a conta da staff não se exclui
   pela tela; o PostHog e o Clarity (ainda não integrados) precisarão apagar a pessoa também. A exclusão pela
   staff está em [`staff.md`](./staff.md).
@@ -440,8 +445,6 @@ Não são regra. Cada item diz o que o código faz hoje.
   "aparece como Um membro". Hoje só o visitante vê "Um membro" (nas páginas públicas de squad e projeto); o
   membro logado vê o nome e a foto de quem não publicou. O time não disse se o membro logado também deve
   ver "Um membro".
-- **"Aberta a oportunidades".** O interruptor que só a staff vê continua? A sugestão do time é manter como
-  está. Sem decisão.
 - **Completude e squad.** O cartão "Complete seu perfil" diz que Áreas, Linguagens, GitHub e Sobre são
   "necessários para entrar em squad", e que Cidade, Situação, LinkedIn e Foto são "necessários para se
   candidatar a vagas". Nenhuma ação confere isso: a candidatura confere teste de entrada, GitHub e código
@@ -456,8 +459,8 @@ Não são regra. Cada item diz o que o código faz hoje.
 - **Usuário.** O código não permite trocar o usuário, que é o link do perfil. Sem decisão sobre troca.
 - **Origem da conta.** O Hub guarda a origem como um campo. Sem decisão sobre quem é a fonte oficial
   única da identidade quando a Basement e o Job Finder existirem. Ver [`integracoes.md`](./integracoes.md).
-- **XP.** O `PRODUCT_METRICS.md` tem uma tabela de XP. O código não calcula XP, e os estágios da jornada
-  trocaram os níveis. Se o XP aparece no perfil público é pergunta aberta da spec de conquistas.
+- **XP.** Depois do MVP. A tabela de `PRODUCT_METRICS.md` é hipótese para a etapa de gamificação, não
+  requisito da entrega atual. Conquistas manuais da staff são um fluxo separado, com tela própria.
 - **Participação em squad no perfil.** A decisão de 04/12 tira o interruptor. Falta dizer o que acontece
   com quem já escondeu uma participação (hoje isso muda o estágio público da jornada).
 - **Modelo das conquistas no perfil.** A spec de conquistas guarda três modelos em teste; o perfil mostra a
@@ -465,16 +468,15 @@ Não são regra. Cada item diz o que o código faz hoje.
 
 ## Ainda não implementado
 
-- **Participação em squad sempre no perfil.** Decidido em 04/12: sai a opção de esconder. O código ainda
-  tem o interruptor (`panel-app.settings.trajectory.squad-participations.update`).
-- **Enquete mensal do objetivo.** Decidido em 04/12, consenso. Não existe tela, tabela nem evento. Depende
-  do Feed e da Matriz.
-- **Idade no login.** Ver Em aberto: o código só confere no cadastro.
+- **Participação em squad sempre no perfil.** Remoção do interruptor e mudanças no grafo estão parciais;
+  pendentes de integração e validação para o MVP.
+- **Enquete mensal do objetivo.** Consenso do time. Há card, histórico, ações e modelo parciais; falta
+  concluir a entrega e confirmar privacidade na API. Não é mais correto dizer que não há arquivos.
+- **Idade na entrada de conta externa.** Regra 18+ já decidida; falta completar a aplicação no fluxo.
 - **Confirmação de e-mail na interface.** Só a ação e a rota.
 - **Nova versão dos termos com novo aceite.**
-- **Regra de apuração de 44 conquistas.** Das 84 do catálogo, 44 ainda não têm regra no código
-  (`src/mocks/achievements.ts`). Também não há concessão manual: a staff não tem tela para conceder
-  "Evento He4rt" nem "Da comunidade para a comunidade".
-- **XP.** Não existe cálculo nem exibição.
-- **Login real com Discord e Google.** Hoje simulados; fora do debug a API os recusa.
+- **Conquistas automáticas sem regra e XP.** Depois do MVP. A concessão manual já tem tela em
+  `/admin/community/achievements`; ver `staff.md`.
+- **Login com Discord e Google em produção.** OAuth e botões existem; faltam credenciais e teste com
+  os provedores. Não esconder os botões. Ver `integracoes.md`.
 - **Troca de usuário e de data de nascimento.**

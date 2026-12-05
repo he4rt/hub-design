@@ -1,5 +1,11 @@
 # Staff e painel de administração
 
+**Estado em 05/12:** usuários, suspensão, papéis, exclusão permanente, atividade e conquistas manuais
+têm implementação registrada. Revisão de projetos, catálogo, sucessão e denúncias têm código parcial
+e continuam **pendentes do MVP**. A tela própria de regras da validação ainda falta.
+O estado de entrega atualizado está em [`pendencias-mvp.md`](./pendencias-mvp.md); notas de ausência
+da conferência original abaixo não substituem esse inventário.
+
 Spec do painel `/admin` e dos papéis de staff do `PRODUCT.md` ("Papéis: membro, capitão de squad,
 validador, staff (administração) e super admin"). É o "documento complementar de administração" do domínio
 "Comunidade" (Administração: moderação, vagas, squads, validadores e conquistas manuais). Squads e validação
@@ -309,10 +315,8 @@ Não são regra. Cada item diz o que o código faz hoje.
   prazo). O papel de super admin continua só do seed.
 - **Limite da concessão de conquista manual.** Hoje qualquer pessoa da staff cria e concede, com motivo. A pergunta 6
   da spec de conquistas (limite por pessoa, por período) segue em aberto.
-- **Grupo da staff do canal de denúncias.** O time decidiu 2 ou 3 pessoas designadas. O código não tem como
-  designá-las nem uma tela.
-- **"Aberta a oportunidades".** O interruptor que só a staff vê, e a coluna em Usuários, continuam? A
-  sugestão do time é manter como está. Sem decisão.
+- **Grupo da staff do canal de denúncias.** O time decidiu 2 ou 3 pessoas designadas. Há código parcial
+  de designação e fila; falta verificar autorização e anonimato. Não é mais ausência de arquivos.
 - **Personificar um usuário.** `PRODUCT.md` e o levantamento de lacunas tratam como ideia. Existe só como
   atalho de debug ("Entrar como …"), que muda o store direto e só funciona com `HUB_DEBUG=1`. Sem decisão
   sobre existir em produção, com quais limites e com que registro.
@@ -321,7 +325,8 @@ Não são regra. Cada item diz o que o código faz hoje.
 - **Advertência de membro.** Os termos descrevem advertência, suspensão e exclusão por conduta. A suspensão e a
   exclusão existem; a advertência não. Falta decidir o prazo da suspensão (hoje fica até a staff reativar) e se a
   pessoa pode contestar.
-- **Quem aprova a sugestão de issue de um membro de fora** (teste de entrada). Em aberto na decisão de 04/12.
+- **Sugestão de issue de membro de fora.** Aprovação pela staff já confirmada; conferir o lote parcial
+  de entrada. Não depende de nova decisão do time.
 - **Staff vê tudo pela API.** A sessão `admin` recebe o estado inteiro, incluindo a data de nascimento e as
   matrizes, e nenhuma tela mostra isso. Falta decidir se a API deve cortar o que o painel não usa.
 - **Confirmação do prazo de 3 dias.** O número existe em Regras dos squads (`staff_request_days`), mas a

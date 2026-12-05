@@ -12,7 +12,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { AREAS } from '@/lib/member-profile'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useNow } from '@/hooks/use-now'
-import { LEVEL_LABELS, SQUAD_ROLE_LABELS, canResendInvite, criteriaNeeded, formatDate, inviteEndsAt, inviteExpired, offerEndsAt, ruleValue, waitingList } from '@/mocks/squads'
+import { CriterionKind } from '@/components/squads/criterion-kind'
+import { PROJECT_ENDED_REASON_TEXT, LEVEL_LABELS, SQUAD_ROLE_LABELS, aptRuleText, canResendInvite, essentialCriteria, formatDate, inviteEndsAt, inviteExpired, offerEndsAt, ruleValue, waitingList } from '@/mocks/squads'
 import type { MockDb, SquadApplication } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
 import { acceptApplication, aptness, evidenceLinkLabel, canAccept, canOffer, canWaitlist, declineApplication, FEEDBACK_MIN, offerSeat, releaseInviteSeat, resendInvite, waitlistApplication, type CriterionCheck } from '../actions'
@@ -49,6 +50,7 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
     setChecks((prev) => [...prev.filter((c) => c.roleId !== roleId || c.criterionId !== criterionId), { roleId, criterionId, confirmed }])
   const apt = checking ? aptness(state, application.id, checks) : true
   const role = project?.roles.find((r) => r.id === application.roleId)
+  const missingEssential = !!role && essentialCriteria(role).some((c) => check(role.id, c.id) !== true)
   const confirmedCount = role ? role.criteria.filter((c) => check(role.id, c.id)).length : 0
 
   const [decisionResult, decide, deciding] = useActionState(async (_: Result, form: FormData): Promise<Result> => {
@@ -192,7 +194,7 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
           <div className="application-review__section-head">
             <h3 id={`criteria-${application.id}`}>O que a pessoa mostrou</h3>
             <p className="application-review__caption application-review__num">
-              Critérios de {SQUAD_ROLE_LABELS[role.id]}: {confirmedCount} de {role.criteria.length} conferidos; apta com {criteriaNeeded(role)}.
+              Critérios de {SQUAD_ROLE_LABELS[role.id]}: {confirmedCount} de {role.criteria.length} conferidos; apta com {aptRuleText(role)}.
             </p>
           </div>
           <ul className="application-review__criteria">
@@ -204,6 +206,7 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
                   <div className="application-review__criterion-body">
                     <div className="application-review__criterion-head">
                       <p className="application-review__criterion-title">{c.text}</p>
+                      <CriterionKind essential={c.essential} />
                       {c.topic && <Badge variant="comp">{c.topic}</Badge>}
                     </div>
                     {e?.met ? (
@@ -302,7 +305,7 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
                 {application.status === 'invite-expired' && 'O convite do GitHub não foi aceito, e o lugar ficou livre.'}
                 {application.status === 'declined' && 'Recusada com o retorno abaixo.'}
                 {application.status === 'withdrawn' && 'A pessoa desistiu da candidatura.'}
-                {application.status === 'ended' && 'O projeto acabou antes da decisão.'}
+                {application.status === 'ended' && PROJECT_ENDED_REASON_TEXT}
             </p>
           )}
           {expired && (
@@ -369,7 +372,9 @@ export function ApplicationReview({ state, application, actorId }: { state: Mock
               : !feedbackReady
                 ? 'Escreva o retorno para decidir.'
                 : checking && !apt
-                  ? 'Não atende aos critérios: recuse com o retorno.'
+                  ? missingEssential
+                    ? 'Falta um critério essencial: só é possível recusar, com o retorno.'
+                    : 'Não atende aos critérios: recuse com o retorno.'
                   : acceptable
                     ? checking ? 'Apta: aceite com o retorno.' : 'Aceite ou recuse com o retorno.'
                     : 'Sem lugar livre: quem é apta vai para a lista de espera.'}

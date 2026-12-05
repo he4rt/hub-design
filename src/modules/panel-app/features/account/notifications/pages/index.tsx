@@ -47,12 +47,14 @@ export default function Index() {
   const [params, setParams] = useSearchParams()
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
-  const unreadOnly = params.get('filtro') === 'nao-lidas'
+  const filter = params.get('filtro') === 'nao-lidas' ? 'unread' : params.get('filtro') === 'validacao' ? 'validation' : 'all'
+  const unreadOnly = filter === 'unread'
   const limit = Math.max(PAGE_SIZE, Number(params.get('limit')) || PAGE_SIZE)
 
   const mine = (all ?? []).filter((n) => n.notifiableId === userId).toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
   const unread = mine.filter(isPending)
-  const shown = unreadOnly ? unread : mine
+  const validation = mine.filter((n) => n.type === 'validation')
+  const shown = unreadOnly ? unread : filter === 'validation' ? validation : mine
   const page = shown.slice(0, limit)
   const hasMore = shown.length > page.length
 
@@ -104,18 +106,19 @@ export default function Index() {
         }
       />
       <FormMessage tone="error">{error}</FormMessage>
-      <Tabs value={unreadOnly ? 'unread' : 'all'} onValueChange={(v) => setParam('filtro', v === 'unread' ? 'nao-lidas' : null)}>
+      <Tabs value={filter} onValueChange={(v) => setParam('filtro', v === 'unread' ? 'nao-lidas' : v === 'validation' ? 'validacao' : null)}>
         <TabsList variant="segmented" aria-label="Filtrar notificações">
           <TabsTrigger value="all">Todas ({mine.length})</TabsTrigger>
           <TabsTrigger value="unread">Não lidas ({unread.length})</TabsTrigger>
+          <TabsTrigger value="validation">Validação ({validation.length})</TabsTrigger>
         </TabsList>
       </Tabs>
       <Card className="notifications-page__card">
         {page.length === 0 ? (
           <div className="notifications-page__empty">
-            {unreadOnly && mine.length > 0 ? (
+            {filter !== 'all' && mine.length > 0 ? (
               <>
-                <p>Você leu todas as notificações.</p>
+                <p>{unreadOnly ? 'Você leu todas as notificações.' : 'Nenhum aviso da validação por enquanto. Pedidos, prazos e decisões aparecem aqui.'}</p>
                 <Button variant="secondary" size="sm" onClick={() => setParam('filtro', null)}>
                   Ver todas
                 </Button>

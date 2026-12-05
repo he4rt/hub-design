@@ -6,12 +6,9 @@ import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
-import { RadioCard, RadioCards } from '@/components/ui/radio-cards'
 import { Textarea } from '@/components/ui/textarea'
 import { useDebugActions } from '@/debug/use-debug-actions'
-import { OBJECTIVE_PROGRESS } from '@/lib/feed-post'
-import { labelOf, OBJECTIVES } from '@/lib/member-profile'
-import type { ObjectiveProgress, User } from '@/mocks/db'
+import type { User } from '@/mocks/db'
 import { MockError, errorMessage } from '@/mocks/mock-action'
 import { CollectionPicker } from './collection-picker'
 import { POST_TEXT_MAX, validatePost, type PostField, type PostInput } from '../actions'
@@ -51,7 +48,6 @@ export function PostForm({
   const navigate = useNavigate()
   const [learned, setLearned] = useState(initial.learned)
   const [applied, setApplied] = useState(initial.applied)
-  const [progress, setProgress] = useState<ObjectiveProgress | null>(initial.objectiveProgress)
   const [sharedOnFeed, setSharedOnFeed] = useState(initial.sharedOnFeed)
   const [shownOnProfile, setShownOnProfile] = useState(initial.shownOnProfile)
   const [showReactionCounts, setShowReactionCounts] = useState(initial.showReactionCounts)
@@ -61,7 +57,6 @@ export function PostForm({
   const input: PostInput = {
     learned,
     applied,
-    objectiveProgress: progress,
     sharedOnFeed,
     shownOnProfile,
     showReactionCounts,
@@ -87,7 +82,6 @@ export function PostForm({
       run: () => {
         setLearned(VALID_SAMPLE.learned)
         setApplied(VALID_SAMPLE.applied)
-        setProgress('a-lot')
       },
     },
     {
@@ -96,7 +90,6 @@ export function PostForm({
       run: () => {
         setLearned('Aprendi que quem não sabe Git é idiota.')
         setApplied(VALID_SAMPLE.applied)
-        setProgress('little')
       },
     },
     {
@@ -104,7 +97,6 @@ export function PostForm({
       run: () => {
         setLearned('Aprendi sobre filas. '.repeat(30))
         setApplied(VALID_SAMPLE.applied)
-        setProgress('a-lot')
       },
     },
     { label: 'Só para mim (sem compartilhar)', run: () => setSharedOnFeed(false) },
@@ -113,14 +105,12 @@ export function PostForm({
       run: () => {
         setLearned('')
         setApplied('')
-        setProgress(null)
       },
     },
   ])
 
   const dirty =
-    learned.trim() !== initial.learned || applied.trim() !== initial.applied || progress !== initial.objectiveProgress
-  const objective = labelOf(OBJECTIVES, account.objective)
+    learned.trim() !== initial.learned || applied.trim() !== initial.applied
 
   // Closing with nothing written goes straight back; otherwise it asks first.
   const requestClose = () => (dirty ? setConfirmingDiscard(true) : navigate('/app'))
@@ -140,25 +130,6 @@ export function PostForm({
         onChange={setApplied}
         error={result.errors.applied}
       />
-
-      <fieldset className="post-form__field">
-        <legend id="progress-label">
-          Quanto isso aproximou você do objetivo
-          {objective && <span className="post-form__objective">Seu objetivo: {objective}</span>}
-        </legend>
-        <RadioCards
-          aria-labelledby="progress-label"
-          aria-invalid={!!result.errors.objectiveProgress || undefined}
-          value={progress ?? ''}
-          onValueChange={(value) => setProgress(value as ObjectiveProgress)}
-          className="post-form__progress"
-        >
-          {OBJECTIVE_PROGRESS.map((option) => (
-            <RadioCard key={option.value} value={option.value} label={option.label} />
-          ))}
-        </RadioCards>
-        <FormMessage tone="error">{result.errors.objectiveProgress}</FormMessage>
-      </fieldset>
 
       <fieldset className="post-form__field">
         <legend>

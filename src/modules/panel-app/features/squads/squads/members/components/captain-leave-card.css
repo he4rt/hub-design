@@ -1,0 +1,20 @@
+.ui-card.captain-leave-card {
+  align-items: flex-start;
+  gap: var(--space-3);
+
+  h2 {
+    font: var(--text-subheading);
+  }
+}
+
+.captain-leave-card__text {
+  margin: 0;
+  font: var(--text-caption);
+  color: var(--text-muted);
+}
+
+.captain-leave-card__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}

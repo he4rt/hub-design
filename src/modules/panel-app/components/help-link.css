@@ -1,0 +1,8 @@
+.help-link {
+  margin: var(--space-3) 0 0;
+  font: var(--text-caption);
+
+  a {
+    color: var(--brand-text);
+  }
+}

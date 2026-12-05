@@ -22,17 +22,6 @@
   }
 }
 
-.squad-catalog__group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-
-  h2 {
-    font: var(--text-subheading);
-    color: var(--text-muted);
-  }
-}
-
 /* The whole card is the link; the hover is a border, not a shadow. */
 .squad-catalog__card {
   display: flex;

@@ -1,0 +1,57 @@
+.objective-history__hint,
+.objective-history__empty {
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+.objective-history__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.objective-history__item {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+
+.objective-history__month {
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.objective-history__answer {
+  font: var(--text-body-strong);
+}
+
+.objective-history__objective {
+  overflow: hidden;
+  color: var(--text-muted);
+  font: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.objective-history__note {
+  grid-column: 2 / -1;
+  color: var(--text);
+  font: var(--text-body);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  .objective-history__item {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .objective-history__month,
+  .objective-history__note {
+    grid-column: 1 / -1;
+  }
+}

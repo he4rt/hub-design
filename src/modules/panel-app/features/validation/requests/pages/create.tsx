@@ -9,6 +9,7 @@ import { Card, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Combobox } from '@/components/ui/combobox'
 import { RadioCard, RadioCards } from '@/components/ui/radio-cards'
+import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDebugActions } from '@/debug/use-debug-actions'
@@ -18,8 +19,9 @@ import { FEEDBACK_TOPICS } from '@/lib/feedback-topics'
 import { CONTRIBUTION_KINDS, requestBriefError } from '@/modules/panel-app/lib/validation-request'
 import { db, useDb, type ValidationArea, type ValidationRequestBrief } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
-import { GITHUB_REQUIRED, githubHandle } from '@/mocks/squads'
+import { GITHUB_REQUIRED, githubHandle, projectValidationAreas } from '@/mocks/squads'
 import { VALIDATION_AREAS } from '@/mocks/validation'
+import { DELIVERY_AREA_REFUSAL, deliveryAreaUsed, improvableValidation, improvementPrError, nominationDuplicateMessage, openNomination } from '@/mocks/validation-nominations'
 import { projectRequestOpen, requestValidation, validatableDeliveries } from '../actions'
 import '@/components/validation/validation-page.css'
 import './create.css'
@@ -46,13 +48,20 @@ function RequestForm({ memberId }: { memberId: string }) {
   const [brief, setBrief] = useState(EMPTY_BRIEF)
   const [area, setArea] = useState<ValidationArea | null>(null)
   const [step, setStep] = useState(1)
+  const [prUrl, setPrUrl] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
   const delivery = deliveries.find((d) => d.id === deliveryId)
   const project = state.projects.find((p) => p.id === delivery?.projectId)
   const blocked = !!delivery && projectRequestOpen(state, memberId, delivery.projectId)
-  const ready = !!delivery && !!area && !blocked && !requestBriefError(brief)
+  // 04/12: one validation per delivery and area (a new delivery, or this one marked as the improvement of the last);
+  // and the captain's open nomination in the same area is shown, never duplicated.
+  const nomination = area ? openNomination(state, memberId, area) : undefined
+  const used = !!delivery && !!area && deliveryAreaUsed(state, memberId, delivery.id, area)
+  const previous = delivery && area ? improvableValidation(state, memberId, delivery.id, area) : undefined
+  const improvementReady = !used || (!!previous && !improvementPrError(prUrl))
+  const ready = !!delivery && !!area && !blocked && !nomination && improvementReady && !requestBriefError(brief)
   const contributionReady = !!delivery && !blocked && brief.contributionKinds.length > 0 && brief.contribution.trim().length >= 20 && brief.contribution.trim().length <= 600
-  const focusReady = !!area && brief.topics.length >= 1 && brief.topics.length <= 3
+  const focusReady = !!area && !nomination && brief.topics.length >= 1 && brief.topics.length <= 3
   const furthest = contributionReady ? (focusReady ? 3 : 2) : 1
   const stepReady = step === 1 ? contributionReady : step === 2 ? contributionReady && focusReady : ready
 
@@ -63,7 +72,7 @@ function RequestForm({ memberId }: { memberId: string }) {
 
   const [result, submit, pending] = useActionState(async () => {
     try {
-      await requestValidation(memberId, { deliveryIds: deliveryId ? [deliveryId] : [], brief })
+      await requestValidation(memberId, { deliveryIds: deliveryId ? [deliveryId] : [], brief, improvement: used ? { prUrl } : null })
       navigate('/app/validation')
       return null
     } catch (e) {
@@ -80,6 +89,7 @@ function RequestForm({ memberId }: { memberId: string }) {
         setBrief({ contributionKinds: ['logic', 'tests'], contribution: 'Implementei o cálculo de frete e os testes para CEP inválido.', area: 'back-end', topics: ['Regras de negócio', 'Testes'], question: 'O tratamento de CEP inválido cobre os casos de borda? Gostaria de entender quais cenários de teste faltam.', reference: 'PR da entrega, função de cálculo e testes de CEP.' })
       },
     },
+    { label: 'Pedir de novo na mesma entrega e área (erro esperado)', description: 'Escolhe a primeira entrega já validada e sem PR da melhoria.', run: () => { const v = state.validations.find((x) => x.memberId === memberId && x.status === 'recorded'); const r = state.validationRequests.find((x) => x.id === v?.requestId); if (r?.brief) { setDeliveryId(r.deliveryIds[0]); setArea(r.brief.area); setBrief({ ...r.brief, topics: r.brief.topics }); setPrUrl('') } } },
     { label: 'Dúvida curta (não envia)', run: () => setBrief((b) => ({ ...b, question: 'Está bom?' })) },
     { label: 'Entrar como Ana (entrega aceita)', run: () => db.set((s) => ({ ...s, session: { userId: 'u2' } })) },
     { label: 'Sem GitHub vinculado (pedido recusado)', description: 'Tira o GitHub da conta atual.', run: () => db.set((s) => ({ ...s, users: s.users.map((u) => (u.id === memberId ? { ...u, linkedAccounts: u.linkedAccounts.filter((a) => a.provider !== 'github') } : u)) })) },
@@ -142,11 +152,12 @@ function RequestForm({ memberId }: { memberId: string }) {
                   setArea(value as ValidationArea)
                   setBrief((b) => ({ ...b, area: value as ValidationArea, topics: [] }))
                 }}>
-                  {VALIDATION_AREAS.map((value) => {
+                  {VALIDATION_AREAS.filter((value) => projectValidationAreas(state, project?.id).includes(value)).map((value) => {
                     const Icon = AREA_ICONS[value]
                     return <RadioCard key={value} value={value} disabled={pending} label={<><Icon size={18} aria-hidden />{labelOf(AREAS, value)}</>} description={AREA_DESCRIPTIONS[value]} />
                   })}
                 </RadioCards>
+                <FormMessage tone="error">{nomination && <>{nominationDuplicateMessage(nomination)} <Link to="/app/validation">Ver indicação</Link></>}</FormMessage>
                 <div className="validation-request__prompt"><h3>Quais pontos merecem atenção?</h3><p>Escolha de 1 a 3 focos.</p></div>
                 <div className="validation-request__topics">
                   {area ? (
@@ -158,6 +169,11 @@ function RequestForm({ memberId }: { memberId: string }) {
               </fieldset>}
 
               {step === 3 && <fieldset disabled={pending} className="validation-request__section" aria-label="Sua dúvida">
+                {used && (
+                  <Field id="request-improvement" label="Link do PR que mostra a melhoria" hint={previous ? 'Esta entrega já teve uma validação nesta área. Marque este pedido como a melhoria da anterior, com o PR. O Hub não confere o PR.' : DELIVERY_AREA_REFUSAL}>
+                    <Input id="request-improvement" type="url" inputMode="url" required={!!previous} value={prUrl} onChange={(e) => setPrUrl(e.target.value)} placeholder="https://github.com/he4rt/projeto/pull/42" />
+                  </Field>
+                )}
                 <Field id="request-question" label="O que você gostaria de entender melhor?" hint="De 30 a 1000 caracteres. Uma dúvida concreta ajuda a orientar o retorno.">
                   <Textarea id="request-question" required minLength={30} maxLength={1000} rows={4} value={brief.question} onChange={(e) => setBrief((b) => ({ ...b, question: e.target.value }))} placeholder="Ex.: o estado do formulário deveria ficar no componente pai? Tenho dúvida sobre como evitar a duplicação entre os campos." />
                 </Field>

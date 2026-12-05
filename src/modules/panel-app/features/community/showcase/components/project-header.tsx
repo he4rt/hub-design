@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { formatDay } from '@/lib/dates'
 import { useDb, type ShowcaseProject, type User } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
+import { ReportButton } from '@/modules/panel-app/components/report-dialog'
 import { saveShowcaseProject, setShowcaseShownOnProfile, unsaveShowcaseProject } from '../actions'
 import { AREA_LABELS, areaDetail, projectLink } from '../lib/showcase'
 import './project-header.css'
@@ -76,6 +77,7 @@ export function ProjectHeader({
           )}
           {project.authorId === viewerId && project.publishedAt && <ProfileButton project={project} viewerId={viewerId} onError={onError} />}
           <SaveButton projectId={project.id} viewerId={viewerId} onError={onError} />
+          {project.authorId !== viewerId && <ReportButton targetType="showcase-project" targetId={project.id} userId={viewerId} />}
         </div>
       </div>
     </header>

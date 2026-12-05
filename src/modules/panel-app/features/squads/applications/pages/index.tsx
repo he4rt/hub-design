@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { Card } from '@/components/ui/card'
 import { HelpPopover } from '@/components/ui/help-popover'
+import { HelpLink } from '@/modules/panel-app/components/help-link'
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { GITHUB_ORG } from '@/lib/github'
@@ -99,7 +100,9 @@ export default function Index() {
                 { question: 'O que é a lista de espera?', answer: `Você atende aos critérios, mas faltou lugar. Quando um abrir, ele é oferecido a você, e você tem ${ruleValue(state, 'offer_days')} dias para confirmar.` },
                 { question: 'E o convite do GitHub?', answer: `Depois do aceite, a organização ${GITHUB_ORG} manda um convite. Sua participação é confirmada quando você aceita. Se o prazo vencer, o lugar pode ir para a lista de espera.` },
               ]}
-            />
+            >
+              <HelpLink question="cand-retorno" />
+            </HelpPopover>
           }
           description="Acompanhe suas candidaturas e leia o retorno do capitão."
         />

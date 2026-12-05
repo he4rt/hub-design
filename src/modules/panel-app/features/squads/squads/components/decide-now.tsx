@@ -13,10 +13,12 @@ import {
   inactivityFreeAt,
   isInactivityRepeat,
   needsInactivityMessage,
-  endRequestAgainAt, formatDate, formatDateTime,
+  formatDate, formatDateTime,
   inviteEndsAt,
   inviteExpired,
-  lastEndRefusal,
+  lastEndReturn,
+  projectReviewOf,
+  reviewOverdue,
   offerEndsAt,
   pendingEndRequest,
   recentRuleChanges,
@@ -58,9 +60,9 @@ export function DecideNow({ state, squad, project, userId }: { state: MockDb; sq
   const answered = projectMembers.filter((m) => m.inactivityAnswer && m.inactivityAnsweredAt && now - new Date(m.inactivityAnsweredAt).getTime() < INACTIVITY_ANSWER_SHOWN_DAYS * 86_400_000)
   const continuing = state.memberships.filter((m) => m.projectId === project?.id && canDeclineContinuation(m, now))
   const endRequest = pendingEndRequest(state, project?.id)
-  const refusal = lastEndRefusal(state, project?.id)
-  const againAt = endRequestAgainAt(state, project?.id)
-  const refusedRecently = !endRequest && refusal && againAt && new Date(againAt).getTime() > now
+  // The staff returned the request saying what is missing; it stays here until the captain asks again.
+  const returned = !endRequest && project?.status === 'active' ? lastEndReturn(state, project.id) : undefined
+  const review = project?.status === 'draft' ? projectReviewOf(state, project.id) : undefined
 
   // The squads' rules changed: the captain hears it here for 14 days. It reaches only processes started afterwards.
   const ruleChanges = recentRuleChanges(state, now)
@@ -70,13 +72,26 @@ export function DecideNow({ state, squad, project, userId }: { state: MockDb; sq
       return { key: `rule-${c.id}`, text: <>Regra dos squads mudou em {formatDate(c.at)}: {rule?.label ?? c.key} agora é <strong>{c.to}</strong> {rule?.unit}.</> }
     }),
     ...(endRequest ? [{ key: `end-${endRequest.id}`, text: <>Você pediu o encerramento em {formatDate(endRequest.createdAt)}. Espera a staff.</> }] : []),
-    ...(refusedRecently
+    ...(review?.status === 'pending'
       ? [{
-          key: `refused-${refusal.id}`,
+          key: `review-${review.projectId}`,
           text: (
             <>
-              A staff recusou o encerramento: {refusal.refusalReason}
-              <span className="decide-now__detail">Você pode pedir de novo em {formatDate(againAt)}.</span>
+              O projeto <strong>{project?.name}</strong> espera a aprovação da staff desde {formatDate(review.createdAt)}.
+              <span className="decide-now__detail">
+                {reviewOverdue(state, project?.id, now) ? 'Passou do prazo da staff; o pedido está em destaque na fila dela.' : 'As candidaturas abrem depois da aprovação.'}
+              </span>
+            </>
+          ),
+        }]
+      : []),
+    ...(returned
+      ? [{
+          key: `returned-${returned.id}`,
+          text: (
+            <>
+              A staff devolveu o pedido de encerramento. O que falta: {returned.refusalReason}
+              <span className="decide-now__detail">Quando cumprir, peça de novo em Configurar projeto.</span>
             </>
           ),
         }]

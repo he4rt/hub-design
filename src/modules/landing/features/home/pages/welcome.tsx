@@ -193,7 +193,6 @@ export default function Welcome() {
               name: item.name,
               description: item.description,
               captainId: s.users[i + 1]?.id ?? null,
-              captainLeavesAt: null,
               status: 'active' as const,
               createdAt: new Date().toISOString(),
             }
@@ -203,6 +202,9 @@ export default function Welcome() {
               slug: item.project.toLowerCase().replace(/ +/g, '-'),
               name: item.project,
               goal: item.goal,
+              audience: '',
+              scope: '',
+              definitionOfDone: [],
               acceptanceCriteria: [],
               evaluationCriteria: [],
               stack: [],
