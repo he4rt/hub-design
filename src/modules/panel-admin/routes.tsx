@@ -1,6 +1,7 @@
 import { Navigate, type RouteObject } from 'react-router'
 import { AuthLayout } from '@/components/auth-layout'
 import Login from './features/auth/pages/login'
+import Achievements from './features/community/achievements/pages/index'
 import Moderation from './features/community/moderation/pages/index'
 import Dashboard from './features/home/pages/dashboard'
 import Users from './features/setup/users/pages/index'
@@ -40,6 +41,7 @@ export const panelAdminRoutes: RouteObject = {
         { path: 'squads/:squad', Component: Squad },
         { path: 'squads/:squad/projects/create', Component: ProjectCreate },
         { path: 'community/moderation', Component: Moderation },
+        { path: 'community/achievements', Component: Achievements },
         { path: 'system/github', Component: Github },
         { path: 'system/settings', Component: Settings },
         { path: 'validation/validators', Component: Validators },

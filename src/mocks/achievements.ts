@@ -179,6 +179,29 @@ export function findAchievement(key: string): AchievementDefinition | undefined 
   return achievementCatalog.find((achievement) => achievement.key === key)
 }
 
+/** The key of a manual achievement the staff created. */
+export const staffAchievementKey = (id: string) => `staff-${id}`
+
+/** The catalog plus the manual achievements the staff created, which appear last, in the group of the manual ones. */
+export function achievementDefinitions(state: Pick<MockDb, 'staffAchievements'>): AchievementDefinition[] {
+  return [
+    ...achievementCatalog,
+    ...(state.staffAchievements ?? []).map((a) => ({
+      key: staffAchievementKey(a.id),
+      number: 0,
+      group: 'manual' as const,
+      glyph: a.glyph,
+      name: a.name,
+      description: a.description,
+      event: null,
+      stage: 'manual' as const,
+      access: 'none' as const,
+      private: false,
+      manual: true,
+    })),
+  ]
+}
+
 /*
  * What the platform computes from the facts in the mock (docs/achievements/entities.md): the
  * journey stage and the unlocked achievements. Nothing here is stored or edited by hand; the
@@ -333,7 +356,7 @@ export function memberAchievements(state: MockDb, userId: string, now: number): 
       : addMonths(joinedAt, months))
     if (at && Date.parse(at) <= now) unlocked.push({ key, at, public: true })
   }
-  return unlocked.map(({ key, at, public: originPublic }) => ({
+  const computed = unlocked.map(({ key, at, public: originPublic }): MemberAchievement => ({
     id: `${userId}-${key}`,
     userId,
     key,
@@ -345,6 +368,21 @@ export function memberAchievements(state: MockDb, userId: string, now: number): 
     isPublic: originPublic,
     revokedAt: null,
   }))
+  // What the staff granted shows like the others, marked as granted by the staff; it has no record to hide behind.
+  const granted = (state.achievementGrants ?? [])
+    .filter((g) => g.userId === userId && g.revokedAt === null)
+    .map((g): MemberAchievement => ({
+      id: g.id,
+      userId,
+      key: g.key,
+      unlockedAt: g.grantedAt,
+      source: 'administration',
+      grantReason: g.reason,
+      originPublic: true,
+      isPublic: true,
+      revokedAt: null,
+    }))
+  return [...computed, ...granted]
 }
 
 const STAGE_ORDER: JourneyStage[] = ['member', 'prepared', 'practicing', 'delivered', 'validated']

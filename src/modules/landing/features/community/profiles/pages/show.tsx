@@ -6,7 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { AREAS, areaLabels, LANGUAGE_LEVELS, labelOf } from '@/lib/member-profile'
 import { useNow } from '@/hooks/use-now'
-import { memberAchievements, memberJourney } from '@/mocks/achievements'
+import { achievementDefinitions, memberAchievements, memberJourney } from '@/mocks/achievements'
 import { db, useDb } from '@/mocks/db'
 import { AchievementsBox } from '../components/achievements-box'
 import { DiaryCard } from '../components/diary-card'
@@ -153,7 +153,7 @@ export default function PublicProfile() {
   // One line under the name: what the member does today, or their areas. Their own text is Sobre.
   const current = profile.experiences.find((e) => e.endedAt === null)
   const currentRole = current?.role
-  const achievements = shownAchievements(memberAchievements(state, user.id, now), asOwner)
+  const achievements = shownAchievements(memberAchievements(state, user.id, now), asOwner, achievementDefinitions(state))
   // Others see the stage the member published; the owner, the one they reached.
   const journey = memberJourney(state, user.id)
 

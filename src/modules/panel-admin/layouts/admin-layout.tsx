@@ -1,5 +1,6 @@
 import { useTransition } from 'react'
 import {
+  Award,
   BadgeCheck,
   GitPullRequest,
   Inbox,
@@ -96,6 +97,10 @@ export function AdminLayout() {
             <NavLink to="/admin/community/moderation" className="sidebar-nav__item">
               <ShieldAlert size={18} aria-hidden />
               <span>Moderação</span>
+            </NavLink>
+            <NavLink to="/admin/community/achievements" className="sidebar-nav__item">
+              <Award size={18} aria-hidden />
+              <span>Conquistas</span>
             </NavLink>
           </SidebarGroup>
           <SidebarGroup label="Sistema">

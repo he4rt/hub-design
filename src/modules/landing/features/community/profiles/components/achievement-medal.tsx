@@ -38,7 +38,7 @@ export function AchievementMedal({
         <p className="achievement-medal__name">{definition.name}</p>
         <p>{definition.description}</p>
         <p className="achievement-medal__meta">
-          {manual ? 'Concedida pela administração' : 'Apurada pela plataforma'} em{' '}
+          {manual ? 'Concedida pela staff' : 'Apurada pela plataforma'} em{' '}
           <time dateTime={achievement.unlockedAt}>{formatMonth(achievement.unlockedAt)}</time>.
         </p>
         {manual && achievement.grantReason && <p className="achievement-medal__reason">{achievement.grantReason}</p>}
