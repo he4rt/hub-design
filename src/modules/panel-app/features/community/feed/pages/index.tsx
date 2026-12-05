@@ -179,6 +179,7 @@ export default function FeedIndex() {
           createdAt: new Date(now - (others.length - i) * 60_000).toISOString(),
           deletedAt: null,
           removal: null,
+          editedAt: null,
         }))
         db.set((s) => ({ ...s, feedComments: [...s.feedComments, ...made] }))
       },
@@ -201,6 +202,7 @@ export default function FeedIndex() {
           createdAt: new Date(now - (25 - i) * 60_000).toISOString(),
           deletedAt: null,
           removal: null,
+          editedAt: null,
         }))
         db.set((s) => ({ ...s, feedComments: [...s.feedComments, ...made] }))
       },

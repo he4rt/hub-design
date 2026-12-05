@@ -461,10 +461,44 @@ export function createComment(userId: string, postId: string, body: string) {
       createdAt: new Date().toISOString(),
       deletedAt: null,
       removal: null,
+      editedAt: null,
     }
     db.set((state) => ({ ...state, feedComments: [...state.feedComments, comment] }))
     track('feed_comment_created', { postId, commentId: comment.id, ownPost: post.userId === userId })
     return comment
+  })
+}
+
+/** Only who wrote a comment edits it, while it still stands (not deleted, not removed by the staff). */
+export function canEditComment(comment: FeedComment, userId: string): boolean {
+  return comment.userId === userId && comment.deletedAt === null
+}
+
+/**
+ * The author edits their own comment: same limit and same automatic moderation as writing it. A changed text
+ * carries the mark "editado" with the date; the same text changes nothing.
+ */
+export function updateComment(userId: string, commentId: string, body: string) {
+  return mockAction('panel-app.feed.posts.comments.update', { userId, commentId, body }, () => {
+    const comment = db.get().feedComments.find((c) => c.id === commentId)
+    if (!comment || comment.deletedAt) throw new MockError('Este comentário não existe mais.')
+    if (!canEditComment(comment, userId)) throw new MockError('Só quem escreveu pode editar este comentário.')
+    const invalid = validateComment(body)
+    if (invalid) throw new MockError(invalid, 'body')
+    const term = findBlockedTerm(body)
+    if (term) {
+      track('feed_comment_blocked', { postId: comment.postId })
+      throw new MockError(`Barrado pela moderação automática: linguagem ofensiva ("${term}").`, 'body')
+    }
+    const text = body.trim()
+    if (text === comment.body) return { editedAt: comment.editedAt }
+    const editedAt = new Date().toISOString()
+    db.set((state) => ({
+      ...state,
+      feedComments: state.feedComments.map((c) => (c.id === commentId ? { ...c, body: text, editedAt } : c)),
+    }))
+    track('feed_comment_edited', { commentId })
+    return { editedAt }
   })
 }
 

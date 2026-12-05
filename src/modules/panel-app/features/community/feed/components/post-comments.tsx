@@ -1,5 +1,5 @@
 import { useActionState, useId, useState, useTransition } from 'react'
-import { SendHorizontal, Trash2 } from 'lucide-react'
+import { Pencil, SendHorizontal, Trash2 } from 'lucide-react'
 import { Link } from 'react-router'
 import { FormMessage } from '@/components/form-message'
 import { Avatar } from '@/components/ui/avatar'
@@ -10,7 +10,7 @@ import { useNow } from '@/hooks/use-now'
 import { formatFullDate, formatRelative } from '@/lib/feed-post'
 import { useDb, type FeedComment, type User } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
-import { canDeleteComment, COMMENT_MAX, createComment, deleteComment, validateComment } from '../actions'
+import { canDeleteComment, canEditComment, COMMENT_MAX, createComment, deleteComment, updateComment, validateComment } from '../actions'
 import './post-comments.css'
 
 const SHOWN_COMMENTS = 3
@@ -97,7 +97,21 @@ function CommentItem({ comment, author, viewerId }: { comment: FeedComment; auth
   const [confirming, setConfirming] = useState(false)
   const [deleting, startDeleting] = useTransition()
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [text, setText] = useState(comment.body)
+  const [editError, save, saving] = useActionState(async () => {
+    const invalid = validateComment(text)
+    if (invalid) return invalid
+    try {
+      await updateComment(viewerId, comment.id, text)
+      setEditing(false)
+      return null
+    } catch (e) {
+      return errorMessage(e)
+    }
+  }, null)
   const name = author?.name ?? 'Membro'
+  const mine = !comment.removal && canEditComment(comment, viewerId)
 
   function remove() {
     startDeleting(async () => {
@@ -119,17 +133,50 @@ function CommentItem({ comment, author, viewerId }: { comment: FeedComment; auth
             <Link to={`/members/${author.username}`} className="post-comments__name" title={name}>{name}</Link>
           ) : <strong className="post-comments__name">{name}</strong>}
           <time dateTime={comment.createdAt} title={formatFullDate(comment.createdAt)}>{formatRelative(comment.createdAt, now)}</time>
+          {comment.editedAt && !comment.removal && (
+            <span className="post-comments__edited" title={`Editado em ${formatFullDate(comment.editedAt)}`}>editado</span>
+          )}
         </p>
         {comment.removal ? (
           <p className="post-comments__removed">Removido pela moderação. Motivo: {comment.removal.reason}</p>
+        ) : editing ? (
+          <form action={save} className="post-comments__edit">
+            <Input
+              name="body"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Escape') { setEditing(false); setText(comment.body) } }}
+              aria-label="Editar comentário"
+              aria-invalid={editError ? true : undefined}
+              maxLength={COMMENT_MAX + 50}
+              autoComplete="off"
+              autoFocus
+              disabled={saving}
+            />
+            <div className="post-comments__edit-actions">
+              <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => { setEditing(false); setText(comment.body) }}>Cancelar</Button>
+              <Button type="submit" variant="secondary" size="sm" loading={saving} disabled={text.trim().length === 0}>Salvar</Button>
+            </div>
+            <FormMessage tone="error">{editError}</FormMessage>
+          </form>
         ) : (
           <p className="post-comments__body">{comment.body}</p>
         )}
-        {canDeleteComment(comment, viewerId) && (
-          <button type="button" className="post-comments__delete" aria-label="Excluir comentário"
-            title="Excluir comentário" onClick={() => setConfirming(true)}>
-            <Trash2 size={14} aria-hidden />
-          </button>
+        {!editing && (
+          <div className="post-comments__tools">
+            {mine && (
+              <button type="button" className="post-comments__tool" aria-label="Editar comentário"
+                title="Editar comentário" onClick={() => { setText(comment.body); setEditing(true) }}>
+                <Pencil size={14} aria-hidden />
+              </button>
+            )}
+            {canDeleteComment(comment, viewerId) && (
+              <button type="button" className="post-comments__tool" data-danger aria-label="Excluir comentário"
+                title="Excluir comentário" onClick={() => setConfirming(true)}>
+                <Trash2 size={14} aria-hidden />
+              </button>
+            )}
+          </div>
         )}
       </div>
       <Dialog open={confirming} onOpenChange={(open) => !deleting && setConfirming(open)}>

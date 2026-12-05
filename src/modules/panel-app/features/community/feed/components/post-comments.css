@@ -57,9 +57,9 @@
   border-top-left-radius: var(--radius-sm);
   background: var(--surface-2);
 
-  /* Room for the delete button in the corner. */
-  &:has(.post-comments__delete) {
-    padding-right: 40px;
+  /* Room for the edit and delete buttons in the corner. */
+  &:has(.post-comments__tools) {
+    padding-right: 72px;
   }
 }
 
@@ -102,10 +102,14 @@
   white-space: pre-line;
 }
 
-.post-comments__delete {
+.post-comments__tools {
   position: absolute;
   top: 6px;
   right: 6px;
+  display: flex;
+}
+
+.post-comments__tool {
   display: inline-grid;
   place-items: center;
   width: 28px;
@@ -119,6 +123,10 @@
 
   &:hover {
     background: var(--surface);
+    color: var(--text);
+  }
+
+  &[data-danger]:hover {
     color: var(--danger-text);
   }
 
@@ -126,6 +134,27 @@
     outline: none;
     box-shadow: var(--focus-ring);
   }
+}
+
+.post-comments__edited {
+  color: var(--text-faint);
+}
+
+.post-comments__edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+
+  .ui-input {
+    width: 100%;
+  }
+}
+
+.post-comments__edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 
 .post-comments__form {

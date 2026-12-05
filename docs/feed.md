@@ -122,7 +122,10 @@ fora deste documento. A denúncia e o canal da staff estão em
 - Até 300 caracteres, com contador. Passam pela moderação automática.
 - Só membros logados comentam, em qualquer publicação compartilhada, inclusive a própria. A API não
   entrega comentários ao visitante.
-- Só quem escreveu exclui o próprio comentário. O autor da publicação não apaga o dos outros.
+- Só quem escreveu exclui ou edita o próprio comentário. O autor da publicação não apaga nem edita o dos outros.
+- **Editar o comentário** (lápis ao lado da lixeira): mesmo limite de 300 caracteres e mesma moderação automática de
+  quando se escreve. Texto mudado ganha a marca "editado" (com a data no `title`); o mesmo texto não muda nada.
+  Comentário excluído ou removido pela moderação não se edita.
 - Excluído, o comentário some para todos e fica para moderação.
 - Removido pela staff, o comentário some para todos. Quem o escreveu o vê no lugar: "Removido pela
   moderação. Motivo: …".
@@ -176,6 +179,10 @@ moderação automática: linguagem ofensiva ("termo")."
   outros membros só deixam de ver.
 - Quem removeu aparece na aba Removidos, só para a staff. A API troca esse campo por vazio no estado
   do autor.
+- **Desfazer a remoção**: na aba Removidos, "Desfazer remoção" devolve a publicação ou o comentário como estavam.
+  O autor é avisado no sino ("Sua publicação voltou ao Feed…"; é uma decisão da staff sobre ele, então o aviso não
+  desliga) e o log de atividade guarda a remoção, o motivo e a devolução. Não volta o que o autor excluiu, o texto de
+  uma conta excluída nem o comentário de uma publicação que saiu do Feed; a tela mostra o motivo no lugar do botão.
 - Moderar é só do Feed. Mural, Showcase e Fórum não têm remoção manual nesta tela.
 
 ## Rotas e ações
@@ -204,9 +211,12 @@ moderação automática: linguagem ofensiva ("termo")."
 | `panel-app.feed.posts.collections.update` | `updatePostCollections` | Autor | Só trilhas dele |
 | `panel-app.feed.posts.bookmarks.store` e `.destroy` | `savePost` e `unsavePost` | Membro | Publicação de outro, compartilhada e existente |
 | `panel-app.feed.posts.comments.store` | `createComment` | Membro | Publicação compartilhada e existente; de 1 a 300; moderação |
+| `panel-app.feed.posts.comments.update` | `updateComment` | Autor do comentário | Comentário existente e dele; de 1 a 300; moderação |
 | `panel-app.feed.posts.comments.destroy` | `deleteComment` | Autor do comentário | Comentário existente e dele |
 | `panel-admin.posts.destroy` | `removePost` | Staff | Publicação existente; motivo de 20 ou mais caracteres |
 | `panel-admin.posts.comments.destroy` | `removeComment` | Staff | Comentário existente; motivo de 20 ou mais caracteres |
+| `panel-admin.posts.restoration.store` | `restorePost` | Staff | Publicação removida pela moderação; autor com conta aberta |
+| `panel-admin.posts.comments.restoration.store` | `restoreComment` | Staff | Comentário removido; autor com conta aberta; publicação ainda no Feed |
 
 A API confere que o primeiro parâmetro (`userId` ou `actorId`) é o usuário logado. As ações do
 `panel-admin` exigem a sessão de admin da staff.
@@ -269,6 +279,9 @@ está no `PRODUCT_METRICS.md`.
 | `feed_comment_created` | Comentário criado, com `ownPost` | Não |
 | `feed_comment_blocked` | A moderação automática barra o comentário | Não |
 | `feed_comment_deleted` | Autor exclui o comentário | Não |
+| `feed_comment_edited` | Autor muda o texto do comentário | Não |
+| `feed_post_restored` | Staff desfaz a remoção de uma publicação | Não |
+| `feed_comment_restored` | Staff desfaz a remoção de um comentário | Não |
 | `feed_post_removed` | Staff remove uma publicação | Não |
 | `feed_comment_removed` | Staff remove um comentário | Não |
 
@@ -283,7 +296,7 @@ O projeto pessoal não entra nela.
 | Nova ou editar publicação | Preencher com dados válidos; preencher com conteúdo ofensivo (barrado); preencher acima de 500 caracteres; só para mim; limpar formulário |
 | Projeto | Preencher projeto com documentos; preencher repositório sem documentos |
 | Salvos | Buscar "fila"; buscar sem resultado; esvaziar meus salvos; outro membro apaga uma publicação que salvei |
-| Moderação | Abrir remoção da publicação mais recente; preencher motivo válido; remover com motivo curto (erro esperado); Feed sem publicações |
+| Moderação | Abrir remoção da publicação mais recente; preencher motivo válido; remover com motivo curto (erro esperado); desfazer a última remoção; Feed sem publicações |
 
 ## Ainda não implementado
 
