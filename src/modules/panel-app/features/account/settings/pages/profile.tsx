@@ -21,6 +21,7 @@ import { PasswordForm } from '../components/password-form'
 import { ProfilePublication } from '../components/profile-publication'
 import { TrajectorySettings } from '../components/trajectory-settings'
 import { MuralNotifications } from '@/modules/panel-app/components/mural-notifications'
+import { NotificationPreferences } from '../components/notification-preferences'
 import './profile.css'
 
 /** One page, three tabs: who the member is, the records of their trajectory, and who sees the profile. */
@@ -87,6 +88,7 @@ export default function Profile() {
           <ProfilePublication account={account} />
         </TabsContent>
         <TabsContent value="notificacoes" className="profile-page">
+          <Card><NotificationPreferences key={`notices-${account.id}`} userId={account.id} /></Card>
           <Card><MuralNotifications userId={account.id} /></Card>
         </TabsContent>
       </Tabs>

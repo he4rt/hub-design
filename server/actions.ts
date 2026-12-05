@@ -268,6 +268,7 @@ export function viewState(context: Context): MockDb {
     validationQueueSize: state.validationRequests.filter((r) => r.status === 'queued').length,
     // Notifications are their user's alone, the staff's included: nobody reads another person's bell.
     notifications: (state.notifications ?? []).filter((n) => n.notifiableId === me),
+    notificationOptOuts: (state.notificationOptOuts ?? []).filter((o) => o.userId === me),
   }
   if (isStaff(userOf(state, context.admin))) return { ...view, githubSync: { ...view.githubSync, appConfigured: appCredentials() !== null } }
   const viewer = (ownerId: string) => (ownerId === me ? 'owner' : me ? 'member' : 'visitor')

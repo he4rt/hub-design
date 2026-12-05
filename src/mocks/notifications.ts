@@ -1,11 +1,39 @@
 import { db, type MockDb, type NotificationData, type NotificationType, type UserNotification } from './db'
 
 /**
+ * What a member can turn off in Configurações › Notificações (docs/notificacoes-e-ajuda.md). Every type not listed
+ * here is mandatory: a decision of the staff about the person, and the validation notices, never turn off.
+ */
+export const NOTIFICATION_PREFERENCES = [
+  { key: 'invitation', label: 'Convite para ser capitão', description: 'Quando a staff convida você para conduzir um squad.', types: ['captain-invited'] },
+  { key: 'application', label: 'Candidaturas', description: 'Respostas às suas candidaturas, lugar oferecido e continuação no projeto novo.', types: ['application-decided', 'seat-offered', 'project-continued'] },
+  { key: 'inactivity', label: 'Inatividade', description: 'A mensagem do capitão quando você está sem atividade no projeto.', types: ['inactivity-message'] },
+  { key: 'delivery', label: 'Entregas', description: 'Quando uma entrega sua é aceita ou devolvida.', types: ['delivery-decided'] },
+  { key: 'staff-request', label: 'Pedidos à staff', description: 'A resposta da staff aos pedidos de encerramento e de prazo do seu projeto.', types: ['request-decided'] },
+] as const satisfies readonly { key: string; label: string; description: string; types: readonly NotificationType[] }[]
+
+export type NotificationPreference = (typeof NOTIFICATION_PREFERENCES)[number]['key']
+
+/** The notices that never turn off, with the reason the screen gives. */
+export const MANDATORY_NOTICES = [
+  'Decisões da staff sobre você: mudança de squad, papel, moderação do que você publicou.',
+  'Avisos da validação: pedidos, prazos e decisões.',
+  'Segurança da conta.',
+] as const
+
+/** Whether the member turned the notice of this type off. A mandatory type never does. */
+export function isTurnedOff(state: MockDb, userId: string, type: NotificationType): boolean {
+  const preference = NOTIFICATION_PREFERENCES.find((p) => (p.types as readonly string[]).includes(type))
+  return !!preference && (state.notificationOptOuts ?? []).some((o) => o.userId === userId && o.preference === preference.key)
+}
+
+/**
  * Sends a notification to a user, like Laravel's `$user->notify()` with the database channel. Call it
  * inside an action's handler, after the change it tells about: it runs on the API, in the same write.
  * `data.title` is the pt-BR sentence the bell shows and `data.url` the screen it opens.
  */
 export function notify(userId: string, type: NotificationType, data: NotificationData) {
+  if (isTurnedOff(db.get(), userId, type)) return
   const notification = { id: crypto.randomUUID(), type, notifiableId: userId, data, readAt: null, createdAt: new Date().toISOString() }
   db.set((s) => ({ ...s, notifications: [...(s.notifications ?? []), notification] }))
 }

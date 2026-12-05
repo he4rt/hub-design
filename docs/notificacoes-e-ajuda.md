@@ -21,7 +21,7 @@ aberto". As notificações do Mural são simuladas e têm regras próprias: ver 
   na fila do validador.
 - A ajuda hoje é o botão de interrogação (`HelpPopover`) ao lado do título de uma tela, só onde há uma
   regra para entender.
-- Nem o sino nem a ajuda disparam evento de métrica.
+- Nem o sino nem a ajuda disparam evento de métrica; só salvar as preferências de aviso dispara um.
 
 ## Decisões
 
@@ -75,6 +75,8 @@ URL que abre.
 | `request-decided` | A staff aprova ou recusa o encerramento do projeto ou uma extensão de prazo | O capitão que pediu | Página do squad |
 | `inactivity-message` | O capitão manda a mensagem de inatividade ou libera o lugar | A pessoa sem atividade | Página do squad ou Explorar squads |
 | `member-reassigned` | A staff muda a pessoa de squad ou de função | A pessoa mudada | Página do squad novo |
+| `moderation-restored` | A staff desfaz a remoção de uma publicação ou de um comentário do Feed | O autor | O Feed |
+| `role-changed` | O super admin promove a pessoa à staff ou tira o papel | A pessoa | `/admin` ou o Hub |
 | `validation` | Oferta, lembrete, devolução à fila, pedido de validador, decisão, suspensão, especialização, validação registrada e contestação | Validador, membro ou staff aprovadora, conforme o aviso | Tela do assunto |
 
 - Os textos citam o nome do projeto ou do squad e terminam apontando o que ler: "Leia o retorno do
@@ -83,6 +85,20 @@ URL que abre.
   (`notifyOnce`), então repetir uma ação não notifica de novo.
 - Uma oferta que foi para outra pessoa continua na lista, esmaecida, com "Não está mais disponível.".
   O tipo `validation` marca isso com `expiredAt`.
+### Preferências de aviso (Configurações › Notificações)
+
+- Em Configurações do perfil, aba Notificações, a pessoa liga ou desliga o aviso do sino **por tipo**. Tudo começa
+  ligado. A ação é `updateNotificationPreferences` (`panel-app.settings.notification-preferences.update`).
+- Dá para desligar: convite para ser capitão (`captain-invited`), candidaturas (`application-decided`,
+  `seat-offered`, `project-continued`), inatividade (`inactivity-message`), entregas (`delivery-decided`) e pedidos à
+  staff (`request-decided`). O Mural tem as próprias preferências (eventos e candidaturas), no mesmo lugar.
+- **Não desligam**: decisão da staff sobre a pessoa (mudança de squad, papel, remoção ou devolução do que ela
+  publicou), os avisos da validação e a segurança da conta. A tela lista esses três grupos abaixo dos interruptores, sem
+  interruptor. A ação recusa um tipo obrigatório: "Este aviso é obrigatório e não pode ser desligado."
+- Desligado, o aviso **não é criado** (`notify` confere a preferência na hora de enviar). Não chegam depois, se a
+  pessoa religar. Os que já estão no sino ficam.
+- As preferências ficam na tabela `notification_opt_outs` (só as desligadas; padrão ligado) e só a própria pessoa as
+  lê. Excluir a conta apaga as linhas.
 - O código só envia o que está na tabela. Não há aviso de reação ou comentário do Feed, nem de
   resposta no Fórum.
 
@@ -117,6 +133,7 @@ URL que abre.
 | --- | --- | --- | --- |
 | `panel-app.notifications.update` | `readNotification` | Dono da notificação | Existe e é dele: "Notificação não encontrada." Já lida não muda |
 | `panel-app.notifications.read-all.store` | `readAllNotifications` | O próprio membro | Marca as não lidas dele, ou só as de um tipo |
+| `panel-app.settings.notification-preferences.update` | `updateNotificationPreferences` | O próprio membro | Só tipos da lista que dá para desligar; obrigatório é recusado |
 
 Enviar uma notificação (`notify`, `notifyOnce`) não é ação: roda dentro da ação que muda algo, na mesma
 gravação. A API confere que o primeiro parâmetro (`userId`) é o usuário logado e entrega a cada um só as
@@ -146,14 +163,16 @@ Um botão que dispara ação fica desabilitado enquanto ela roda.
 
 ## Eventos de métrica
 
-Nenhum. Nem o sino, nem a página, nem o painel, nem a ajuda gravam evento em `src/mocks/analytics.ts`, e
-o `PRODUCT_METRICS.md` não lista nenhum. Os eventos do Mural (`mural_viewed` e os outros) estão em
+Um só: `notification_preferences_updated` (com os tipos desligados), quando a pessoa salva as preferências em
+`src/mocks/analytics.ts`. Ele não está no `PRODUCT_METRICS.md`. Nem o sino, nem a página, nem o painel, nem a ajuda
+gravam evento. Os eventos do Mural (`mural_viewed` e os outros) estão em
 [`mural.md`](./mural.md).
 
 ## Ações de debug
 
 | Página | Ações |
 | --- | --- |
+| Preferências de notificação (Configurações) | Desligar todos os avisos opcionais; ligar todos; desligar um aviso obrigatório (erro esperado) |
 | Notificações | Criar 1 notificação não lida; criar 30 notificações (lista longa); esvaziar minhas notificações; marcar todas como lidas; marcar a de outra pessoa (erro esperado) |
 
 ## Ainda não implementado
@@ -180,6 +199,6 @@ Do código:
 - **Quais avisos ainda faltam.** Squads e validação enviam. Reação e comentário do Feed, resposta do
   Fórum, e o resultado de uma denúncia não enviam. O time não definiu se devem.
 - **Notificação por e-mail ou outro canal.** O código só tem o canal do banco, como o Laravel.
-- **Medição.** O `PRODUCT.md` pede evento definido para toda funcionalidade nova. O sino não tem.
+- **Medição.** O `PRODUCT.md` pede evento definido para toda funcionalidade nova. O sino não tem; só as preferências têm.
 - **Sino na administração.** O `/admin` não tem sino, e uma pessoa da staff só lê os avisos no `/app`.
 - **Quando um aviso expira.** Só o tipo `validation` marca o aviso que perdeu o assunto.
