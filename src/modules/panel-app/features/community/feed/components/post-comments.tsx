@@ -1,64 +1,89 @@
-import { useActionState, useId, useState, useTransition } from 'react'
-import { SendHorizontal, Trash2 } from 'lucide-react'
+import { useActionState, useId, useRef, useState, useTransition } from 'react'
+import { Reply, SendHorizontal, Trash2 } from 'lucide-react'
 import { Link } from 'react-router'
 import { FormMessage } from '@/components/form-message'
 import { Avatar } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { useNow } from '@/hooks/use-now'
 import { formatFullDate, formatRelative } from '@/lib/feed-post'
-import { useDb, type FeedComment, type User } from '@/mocks/db'
+import { useDb, type FeedComment, type FeedPost, type User } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
 import { canDeleteComment, COMMENT_MAX, createComment, deleteComment, validateComment } from '../actions'
+import { CommentStack } from './comment-stack'
 import './post-comments.css'
 
-const SHOWN_COMMENTS = 3
+/** The Feed shows only the latest comments; the rest stays behind the stack, on the post page. */
+const PREVIEW_COMMENTS = 2
 
-/** Short comments stay in the Feed; questions and their answers belong in the forum. */
-export function PostComments({ postId, comments, viewer, onClose }: {
-  postId: string
+/**
+ * The conversation under a publication, always in the order it was written. In the Feed it is a
+ * finite preview: the earlier comments as a stack that opens the post page, the two latest, the
+ * field. On the post page (`full`) it is the whole conversation, ending in "Fim da conversa".
+ */
+export function PostComments({ id, post, comments, viewer, full = false, onClose }: {
+  id: string
+  post: FeedPost
   comments: FeedComment[]
   viewer: User
+  full?: boolean
   onClose?: () => void
 }) {
   const users = useDb((state) => state.users)
   const inputId = useId()
+  const input = useRef<HTMLInputElement>(null)
   const [body, setBody] = useState('')
-  const [showAll, setShowAll] = useState(false)
   const [error, send, sending] = useActionState(async () => {
     const invalid = validateComment(body)
     if (invalid) return invalid
     try {
-      await createComment(viewer.id, postId, body)
+      await createComment(viewer.id, post.id, body)
       setBody('')
       return null
     } catch (e) {
       return errorMessage(e)
     }
   }, null)
-  const hidden = showAll ? 0 : Math.max(0, comments.length - SHOWN_COMMENTS)
+  const previous = full ? 0 : Math.max(0, comments.length - PREVIEW_COMMENTS)
   const length = body.trim().length
 
+  /** No threads in the Feed: answering someone names them at the start of a new comment. */
+  function reply(author: User) {
+    const mention = `@${author.username} `
+    setBody((current) => (current.startsWith(mention) ? current : mention + current))
+    input.current?.focus()
+  }
+
   return (
-    <section className="post-comments" aria-label="Comentários">
-      {hidden > 0 && (
-        <button type="button" className="post-comments__more" onClick={() => setShowAll(true)}>
-          Ver {hidden === 1 ? 'o comentário anterior' : `os ${hidden} comentários anteriores`}
-        </button>
+    <section id={id} className="post-comments" aria-label="Comentários">
+      {previous > 0 && (
+        <CommentStack postId={post.id} earlier={comments.slice(0, previous)} users={users} />
       )}
       {comments.length > 0 && (
         <ol className="post-comments__list" aria-live="polite">
-          {comments.slice(hidden).map((comment) => (
-            <CommentItem key={comment.id} comment={comment} author={users.find((u) => u.id === comment.userId)} viewerId={viewer.id} />
+          {comments.slice(previous).map((comment) => (
+            <CommentItem
+              key={comment.id}
+              comment={comment}
+              author={users.find((u) => u.id === comment.userId)}
+              postAuthorId={post.userId}
+              viewerId={viewer.id}
+              onReply={reply}
+            />
           ))}
         </ol>
+      )}
+      {full && (
+        <p className="post-comments__end">{comments.length > 0 ? 'Fim da conversa.' : 'Ninguém comentou ainda.'}</p>
       )}
       <form action={send} className="post-comments__form">
         <Avatar src={viewer.photoUrl} name={viewer.name} size="sm" />
         <div className="post-comments__compose">
           <div className="post-comments__field">
             <Input
+              ref={input}
               id={inputId}
               name="body"
               value={body}
@@ -70,7 +95,6 @@ export function PostComments({ postId, comments, viewer, onClose }: {
               aria-describedby={`${inputId}-message`}
               maxLength={COMMENT_MAX + 50}
               autoComplete="off"
-              autoFocus
               disabled={sending}
             />
             {length > 0 && (
@@ -92,7 +116,13 @@ export function PostComments({ postId, comments, viewer, onClose }: {
   )
 }
 
-function CommentItem({ comment, author, viewerId }: { comment: FeedComment; author: User | undefined; viewerId: string }) {
+function CommentItem({ comment, author, postAuthorId, viewerId, onReply }: {
+  comment: FeedComment
+  author: User | undefined
+  postAuthorId: string
+  viewerId: string
+  onReply: (author: User) => void
+}) {
   const now = useNow()
   const [confirming, setConfirming] = useState(false)
   const [deleting, startDeleting] = useTransition()
@@ -113,23 +143,31 @@ function CommentItem({ comment, author, viewerId }: { comment: FeedComment; auth
   return (
     <li className="post-comments__item">
       <Avatar src={author?.photoUrl ?? null} name={name} size="sm" />
-      <div className="post-comments__bubble">
+      <div className="post-comments__content">
         <p className="post-comments__meta">
           {author ? (
             <Link to={`/members/${author.username}`} className="post-comments__name" title={name}>{name}</Link>
           ) : <strong className="post-comments__name">{name}</strong>}
+          {comment.userId === postAuthorId && <Badge variant="neutral">Quem publicou</Badge>}
           <time dateTime={comment.createdAt} title={formatFullDate(comment.createdAt)}>{formatRelative(comment.createdAt, now)}</time>
+          {canDeleteComment(comment, viewerId) && (
+            <button type="button" className="post-comments__delete" aria-label="Excluir comentário"
+              title="Excluir comentário" onClick={() => setConfirming(true)}>
+              <Trash2 size={14} aria-hidden />
+            </button>
+          )}
         </p>
         {comment.removal ? (
           <p className="post-comments__removed">Removido pela moderação. Motivo: {comment.removal.reason}</p>
         ) : (
           <p className="post-comments__body">{comment.body}</p>
         )}
-        {canDeleteComment(comment, viewerId) && (
-          <button type="button" className="post-comments__delete" aria-label="Excluir comentário"
-            title="Excluir comentário" onClick={() => setConfirming(true)}>
-            <Trash2 size={14} aria-hidden />
-          </button>
+        {author && author.id !== viewerId && !comment.removal && (
+          <Button variant="ghost" size="sm" className="post-comments__reply" aria-label={`Responder a ${name}`}
+            onClick={() => onReply(author)}>
+            <Reply size={15} aria-hidden />
+            Responder
+          </Button>
         )}
       </div>
       <Dialog open={confirming} onOpenChange={(open) => !deleting && setConfirming(open)}>

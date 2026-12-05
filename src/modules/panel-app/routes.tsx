@@ -6,6 +6,7 @@ import FeedEdit from './features/community/feed/pages/edit'
 import FeedSaved from './features/community/feed/pages/saved'
 import FeedIndex from './features/community/feed/pages/index'
 import FeedProject from './features/community/feed/pages/project'
+import FeedShow from './features/community/feed/pages/show'
 import Mural from './features/community/mural/pages/index'
 import ForgotPassword from './features/auth/pages/forgot-password'
 import Login from './features/auth/pages/login'
@@ -116,6 +117,7 @@ export const panelAppRoutes: RouteObject = {
         { path: 'feed', loader: ({ request }) => redirect(`/app${new URL(request.url).search}`) },
         // Nova publicação opens over the home.
         { path: 'feed/new', loader: () => redirect('/app?compose=1') },
+        { path: 'feed/:postId', Component: FeedShow },
         { path: 'feed/:postId/edit', Component: FeedEdit },
         { path: 'saved', Component: FeedSaved },
         { path: 'projects/:projectId', Component: FeedProject },

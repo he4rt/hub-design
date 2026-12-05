@@ -1,4 +1,4 @@
-import { useRef, useState, useTransition } from 'react'
+import { useId, useRef, useState, useTransition } from 'react'
 import { BadgeCheck, BookOpen, Code2, MessageSquare, Target } from 'lucide-react'
 import { Link } from 'react-router'
 import { MemberProjectPreview } from '@/components/member-project-preview'
@@ -37,19 +37,22 @@ export type Notice = { tone: 'error' | 'success'; text: string }
  * One publication, kept to what it says: who wrote it, when, what they learned,
  * how they applied it and how much it moved them toward their objective. The
  * author's photo and name open their profile. Readers react, comment and save it
- * to read again; "Comentar" opens the short discussion inside the card. The author gets a menu to edit it, choose where it shows and who sees
- * the reaction counts, pick its study tracks ("trilhas") and delete it.
+ * to read again. "Comentar" opens a finite preview of the conversation inside the card; the post page
+ * (`full`) opens with the whole conversation. The author gets a menu to edit it, choose where it shows
+ * and who sees the reaction counts, pick its study tracks ("trilhas") and delete it.
  */
 export function PostCard({
   post,
   author,
   viewerId,
   onNotice,
+  full = false,
 }: {
   post: FeedPost
   author: User | undefined
   viewerId: string
   onNotice: (notice: Notice) => void
+  full?: boolean
 }) {
   const [busy, startBusy] = useTransition()
   const now = useNow()
@@ -71,7 +74,8 @@ export function PostCard({
       ? state.profiles.find((p) => p.userId === post.userId)?.learnings.find((l) => l.id === post.learningId)
       : undefined,
   )
-  const [commenting, setCommenting] = useState(false)
+  const [commenting, setCommenting] = useState(full)
+  const conversationId = useId()
   const comments = allComments.filter((c) => c.postId === post.id && c.deletedAt === null)
   // The viewer's own comments the moderation removed stay in the conversation for them, with the reason.
   const shownComments = allComments.filter((c) => c.postId === post.id && (c.deletedAt === null || (c.removal && c.userId === viewerId)))
@@ -262,19 +266,6 @@ export function PostCard({
 
       {canCommentOn(post) && (
         <footer className="post-card__footer">
-          {/* What others did with it; hidden when there is nothing to show. */}
-          <div className="post-card__stats">
-            {comments.length > 0 && (
-              <button
-                type="button"
-                className="post-card__stats-comments"
-                aria-expanded={commenting}
-                onClick={() => setCommenting((open) => !open)}
-              >
-                {comments.length} {comments.length === 1 ? 'comentário' : 'comentários'}
-              </button>
-            )}
-          </div>
           <div className="post-card__actions">
             {/* The author cannot react: the same pills, read-only, open what each reaction got. */}
             {own ? <ReactionSummary post={post} /> : <ReactButton post={post} viewerId={viewerId} onNotice={onNotice} />}
@@ -283,19 +274,27 @@ export function PostCard({
               className="post-action"
               data-action="comment"
               aria-expanded={commenting}
+              aria-controls={conversationId}
               data-active={commenting || undefined}
               onClick={() => setCommenting((open) => !open)}
             >
               <MessageSquare size={18} aria-hidden />
               <span className="post-action__label">Comentar</span>
+              {comments.length > 0 && (
+                <span className="post-action__count" aria-label={comments.length === 1 ? '1 comentário' : `${comments.length} comentários`}>
+                  {comments.length}
+                </span>
+              )}
             </Button>
             <PostSaveButton post={post} viewerId={viewerId} onNotice={onNotice} />
           </div>
           {commenting && viewer && (
             <PostComments
-              postId={post.id}
+              id={conversationId}
+              post={post}
               comments={shownComments}
               viewer={viewer}
+              full={full}
               onClose={() => setCommenting(false)}
             />
           )}

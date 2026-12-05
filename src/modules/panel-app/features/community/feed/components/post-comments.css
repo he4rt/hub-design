@@ -1,71 +1,54 @@
-/* The discussion sits under the action bar, set apart by the same divider. */
+/* The conversation sits under the action bar, which already draws the divider above it. */
 .post-comments {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border);
-}
-
-.post-comments__more {
-  align-self: flex-start;
-  margin-left: 40px;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--text-muted);
-  font: var(--text-body-strong);
-  font-size: 13px;
-  cursor: pointer;
-
-  &:hover {
-    color: var(--text);
-    text-decoration: underline;
-  }
-
-  &:focus-visible {
-    border-radius: var(--radius-sm);
-    outline: none;
-    box-shadow: var(--focus-ring);
-  }
+  gap: var(--space-4);
+  padding-top: var(--space-2);
 }
 
 .post-comments__list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* The avatar on a gray trunk that links each comment to the next, as in the Showcase thread. */
 .post-comments__item {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: var(--space-3);
+
+  > .ui-avatar {
+    border: 1px solid var(--border-strong);
+  }
+
+  &:not(:last-child)::before {
+    position: absolute;
+    top: 40px;
+    bottom: calc(-1 * var(--space-4) + var(--space-2));
+    left: 15px;
+    border-left: 2px solid var(--border-strong);
+    content: '';
+  }
 }
 
-.post-comments__bubble {
-  position: relative;
+.post-comments__content {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  gap: 2px;
+  align-items: flex-start;
+  gap: var(--space-1);
   min-width: 0;
-  padding: 10px 14px;
-  border-radius: var(--radius-lg);
-  border-top-left-radius: var(--radius-sm);
-  background: var(--surface-2);
-
-  /* Room for the delete button in the corner. */
-  &:has(.post-comments__delete) {
-    padding-right: 40px;
-  }
 }
 
 .post-comments__meta {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  align-self: stretch;
+  min-height: 32px;
   gap: var(--space-2);
   min-width: 0;
   color: var(--text-muted);
@@ -103,13 +86,11 @@
 }
 
 .post-comments__delete {
-  position: absolute;
-  top: 6px;
-  right: 6px;
   display: inline-grid;
   place-items: center;
   width: 28px;
   height: 28px;
+  margin-left: auto;
   padding: 0;
   border: none;
   border-radius: var(--radius-sm);
@@ -118,7 +99,7 @@
   cursor: pointer;
 
   &:hover {
-    background: var(--surface);
+    background: var(--surface-2);
     color: var(--danger-text);
   }
 
@@ -128,10 +109,30 @@
   }
 }
 
+/* A text action under the comment, lined up with its text. */
+.ui-button.post-comments__reply {
+  height: 32px;
+  margin-left: calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  color: var(--text-muted);
+  font: var(--text-label);
+}
+
+/* The post page ends the conversation instead of loading more by itself. */
+.post-comments__end {
+  color: var(--text-muted);
+  font: var(--text-caption);
+  text-align: center;
+}
+
+/* The field closes the card, under a divider as wide as the card, like the action bar. */
 .post-comments__form {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  margin-inline: calc(-1 * var(--space-5));
+  padding: var(--space-3) var(--space-5) 0;
+  border-top: 1px solid var(--border);
 
   > .ui-avatar {
     margin-top: 4px;

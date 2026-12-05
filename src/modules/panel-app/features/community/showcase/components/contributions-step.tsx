@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router'
 import { ChevronDown, Ellipsis, MessageSquare, Plus, Reply, Target, ThumbsUp, Trash2 } from 'lucide-react'
 import { FormMessage } from '@/components/form-message'
 import { Avatar } from '@/components/ui/avatar'
+import { AvatarStack } from '@/components/ui/avatar-stack'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog'
@@ -369,11 +370,7 @@ function RepliesSummary({
   const fromAuthor = people.some((u) => u.id === projectAuthorId)
   return (
     <button type="button" className="feedback-item__summary" onClick={onOpen}>
-      <span className="feedback-item__faces" aria-hidden>
-        {people.slice(0, 3).map((u) => (
-          <Avatar key={u.id} src={u.photoUrl} name={u.name} size="xs" />
-        ))}
-      </span>
+      <AvatarStack people={people} />
       <strong>{replies.length === 1 ? '1 resposta' : `${replies.length} respostas`}</strong>
       <span>de {who}</span>
       {fromAuthor && <Badge variant="comp">Quem publicou respondeu</Badge>}
