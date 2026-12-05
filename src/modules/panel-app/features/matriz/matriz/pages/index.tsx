@@ -1,16 +1,14 @@
-import { useActionState, useOptimistic, useState, useTransition, type ReactNode } from 'react'
-import { Bug, CalendarClock, ChartColumn, Target, TrendingUp, ChevronDown, CodeXml, UsersRound, Lock, Server, ShieldCheck, type LucideIcon } from 'lucide-react'
+import { useActionState, useOptimistic, useRef, useState, useTransition, type ReactNode } from 'react'
+import { Bug, CalendarClock, ChartColumn, Check, Clock, Target, TrendingUp, ChevronDown, CodeXml, Lock, UsersRound, Server, ShieldCheck, type LucideIcon } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { FormMessage } from '@/components/form-message'
 import { PageHeader } from '@/components/page-header'
 import { formatDay } from '@/lib/dates'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Callout } from '@/components/ui/callout'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Card, CardHeader } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
-import { RadioCard, RadioCards } from '@/components/ui/radio-cards'
 import { useDebugActions } from '@/debug/use-debug-actions'
 import { db, useDb, type MatrixArea, type MatrixTimeframe, type Seniority, type SkillMatrix } from '@/mocks/db'
 import { errorMessage } from '@/mocks/mock-action'
@@ -19,7 +17,13 @@ import { updateSkillMatrix, updateSkillMatrixPlan } from '../actions'
 import { MatrixRadar } from '../components/matrix-radar'
 import { SegmentedChoice } from '../components/segmented-choice'
 import { PriorityRow } from '../components/priority-row'
-import { SkillRating } from '../components/skill-rating'
+import frontIcon from '../assets/icons/area-front.svg'
+import backIcon from '../assets/icons/area-back.svg'
+import cyberIcon from '../assets/icons/area-cyber.svg'
+import qaIcon from '../assets/icons/area-qa.svg'
+import blockArt from '../assets/icons/conquista-bloco.svg'
+import selfArt from '../assets/icons/conquista-auto.svg'
+import rumoArt from '../assets/icons/conquista-rumo.svg'
 import {
   areaLabel,
   dateAfter,
@@ -30,6 +34,15 @@ import {
   timeframeLabel,
   hasAllCurrent,
   LEVEL_GUIDE,
+  LEVEL_BANDS,
+  bandOf,
+  byLevel,
+  XP_PER_ACHIEVEMENT,
+  XP_PER_ANSWER,
+  XP_COMPLETE,
+  XP_GOAL,
+  GOAL_MAX_GAIN,
+  defaultGoal,
   LEVEL_MAX,
   LEVEL_MIN,
   MATRIX_AREAS,
@@ -55,8 +68,8 @@ const PARAMS: Record<string, Step> = { areas: 'areas', hoje: 'today', meta: 'goa
 const PARAM_OF: Partial<Record<Step, string>> = { areas: 'areas', today: 'hoje', goal: 'meta' }
 const STEPS: { step: Step; label: string }[] = [
   { step: 'areas', label: 'Área e nível' },
-  { step: 'today', label: 'Ponto forte e evolução' },
-  { step: 'goal', label: 'Meta (6 meses)' },
+  { step: 'today', label: 'Onde você está' },
+  { step: 'goal', label: 'Meta de 6 meses' },
 ]
 
 /** A step opens only once the ones before it are saved; otherwise the member lands where they stopped. */
@@ -100,6 +113,8 @@ export default function Matriz() {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const step = resolveStep(params.get('etapa'), matrix)
+  // A debug action that rewrites the answers starts the step again from them.
+  const [round, setRound] = useState(0)
   const go = (next: Step) => {
     const etapa = PARAM_OF[next]
     setParams(etapa ? { etapa } : {})
@@ -115,6 +130,15 @@ export default function Matriz() {
     {
       label: 'Nível 11 (erro esperado)',
       run: () => updateSkillMatrix(userId, { ...SAMPLE, skills: [{ skill: 'be-language', current: 11, target: null }] }),
+    },
+    {
+      label: 'Responder só as técnicas',
+      description: 'Abre a pausa depois das 5 técnicas.',
+      run: () =>
+        updateSkillMatrix(userId, { ...SAMPLE, skills: SAMPLE.skills.slice(0, 5).map((s) => ({ ...s, target: null })) }).then(() => {
+          setRound((r) => r + 1)
+          go('today')
+        }),
     },
     { label: 'Ir para a meta', run: () => navigate('/app/matriz?etapa=meta') },
     {
@@ -132,7 +156,7 @@ export default function Matriz() {
     <div className="matriz">
       {step === 'areas' && <AreaStep key="areas" userId={userId} matrix={matrix} onDone={() => go('today')} />}
       {step === 'today' && matrix && (
-        <LevelStep key="today" userId={userId} matrix={matrix} onBack={() => go('areas')} onDone={() => go('goal')} />
+        <LevelStep key={`today-${round}`} userId={userId} matrix={matrix} onBack={() => go('areas')} onDone={() => go('goal')} />
       )}
       {step === 'goal' && matrix && (
         <GoalStep key="goal" userId={userId} matrix={matrix} onBack={() => go('today')} onDone={() => go('summary')} />
@@ -142,43 +166,84 @@ export default function Matriz() {
   )
 }
 
-/** The three steps, each named, in the onboarding's quiet stepper. */
-function Stepper({ step }: { step: Step }) {
-  const index = STEPS.findIndex((s) => s.step === step)
+/** How long each step takes, under its name on the trail. */
+const STEP_TIME: Record<'areas' | 'today' | 'goal', { detail: string; duration: string }> = {
+  areas: { detail: '', duration: '30 segundos' },
+  today: { detail: '10 habilidades, ', duration: '4 minutos' },
+  goal: { detail: '', duration: '2 minutos' },
+}
+
+/**
+ * The trail of the three steps, the same on every step: the current one in brand, the saved ones with a
+ * check and open on click, the ones ahead waiting. A line joins them across the width of the content.
+ */
+function StepTrail({ step }: { step: Step }) {
+  const matrix = useDb((s) => s.skillMatrices.find((m) => m.userId === s.session?.userId))
+  const [, setParams] = useSearchParams()
+  // The same rule as resolveStep: a step opens once the ones before it are saved.
+  const furthest = !matrix ? 1 : hasAllCurrent(matrix) ? 3 : 2
+  const current = STEPS.findIndex((s) => s.step === step) + 1
   return (
-    <ol className="matriz__steps" aria-label={`Etapa ${index + 1} de ${STEPS.length}`}>
-      {STEPS.map((s, i) => (
-        <li key={s.step} data-state={i < index ? 'done' : i === index ? 'current' : 'todo'} aria-current={i === index ? 'step' : undefined}>
-          {s.label}
-        </li>
-      ))}
+    <ol className="matriz__setup-steps" aria-label="Etapas da matriz">
+      {STEPS.map((item, index) => {
+        const number = index + 1
+        const saved = [!!matrix, !!matrix && hasAllCurrent(matrix), !!matrix?.completedAt][index]
+        const state = number === current ? 'current' : saved ? 'done' : 'todo'
+        const open = number !== current && number <= furthest
+        const time = STEP_TIME[item.step as keyof typeof STEP_TIME]
+        const content = (
+          <>
+            <span className="matriz__setup-number" aria-hidden>
+              {state === 'done' ? <Check size={16} strokeWidth={2.5} /> : number}
+            </span>
+            <span>
+              <span className="matriz__setup-title">{item.label}</span>
+              <span className="matriz__setup-duration">
+                {time.detail}
+                <span className="matriz__duration">
+                  <Clock size={14} aria-hidden />
+                  {time.duration}
+                </span>
+              </span>
+            </span>
+          </>
+        )
+        return (
+          <li key={item.step} data-state={state} aria-current={state === 'current' ? 'step' : undefined}>
+            {open ? (
+              <button
+                type="button"
+                className="matriz__setup-link"
+                onClick={() => {
+                  setParams({ etapa: PARAM_OF[item.step] as string })
+                  window.scrollTo({ top: 0 })
+                }}
+              >
+                {content}
+              </button>
+            ) : (
+              content
+            )}
+          </li>
+        )
+      })}
     </ol>
   )
 }
 
-const STEP_COPY: Record<'today' | 'goal', { title: string; hint: string }> = {
-  today: { title: 'Onde você está hoje?', hint: 'Avalie cada habilidade pelo que você já fez na prática, em trabalho, estudo ou projetos.' },
-  goal: {
-    title: 'Como você quer evoluir nos próximos 6 meses?',
-    hint: `Escolha ${PRIORITIES} habilidades técnicas e ${PRIORITIES} interpessoais para priorizar, e até onde quer chegar em cada uma.`,
-  },
+const AREA_ART: Record<MatrixArea, string> = { 'front-end': frontIcon, 'back-end': backIcon, cybersec: cyberIcon, qa: qaIcon }
+const SENIORITY_GUIDE: Record<Seniority, string> = {
+  'junior-1': 'Você conhece os conceitos e pratica com tutoriais ou com alguém por perto.',
+  'junior-2': 'Você resolve tarefas simples com autonomia e pede ajuda nas mais difíceis.',
+  'mid-1': 'Você entrega o dia a dia sem orientação e começa a revisar o trabalho de outras pessoas.',
+  'mid-2': 'Você resolve problemas complexos, escolhe soluções e apoia quem está chegando.',
+  senior: 'Você define caminhos técnicos, antecipa riscos e eleva o nível do time.',
 }
 
-function StepHeader({ step }: { step: 'today' | 'goal' }) {
-  return (
-    <header className="matriz__header">
-      <Stepper step={step} />
-      <h1>{STEP_COPY[step].title}</h1>
-      <p className="matriz__hint">{STEP_COPY[step].hint}</p>
-    </header>
-  )
-}
-
-/** The first page: what the Matriz is, the member's area and their level in it, with the matrix taking shape beside. */
+/** The first page introduces the assessment and keeps both choices in one form. */
 function AreaStep({ userId, matrix, onDone }: { userId: string; matrix: SkillMatrix | undefined; onDone: () => void }) {
   const [area, setArea] = useState<MatrixArea | null>(matrix?.area ?? null)
   const [seniority, setSeniority] = useState<Seniority | null>(matrix?.seniority ?? null)
-  const skills = area ? hardSkillsOf(area) : []
   // A missing choice follows the form, so its message changes or goes away as the member picks.
   const [result, submit, pending] = useActionState(async (): Promise<{ missing: true } | { error: string } | null> => {
     if (!area || !seniority || validateArea(area, seniority)) return { missing: true }
@@ -194,112 +259,65 @@ function AreaStep({ userId, matrix, onDone }: { userId: string; matrix: SkillMat
   const error = result && ('missing' in result ? validateArea(area, seniority) : result.error)
 
   return (
-    <form action={submit} className="matriz__step">
-      <Stepper step="areas" />
-      <div className="matriz__grid">
-        <div className="matriz__main">
-          <header className="matriz__header">
-            <h1>Monte sua matriz de habilidades</h1>
-            <p className="matriz__hint">Uma autoavaliação das habilidades da sua área. A validação vem depois, com entregas reais.</p>
-          </header>
-          <section className="matriz__section" aria-labelledby="matriz-area">
-            <div>
-              <h2 id="matriz-area">1. Escolha a sua área</h2>
-              <p className="matriz__hint">A área em que você já trabalha ou que está estudando. Dá para trocar depois.</p>
-            </div>
-            {/* React resets the form after a submit; Radix answers with an empty value, which is never a real choice. */}
-            <RadioCards
-              className="matriz__areas"
-              value={area ?? ''}
-              onValueChange={(value) => value && setArea(value as MatrixArea)}
-              aria-labelledby="matriz-area"
-              disabled={pending}
-            >
-              {MATRIX_AREAS.map((a) => {
-                const Icon = AREA_ICONS[a.value]
-                return (
-                  <RadioCard
-                    key={a.value}
-                    value={a.value}
-                    className="matriz__area"
-                    label={
-                      <span className="matriz__area-label">
-                        <Icon size={18} aria-hidden className="matriz__area-icon" />
-                        {a.label}
-                      </span>
-                    }
-                    description={hardSkillsOf(a.value).map((s) => s.short).join(', ')}
-                  />
-                )
-              })}
-            </RadioCards>
-          </section>
-          <section className="matriz__section" aria-labelledby="matriz-level">
-            <div>
-              <h2 id="matriz-level">2. Defina o seu nível</h2>
-              <p className="matriz__hint">Onde você está hoje nessa área, pelo que já praticou, em trabalho, estudo ou projetos.</p>
-            </div>
-            <Card className="matriz__level" data-empty={!area || undefined}>
-              <span key={area ?? 'none'} className="matriz__level-area matriz__enter">
-                {area ? areaLabel(area) : 'Escolha uma área acima'}
-              </span>
-              <SegmentedChoice
-                options={SENIORITIES.map((s) => ({ value: s.value, label: s.label }))}
-                value={area ? seniority : null}
-                onChange={(value) => setSeniority(value as Seniority)}
-                aria-label={area ? `Seu nível em ${areaLabel(area)}` : 'Seu nível'}
-                disabled={!area || pending}
-              />
-            </Card>
-          </section>
-          <FormMessage tone="error">{error}</FormMessage>
-          <div className="matriz__actions">
-            <Button variant="secondary" asChild>
-              <Link to="/app">Fazer depois</Link>
-            </Button>
-            <Button type="submit" loading={pending}>
-              Continuar
-            </Button>
-          </div>
+    <form action={submit} className="matriz__step matriz__setup">
+      <header className="matriz__header">
+        <h1>Monte sua matriz de habilidades</h1>
+        <p className="matriz__hint">São 3 passos, <span className="matriz__duration"><Clock size={14} aria-hidden />6 minutos no total.</span> Só você vê suas respostas, e dá para mudar depois.</p>
+      </header>
+      <StepTrail step="areas" />
+      <section className="matriz__section" aria-labelledby="matriz-area">
+        <div>
+          <h2 id="matriz-area">Qual é a sua área?</h2>
+          <p className="matriz__hint">A área em que você trabalha ou que está estudando.</p>
         </div>
-        <Card className="matriz__preview">
-          <CardHeader>
-            <div>
-              <h2>Sua matriz</h2>
-              <p className="matriz__hint">Como está ficando</p>
-            </div>
-          </CardHeader>
-          <div className="matriz__choice">
-            {area ? (
-              <>
-                <span key={area} className="matriz__choice-area matriz__enter">
-                  {areaLabel(area)}
-                </span>
-                {seniority && (
-                  <Badge key={seniority} variant="tag" className="matriz__enter">
-                    {seniorityLabel(seniority)}
-                  </Badge>
-                )}
-              </>
-            ) : (
-              <span className="matriz__hint">Escolha a sua área e o seu nível.</span>
-            )}
+        <div className="matriz__area-options" role="group" aria-labelledby="matriz-area">
+          {MATRIX_AREAS.map((a) => (
+            <Button key={a.value} type="button" variant="secondary" className="matriz__area-option"
+              aria-pressed={area === a.value} disabled={pending} onClick={() => setArea(a.value)}>
+              <img src={AREA_ART[a.value]} width={76} height={76} alt="" />
+              <span className="matriz__area-name">{a.label}</span>
+              <span className="matriz__area-skills">
+                {hardSkillsOf(a.value).map((skill) => <Badge key={skill.key} variant="comp">{skill.short}</Badge>)}
+              </span>
+              <span className="matriz__area-check" aria-hidden><Check size={16} /></span>
+            </Button>
+          ))}
+        </div>
+      </section>
+      <section className="matriz__section" aria-labelledby="matriz-level">
+        <div>
+          <h2 id="matriz-level">Em que nível você se vê hoje?</h2>
+          <p className="matriz__hint">Pense no que já praticou no trabalho, nos estudos ou em projetos.</p>
+        </div>
+        <div className="matriz__level-options" role="group" aria-label="Nível">
+          {SENIORITIES.map((s, index) => (
+            <Button key={s.value} type="button" variant="secondary" className="matriz__level-option"
+              aria-pressed={seniority === s.value} disabled={!area || pending} onClick={() => setSeniority(s.value)}>
+              <span className="matriz__level-bars" aria-hidden>
+                {[1, 2, 3, 4, 5].map((bar) => <span key={bar} data-filled={bar <= index + 1 || undefined} />)}
+              </span>
+              {s.label}
+            </Button>
+          ))}
+        </div>
+        <Card className="matriz__level-guide">
+          <div className="matriz__level-description" aria-live="polite" aria-atomic="true">
+            <p key={seniority ?? 'none'} className="matriz__enter">
+              {seniority ? <><strong>{seniorityLabel(seniority)}.</strong> {SENIORITY_GUIDE[seniority]}</> : 'Escolha a sua área e o nível que melhor representa seu momento.'}
+            </p>
           </div>
-          <div className="matriz__choice-skills">
-            <p className="matriz__hint">{area ? 'Você vai avaliar de 1 a 10:' : 'As 5 habilidades da área aparecem aqui.'}</p>
-            <ul key={area ?? 'none'} className="matriz__skill-list">
-              {skills.map((skill, i) => (
-                <li key={skill.key} className="matriz__enter" style={{ animationDelay: `${i * 40}ms` }}>
-                  {skill.label}
-                </li>
-              ))}
-            </ul>
-            {area && <p className="matriz__hint matriz__enter">E 5 habilidades interpessoais, as mesmas para todas as áreas.</p>}
-          </div>
-          <Callout icon={<Lock size={16} aria-hidden />}>
-            Sua autoavaliação não aparece no seu perfil público e pode ser atualizada quando você quiser.
-          </Callout>
+          <p className="matriz__level-tip">Ainda estudando e sem experiência na área? Comece em Júnior 1. O nível é uma referência, não um rótulo.</p>
         </Card>
+      </section>
+      <div className="matriz__setup-end">
+        <FormMessage tone="error">{error}</FormMessage>
+        <footer className="matriz__setup-footer">
+          <p className="matriz__hint">Sua autoavaliação não aparece no seu perfil público.</p>
+          <div className="matriz__actions">
+            <Button variant="secondary" asChild><Link to="/app">Fazer depois</Link></Button>
+            <Button type="submit" loading={pending}>Começar avaliação</Button>
+          </div>
+        </footer>
       </div>
     </form>
   )
@@ -317,152 +335,325 @@ const GROUP_COPY = {
   },
 }
 
-/** Where the member is today: each skill rated from 1 to 10, the technical ones first. */
-function LevelStep({
-  userId,
-  matrix,
-  onBack,
-  onDone,
-}: {
-  userId: string
-  matrix: SkillMatrix
-  onBack: () => void
-  onDone: () => void
-}) {
+/** The achievements of the Matriz: two in the assessment, locked until their part is answered, and one for the goal. */
+const ACHIEVEMENTS = {
+  block: { name: 'Bloco técnico', art: blockArt },
+  self: { name: 'Autoconhecimento', art: selfArt },
+  rumo: { name: 'Rumo definido', art: rumoArt },
+}
+
+function AchievementArt({ kind, size, locked = false }: { kind: keyof typeof ACHIEVEMENTS; size: number; locked?: boolean }) {
+  const { name, art } = ACHIEVEMENTS[kind]
+  return (
+    <span
+      className="matriz__achievement"
+      data-locked={locked || undefined}
+      style={{ width: size, height: size }}
+      role="img"
+      aria-label={`Conquista ${name}${locked ? ' (bloqueada)' : ''}`}
+    >
+      <img src={art} width={size} height={size} alt="" />
+      {locked && (
+        <span className="matriz__achievement-lock" aria-hidden>
+          <Lock size={9} strokeWidth={2.5} />
+        </span>
+      )}
+    </span>
+  )
+}
+
+type Phase = 'question' | 'pause' | 'end'
+
+/**
+ * Where the member is today, one skill at a time: the technical ones, a pause, then the interpersonal
+ * ones. Each answer is saved as soon as it is picked, so the member can leave and come back where they
+ * stopped. XP counts answers, never their value.
+ */
+function LevelStep({ userId, matrix, onBack, onDone }: { userId: string; matrix: SkillMatrix; onBack: () => void; onDone: () => void }) {
   const skills = skillsOf(matrix.area)
+  const hard = hardSkillsOf(matrix.area)
   const stored = (key: string) => matrix.skills.find((s) => s.skill === key)
   const [levels, setLevels] = useState<Record<string, number | null>>(() =>
     Object.fromEntries(skills.map((s) => [s.key, stored(s.key)?.current ?? null])),
   )
-  const rated = skills.filter((s) => levels[s.key] !== null).length
-  const hard = hardSkillsOf(matrix.area)
+  const firstOpen = skills.findIndex((s) => levels[s.key] === null)
+  const [index, setIndex] = useState(firstOpen === -1 ? 0 : firstOpen)
+  const [phase, setPhase] = useState<Phase>(firstOpen === -1 ? 'end' : 'question')
+  // The skills answered for the first time on this visit, celebrated once with the +10 XP.
+  const [answeredBefore] = useState(() => matrix.skills.map((s) => s.skill))
+  const [celebrated, setCelebrated] = useState<string[]>([])
+  const [gain, setGain] = useState(0)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  // Saves run one after the other, so a quick change never lands before the one it follows.
+  const queue = useRef(Promise.resolve())
+
+  const answered = skills.filter((s) => levels[s.key] !== null).length
   const hardDone = hard.every((s) => levels[s.key] !== null)
-  // Each group opens and folds on its own. Rating the last hard skill folds them and opens the soft ones.
-  const [open, setOpen] = useState<Record<Group, boolean>>(() => ({ hard: !hardDone, soft: hardDone }))
-  const toggle = (group: Group, isOpen: boolean) => setOpen((prev) => ({ ...prev, [group]: isOpen }))
-  const rate = (key: string, level: number) => {
-    const next = { ...levels, [key]: level }
+  const allDone = answered === skills.length
+  const xp = answered * XP_PER_ANSWER + (hardDone ? XP_PER_ACHIEVEMENT : 0) + (allDone ? XP_PER_ACHIEVEMENT : 0)
+  const skill = skills[index]
+  const value = levels[skill.key]
+
+  const rate = (level: number) => {
+    const next = { ...levels, [skill.key]: level }
     setLevels(next)
-    if (!hardDone && hard.every((s) => next[s.key] !== null)) setOpen({ hard: false, soft: true })
+    // A goal below the new level today moves up with it; a group whose priorities no longer hold sets its goal again.
+    const rows: MatrixInput['skills'] = skills
+      .filter((s) => next[s.key] !== null)
+      .map((s) => {
+        const target = stored(s.key)?.target ?? null
+        const current = next[s.key] as number
+        return { skill: s.key, current, target: target === null ? null : Math.min(Math.max(target, current), current + GOAL_MAX_GAIN) }
+      })
+    for (const group of [hard, SOFT_SKILLS]) {
+      if (!priorityError(group, rows)) continue
+      for (const row of rows) if (group.some((g) => g.key === row.skill)) row.target = null
+    }
+    queue.current = queue.current.then(() =>
+      updateSkillMatrix(userId, { area: matrix.area, seniority: matrix.seniority, skills: rows }).then(
+        () => setSaveError(null),
+        (e) => setSaveError(errorMessage(e)),
+      ),
+    )
   }
 
-  const [error, submit, pending] = useActionState(async () => {
-    if (rated < skills.length) {
-      toggle(hardDone ? 'soft' : 'hard', true)
-      return 'Escolha um nível em todas as habilidades.'
+  const next = () => {
+    if (value === null) return
+    if (!answeredBefore.includes(skill.key) && !celebrated.includes(skill.key)) {
+      setCelebrated((prev) => [...prev, skill.key])
+      setGain((g) => g + 1)
     }
-    // A goal below the new level today moves up with it.
-    const next: MatrixInput['skills'] = skills.map((s) => {
-      const level = levels[s.key] as number
-      const target = stored(s.key)?.target ?? null
-      return { skill: s.key, current: level, target: target === null ? null : Math.max(target, level) }
-    })
-    // A group whose priorities no longer hold, such as a priority now reached, sets its goal again.
-    for (const group of [hard, SOFT_SKILLS]) {
-      if (!priorityError(group, next)) continue
-      for (const row of next) if (group.some((g) => g.key === row.skill)) row.target = null
-    }
-    try {
-      await updateSkillMatrix(userId, { area: matrix.area, seniority: matrix.seniority, skills: next })
-      onDone()
-      return null
-    } catch (e) {
-      return errorMessage(e)
-    }
-  }, null)
+    if (index === hard.length - 1) setPhase('pause')
+    else if (index === skills.length - 1) setPhase('end')
+    else setIndex(index + 1)
+    window.scrollTo({ top: 0 })
+  }
+  const back = () => (index === 0 ? onBack() : setIndex(index - 1))
 
-  const Icon = AREA_ICONS[matrix.area]
-  const ratedSkills = skills.filter((s) => levels[s.key] !== null)
-  const top = Math.max(...ratedSkills.map((s) => levels[s.key] ?? 0))
-  const low = Math.min(...ratedSkills.map((s) => levels[s.key] ?? 0))
-  // With every skill on the same level there is no strongest one to point at.
-  const strongest = ratedSkills.length > 1 && top > low ? ratedSkills.filter((s) => levels[s.key] === top) : []
-  const toGrow = strongest.length ? ratedSkills.filter((s) => levels[s.key] === low) : []
+  const top = byLevel(hard, levels, 'high')[0]
+  const strongest = byLevel(skills, levels, 'high').slice(0, 2)
+  const toGrow = byLevel(skills, levels, 'low').slice(0, 3)
 
   return (
-    <form action={submit} className="matriz__step">
-      <StepHeader step="today" />
-      <div className="matriz__grid">
-        <div className="matriz__ratings">
-          {[
-            { key: 'hard' as const, skills: hard, ...GROUP_COPY.hard(matrix.area), icon: <Icon size={20} aria-hidden />, badge: seniorityLabel(matrix.seniority) },
-            { key: 'soft' as const, skills: SOFT_SKILLS, ...GROUP_COPY.soft, icon: <UsersRound size={20} aria-hidden />, badge: undefined },
-          ].map((group) => (
-            <SkillGroup
-              key={group.key}
-              title={group.title}
-              description={group.description}
-              icon={group.icon}
-              badge={group.badge}
-              done={group.skills.filter((s) => levels[s.key] !== null).length}
-              total={group.skills.length}
-              open={open[group.key]}
-              onOpenChange={(isOpen) => toggle(group.key, isOpen)}
-            >
-              {group.skills.map((skill) => (
-                <SkillRating
-                  key={skill.key}
-                  skill={skill}
-                  value={levels[skill.key]}
-                  onChange={(level) => rate(skill.key, level)}
-                  disabled={pending}
-                />
-              ))}
-            </SkillGroup>
-          ))}
-        </div>
-        <div className="matriz__side">
-          <Card>
-            <CardHeader>
-              <h2>Prévia da matriz</h2>
-            </CardHeader>
-            <MatrixRadar skills={skills} current={levels} />
-          </Card>
-          <Card className="matriz__summary">
-            <SummaryTitle title="Resumo" hint={`${areaLabel(matrix.area)}, ${seniorityLabel(matrix.seniority)}`} />
-            <StrengthList
-              groups={[
-                { key: 'hard', label: 'Habilidades técnicas', grade: gradeOf(hard, levels) },
-                { key: 'soft', label: 'Habilidades interpessoais', grade: gradeOf(SOFT_SKILLS, levels) },
-              ]}
-            />
-            <p className="matriz__hint">A força de cada grupo vem do conjunto das suas notas e cresce conforme você evolui.</p>
-            <dl className="matriz__facts">
-              <div>
-                <dt>Ponto forte</dt>
-                <dd key={strongest.map((s) => s.key).join()} className="matriz__enter">
-                  {strongest.length ? strongest.map((s) => <Badge key={s.key} variant="success">{s.short}</Badge>) : '–'}
-                </dd>
-              </div>
-              <div>
-                <dt>A evoluir</dt>
-                <dd key={toGrow.map((s) => s.key).join()} className="matriz__enter">
-                  {toGrow.length ? toGrow.map((s) => <Badge key={s.key} variant="info">{s.short}</Badge>) : '–'}
-                </dd>
-              </div>
-            </dl>
-            <p className="matriz__hint">
-              {rated} de {skills.length} habilidades avaliadas.
-            </p>
-          </Card>
-        </div>
+    <div className="matriz__step matriz__assess">
+      <StepTrail step="today" />
+      <div className="matriz__assess-bar">
+        <p className="matriz__xp">
+          {xp} XP de reconhecimento
+          {gain > 0 && (
+            <span key={gain} className="matriz__xp-gain" aria-hidden>
+              +{XP_PER_ANSWER} XP
+            </span>
+          )}
+        </p>
       </div>
-      <FormMessage tone="error">{error}</FormMessage>
-      <div className="matriz__actions">
-        <Button type="button" variant="secondary" onClick={onBack} disabled={pending}>
-          Voltar
-        </Button>
-        <Button type="submit" loading={pending}>
-          Continuar
-        </Button>
+
+      <Card className="matriz__progress">
+        {[
+          { key: 'hard', label: `Técnicas de ${areaLabel(matrix.area)}`, skills: hard, art: 'block' as const, done: hardDone },
+          { key: 'soft', label: 'Interpessoais', skills: SOFT_SKILLS, art: 'self' as const, done: allDone },
+        ].map((group) => (
+          <div key={group.key} className="matriz__progress-group">
+            <div className="matriz__progress-track">
+              <span className="matriz__progress-label">{group.label}</span>
+              <span className="matriz__segments">
+                {group.skills.map((s) => (
+                  <span
+                    key={s.key}
+                    data-state={levels[s.key] !== null ? 'done' : phase === 'question' && s.key === skill.key ? 'current' : 'todo'}
+                  />
+                ))}
+              </span>
+            </div>
+            <AchievementArt kind={group.art} size={36} locked={!group.done} />
+          </div>
+        ))}
+      </Card>
+
+      <div className="matriz__assess-grid">
+        <Card className="matriz__question" data-phase={phase}>
+          {phase === 'question' && (
+            <>
+              <div key={skill.key} className="matriz__question-head matriz__enter">
+                {skill.area && <img src={AREA_ART[matrix.area]} width={80} height={80} alt="" />}
+                <div className="matriz__question-text">
+                  <p className="matriz__question-count">
+                    Habilidade {index + 1} de {skills.length}
+                    <Badge variant={skill.area ? 'comp' : 'neutral'}>{skill.area ? 'Técnica' : 'Interpessoal'}</Badge>
+                  </p>
+                  <h1>{skill.label}</h1>
+                  <p className="matriz__question-description">{skill.description}</p>
+                </div>
+              </div>
+              <h2 id="matriz-scale" className="matriz__scale-title">
+                Em que ponto você está hoje?
+              </h2>
+              <div className="matriz__scale" aria-labelledby="matriz-scale" role="group">
+                {LEVEL_BANDS.map((band) => (
+                  <div
+                    key={band.name}
+                    className="matriz__band"
+                    role="group"
+                    aria-label={band.name}
+                    data-active={(value !== null && band.levels.includes(value)) || undefined}
+                  >
+                    <span className="matriz__band-name">{band.name}</span>
+                    <span className="matriz__band-levels">
+                      {band.levels.map((level) => (
+                        <Button
+                          key={level}
+                          type="button"
+                          variant="secondary"
+                          className="matriz__band-level"
+                          aria-pressed={value === level}
+                          onClick={() => rate(level)}
+                        >
+                          {level}
+                        </Button>
+                      ))}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="matriz__answer" aria-live="polite" data-answered={value !== null || undefined}>
+                {value === null ? (
+                  <p>
+                    Escolha o ponto da escala que mais combina com você. Se está começando, valores baixos são esperados: eles são o seu
+                    ponto de partida.
+                  </p>
+                ) : (
+                  <>
+                    <span key={value} className="matriz__answer-number">
+                      {value}
+                    </span>
+                    <span>
+                      <strong>{LEVEL_GUIDE[value]}</strong>
+                      <span className="matriz__answer-band">Faixa “{bandOf(value)}”</span>
+                    </span>
+                  </>
+                )}
+              </div>
+              <FormMessage tone="error">{saveError}</FormMessage>
+              <div className="matriz__actions">
+                <Button type="button" variant="secondary" onClick={back}>
+                  Voltar
+                </Button>
+                <Button type="button" className="matriz__next" aria-disabled={value === null} onClick={next}>
+                  {index === skills.length - 1 ? 'Concluir avaliação' : 'Próxima habilidade'}
+                </Button>
+              </div>
+            </>
+          )}
+          {phase === 'pause' && (
+            <div className="matriz__milestone">
+              <AchievementArt kind="block" size={144} />
+              <p className="matriz__milestone-note">Conquista Bloco técnico, mais {XP_PER_ACHIEVEMENT} XP de reconhecimento</p>
+              <h1>Metade do caminho</h1>
+              <p>
+                Você avaliou as 5 técnicas. Seu destaque até aqui é <strong>{top?.label}</strong>. Agora vêm 5 interpessoais, as mesmas para
+                todas as áreas, em uns 2 minutos.
+              </p>
+              <Button
+                type="button"
+                onClick={() => {
+                  setPhase('question')
+                  setIndex(hard.length)
+                }}
+              >
+                Continuar
+              </Button>
+              <p className="matriz__milestone-note">Precisa parar? Suas respostas ficam salvas.</p>
+            </div>
+          )}
+          {phase === 'end' && (
+            <div className="matriz__milestone">
+              <AchievementArt kind="self" size={96} />
+              <p className="matriz__milestone-note">Nova conquista, mais {XP_PER_ACHIEVEMENT} XP de reconhecimento</p>
+              <h1>Autoconhecimento</h1>
+              <p>Esse é o seu ponto de partida.</p>
+              <div className="matriz__highlights">
+                {[
+                  { key: 'strong', title: 'Seus pontos fortes', icon: <TrendingUp size={16} aria-hidden />, list: strongest },
+                  { key: 'grow', title: 'Onde dá para evoluir', icon: <Target size={16} aria-hidden />, list: toGrow },
+                ].map((column) => (
+                  <section key={column.key} className="matriz__highlight" data-kind={column.key}>
+                    <h2>
+                      {column.icon}
+                      {column.title}
+                    </h2>
+                    <ul>
+                      {column.list.map((s) => (
+                        <li key={s.key}>
+                          <span className="matriz__highlight-name">
+                            <span title={s.label}>{s.label}</span>
+                            <span className="matriz__highlight-band">{bandOf(levels[s.key] as number)}</span>
+                          </span>
+                          <span className="matriz__highlight-level">{levels[s.key]}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+              <p className="matriz__milestone-note">No próximo passo você escolhe o que priorizar. As habilidades para evoluir já vêm sugeridas.</p>
+              <FormMessage tone="error">{saveError}</FormMessage>
+              <div className="matriz__milestone-actions">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setPhase('question')
+                    setIndex(0)
+                  }}
+                >
+                  Revisar respostas
+                </Button>
+                <Button type="button" onClick={() => queue.current.then(onDone)}>
+                  Definir minha meta
+                </Button>
+              </div>
+            </div>
+          )}
+        </Card>
+
+        <Card className="matriz__drawing">
+          <CardHeader>
+            <h2>Sua matriz se desenhando</h2>
+            <span className="matriz__count">
+              {answered} de {skills.length}
+            </span>
+          </CardHeader>
+          <MatrixRadar skills={skills} current={levels} values={false} guided focus={phase === 'question' ? skill.key : undefined} />
+          <ul className="matriz__drawing-list">
+            {skills.map((s) => (
+              <li key={s.key} data-focus={(phase === 'question' && s.key === skill.key) || undefined} data-hard={s.area !== null || undefined}>
+                <span title={s.label}>{s.short}</span>
+                <span className="matriz__drawing-level">{levels[s.key] ?? '–'}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="matriz__hint matriz__drawing-note">Cada resposta acrescenta um ponto ao seu radar.</p>
+        </Card>
       </div>
-    </form>
+    </div>
   )
 }
 
+type GoalPart = 1 | 2 | 3
+
+const GOAL_COPY: Record<GoalPart, { title: string; hint: string }> = {
+  1: {
+    title: 'Quais técnicas você quer priorizar?',
+    hint: 'Escolha 3 e diga até onde quer chegar em cada uma. As de menor valor já vêm marcadas, e você troca o que quiser.',
+  },
+  2: { title: 'E quais interpessoais?', hint: 'Escolha 3. Elas são as mesmas para todas as áreas.' },
+  3: { title: 'Confira sua meta', hint: 'Se estiver tudo certo, salve. Dá para mudar depois.' },
+}
+
 /**
- * The 6-month goal: 3 technical and 3 interpersonal priorities, each with the level the member wants to
- * reach; every other skill keeps today's level. Beside it, the matrix of today with the goal over it.
+ * The 6-month goal in three parts, one decision at a time: the technical priorities, the interpersonal
+ * ones, then a review to save. Each priority goes 1 to 3 points above today; every other skill keeps
+ * today's level. The part is in the URL (`&parte=`), and the radar beside follows every choice.
  */
 function GoalStep({
   userId,
@@ -478,43 +669,54 @@ function GoalStep({
   const hard = hardSkillsOf(matrix.area)
   const skills = [...hard, ...SOFT_SKILLS]
   const today = Object.fromEntries(skills.map((s) => [s.key, matrix.skills.find((r) => r.skill === s.key)?.current ?? LEVEL_MIN]))
-  // A priority without a level yet is null: the member checked it and has not picked where to go.
-  const [priorities, setPriorities] = useState<Record<string, number | null>>(() =>
-    Object.fromEntries(matrix.skills.filter((s) => s.target !== null && s.target > s.current).map((s) => [s.skill, s.target])),
+  // The 3 lowest of each group, below 10, come suggested; a tie keeps the catalog's order.
+  const suggested = [hard, SOFT_SKILLS].flatMap((group) =>
+    byLevel(group, today, 'low')
+      .filter((s) => today[s.key] < LEVEL_MAX)
+      .slice(0, PRIORITIES)
+      .map((s) => s.key),
+  )
+  // Each group starts from its saved priorities, or from its suggestions when it has none yet.
+  const [priorities, setPriorities] = useState<Record<string, number>>(() =>
+    Object.fromEntries(
+      [hard, SOFT_SKILLS].flatMap((group) => {
+        const saved = matrix.skills.filter((s) => group.some((g) => g.key === s.skill) && s.target !== null && s.target > s.current)
+        if (saved.length) return saved.map((s) => [s.skill, Math.min(s.target as number, s.current + GOAL_MAX_GAIN)])
+        return suggested.filter((key) => group.some((g) => g.key === key)).map((key) => [key, defaultGoal(today[key])])
+      }),
+    ),
   )
   const target = Object.fromEntries(skills.map((s) => [s.key, priorities[s.key] ?? today[s.key]]))
+
+  const groups = [
+    { part: 1 as const, title: `Técnicas de ${areaLabel(matrix.area)}`, skills: hard },
+    { part: 2 as const, title: 'Interpessoais', skills: SOFT_SKILLS },
+  ].map((group) => {
+    const chosen = group.skills.filter((s) => s.key in priorities)
+    // Fewer than 3 when the group has fewer skills below 10.
+    const needed = Math.min(PRIORITIES, group.skills.filter((s) => today[s.key] < LEVEL_MAX).length)
+    return { ...group, chosen, needed, missing: Math.max(0, needed - chosen.length) }
+  })
+
+  // A part opens once the ones before it are chosen.
+  const [params, setParams] = useSearchParams()
+  const requested = Number(params.get('parte'))
+  const part: GoalPart = requested >= 2 && groups[0].missing ? 1 : requested === 3 && groups[1].missing ? 2 : requested === 2 || requested === 3 ? requested : 1
+  const goPart = (next: GoalPart) => {
+    setParams(next === 1 ? { etapa: 'meta' } : { etapa: 'meta', parte: String(next) })
+    window.scrollTo({ top: 0 })
+  }
+  const group = groups[part - 1]
+
   const select = (key: string, selected: boolean) =>
     setPriorities((prev) => {
       const next = { ...prev }
-      if (selected) next[key] = null
+      if (selected) next[key] = defaultGoal(today[key])
       else delete next[key]
       return next
     })
-  // A group is done with its priorities chosen and a goal in each.
-  const doneIn = (group: Skill[], from: Record<string, number | null>) =>
-    group.filter((s) => s.key in from && from[s.key] !== null).length
-  const hardDone = (from: Record<string, number | null>) => doneIn(hard, from) >= Math.min(PRIORITIES, hard.filter((s) => today[s.key] < LEVEL_MAX).length)
-  // As on the step before: each group folds on its own, and finishing the technical one opens the other.
-  const [open, setOpen] = useState<Record<Group, boolean>>(() => ({ hard: !hardDone(priorities), soft: hardDone(priorities) }))
-  const setLevel = (key: string, level: number) => {
-    const next = { ...priorities, [key]: level }
-    setPriorities(next)
-    if (!hardDone(priorities) && hardDone(next)) setOpen({ hard: false, soft: true })
-  }
-
-  const Icon = AREA_ICONS[matrix.area]
-  const groups = [
-    { key: 'hard' as const, ...GROUP_COPY.hard(matrix.area), label: 'Habilidades técnicas', icon: <Icon size={20} aria-hidden />, skills: hard },
-    { key: 'soft' as const, ...GROUP_COPY.soft, label: 'Habilidades interpessoais', icon: <UsersRound size={20} aria-hidden />, skills: SOFT_SKILLS },
-  ].map((group) => ({ ...group, chosen: group.skills.filter((s) => s.key in priorities) }))
-  const chosen = groups.flatMap((group) => group.chosen)
 
   const [error, submit, pending] = useActionState(async () => {
-    const missing = groups.find((group) => group.chosen.some((s) => priorities[s.key] === null))
-    if (missing) {
-      setOpen((prev) => ({ ...prev, [missing.key]: true }))
-      return 'Escolha até onde quer chegar em cada prioridade.'
-    }
     try {
       await updateSkillMatrix(userId, {
         area: matrix.area,
@@ -529,85 +731,126 @@ function GoalStep({
   }, null)
 
   return (
-    <form action={submit} className="matriz__step">
-      <StepHeader step="goal" />
-      <div className="matriz__grid">
-        <div className="matriz__ratings">
-          {groups.map((group) => (
-            <SkillGroup
-              key={group.key}
-              title={group.title}
-              description={group.description}
-              icon={group.icon}
-              done={group.chosen.length}
-              total={PRIORITIES}
-              open={open[group.key]}
-              onOpenChange={(isOpen) => setOpen((prev) => ({ ...prev, [group.key]: isOpen }))}
-            >
-              {group.skills.map((skill) => (
-                <PriorityRow
-                  key={skill.key}
-                  skill={skill}
-                  today={today[skill.key]}
-                  selected={skill.key in priorities}
-                  target={priorities[skill.key] ?? null}
-                  locked={group.chosen.length >= PRIORITIES}
-                  onSelect={(selected) => select(skill.key, selected)}
-                  onChange={(level) => setLevel(skill.key, level)}
-                  disabled={pending}
-                />
-              ))}
-            </SkillGroup>
+    <div className="matriz__step matriz__assess matriz__goal">
+      <StepTrail step="goal" />
+      <div className="matriz__goal-part">
+        <p>Meta de 6 meses, parte {part} de 3</p>
+        <span className="matriz__segments" data-count={3} aria-hidden>
+          {([1, 2, 3] as const).map((n) => (
+            <span key={n} data-state={n < part ? 'done' : n === part ? 'current' : 'todo'} />
           ))}
+        </span>
+      </div>
+      <header key={part} className="matriz__header matriz__enter">
+        <h1>{GOAL_COPY[part].title}</h1>
+        <p className="matriz__hint">{GOAL_COPY[part].hint}</p>
+      </header>
+
+      <div className="matriz__goal-grid">
+        <div className="matriz__goal-main">
+          {part < 3 ? (
+            <>
+              <Card key={part} className="matriz__pick matriz__enter">
+                <CardHeader>
+                  <h2>{group.title}</h2>
+                  <span className="matriz__pick-count">
+                    <span className="matriz__pick-dots" aria-hidden>
+                      {Array.from({ length: PRIORITIES }, (_, i) => (
+                        <span key={i} data-done={i < group.chosen.length || undefined} />
+                      ))}
+                    </span>
+                    {group.chosen.length} de {PRIORITIES} escolhidas
+                  </span>
+                </CardHeader>
+                <p className="matriz__hint">Marque 3 habilidades. Em cada uma, escolha até onde quer chegar.</p>
+                <div className="matriz__pick-list">
+                  {group.skills.map((skill) => (
+                    <PriorityRow
+                      key={skill.key}
+                      skill={skill}
+                      today={today[skill.key]}
+                      target={priorities[skill.key] ?? null}
+                      suggested={suggested.includes(skill.key)}
+                      locked={group.chosen.length >= PRIORITIES}
+                      onSelect={(selected) => select(skill.key, selected)}
+                      onChange={(level) => setPriorities((prev) => ({ ...prev, [skill.key]: level }))}
+                    />
+                  ))}
+                </div>
+              </Card>
+              <p className="matriz__hint">Em 6 meses, subir de 1 a 3 pontos numa habilidade é um bom ritmo. Por isso a meta vai até +3.</p>
+              <div className="matriz__actions matriz__goal-actions">
+                <Button type="button" variant="secondary" onClick={part === 1 ? onBack : () => goPart(1)}>
+                  Voltar
+                </Button>
+                <Button
+                  type="button"
+                  className="matriz__next"
+                  aria-disabled={group.missing > 0}
+                  onClick={() => {
+                    if (!group.missing) goPart(part === 1 ? 2 : 3)
+                  }}
+                >
+                  {group.missing ? `Escolha mais ${group.missing}` : part === 1 ? 'Escolher interpessoais' : 'Revisar meta'}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <Card className="matriz__review matriz__enter">
+              {groups.map((g) => (
+                <section key={g.part} className="matriz__review-group">
+                  <div className="matriz__review-head">
+                    <h2>{g.title}</h2>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => goPart(g.part)} aria-label={`Editar ${g.title.toLowerCase()}`}>
+                      Editar
+                    </Button>
+                  </div>
+                  <ul className="matriz__goals">
+                    {g.chosen.map((skill) => (
+                      <li key={skill.key}>
+                        <span title={skill.label}>{skill.label}</span>
+                        <span className="matriz__goal-levels">
+                          de {today[skill.key]} para <strong>{priorities[skill.key]}</strong>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </Card>
+          )}
         </div>
-        <div className="matriz__side" data-after>
-          <Card>
+
+        <div className="matriz__goal-side">
+          {part === 3 && (
+            <Card className="matriz__save matriz__enter">
+              <form action={submit} className="matriz__save-form">
+                <AchievementArt kind="rumo" size={96} />
+                <p className="matriz__milestone-note">Conquista {ACHIEVEMENTS.rumo.name}</p>
+                <Button type="submit" loading={pending}>
+                  Salvar minha meta
+                </Button>
+                <p className="matriz__hint">
+                  Ao salvar, {XP_GOAL + XP_COMPLETE} XP de reconhecimento: {XP_GOAL} pela meta e {XP_COMPLETE} por concluir a matriz. Dá para
+                  mudar a meta depois.
+                </p>
+                <FormMessage tone="error">{error}</FormMessage>
+              </form>
+            </Card>
+          )}
+          <Card className="matriz__forecast">
             <CardHeader>
-              <h2>Evolução prevista</h2>
+              <h2>Hoje e daqui a 6 meses</h2>
             </CardHeader>
-            <MatrixRadar skills={skills} current={today} target={target} values={false} />
+            <MatrixRadar skills={skills} current={today} target={target} values={false} guided />
             <Legend />
           </Card>
-          <Card className="matriz__summary">
-            <SummaryTitle title="Resumo da meta" hint={`${chosen.length} de ${PRIORITIES * 2} prioridades escolhidas`} />
-            {chosen.length ? (
-              <ul className="matriz__goals">
-                {chosen.map((skill) => (
-                  <li key={skill.key} className="matriz__enter">
-                    <span>{skill.label}</span>
-                    <span
-                      className="matriz__goal-levels"
-                      aria-label={priorities[skill.key] ? `de ${today[skill.key]} para ${priorities[skill.key]}` : 'meta a escolher'}
-                    >
-                      {today[skill.key]} → <strong key={priorities[skill.key] ?? 'none'}>{priorities[skill.key] ?? '–'}</strong>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="matriz__hint matriz__goals-empty">Marque as habilidades que você quer priorizar.</p>
-            )}
-            <StrengthList
-              groups={groups.map((group) => ({
-                key: group.key,
-                label: group.label,
-                grade: gradeOf(group.skills, target),
-                from: gradeOf(group.skills, today),
-              }))}
-            />
-          </Card>
+          <Link to="/app/matriz?etapa=hoje" className="matriz__back-link">
+            Voltar para as respostas
+          </Link>
         </div>
       </div>
-      <FormMessage tone="error">{error}</FormMessage>
-      <div className="matriz__actions">
-        <Button type="button" variant="secondary" onClick={onBack} disabled={pending}>
-          Voltar
-        </Button>
-        <Button type="submit" loading={pending}>
-          Salvar matriz
-        </Button>
-      </div>
-    </form>
+    </div>
   )
 }
 

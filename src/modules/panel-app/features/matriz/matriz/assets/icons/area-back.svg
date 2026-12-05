@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none" stroke-linejoin="round" stroke-linecap="round">
+<path d="M80 6 L81 17 M98 11 L92 20 M110 30 L99 31" stroke="#1E1233" stroke-width="11"/>
+<path d="M80 6 L81 17 M98 11 L92 20 M110 30 L99 31" stroke="#8B5CF6" stroke-width="4.5"/>
+<g transform="rotate(-10 46 44)">
+<rect x="10" y="12" width="70" height="56" rx="10" fill="#C4B5FD" stroke="#1E1233" stroke-width="4.5"/>
+<rect x="18" y="20" width="54" height="40" rx="6" fill="#2E1065" stroke="#1E1233" stroke-width="3.5"/>
+<path d="M36 33 L28 40 L36 47 M54 33 L62 40 L54 47 M47 30 L43 50" stroke="#C4B5FD" stroke-width="4.5"/>
+</g>
+<path d="M20 95 L94 82 L95 88 L22 101 Z" fill="#6A2FE0" stroke="#1E1233" stroke-width="4.5"/>
+<path d="M10 81 L82 69 L94 82 L20 95 Z" fill="#FFF6EC" stroke="#1E1233" stroke-width="4.5"/>
+<path d="M40 86 L62 82" stroke="#2E1065" stroke-width="5"/>
+<g fill="#8B5CF6" stroke="#1E1233" stroke-width="4.5">
+<rect x="87.5" y="57" width="9" height="10" rx="2"/>
+<rect x="87.5" y="57" width="9" height="10" rx="2" transform="rotate(45 92 78)"/>
+<rect x="87.5" y="57" width="9" height="10" rx="2" transform="rotate(90 92 78)"/>
+<rect x="87.5" y="57" width="9" height="10" rx="2" transform="rotate(135 92 78)"/>
+<rect x="87.5" y="57" width="9" height="10" rx="2" transform="rotate(180 92 78)"/>
+<rect x="87.5" y="57" width="9" height="10" rx="2" transform="rotate(225 92 78)"/>
+<rect x="87.5" y="57" width="9" height="10" rx="2" transform="rotate(270 92 78)"/>
+<rect x="87.5" y="57" width="9" height="10" rx="2" transform="rotate(315 92 78)"/>
+<circle cx="92" cy="78" r="15"/>
+</g>
+<g fill="#8B5CF6">
+<rect x="89.75" y="59" width="4.5" height="8"/>
+<rect x="89.75" y="59" width="4.5" height="8" transform="rotate(45 92 78)"/>
+<rect x="89.75" y="59" width="4.5" height="8" transform="rotate(90 92 78)"/>
+<rect x="89.75" y="59" width="4.5" height="8" transform="rotate(135 92 78)"/>
+<rect x="89.75" y="59" width="4.5" height="8" transform="rotate(180 92 78)"/>
+<rect x="89.75" y="59" width="4.5" height="8" transform="rotate(225 92 78)"/>
+<rect x="89.75" y="59" width="4.5" height="8" transform="rotate(270 92 78)"/>
+<rect x="89.75" y="59" width="4.5" height="8" transform="rotate(315 92 78)"/>
+</g>
+<circle cx="92" cy="78" r="6" fill="#FFF6EC" stroke="#1E1233" stroke-width="4"/>
+</svg>

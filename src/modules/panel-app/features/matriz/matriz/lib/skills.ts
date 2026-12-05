@@ -58,18 +58,46 @@ export const SKILLS: Skill[] = [
   { key: 'soft-organization', area: null, label: 'Gestão de tarefas e tempo', short: 'Gestão de tarefas', description: 'Priorizar, estimar e entregar o que combinou.' },
 ]
 
-/** What each level means in practice, shown as the member picks it. */
+/** What each level means in practice, in the member's words. */
 export const LEVEL_GUIDE: Record<number, string> = {
-  1: 'Ainda não teve contato com isso na prática.',
-  2: 'Já sabe o que é e para que serve.',
-  3: 'Faz o básico seguindo um tutorial ou um exemplo.',
-  4: 'Entrega tarefas simples com apoio de alguém.',
-  5: 'Entrega tarefas do dia a dia sozinho, às vezes pedindo ajuda.',
-  6: 'Entrega soluções completas e entende os trade-offs.',
-  7: 'Resolve problemas difíceis e revisa o trabalho de outras pessoas.',
-  8: 'Define padrões e orienta quem está começando.',
-  9: 'É referência no time e decide como o tema é tratado.',
-  10: 'É referência fora do time e ensina o tema para a comunidade.',
+  1: 'Nunca pratiquei, só ouvi falar.',
+  2: 'Já li ou assisti algo, mas ainda não pratiquei.',
+  3: 'Faço o básico seguindo um tutorial ou um exemplo.',
+  4: 'Entrego tarefas simples com apoio de alguém.',
+  5: 'Entrego tarefas do dia a dia, às vezes pedindo ajuda.',
+  6: 'Entrego soluções completas e entendo os trade-offs.',
+  7: 'Resolvo problemas difíceis e reviso o trabalho de outras pessoas.',
+  8: 'Defino padrões e oriento quem está começando.',
+  9: 'Sou referência no time para esse tema.',
+  10: 'Sou referência fora do time: ensino e defino rumos.',
+}
+
+/** The scale in five bands of two levels each. */
+export const LEVEL_BANDS: { name: string; levels: [number, number] }[] = [
+  { name: 'Ainda não pratiquei', levels: [1, 2] },
+  { name: 'Faço com apoio', levels: [3, 4] },
+  { name: 'Faço com autonomia', levels: [5, 6] },
+  { name: 'Resolvo e oriento', levels: [7, 8] },
+  { name: 'Sou referência', levels: [9, 10] },
+]
+
+export const bandOf = (level: number) => LEVEL_BANDS.find((band) => band.levels.includes(level))?.name ?? ''
+
+/**
+ * Recognition for rating oneself: it counts answers, never their value, so a low answer is worth the
+ * same as a high one. Computed from the matrix, never stored.
+ */
+export const XP_PER_ANSWER = 10
+export const XP_PER_ACHIEVEMENT = 25
+/** Saving the 6-month goal, and finishing the matrix with it. */
+export const XP_GOAL = 50
+export const XP_COMPLETE = 100
+
+/** The skills ordered by level, the highest first; a tie keeps the catalog's order. */
+export function byLevel(skills: Skill[], levels: Record<string, number | null>, order: 'high' | 'low'): Skill[] {
+  const rated = skills.filter((s) => levels[s.key] != null)
+  const sign = order === 'high' ? -1 : 1
+  return [...rated].sort((a, b) => sign * ((levels[a.key] as number) - (levels[b.key] as number)))
 }
 
 /**
@@ -158,6 +186,16 @@ export function validateArea(area: MatrixArea | null, seniority: Seniority | nul
 /** How many skills of each group, technical and interpersonal, the member prioritizes for the next 6 months. */
 export const PRIORITIES = 3
 
+/** In 6 months, 1 to 3 points in a skill is a good pace, so a goal goes up to 3 above today. */
+export const GOAL_MAX_GAIN = 3
+export const GOAL_PACES = [
+  { gain: 1, name: 'Ritmo leve' },
+  { gain: 2, name: 'Ritmo sugerido' },
+  { gain: 3, name: 'Ritmo puxado' },
+] as const
+/** A skill marked as a priority starts at the suggested pace. */
+export const defaultGoal = (today: number) => Math.min(today + 2, LEVEL_MAX)
+
 /**
  * The goal of one group, once every skill in it has one: the priorities are the skills that grow, and
  * there are 3 of them, or every skill still below 10 when fewer are left. The others keep today's level.
@@ -180,6 +218,8 @@ export function validateSkills({ area, skills }: MatrixInput): string | null {
   if (skills.some((s) => !isLevel(s.current))) return `Use níveis de ${LEVEL_MIN} a ${LEVEL_MAX}.`
   if (skills.some((s) => s.target !== null && (!isLevel(s.target) || s.target < s.current)))
     return 'A meta fica entre o seu nível de hoje e 10.'
+  if (skills.some((s) => s.target !== null && s.target > s.current + GOAL_MAX_GAIN))
+    return `Em 6 meses, a meta vai até ${GOAL_MAX_GAIN} pontos acima de hoje.`
   return priorityError(hardSkillsOf(area), skills) ?? priorityError(SOFT_SKILLS, skills)
 }
 

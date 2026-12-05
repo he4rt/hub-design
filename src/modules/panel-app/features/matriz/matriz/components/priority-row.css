@@ -1,61 +1,89 @@
-/* Laid out as a skill on the step before: name and level on top, the 1 to 10 and its meaning under it. */
+/*
+ * A skill on the goal step: its name, then the trail from 1 to 10 in the Hub's trajectory style. Purple
+ * up to today; once a priority, dashed blue up to the goal, with the points within reach to pick from.
+ */
 .priority-row {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-width: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  /* The second pixel of the chosen border, without moving what is inside. */
+  outline: 1px solid transparent;
+  outline-offset: -2px;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    outline-color var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+
+  /* Softer on the dark theme, where the brand weighs more, as on the first step. */
+  &[data-selected] {
+    border-color: light-dark(var(--brand), color-mix(in srgb, var(--brand) 55%, var(--surface)));
+    outline-color: light-dark(var(--brand), color-mix(in srgb, var(--brand) 55%, var(--surface)));
+  }
+
+  &[data-locked] {
+    opacity: 0.7;
+  }
 }
 
 .priority-row__head {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-3);
+  cursor: pointer;
+
+  [data-locked] > & {
+    cursor: not-allowed;
+  }
+}
+
+.priority-row__check.ui-checkbox {
+  width: 22px;
+  height: 22px;
 }
 
 .priority-row__name {
   display: flex;
-  flex: 1;
   flex-direction: column;
   min-width: 0;
   font: var(--text-body-strong);
-  cursor: pointer;
+
+  > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
-.priority-row__description {
+.priority-row__now {
   color: var(--text-muted);
   font: var(--text-caption);
 }
 
-.priority-row__levels {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  color: var(--text-muted);
-  font: var(--text-body-strong);
-  font-variant-numeric: tabular-nums;
-  white-space: pre;
+.priority-row__meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
 }
 
-/* Today in the same pill and purple as the step before; the goal beside it in the goal's blue. */
-.priority-row__today {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 32px;
-  height: 32px;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  color: var(--brand-text);
+.priority-row__levels {
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .priority-row__target {
+  display: inline-block;
+  color: var(--info-text);
+  font: var(--text-subheading);
   animation: priority-row-pop var(--dur-medium) var(--ease-spring);
-
-  strong {
-    color: var(--info-text);
-    font-weight: 700;
-  }
 }
 
 @keyframes priority-row-pop {
@@ -65,23 +93,183 @@
   }
 }
 
-/* The levels open under the skill once it is a priority. */
-.priority-row__goal {
+/* The trail: ten points, each joined to the one before by a line in the color of its step. */
+.priority-row__track {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  margin-left: 34px;
+}
+
+.priority-row__stop {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+
+  &:not(:first-child)::before {
+    content: '';
+    position: absolute;
+    top: 11px;
+    right: 50%;
+    width: 100%;
+    border-top: 2px solid var(--border);
+    transition: border-color var(--dur-medium) var(--ease-out);
+  }
+
+  &[data-step='past']::before,
+  &[data-step='today']::before {
+    border-top-color: var(--brand);
+  }
+
+  &[data-step='reach']::before,
+  &[data-step='goal']::before {
+    border-top: 2px dashed var(--info-text);
+  }
+
+  &[data-step='today'] {
+    color: var(--brand-text);
+    font-weight: 600;
+  }
+
+  &[data-step='option'],
+  &[data-step='reach'],
+  &[data-step='goal'] {
+    color: var(--info-text);
+  }
+
+  &[data-step='goal'] {
+    font-weight: 700;
+  }
+}
+
+button.priority-row__stop {
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+.priority-row__dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+
+  &::after {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-pill);
+    background: var(--border);
+    box-shadow: 0 0 0 3px var(--surface);
+    transition:
+      width var(--dur-medium) var(--ease-spring),
+      height var(--dur-medium) var(--ease-spring),
+      background var(--dur-medium) var(--ease-out);
+  }
+
+  [data-step='past'] > &::after {
+    background: var(--brand);
+  }
+
+  [data-step='today'] > &::after {
+    width: 12px;
+    height: 12px;
+    background: var(--brand);
+  }
+
+  /* A goal within reach: an open blue ring to click. */
+  [data-step='option'] > &::after {
+    width: 12px;
+    height: 12px;
+    background: var(--surface);
+    box-shadow:
+      0 0 0 3px var(--surface),
+      inset 0 0 0 2px var(--info-text);
+  }
+
+  [data-step='reach'] > &::after {
+    background: var(--info-text);
+  }
+
+  [data-step='goal'] > &::after {
+    width: 16px;
+    height: 16px;
+    background: var(--info-text);
+    box-shadow:
+      0 0 0 3px var(--surface),
+      0 0 0 6px var(--info-bg);
+  }
+}
+
+@media (hover: hover) {
+  button.priority-row__stop[data-step='option']:hover .priority-row__dot::after {
+    background: var(--info-bg);
+  }
+}
+
+/* The chosen goal in words, under the trail; it holds its line while the goal changes. */
+.priority-row__pick {
+  min-height: 39px;
+  margin-left: 34px;
+  font: var(--text-body-strong);
+}
+
+.priority-row__pick-text {
+  display: block;
   animation: priority-row-open var(--dur-medium) var(--ease-out);
+
+  > span {
+    display: block;
+    color: var(--text-muted);
+    font: var(--text-caption);
+  }
 }
 
 @keyframes priority-row-open {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(-2px);
   }
 }
 
-.priority-row__hint {
-  min-height: 18px;
-  color: var(--text-muted);
-  font: var(--text-caption);
+@media (max-width: 767px) {
+  .priority-row {
+    padding: var(--space-3);
+  }
+
+  .priority-row__head {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .priority-row__meta {
+    flex-direction: row;
+    flex-wrap: wrap;
+    grid-column: 2;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--space-2);
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  .priority-row__track,
+  .priority-row__pick {
+    margin-left: 0;
+  }
 }

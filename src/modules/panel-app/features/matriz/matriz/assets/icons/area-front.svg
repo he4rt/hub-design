@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none" stroke-linejoin="round" stroke-linecap="round">
+<path d="M64 10 L70 18 M78 4 L78 16 M92 10 L86 18" stroke="#1E1233" stroke-width="11"/>
+<path d="M64 10 L70 18 M78 4 L78 16 M92 10 L86 18" stroke="#8B5CF6" stroke-width="4.5"/>
+<g transform="rotate(10 52 62)">
+<rect x="8" y="32" width="88" height="62" rx="12" fill="#6A2FE0" stroke="#1E1233" stroke-width="4.5"/>
+<rect x="17" y="41" width="70" height="44" rx="5" fill="#FFF6EC" stroke="#1E1233" stroke-width="4"/>
+<path d="M30 52 L74 56" stroke="#1E1233" stroke-width="2.5"/>
+<path d="M28 76 Q52 36 76 78" stroke="#1E1233" stroke-width="3.5"/>
+<circle cx="30" cy="52" r="3.5" fill="#C4B5FD" stroke="#1E1233" stroke-width="2.5"/>
+<circle cx="74" cy="56" r="3.5" fill="#C4B5FD" stroke="#1E1233" stroke-width="2.5"/>
+<rect x="48" y="50" width="8" height="8" rx="1.5" fill="#C4B5FD" stroke="#1E1233" stroke-width="3"/>
+<circle cx="28" cy="76" r="4.5" fill="#C4B5FD" stroke="#1E1233" stroke-width="3"/>
+<circle cx="76" cy="78" r="4.5" fill="#C4B5FD" stroke="#1E1233" stroke-width="3"/>
+</g>
+<g transform="rotate(22 103 44)">
+<rect x="97" y="18" width="12" height="38" rx="5" fill="#8B5CF6" stroke="#1E1233" stroke-width="4.5"/>
+<path d="M97 27 H109" stroke="#1E1233" stroke-width="3"/>
+<path d="M97 56 L109 56 L103 69 Z" fill="#FFF6EC" stroke="#1E1233" stroke-width="4"/>
+<path d="M101.2 64.8 L104.8 64.8 L103 69 Z" fill="#1E1233"/>
+</g>
+<g transform="rotate(-12 96 94)">
+<rect x="80" y="80" width="32" height="28" rx="6" fill="#C4B5FD" stroke="#1E1233" stroke-width="4.5"/>
+<rect x="84.5" y="84.5" width="7" height="7" rx="1.5" fill="#8B5CF6"/>
+<rect x="93.5" y="84.5" width="7" height="7" rx="1.5" fill="#8B5CF6"/>
+<rect x="102.5" y="84.5" width="5.5" height="7" rx="1.5" fill="#FDE68A"/>
+<rect x="84.5" y="94.5" width="7" height="7" rx="1.5" fill="#8B5CF6"/>
+<rect x="93.5" y="94.5" width="7" height="7" rx="1.5" fill="#8B5CF6"/>
+<rect x="102.5" y="94.5" width="5.5" height="7" rx="1.5" fill="#6A2FE0"/>
+</g>
+<path d="M108 68 Q109.1 72.9 114 74 Q109.1 75.1 108 80 Q106.9 75.1 102 74 Q106.9 72.9 108 68 Z" fill="#8B5CF6" stroke="#1E1233" stroke-width="2.5"/>
+</svg>

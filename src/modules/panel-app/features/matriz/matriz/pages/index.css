@@ -32,36 +32,9 @@
   }
 }
 
-/* The onboarding's quiet stepper, with each step named under its line. */
+/* The shared stepper, a little lower than the page's top, with room before the title. */
 .matriz__steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-  /* A little lower than the page's top, with room before the title. */
-  margin: var(--space-2) 0 var(--space-4);
-  padding: 0;
-  list-style: none;
-
-  li {
-    min-width: 0;
-    padding-top: var(--space-2);
-    border-top: 2px solid var(--border);
-    color: var(--text-muted);
-    font: var(--text-caption);
-    transition:
-      border-color var(--dur-medium) var(--ease-out),
-      color var(--dur-medium) var(--ease-out);
-
-    &[data-state='done'] {
-      border-top-color: var(--brand-soft-border);
-    }
-
-    &[data-state='current'] {
-      border-top-color: var(--brand);
-      color: var(--text);
-      font-weight: 600;
-    }
-  }
+  margin: var(--space-2) 0 var(--space-6);
 }
 
 .matriz__hint {
@@ -69,24 +42,285 @@
   color: var(--text-muted);
 }
 
-/* The area's icon, in the competency purple once the area is chosen. */
-.matriz__area-label {
+/* Four area cards need more room than the app's default reading column. */
+.app-layout__content:has(.matriz__setup, .matriz__assess) {
+  max-width: var(--content-max);
+}
+
+.matriz__setup {
+  gap: var(--space-8);
+}
+
+.matriz__setup-steps {
+  display: flex;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--space-3);
+
+    &::after {
+      content: '';
+      flex: 1;
+      min-width: var(--space-6);
+      border-top: 1px solid var(--border-strong);
+    }
+
+    &:last-child {
+      flex: none;
+    }
+
+    &:last-child::after {
+      content: none;
+    }
+  }
+}
+
+.matriz__setup-number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-muted);
+  font: var(--text-body-strong);
+
+  [aria-current='step'] & {
+    border-color: var(--brand);
+    background: var(--brand);
+    color: var(--on-brand);
+  }
+
+  [data-state='done'] & {
+    border-color: transparent;
+    background: var(--brand-tint);
+    color: var(--brand-text);
+  }
+}
+
+/* A saved step opens on click; the whole name is the target. */
+.matriz__setup-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover .matriz__setup-title {
+    color: var(--brand-text);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+.matriz__setup-title,
+.matriz__setup-duration {
+  display: block;
+}
+
+.matriz__setup-title {
+  font: var(--text-body);
+
+  [aria-current='step'] & {
+    font: var(--text-body-strong);
+  }
+}
+
+.matriz__setup-duration {
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+.matriz__duration {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+.matriz__area-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: var(--space-4);
+}
+
+.matriz__area-option.ui-button {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: var(--space-3);
+  height: auto;
+  padding: var(--space-5);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-lg);
+  text-align: left;
+  white-space: normal;
+
+  &[aria-pressed='true'] {
+    border-color: light-dark(var(--brand), var(--border-strong));
+    background: light-dark(color-mix(in srgb, var(--surface), var(--brand-tint) 25%), var(--surface-2));
+  }
+}
+
+.matriz__area-name {
+  font: var(--text-subheading);
+  letter-spacing: -0.02em;
+}
+
+.matriz__area-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+
+  .ui-badge[data-variant='comp'] {
+    background: light-dark(var(--brand-tint), var(--surface-2));
+    color: light-dark(var(--brand-tint-text), var(--text-muted));
+
+    [aria-pressed='true'] & {
+      background: light-dark(var(--brand-tint), var(--surface));
+    }
+  }
+}
+
+.matriz__area-check {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  color: var(--on-brand);
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-medium) var(--ease-spring);
+
+  [aria-pressed='true'] & {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.matriz__level-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: var(--space-3);
+}
+
+.matriz__level-option.ui-button {
+  height: 56px;
+  border: 2px solid var(--border);
+
+  &[aria-pressed='true'] {
+    border-color: light-dark(var(--brand), var(--border-strong));
+    background: light-dark(var(--brand-tint), var(--surface-2));
+  }
+}
+
+.matriz__level-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 22px;
+
+  span {
+    width: 5px;
+    height: 6px;
+    border-radius: var(--radius-sm);
+    background: light-dark(color-mix(in srgb, var(--surface), var(--brand) 25%), var(--border));
+    transition: background var(--dur-fast) var(--ease-out);
+  }
+
+  span:nth-child(2) { height: 10px; }
+  span:nth-child(3) { height: 14px; }
+  span:nth-child(4) { height: 18px; }
+  span:nth-child(5) { height: 22px; }
+  span[data-filled] { background: light-dark(var(--brand), var(--text-muted)); }
+
+  [aria-pressed='true'] & span[data-filled] {
+    background: light-dark(var(--brand), var(--brand-text));
+  }
+}
+
+.matriz__level-guide {
+  gap: var(--space-3);
+}
+
+.matriz__level-description {
+  min-height: 2lh;
+}
+
+.matriz__level-tip {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+.matriz__setup-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 767px) {
+  .matriz__setup-steps {
+    flex-direction: column;
+    gap: var(--space-6);
+
+    li {
+      position: relative;
+    }
+
+    li::after {
+      position: absolute;
+      top: 36px;
+      bottom: calc(-1 * var(--space-6));
+      left: 18px;
+      min-width: 0;
+      border-top: none;
+      border-left: 1px solid var(--border-strong);
+    }
+  }
+
+  .matriz__level-description {
+    min-height: 4lh;
+  }
+
+  .matriz__setup-footer .matriz__actions {
+    width: 100%;
+  }
 }
 
 .matriz__area-icon {
   flex: none;
   color: var(--text-muted);
-  transition:
-    color var(--dur-fast) var(--ease-out),
-    transform var(--dur-medium) var(--ease-spring);
-
-  .matriz__area[data-state='checked'] & {
-    color: var(--brand-text);
-    transform: scale(1.12);
-  }
 }
 
 /* Context and action: the ratings beside the matrix, which stays in view while the list scrolls. */
@@ -97,13 +331,6 @@
   gap: var(--space-4);
 }
 
-.matriz__main {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  min-width: 0;
-}
-
 .matriz__section {
   display: flex;
   flex-direction: column;
@@ -112,60 +339,6 @@
   h2 {
     font: var(--text-subheading);
   }
-}
-
-/* The area cards side by side; on a phone, one per row. */
-.matriz__areas.ui-radio-cards {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-/* The level of the chosen area: its name above the segmented control. */
-.matriz__level.ui-card {
-  gap: var(--space-3);
-  transition: opacity var(--dur-medium) var(--ease-out);
-
-  &[data-empty] {
-    opacity: 0.6;
-  }
-}
-
-.matriz__level-area {
-  min-width: 0;
-  overflow: hidden;
-  font: var(--text-body-strong);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.matriz__choice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-height: 46px;
-  padding: var(--space-3) 0;
-  border-block: 1px solid var(--border);
-}
-
-.matriz__choice-area {
-  font: var(--text-body-strong);
-}
-
-.matriz__choice-skills {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-/* Five rows reserved, so the card keeps its height while the member picks. */
-.matriz__skill-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-height: calc(5 * 21px + 4 * var(--space-1));
-  margin: 0;
-  padding-left: var(--space-5);
 }
 
 /* What a choice changed rises in. */
@@ -645,15 +818,750 @@
     order: -1;
   }
 
-  /* On the first page and on the goal, the choices come first and the summary after them. */
-  .matriz__main + .matriz__preview,
+  /* On the goal, the choices come first and the summary after them. */
   .matriz__side[data-after] {
     order: 0;
   }
 }
 
-@media (max-width: 767px) {
-  .matriz__areas.ui-radio-cards {
+/* ---- Onde você está: one skill at a time, with the matrix drawing itself beside. ---- */
+.matriz__assess {
+  gap: var(--space-4);
+}
+
+.matriz__assess-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: calc(-1 * var(--space-2));
+}
+
+.matriz__xp {
+  position: relative;
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+/* +10 XP rises and fades over the total; decorative. */
+.matriz__xp-gain {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  color: var(--brand-text);
+  font: var(--text-caption);
+  font-weight: 700;
+  pointer-events: none;
+  animation: matriz-xp-gain 0.9s var(--ease-out) forwards;
+}
+
+@keyframes matriz-xp-gain {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-24px);
+  }
+}
+
+/* Progress: five segments per group and the achievement each group unlocks. */
+.matriz__progress.ui-card {
+  flex-direction: row;
+  gap: var(--space-6);
+  padding: var(--space-3) var(--space-4);
+}
+
+.matriz__progress-group {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.matriz__progress-track {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.matriz__progress-label {
+  overflow: hidden;
+  color: var(--text-muted);
+  font: var(--text-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.matriz__segments {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-1);
+
+  span {
+    height: 6px;
+    border-radius: var(--radius-pill);
+    background: var(--border);
+    transition: background var(--dur-medium) var(--ease-out);
+  }
+
+  span[data-state='current'] {
+    background: color-mix(in srgb, var(--brand) 40%, var(--surface));
+  }
+
+  span[data-state='done'] {
+    background: var(--brand);
+  }
+}
+
+.matriz__achievement {
+  position: relative;
+  display: inline-block;
+  flex: none;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    transition:
+      filter var(--dur-slow) var(--ease-out),
+      opacity var(--dur-slow) var(--ease-out);
+  }
+
+  &[data-locked] img {
+    filter: grayscale(1);
+    opacity: 0.45;
+  }
+}
+
+.matriz__achievement-lock {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--surface);
+  border-radius: var(--radius-pill);
+  background: var(--text-muted);
+  color: var(--surface);
+}
+
+.matriz__assess-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: stretch;
+  gap: var(--space-4);
+}
+
+/* The question card. */
+.matriz__question.ui-card {
+  gap: var(--space-5);
+  padding: 28px;
+
+
+  &:not([data-phase='question']) {
+    border: 2px solid color-mix(in srgb, var(--brand) 30%, var(--surface));
+  }
+}
+
+.matriz__question-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-5);
+
+  > img {
+    flex: none;
+  }
+
+  h1 {
+    font: var(--text-display);
+    letter-spacing: -0.04em;
+  }
+}
+
+.matriz__question-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.matriz__question-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+.matriz__question-description {
+  color: var(--text-muted);
+}
+
+.matriz__scale-title {
+  margin-bottom: calc(-1 * var(--space-2));
+  font: var(--text-body-strong);
+}
+
+.matriz__scale {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.matriz__band {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 10px var(--space-2) var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  transition: background var(--dur-medium) var(--ease-out);
+
+  &[data-active] {
+    background: var(--brand-tint);
+  }
+}
+
+.matriz__band-name {
+  display: grid;
+  place-items: center;
+  min-height: 32px;
+  color: var(--text-muted);
+  font: var(--text-label);
+  text-align: center;
+
+  [data-active] > & {
+    color: var(--brand-tint-text);
+  }
+}
+
+.matriz__band-levels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.matriz__band-level.ui-button {
+  height: 48px;
+  padding: 0;
+  border: 2px solid var(--border);
+  font: var(--text-subheading);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+
+  [data-active] &[aria-pressed='false'] {
+    border-color: color-mix(in srgb, var(--brand) 40%, var(--surface));
+  }
+
+  &[aria-pressed='true'],
+  &[aria-pressed='true']:hover:not(:disabled) {
+    border-color: var(--brand);
+    background: var(--brand);
+    color: var(--on-brand);
+  }
+}
+
+/* What the answer means, in a box that keeps its height with or without one. */
+.matriz__answer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 72px;
+  padding: 14px var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  transition: background var(--dur-medium) var(--ease-out);
+
+  &[data-answered] {
+    background: var(--brand-tint);
+    color: var(--text);
+  }
+
+  strong {
+    display: block;
+  }
+}
+
+.matriz__answer-number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  color: var(--on-brand);
+  font: var(--text-subheading);
+  font-variant-numeric: tabular-nums;
+  animation: matriz-pop var(--dur-medium) var(--ease-spring);
+}
+
+.matriz__answer-band {
+  display: block;
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+/* Without an answer the next step waits, in neutral gray instead of the brand. */
+.matriz__next.ui-button[aria-disabled='true'] {
+  border-color: var(--border);
+  background: var(--border);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+/* Pause and end: the achievement and what comes next, centered. */
+.matriz__milestone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  text-align: center;
+
+  > .matriz__achievement {
+    animation: matriz-achievement var(--dur-slow) var(--ease-spring);
+  }
+
+  h1 {
+    font: var(--text-display);
+    letter-spacing: -0.04em;
+  }
+
+  > p {
+    max-width: 520px;
+  }
+}
+
+@keyframes matriz-achievement {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+.matriz__milestone-note {
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+/* Strongest and to grow: two recessed lists side by side, each skill with its band and level. */
+.matriz__highlights {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: var(--space-3);
+  width: 100%;
+  margin-top: var(--space-2);
+  text-align: left;
+}
+
+.matriz__highlight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font: var(--text-body-strong);
+
+    svg {
+      flex: none;
+      color: var(--brand-text);
+    }
+  }
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-2) 0;
+    border-top: 1px solid var(--border);
+  }
+}
+
+.matriz__highlight-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  > span:first-child {
+    overflow: hidden;
+    font: var(--text-body-strong);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.matriz__highlight-band {
+  color: var(--text-muted);
+  font: var(--text-caption);
+}
+
+.matriz__highlight-level {
+  flex: none;
+  color: var(--text-muted);
+  font: var(--text-subheading);
+  font-variant-numeric: tabular-nums;
+
+  [data-kind='strong'] & {
+    color: var(--brand-text);
+  }
+}
+
+.matriz__milestone-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.matriz__drawing.ui-card {
+  .matrix-radar {
+    flex: 1;
+  }
+
+  h2 {
+    font: var(--text-body-strong);
+  }
+}
+
+.matriz__drawing-note {
+  font: var(--text-caption);
+  text-align: center;
+}
+
+@media (max-width: 1023px) {
+  .matriz__assess-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+}
+
+@media (max-width: 767px) {
+  .matriz__progress.ui-card {
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .matriz__question.ui-card {
+    padding: var(--space-5);
+  }
+
+  .matriz__question-head {
+    flex-direction: column;
+    gap: var(--space-3);
+
+    > img {
+      width: 56px;
+      height: 56px;
+    }
+  }
+
+  /* On a phone each band is a row: its name, then its two numbers. */
+  .matriz__scale {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .matriz__band {
+    flex-direction: row;
+    align-items: center;
+    padding: var(--space-2);
+  }
+
+  .matriz__band-name {
+    flex: 1;
+    place-items: center start;
+    min-height: 0;
+    padding-left: var(--space-1);
+    text-align: left;
+  }
+
+  .matriz__band-levels {
+    flex: none;
+    width: 112px;
+  }
+
+  .matriz__highlights {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- Every phase of the assessment at the height of the end screen, with no empty band. ---- */
+.matriz__assess-grid {
+  min-height: 688px;
+}
+
+.matriz__question.ui-card {
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+
+.matriz__question-description,
+.matriz__answer {
+  font-size: 15px;
+  line-height: 23px;
+}
+
+.matriz__scale-title {
+  font: var(--text-subheading);
+}
+
+.matriz__band {
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-2) var(--space-2);
+}
+
+.matriz__band-name {
+  min-height: 36px;
+  font: var(--text-body-strong);
+}
+
+.matriz__band-level.ui-button {
+  height: 64px;
+  font: var(--text-title);
+}
+
+.matriz__answer {
+  min-height: 96px;
+}
+
+.matriz__milestone {
+  flex: 1;
+  justify-content: center;
+
+  [data-phase='pause'] > & {
+    gap: var(--space-4);
+  }
+}
+
+/* The radar on top, then every answer in a list that fills the card down to the note. */
+.matriz__drawing.ui-card {
+  justify-content: space-between;
+}
+
+/* The answers in text under the radar, two columns, the skill being asked in bold. */
+.matriz__drawing-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: 7px 0;
+    border-top: 1px solid var(--border);
+    color: var(--text-muted);
+    font: var(--text-body);
+
+    > span:first-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  li[data-focus] {
+    color: var(--text);
+    font-weight: 700;
+  }
+}
+
+.matriz__drawing-level {
+  flex: none;
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1023px) {
+  .matriz__assess-grid {
+    min-height: 0;
+  }
+
+  .matriz__drawing-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 var(--space-4);
+  }
+}
+
+@media (max-width: 767px) {
+  .matriz__band-level.ui-button {
+    height: 48px;
+    font: var(--text-subheading);
+    font-weight: 700;
+  }
+}
+
+/* ---- Meta de 6 meses: three parts, the choices beside the radar of today and the goal. ---- */
+.matriz__goal-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font: var(--text-caption);
+
+  .matriz__segments {
+    grid-template-columns: repeat(3, minmax(0, 120px));
+  }
+}
+
+.matriz__goal-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.matriz__goal-main,
+.matriz__goal-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.matriz__goal-side {
+  position: sticky;
+  top: var(--space-6);
+}
+
+.matriz__pick.ui-card,
+.matriz__review.ui-card,
+.matriz__save.ui-card,
+.matriz__forecast.ui-card {
+  h2 {
+    font: var(--text-body-strong);
+  }
+}
+
+.matriz__pick-count {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.matriz__pick-dots {
+  display: inline-flex;
+  gap: 3px;
+
+  span {
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-pill);
+    background: var(--border);
+    transition: background var(--dur-medium) var(--ease-out);
+  }
+
+  span[data-done] {
+    background: var(--brand);
+  }
+}
+
+.matriz__pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.matriz__goal-actions {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+/* The review: each group with its edit, one line per priority. */
+.matriz__review.ui-card {
+  gap: var(--space-6);
+}
+
+.matriz__review-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  .matriz__goals li > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.matriz__review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.matriz__save-form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+
+  > .matriz__achievement {
+    animation: matriz-pop var(--dur-slow) var(--ease-spring);
+  }
+
+  > .ui-button {
+    width: 100%;
+  }
+
+  .matriz__hint {
+    font: var(--text-caption);
+  }
+}
+
+.matriz__forecast.ui-card .matrix-radar {
+  width: 100%;
+}
+
+.matriz__back-link {
+  align-self: center;
+  color: var(--brand-text);
+  font: var(--text-caption);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 1023px) {
+  .matriz__goal-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .matriz__goal-side {
+    position: static;
   }
 }

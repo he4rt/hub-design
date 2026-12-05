@@ -58,3 +58,47 @@
 .matrix-radar__goal {
   fill: var(--info-text);
 }
+
+/* Guided: the matrix taking shape while the member answers, on a recessed plate. */
+.matrix-radar__plate {
+  fill: var(--surface-2);
+}
+
+.matrix-radar[data-guided] {
+  .matrix-radar__current {
+    fill: color-mix(in srgb, var(--brand) 16%, transparent);
+    fill-opacity: 1;
+    stroke: var(--brand);
+  }
+
+  .matrix-radar__dot {
+    fill: var(--brand);
+  }
+
+  /* Drawn at about 0.6 of its size in the side card: 21 units read as about 13px. */
+  .matrix-radar__label {
+    fill: var(--text-muted);
+    font-size: 21px;
+    font-weight: 500;
+    transition: fill var(--dur-fast) var(--ease-out);
+  }
+
+  .matrix-radar__label[data-hard] {
+    fill: var(--brand-tint-text);
+  }
+
+  .matrix-radar__label[data-focus] {
+    fill: var(--text);
+    font-weight: 700;
+  }
+}
+
+/* The skill being asked: a white point ringed in brand, which moves as the answer changes. */
+.matrix-radar__focus {
+  fill: var(--surface);
+  stroke: var(--brand);
+  stroke-width: 3;
+  transition:
+    cx var(--dur-medium) var(--ease-out),
+    cy var(--dur-medium) var(--ease-out);
+}
