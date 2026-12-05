@@ -30,6 +30,7 @@ function generateProjects(count: number): ShowcaseProject[] {
     images: [],
     sharedOnFeed: false,
     shownOnProfile: true,
+    deletedAt: null,
     article: null,
     about: '',
     aboutSource: 'written',

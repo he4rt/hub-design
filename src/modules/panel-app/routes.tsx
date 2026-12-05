@@ -20,6 +20,7 @@ import DiscussionShow from './features/community/discussions/pages/show'
 import DiscussionFeedback from './features/community/discussions/pages/feedback'
 import ShowcaseCreate from './features/community/showcase/pages/create'
 import ShowcaseIndex from './features/community/showcase/pages/index'
+import ShowcaseEdit from './features/community/showcase/pages/edit'
 import ShowcaseShow from './features/community/showcase/pages/show'
 import Matriz from './features/matriz/matriz/pages/index'
 import MyApplications from './features/squads/applications/pages/index'
@@ -108,6 +109,7 @@ export const panelAppRoutes: RouteObject = {
         { path: 'showcase/new', Component: ShowcaseCreate },
         // The project page: its header, stepper and two columns in the same 1240px frame.
         { path: 'showcase/:slug', Component: ShowcaseShow },
+        { path: 'showcase/:slug/edit', Component: ShowcaseEdit },
       ],
     },
     {

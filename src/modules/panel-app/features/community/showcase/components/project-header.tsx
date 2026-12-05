@@ -1,6 +1,6 @@
 import { useTransition } from 'react'
 import { Link } from 'react-router'
-import { Bookmark, ChevronLeft, Code, ExternalLink, Eye, EyeOff } from 'lucide-react'
+import { Bookmark, ChevronLeft, Code, ExternalLink, Eye, EyeOff, Pencil } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { formatDay } from '@/lib/dates'
@@ -64,6 +64,14 @@ export function ProjectHeader({
                 {project.area === 'development' ? <Code size={16} aria-hidden /> : <ExternalLink size={16} aria-hidden />}
                 {link.label}
               </a>
+            </Button>
+          )}
+          {project.authorId === viewerId && project.publishedAt && (
+            <Button variant="secondary" asChild>
+              <Link viewTransition to={`/app/showcase/${project.slug}/edit`}>
+                <Pencil size={16} aria-hidden />
+                Editar projeto
+              </Link>
             </Button>
           )}
           {project.authorId === viewerId && project.publishedAt && <ProfileButton project={project} viewerId={viewerId} onError={onError} />}

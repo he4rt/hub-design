@@ -290,6 +290,10 @@ export function viewState(context: Context): MockDb {
   const feedPosts = state.feedPosts
     .filter((p) => p.userId === me || (!p.deletedAt && ((me && p.sharedOnFeed) || (p.shownOnProfile && published.has(p.userId)))))
     .map((p) => p.userId === me ? { ...p, removal: hideRemover(p.removal) } : { ...p, revisions: [], reactions: p.showReactionCounts ? p.reactions : p.reactions.filter((r) => r.userId === me) })
+  const shownProjects = state.showcaseProjects.filter(
+    (p) => !p.deletedAt && ((me && (p.publishedAt || p.authorId === me)) || (!me && p.publishedAt && published.has(p.authorId))),
+  )
+  const shownProjectIds = new Set(shownProjects.map((p) => p.id))
   const visibleCollections = new Set(feedPosts.flatMap((p) => p.collectionIds))
   // Comments are for members reading the Feed; a deleted one stays only for moderation.
   const discussed = new Set(feedPosts.filter((p) => p.sharedOnFeed && !p.deletedAt).map((p) => p.id))
@@ -325,11 +329,18 @@ export function viewState(context: Context): MockDb {
     muralNotificationOptOuts: state.muralNotificationOptOuts.filter((o) => o.userId === me),
     // A draft is its author's until it is published. A visitor reads only the published projects
     // of a published profile, as the profile's Showcase tab; feedback stays between members.
-    showcaseProjects: state.showcaseProjects.filter((p) => (me && (p.publishedAt || p.authorId === me)) || (!me && p.publishedAt && published.has(p.authorId))),
-    showcaseFeedbacks: me ? state.showcaseFeedbacks : [],
-    showcaseFeedbackVotes: me ? state.showcaseFeedbackVotes : [],
+    // A project its author deleted is gone for everyone; its feedback stays archived with the staff.
+    showcaseProjects: shownProjects,
+    showcaseFeedbacks: me ? state.showcaseFeedbacks.filter((f) => shownProjectIds.has(f.projectId)) : [],
+    showcaseFeedbackVotes: me ? state.showcaseFeedbackVotes.filter((v) => state.showcaseFeedbacks.some((f) => f.id === v.feedbackId && shownProjectIds.has(f.projectId))) : [],
     // What a member saved is theirs alone.
-    showcaseSaves: state.showcaseSaves.filter((s) => s.userId === me),
+    showcaseSaves: state.showcaseSaves.filter((s) => s.userId === me && shownProjectIds.has(s.projectId)),
+    // The staff's log is the staff's. A manual achievement shows wherever the profile shows; who granted it does not.
+    activityLog: [],
+    staffAchievements: state.staffAchievements.map((a) => ({ ...a, createdBy: '' })),
+    achievementGrants: state.achievementGrants
+      .filter((g) => !g.revokedAt && (g.userId === me || published.has(g.userId)))
+      .map((g) => ({ ...g, grantedBy: '', revokedBy: null, revokeReason: null })),
     feedCollections: state.feedCollections.filter((c) => c.userId === me || visibleCollections.has(c.id)),
     feedBookmarks: state.feedBookmarks.filter((b) => b.userId === me),
     skillMatrices: state.skillMatrices.filter((m) => m.userId === me),

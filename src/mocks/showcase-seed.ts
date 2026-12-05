@@ -40,6 +40,7 @@ function published(
     commercial: false,
     sharedOnFeed: false,
     shownOnProfile: true,
+    deletedAt: null,
     createdAt: at,
     updatedAt: at,
     ...fields,

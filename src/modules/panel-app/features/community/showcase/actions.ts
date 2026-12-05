@@ -101,6 +101,7 @@ export function startShowcaseDraft(userId: string, area: ShowcaseArea) {
       commercial: false,
       sharedOnFeed: false,
       shownOnProfile: true,
+      deletedAt: null,
       createdAt: now,
       updatedAt: now,
       publishedAt: null,
@@ -200,7 +201,7 @@ export function publishShowcaseProject(userId: string, draftId: string, sharedOn
 /** The author chooses whether a published project shows on their profile; it stays in the Showcase. */
 export function setShowcaseShownOnProfile(userId: string, projectId: string, shown: boolean) {
   return mockAction('panel-app.showcase.profile.update', { userId, projectId, shown }, () => {
-    const project = db.get().showcaseProjects.find((p) => p.id === projectId && p.publishedAt)
+    const project = db.get().showcaseProjects.find((p) => p.id === projectId && p.publishedAt && !p.deletedAt)
     if (!project) throw new MockError('Este projeto não está publicado.')
     if (project.authorId !== userId) throw new MockError('Só quem publicou escolhe se o projeto aparece no perfil.')
     saveProject({ ...project, shownOnProfile: shown })
@@ -267,8 +268,49 @@ export function importShowcaseRepository(userId: string, draftId: string, fullNa
 /** A published project by id, for anything a member does on its page. */
 function publishedProject(projectId: string): ShowcaseProject {
   const project = db.get().showcaseProjects.find((p) => p.id === projectId)
-  if (!project?.publishedAt) throw new MockError('Este projeto não está disponível.')
+  if (!project?.publishedAt || project.deletedAt) throw new MockError('Este projeto não está disponível.')
   return project
+}
+
+/** What the author changes on a published project; the area, the images and the questions stay as they were presented. */
+export type ShowcaseProjectChanges = Partial<Pick<ShowcaseProject, 'title' | 'summary' | 'link' | 'about' | 'tools' | 'commercial'>>
+
+/** The author's own published project, or a MockError. */
+function ownPublishedProject(userId: string, projectId: string): ShowcaseProject {
+  signedIn(userId)
+  const project = publishedProject(projectId)
+  if (project.authorId !== userId) throw new MockError('Só quem publicou o projeto muda ou exclui a publicação.')
+  return project
+}
+
+/**
+ * The author edits a published project. The same limits as the publication form apply, and the position in the
+ * gallery does not change: the order follows the publication date (docs/showcase.md, V3).
+ */
+export function updateShowcaseProject(userId: string, projectId: string, changes: ShowcaseProjectChanges) {
+  return mockAction('panel-app.showcase.projects.update', { userId, projectId, changes }, () => {
+    const project = ownPublishedProject(userId, projectId)
+    const next = applyChanges(project, changes)
+    const [missing] = missingRequirements(next)
+    if (missing) throw new MockError(missing.message, missing.key)
+    saveProject({ ...next, updatedAt: new Date().toISOString() })
+    track('showcase_project_updated', { area: project.area })
+    return { slug: project.slug }
+  })
+}
+
+/**
+ * The author deletes a published project: it leaves the Showcase, their profile and the Feed for everyone. The
+ * feedback stays archived with the project and the author's saved lists drop it. No undo.
+ */
+export function deleteShowcaseProject(userId: string, projectId: string) {
+  return mockAction('panel-app.showcase.projects.destroy', { userId, projectId }, () => {
+    const project = ownPublishedProject(userId, projectId)
+    const deletedAt = new Date().toISOString()
+    saveProject({ ...project, deletedAt })
+    track('showcase_project_deleted', { area: project.area, feedbacks: db.get().showcaseFeedbacks.filter((f) => f.projectId === projectId).length })
+    return { deletedAt }
+  })
 }
 
 /** Keeps a project in the member's saved list. Saving twice changes nothing. */

@@ -73,8 +73,8 @@ edita a publicação que já existe, e a edição não leva o projeto de volta a
 
 **Na interface (pendente):** ao colar o link ou escolher o repositório, o campo compara com os
 projetos publicados pelo link normalizado e pelo `owner/nome`. Se for da mesma pessoa: "Este projeto
-já está no Showcase: [Nome]. Atualize a publicação original.", com o link **Editar a publicação**.
-Se for de outra pessoa, só informa. Depende de Editar projeto.
+já está no Showcase: [Nome]. Atualize a publicação original.", com o link **Editar a publicação**
+(a edição já existe; o aviso ainda não). Se for de outra pessoa, só informa.
 
 ### P3. Autoria
 
@@ -149,6 +149,23 @@ impede nada.
 **Na interface:** o switch "É um projeto comercial" fica na etapa Projeto. Ligado, o card mostra o
 chip neutro "Comercial" ao lado da área, e o topo da página mostra "Projeto comercial".
 
+## Editar e excluir o projeto publicado
+
+Regra mais simples possível, **proposta**: o time não decidiu o que acontece com o projeto excluído. O código segue
+esta proposta até a decisão.
+
+- **Editar** (`/app/showcase/:slug/edit`, botão "Editar projeto" só para o autor): nome, frase, link, "Sobre o
+  projeto", ferramentas e a marca de projeto comercial. Valem os mesmos limites do formulário de publicação. A área,
+  as imagens e as perguntas ficam como foram apresentadas. A edição **não muda a posição** na galeria: a ordem segue a
+  data de publicação (V3). A ação é `updateShowcaseProject`.
+- **Excluir** (`deleteShowcaseProject`, com confirmação que diz que não dá para desfazer): o projeto some do Showcase,
+  do perfil do autor e do Feed (o card de divulgação), para todos. Os **retornos ficam arquivados** com o projeto, e
+  ninguém os vê; só a staff os lê. Os salvos de quem guardou o projeto também somem da lista. Para mostrar de novo, a
+  pessoa publica outra vez.
+- Só o autor edita ou exclui. Outra pessoa recebe "Só quem publicou o projeto muda ou exclui a publicação."
+- Em aberto: se o autor pode excluir um projeto que já recebeu retornos, se a pessoa que deu o retorno é avisada e por
+  quanto tempo o arquivo fica guardado.
+
 ## Regras para retornos
 
 ### R1. Links nos retornos
@@ -177,7 +194,7 @@ denúncia considera relevância e contexto; um link próprio sozinho não é aut
 | --- | --- | --- |
 | V1. Ordenação | A galeria oferece Mais recentes, A–Z e o filtro "Ainda sem retorno". Não há "Mais discutidos" nem ordem por popularidade | Feito |
 | V2. Métricas públicas | Sem contador de visualizações, seguidores, ranking de pessoas ou de projetos | Feito |
-| V3. Edição | Editar não muda a posição na galeria; a ordem segue a data de publicação | Pendente: Editar projeto |
+| V3. Edição | Editar não muda a posição na galeria; a ordem segue a data de publicação | Feito (`/app/showcase/:slug/edit`) |
 | V4. "Útil" | A contagem é pública e não ordena projetos nem retornos | Feito |
 
 ## Denúncias e moderação
@@ -243,7 +260,9 @@ Feed, ganha a fila de denúncias do Showcase e o histórico.
 | Link do próprio produto, com preços | Aceita | Feito |
 | Link de afiliado, cupom, checkout ou encurtador | Explica por que não combina e orienta a usar o link do projeto | Feito, sem bloquear |
 | Texto com chamada de venda | Orienta a tirar a chamada | Feito, sem bloquear |
-| Projeto duplicado | Diz que o projeto já está no Showcase e leva à edição da publicação original | Pendente |
+| Projeto duplicado | Diz que o projeto já está no Showcase e leva à edição da publicação original | Pendente (a edição existe) |
+| Editar projeto publicado | O autor muda nome, frase, link, sobre, ferramentas e a marca comercial, sem mudar a posição | Feito |
+| Excluir projeto publicado | Pede confirmação; some do Showcase, do perfil e do Feed; retornos arquivados | Feito, regra proposta |
 | Link próprio num retorno | Não bloqueia; o contexto é avaliado se houver denúncia | Feito |
 | Denúncia enviada | Confirma o recebimento e encaminha à staff | Pendente |
 | Denúncia analisada | Avisa quem denunciou do resultado, sem expor informação privada | Pendente |
@@ -266,6 +285,7 @@ Feito:
 | --- | --- | --- | --- |
 | `users` | `showcase_guidelines_accepted_at` | `User.showcaseGuidelinesAcceptedAt: string \| null` | P8: o aceite único |
 | `showcase_projects` | `commercial` | `ShowcaseProject.commercial: boolean` | P9: a marcação |
+| `showcase_projects` | `deleted_at` | `ShowcaseProject.deletedAt: string \| null` | Excluído pelo autor: some da galeria, do perfil e do Feed; os retornos ficam arquivados |
 
 A confirmação de autoria (P3) fica só no formulário, por enquanto, e não é gravada.
 
@@ -286,6 +306,8 @@ Proposto:
 | --- | --- | --- | --- | --- |
 | `panel-app.showcase.guidelines.acceptance.store` | `acceptShowcaseGuidelines` | Membro | Logado como ele; aceitar de novo mantém a primeira data | Feito |
 | `panel-app.showcase.update` | `updateShowcaseDraft` | Autor do rascunho | Grava `commercial` junto com o rascunho | Feito |
+| `panel-app.showcase.projects.update` | `updateShowcaseProject` | Autor | Projeto dele e publicado; limites do formulário; mantém a posição | Feito |
+| `panel-app.showcase.projects.destroy` | `deleteShowcaseProject` | Autor | Projeto dele e publicado; retornos ficam arquivados | Feito, regra proposta |
 | `panel-app.showcase.reports.store` | `reportShowcaseContent` | Membro | Não é o próprio conteúdo; uma denúncia por item; motivo da lista; detalhes em "Outro" | Proposta |
 | `panel-admin.showcase.reports.update` | `resolveShowcaseReport` | Staff | Motivo para quem foi afetado | Proposta |
 | `panel-app.showcase.contestations.store` | `contestShowcaseModeration` | Pessoa afetada | Uma contestação aberta por ação; texto preenchido | Proposta |
@@ -301,6 +323,8 @@ As leituras que orientam a tela ficam em
 | `showcase_guidelines_accepted` | Membro aceita as diretrizes, uma vez | Feito; falta entrar no `PRODUCT_METRICS.md` |
 | `showcase_report_created` | Denúncia enviada, com o motivo e o tipo de alvo | Proposto |
 | `showcase_moderation_applied` | Staff aplica uma ação de moderação, com a ação | Proposto |
+| `showcase_project_updated` | Autor salva a edição de um projeto publicado, com `area` | Feito |
+| `showcase_project_deleted` | Autor exclui o projeto, com `area` e quantos retornos ficam arquivados | Feito |
 
 ## Ações de debug
 
@@ -308,6 +332,7 @@ As leituras que orientam a tela ficam em
 | --- | --- |
 | Apresentar um projeto | Ver o aceite das diretrizes de novo (limpa o aceite e o rascunho) |
 | Showcase | Gerar projetos: um em cada quatro sai marcado como comercial |
+| Editar projeto | Nome acima de 50 caracteres e nome vazio (erros esperados); abrir a exclusão |
 
 ## Decisões operacionais pendentes
 
@@ -323,7 +348,7 @@ As leituras que orientam a tela ficam em
 1. ~~Aceite único, autoria e R3.~~
 2. ~~Avisos de link e de texto comercial.~~
 3. ~~Projeto comercial.~~
-4. Editar projeto (V3) e depois o aviso de duplicado (P2), que depende dele.
+4. ~~Editar projeto (V3).~~ O aviso de duplicado (P2), que dependia dele, segue pendente.
 5. Denunciar, com a fila no admin.
 6. Estados de moderação na página, restrição e histórico.
 7. Contestação e notificações, quando as pendências 4 e 5 forem decididas.
