@@ -8,7 +8,7 @@ import { locksValidatorRequirements } from '@/mocks/validation'
 import { ValidatorLockNote } from './validator-lock-note'
 import { errorMessage } from '@/mocks/mock-action'
 import { canUnlink } from '@/modules/panel-app/lib/linked-accounts'
-import { githubOAuthUrl } from '@/modules/panel-app/lib/github-oauth'
+import { githubOAuthUrl, socialOAuthUrl } from '@/modules/panel-app/lib/github-oauth'
 import { connectAccount, disconnectAccount, resolveGithubSuggestion } from '../actions'
 import './linked-accounts.css'
 
@@ -60,9 +60,9 @@ export function LinkedAccounts({ account }: { account: User }) {
                 ) : (
                   <span className="linked-accounts__only">Único login</span>
                 )
-              ) : value === 'github' ? (
+              ) : value === 'github' || value === 'discord' || value === 'google' ? (
                 <Button asChild variant="secondary" size="sm">
-                  <a href={githubOAuthUrl('link', '/app/settings/profile')}>Conectar</a>
+                  <a href={value === 'github' ? githubOAuthUrl('link', '/app/settings/profile') : socialOAuthUrl(value, 'link', '/app/settings/profile')}>Conectar</a>
                 </Button>
               ) : (
                 <Button

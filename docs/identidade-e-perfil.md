@@ -336,7 +336,7 @@ Resumo. O catálogo, as regras de apuração e a visibilidade estão em [`achiev
 | --- | --- | --- | --- |
 | `panel-app.registration.store` | `register` | Visitante | Os da tabela do cadastro |
 | `panel-app.session.store` | `login` | Visitante | "E-mail ou senha inválidos.", "Muitas tentativas. Tente de novo em N minutos." |
-| `panel-app.social-session.store` | `socialLogin` | Visitante, vindo do provedor | Fora do debug a API recusa Discord e Google |
+| `panel-app.social-session.store` | `socialLogin` | Visitante, vindo do provedor | Chamada só pelo callback de OAuth (`server/social-oauth.ts`); fora do debug a API recusa a chamada direta do navegador |
 | `panel-app.social-registration.destroy` | `cancelSocialSignUp` | Visitante | |
 | `panel-app.onboarding.update` | `answerOnboardingStep` | Dono da conta | "Escolha um objetivo.", "Escolha ao menos uma área.", "Escolha até 5 linguagens.", "Esta pergunta não pode ser pulada." |
 | `panel-app.session.destroy` | `logout` | Membro | |

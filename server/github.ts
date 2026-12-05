@@ -21,7 +21,7 @@ const states = new Map<string, number>()
 const STATE_TTL_MS = 60 * 60 * 1000
 
 /** A custom portal hostname goes in HUB_PUBLIC_URL (.env.local); otherwise the portal's generated URL. */
-function publicUrl(): string {
+export function publicUrl(): string {
   const url = process.env.HUB_PUBLIC_URL ?? process.env.HUB_PORTAL_URL
   if (!url) throw new HttpError('Defina HUB_PUBLIC_URL com a URL pública do Hub.', 500)
   return url.replace(/\/$/, '')
@@ -72,7 +72,7 @@ function manifest(base: string, name: string) {
   }
 }
 
-function page(title: string, body: string): Response {
+export function page(title: string, body: string): Response {
   return new Response(
     `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>
 <style>:root{color-scheme:light dark}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:Canvas;color:CanvasText}
@@ -84,7 +84,7 @@ button{font:inherit;padding:10px 16px;border-radius:8px;border:0;background:#6d2
   )
 }
 
-const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+export const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 /**
  * GET /api/github/manifest?org=&name=: the page that sends the manifest to GitHub. Without `org`

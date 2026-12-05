@@ -7,9 +7,3 @@
 .social-login__button {
   width: 100%;
 }
-
-.social-login__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
