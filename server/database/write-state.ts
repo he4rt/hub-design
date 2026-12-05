@@ -44,6 +44,10 @@ export function writeState(state: MockDb) {
       profile_reminder_hidden_until: user.profileReminder.hiddenUntil,
       created_at: user.createdAt,
       updated_at: user.createdAt,
+      deleted_at: user.deletedAt,
+      suspended_at: user.suspension?.at,
+      suspension_reason: user.suspension?.reason,
+      suspended_by: user.suspension?.by,
     })
     user.areas.forEach((area, position) => insert('user_areas', { user_id: user.id, area, position }))
     user.languages.forEach((language, position) => insert('user_languages', { user_id: user.id, language, position }))
@@ -208,6 +212,7 @@ export function writeState(state: MockDb) {
   for (const c of state.feedComments) {
     insert('feed_comments', { id: c.id, post_id: c.postId, user_id: c.userId, body: c.body, created_at: c.createdAt, deleted_at: c.deletedAt,
       removal_reason: c.removal?.reason ?? null, removed_by: c.removal?.removedBy ?? null, removed_at: c.removal?.removedAt ?? null,
+      edited_at: c.editedAt,
     })
   }
   insert('community_settings', {
@@ -265,6 +270,7 @@ export function writeState(state: MockDb) {
       commercial: p.commercial,
       shared_on_feed: p.sharedOnFeed,
       shown_on_profile: p.shownOnProfile,
+      deleted_at: p.deletedAt,
       created_at: p.createdAt,
       updated_at: p.updatedAt,
       published_at: p.publishedAt,
@@ -307,6 +313,19 @@ export function writeState(state: MockDb) {
 
   writeValidation(state)
   writeMural(state)
+  for (const o of state.notificationOptOuts ?? []) insert('notification_opt_outs', { user_id: o.userId, preference: o.preference })
+  for (const a of state.activityLog ?? []) {
+    insert('activity_log', { id: a.id, actor_id: a.actorId, action: a.action, subject_type: a.subjectType, subject_id: a.subjectId, reason: a.reason, at: a.at })
+  }
+  for (const a of state.staffAchievements ?? []) {
+    insert('staff_achievements', { id: a.id, name: a.name, description: a.description, glyph: a.glyph, created_by: a.createdBy, created_at: a.createdAt })
+  }
+  for (const g of state.achievementGrants ?? []) {
+    insert('achievement_grants', {
+      id: g.id, user_id: g.userId, key: g.key, granted_by: g.grantedBy, reason: g.reason, granted_at: g.grantedAt,
+      revoked_at: g.revokedAt, revoked_by: g.revokedBy, revoke_reason: g.revokeReason,
+    })
+  }
   for (const n of state.notifications ?? []) {
     insert('notifications', { id: n.id, type: n.type, notifiable_id: n.notifiableId, data: n.data, read_at: n.readAt, created_at: n.createdAt })
   }

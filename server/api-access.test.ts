@@ -588,7 +588,7 @@ test('five wrong passwords for an e-mail make it wait 15 minutes, with the same 
   // Another e-mail is not affected.
   expect((await attempt(AUTH, fixture.users.find((u) => u.id === 'u3')!.email, 'password')).status).toBe(200)
   // The wait ends: the e-mail logs in, and the count starts from zero.
-  connection.sql.run("UPDATE login_attempts SET locked_until = datetime('now', '-1 minute') WHERE email = $email", { email })
+  connection.sql.query("UPDATE login_attempts SET locked_until = datetime('now', '-1 minute') WHERE email = $email").run({ email })
   expect((await attempt(AUTH, email, 'password')).status).toBe(200)
   expect(connection.all('SELECT * FROM login_attempts WHERE email = $email', { email })).toEqual([])
   const minutes = connection.first<{ locked_until: string }>("SELECT locked_until FROM login_attempts WHERE email = 'ninguem@he4rt.dev'")!.locked_until
@@ -613,4 +613,112 @@ test('a correct login zeroes the count, and the admin entry counts apart from th
   expect((await state(await login('u3'))).events.some((e) => e.event === 'login_locked')).toBe(false)
   connection.sql.run("DELETE FROM login_attempts WHERE guard = 'admin'")
   expect((await state(await login('u1', true))).events.filter((e) => e.event === 'login_locked').map((e) => e.props)).toEqual([{ guard: 'admin' }])
+})
+
+const typed = (value: string) => ({ password: value })
+const RIGHT = 'password'
+
+test('the data download is the member\'s own, cut like the state: no hash, no staff-only notes, nobody else\'s data, and no receipt', async () => {
+  const cookie = await login('u2')
+  const response = await fetch(`${origin}/api/actions/contract`, {
+    method: 'POST', headers: { 'content-type': 'application/json', cookie, 'idempotency-key': crypto.randomUUID() },
+    body: JSON.stringify({ module: SETTINGS, export: 'exportMyData', args: ['u2'] }),
+  })
+  expect(response.status).toBe(200)
+  const text = JSON.stringify(((await response.json()) as { output: unknown }).output)
+  const data = JSON.parse(text)
+  expect(data.account).toMatchObject({ id: 'u2', email: fixture.users.find((u) => u.id === 'u2')!.email, hasPassword: true })
+  expect(data.profile.bio).toBe('Published biography')
+  expect(data.trajectory.knowledge).toHaveLength(3)
+  expect(data.validations.received).toHaveLength(1)
+  expect(data.validations.contestations).toHaveLength(1)
+  expect(text).not.toContain('$2')
+  expect(text).not.toContain('Staff-only conflict')
+  for (const other of fixture.users.filter((u) => u.id !== 'u2')) expect(text).not.toContain(other.email)
+  expect(connection.all('SELECT 1 FROM action_receipts WHERE output LIKE \'%exportedAt%\'')).toHaveLength(0)
+  // Only the owner downloads it.
+  expect((await call(SETTINGS, 'exportMyData', ['u3'], cookie)).status).toBe(403)
+  expect((await call(SETTINGS, 'exportMyData', ['u2'])).status).toBe(401)
+})
+
+test('deleting the account asks for the password, refuses a captain and an active validator, and says what to do first', async () => {
+  // The shared fixture leaves s1 without a captain; Rafael (u6) is back as its captain here.
+  const captainId = 'u6'
+  fixture.squads = fixture.squads.map((s) => (s.id === 's1' ? { ...s, captainId } : s))
+  saveFixture()
+  const validatorId = fixture.validations[0].validatorId
+  const cookie = await login('u2')
+  const wrong = await call(SETTINGS, 'deleteAccount', ['u2', typed('errada')], cookie)
+  expect(wrong.status).toBe(422)
+  expect(await wrong.json()).toMatchObject({ message: 'A senha está incorreta.', field: 'password' })
+  expect((await call(SETTINGS, 'deleteAccount', ['u2', {}], cookie)).status).toBe(422)
+  expect((await state(cookie)).users.find((u) => u.id === 'u2')!.deletedAt).toBeNull()
+
+  const captain = await call(SETTINGS, 'deleteAccount', [captainId, typed(RIGHT)], await login(captainId))
+  expect(captain.status).toBe(422)
+  expect(((await captain.json()) as { message: string }).message).toContain('capitão do squad')
+  const validator = await call(SETTINGS, 'deleteAccount', [validatorId, typed(RIGHT)], await login(validatorId))
+  expect(validator.status).toBe(422)
+  expect(((await validator.json()) as { message: string }).message).toContain('validador')
+  expect((await state(cookie)).users.filter((u) => u.deletedAt)).toHaveLength(0)
+  // Another account's deletion is refused outright.
+  expect((await call(SETTINGS, 'deleteAccount', ['u3', typed(RIGHT)], cookie)).status).toBe(403)
+})
+
+test('a deleted account is anonymized: sessions and private content leave, the log stays, validations lose the holder\'s name', async () => {
+  const validation = fixture.validations[0]
+  const validatorId = validation.validatorId
+  // The validator left the team first, which is what the refusal asks for.
+  fixture.validators = fixture.validators.map((v) => (v.userId === validatorId ? { ...v, exit: { reason: 'Saída', requestedAt: v.approvedAt, decidedBy: 'u1', decidedAt: v.approvedAt } } : v))
+  fixture.validationRequests = fixture.validationRequests.map((r) => (r.validatorId === validatorId && ['offered', 'assigned'].includes(r.status) ? { ...r, status: 'queued', validatorId: null } : r))
+  fixture.squads = fixture.squads.map((s) => (s.captainId === validatorId ? { ...s, captainId: null } : s))
+  saveFixture()
+  const logBefore = (await state(await login('u1', true))).squadLog.length
+  const here = await login('u2')
+  const elsewhere = await login('u2')
+  const staff = await login('u1', true)
+  const email = fixture.users.find((u) => u.id === 'u2')!.email
+
+  const ok = await call(SETTINGS, 'deleteAccount', ['u2', typed(RIGHT)], here)
+  expect(ok.status).toBe(200)
+  expect(ok.headers.get('set-cookie')).toContain('hub_session=;')
+  expect((await state(here)).session).toBeNull()
+  expect((await state(elsewhere)).session).toBeNull()
+  expect((await call(AUTH, 'login', [{ email, password: RIGHT }])).status).toBe(422)
+
+  const after = await state(staff)
+  const user = after.users.find((u) => u.id === 'u2')!
+  expect(user).toMatchObject({ name: 'Um membro', bio: '', birthDate: '', objective: null, situation: null, published: false, hasPassword: false, linkedAccounts: [] })
+  expect(user.deletedAt).not.toBeNull()
+  expect(user.email).not.toBe(email)
+  expect(after.profiles.some((p) => p.userId === 'u2')).toBe(false)
+  expect(connection.all("SELECT 1 FROM users WHERE id = 'u2' AND password IS NOT NULL")).toHaveLength(0)
+  expect(connection.all("SELECT 1 FROM sessions WHERE user_id = 'u2'")).toHaveLength(0)
+  expect(JSON.stringify(after)).not.toContain('Published biography')
+  // A published profile of the account is no longer public.
+  expect((await state()).users.find((u) => u.id === 'u2')!.published).toBe(false)
+  // What the terms keep: the squad log, and the validation, which stays without the holder's name.
+  expect(after.squadLog.length).toBeGreaterThanOrEqual(logBefore)
+  expect(after.validations.find((v) => v.id === validation.id)).toMatchObject({ memberId: 'u2', status: 'recorded' })
+  expect(JSON.stringify(after.validations)).not.toContain(fixture.users.find((u) => u.id === 'u2')!.name)
+  expect(after.events.some((e) => e.event === 'account_deleted' && e.props.userId === 'u2')).toBe(true)
+
+  // The validator who deleted the account keeps the validations they recorded, as "Um membro".
+  const gone = await call(SETTINGS, 'deleteAccount', [validatorId, typed(RIGHT)], await login(validatorId))
+  expect(gone.status).toBe(200)
+  const final = await state(await login('u1', true))
+  expect(final.validations.find((v) => v.id === validation.id)!.validator.name).toBe('Um membro')
+  expect(final.validations.find((v) => v.id === validation.id)!.validatorId).toBe(validatorId)
+})
+
+test('an account with only a social login confirms the deletion with its e-mail', async () => {
+  connection.sql.run("INSERT INTO sessions (id, guard, user_id, created_at, last_activity_at) VALUES ('bianca', 'web', 'u12', datetime('now'), datetime('now'))")
+  const cookie = 'hub_session=bianca'
+  const email = fixture.users.find((u) => u.id === 'u12')!.email
+  const wrong = await call(SETTINGS, 'deleteAccount', ['u12', { email: 'outro@example.com' }], cookie)
+  expect(wrong.status).toBe(422)
+  expect(await wrong.json()).toMatchObject({ field: 'email' })
+  expect((await call(SETTINGS, 'deleteAccount', ['u12', typed(RIGHT)], cookie)).status).toBe(422)
+  expect((await call(SETTINGS, 'deleteAccount', ['u12', { email: ` ${email.toUpperCase()} ` }], cookie)).status).toBe(200)
+  expect((await state(cookie)).session).toBeNull()
 })

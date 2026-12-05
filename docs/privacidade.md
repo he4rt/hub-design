@@ -175,8 +175,8 @@ Notas:
 - Quem denunciou, para a pessoa denunciada (decidido, sem tela).
 - Vaga restrita, para quem não é membro (ainda sem código).
 - Perfil, histórico e validações em empresas, sem consentimento.
-- Qualquer item privado de uma conta excluída: os termos dizem que as validações ficam sem o nome do
-  titular e as contribuições nos squads ficam no log.
+- Qualquer item privado de uma conta excluída: o conteúdo privado sai com a conta. Ficam só o público e
+  coletivo, como "Um membro", e as validações e as contribuições nos squads, sem o nome do titular (termos).
 
 ## Rotas e ações
 
@@ -228,10 +228,13 @@ Não são regra. Cada item diz o que o código faz hoje.
 - **PostHog e Clarity.** O aviso de coleta e os termos dizem que a coleta é ativa, com dados mascarados. O
   código só grava os eventos numa tabela local e não integra nenhuma das duas ferramentas (ver
   [`metricas.md`](./metricas.md)). Falta decidir se o texto muda ou se a integração vem antes de ir ao ar.
-- **Excluir conta.** O membro não exclui a própria conta; o pedido vai por e-mail em até 15 dias. Os termos
-  dizem que as validações ficam sem o nome do titular. O levantamento de lacunas registra uma decisão do
-  Daniel (02/12): as validações somem para o membro e ficam no histórico de quem registrou. Os dois textos
-  diferem. A exclusão pela staff está em [`staff.md`](./staff.md).
+- **Excluir conta.** O membro exclui a própria conta em Configurações (anonimiza; o pedido por e-mail em até
+  15 dias dos termos continua valendo). Foi implementado o que os termos dizem: as contribuições nos squads
+  ficam no log e as validações ficam sem o nome do titular. O levantamento de lacunas registra uma decisão do
+  Daniel (02/12): as validações somem para o membro, inclusive no perfil público, e ficam no histórico de quem
+  registrou. Os dois textos diferem e o time não resolveu (ver
+  [`identidade-e-perfil.md`](./identidade-e-perfil.md#em-aberto)). A exclusão pela staff está em
+  [`staff.md`](./staff.md).
 - **Moderação além do Feed.** A remoção manual só cobre o Feed. Ficam de fora o Showcase, os retornos e a
   publicação mostrada só no perfil.
 - **Advertência e suspensão de membro.** Os termos as descrevem. O código não tem ação para elas.
@@ -250,7 +253,6 @@ Não são regra. Cada item diz o que o código faz hoje.
 - **Enquete mensal do objetivo.** Decidido em 04/12; a resposta é só da pessoa e a staff vê números
   agregados.
 - **Canal de denúncias.** Decidido em 04/12, sem tela, tabela ou ação.
-- **Exclusão de conta pelo membro,** e a anonimização das validações.
 - **Advertência e suspensão de membro** pela staff.
 - **PostHog e Clarity,** com mascaramento de dados pessoais e de campos de texto na gravação.
 - **Nova versão dos termos com novo aceite.**

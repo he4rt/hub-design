@@ -103,6 +103,8 @@ export type AnalyticsEventName =
   | 'password_changed'
   | 'password_created'
   | 'login_locked'
+  | 'data_exported'
+  | 'account_deleted'
 
 /**
  * Persists a product event. Props carry ids and choices, never personal data.

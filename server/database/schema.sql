@@ -51,7 +51,14 @@ CREATE TABLE users (
   profile_reminder_hidden_until TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
-  CHECK ((city_name IS NULL) = (city_uf IS NULL))
+  -- Soft delete: the member deleted the account. The row stays anonymized so public, collective records keep an author.
+  deleted_at TEXT,
+  -- Suspended by the staff: the member cannot sign in and reads the reason there. The staff reactivates.
+  suspended_at TEXT,
+  suspension_reason TEXT,
+  suspended_by TEXT REFERENCES users (id),
+  CHECK ((city_name IS NULL) = (city_uf IS NULL)),
+  CHECK ((suspended_at IS NULL) = (suspension_reason IS NULL) AND (suspended_at IS NULL) = (suspended_by IS NULL))
 );
 
 CREATE TABLE user_areas (
@@ -355,7 +362,9 @@ CREATE TABLE feed_comments (
   -- Removed by the staff, like a post.
   removal_reason TEXT,
   removed_by TEXT REFERENCES users (id),
-  removed_at TEXT
+  removed_at TEXT,
+  -- Last edit by the author; members read the mark "editado".
+  edited_at TEXT
 );
 CREATE INDEX feed_comments_post_id_index ON feed_comments (post_id, created_at);
 
@@ -419,6 +428,13 @@ CREATE TABLE mural_notification_opt_outs (
   user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
   kind TEXT NOT NULL CHECK (kind IN ('event', 'application')),
   PRIMARY KEY (user_id, kind)
+);
+
+-- Bell notifications a member turned off, by preference (src/mocks/notifications.ts). The mandatory ones have no row.
+CREATE TABLE notification_opt_outs (
+  user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  preference TEXT NOT NULL,
+  PRIMARY KEY (user_id, preference)
 );
 
 -- Laravel's database notifications (`php artisan notifications:table`); notifiable_type is always User.
@@ -510,6 +526,8 @@ CREATE TABLE showcase_projects (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   published_at TEXT,
+  -- The author deleted it: it leaves the Showcase, the profile and the Feed; its feedback stays archived.
+  deleted_at TEXT,
   CHECK (slug IS NOT NULL OR published_at IS NULL)
 );
 CREATE INDEX showcase_projects_published_at_index ON showcase_projects (published_at);
@@ -631,7 +649,11 @@ CREATE TABLE projects (
   repository_url TEXT,
   board_number INTEGER,
   board_url TEXT,
-  status TEXT NOT NULL CHECK (status IN ('provisioning', 'active', 'ended')),
+  -- Draft: created by the captain, waits for the staff to approve it (project_reviews) before it provisions.
+  status TEXT NOT NULL CHECK (status IN ('draft', 'provisioning', 'active', 'ended')),
+  -- For whom the project is and who benefits; what is in and out. The staff checks them on a captain's draft.
+  audience TEXT NOT NULL DEFAULT '',
+  scope TEXT NOT NULL DEFAULT '',
   started_at TEXT,
   ended_at TEXT,
   -- When the captain takes applications; it also closes when full (3 per free seat, up to 15).
@@ -663,6 +685,71 @@ CREATE TABLE project_evaluation_criteria (
   PRIMARY KEY (project_id, id)
 );
 
+-- The project's general definition of done: it holds for every task; each task adds its own "done when".
+CREATE TABLE project_definition_of_done (
+  project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+  id TEXT NOT NULL,
+  text TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  PRIMARY KEY (project_id, id)
+);
+
+-- The staff's review of a project the captain created as a draft. Nothing is approved by itself.
+CREATE TABLE project_reviews (
+  project_id TEXT PRIMARY KEY REFERENCES projects (id) ON DELETE CASCADE,
+  requested_by TEXT NOT NULL REFERENCES users (id),
+  -- The captain's optional note to the staff.
+  note TEXT NOT NULL DEFAULT '',
+  -- The captain's choice about the previous project's people (JSON), applied when the draft is approved.
+  carry TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL CHECK (status IN ('pending', 'approved')),
+  created_at TEXT NOT NULL,
+  decided_by TEXT REFERENCES users (id),
+  decided_at TEXT,
+  -- What the staff checked: what it is, for whom, scope, stack, functions.
+  check_what INTEGER CHECK (check_what IN (0, 1)),
+  check_audience INTEGER CHECK (check_audience IN (0, 1)),
+  check_scope INTEGER CHECK (check_scope IN (0, 1)),
+  check_stack INTEGER CHECK (check_stack IN (0, 1)),
+  check_roles INTEGER CHECK (check_roles IN (0, 1))
+);
+
+-- The staff's catalog of project functions, tied to the areas open in the validation. Empty uses the defaults.
+CREATE TABLE project_areas (
+  area TEXT PRIMARY KEY CHECK (area IN ('back-end', 'front-end', 'mobile')),
+  active INTEGER NOT NULL CHECK (active IN (0, 1)),
+  position INTEGER NOT NULL,
+  updated_by TEXT REFERENCES users (id),
+  updated_at TEXT
+);
+
+-- Issues labeled "teste-de-entrada" in a He4rt repository, by the staff and the captains; the entry test page lists them.
+CREATE TABLE entry_test_issues (
+  id TEXT PRIMARY KEY,
+  repository TEXT NOT NULL,
+  number INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  url TEXT NOT NULL,
+  -- GitHub handle of who labeled it.
+  labeled_by TEXT NOT NULL,
+  labeled_at TEXT NOT NULL,
+  UNIQUE (repository, number)
+);
+
+-- A member's suggestion of an issue for the entry test; the staff approves (it joins the list) or refuses with a reason.
+CREATE TABLE entry_test_issue_suggestions (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users (id),
+  url TEXT NOT NULL,
+  title TEXT NOT NULL,
+  note TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'refused')),
+  decided_by TEXT REFERENCES users (id),
+  decided_at TEXT,
+  refusal_reason TEXT,
+  created_at TEXT NOT NULL
+);
+
 CREATE TABLE project_application_questions (
   project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
   id TEXT NOT NULL,
@@ -681,7 +768,7 @@ CREATE TABLE project_roles (
   PRIMARY KEY (project_id, role)
 );
 
--- Up to five per role; an applicant is apt with half of them, rounded up.
+-- Up to five per role, one or two of them essential (04/12).
 CREATE TABLE project_role_criteria (
   project_id TEXT NOT NULL,
   role TEXT NOT NULL,
@@ -689,6 +776,8 @@ CREATE TABLE project_role_criteria (
   text TEXT NOT NULL,
   -- One of the validation focuses of the role's area; null on criteria from before it.
   topic TEXT,
+  -- Essencial (1) or Desejável (0): apt is who meets every essential one and half of the desirable ones, rounded up.
+  essential INTEGER NOT NULL DEFAULT 0 CHECK (essential IN (0, 1)),
   position INTEGER NOT NULL,
   PRIMARY KEY (project_id, role, id),
   FOREIGN KEY (project_id, role) REFERENCES project_roles (project_id, role) ON DELETE CASCADE
@@ -914,7 +1003,7 @@ CREATE TABLE squad_log_entries (
   kind TEXT NOT NULL CHECK (kind IN (
     'project-started', 'project-ended', 'member-joined', 'member-left', 'member-removed',
     'member-reassigned', 'captain-changed', 'captain-leaving', 'member-leaving', 'member-carried',
-    'project-end-requested', 'project-end-refused', 'captain-invited', 'captain-declined',
+    'project-end-requested', 'project-end-refused', 'project-approved', 'captain-invited', 'captain-declined',
     'subcaptain-vote-opened', 'subcaptain-changed', 'project-extended', 'crest-changed', 'delivery-accepted'
   )),
   actor_id TEXT NOT NULL REFERENCES users (id),
@@ -925,7 +1014,7 @@ CREATE TABLE squad_log_entries (
 );
 CREATE INDEX squad_log_entries_squad_id_index ON squad_log_entries (squad_id, at);
 
--- The captain asks the staff to end the project; the staff approves or refuses with a reason.
+-- The captain asks the staff to end the project once its criteria are met; the staff approves or returns it saying what is missing.
 CREATE TABLE project_end_requests (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL REFERENCES projects (id),
@@ -1247,3 +1336,45 @@ CREATE TABLE contestation_points (
   text TEXT NOT NULL,
   PRIMARY KEY (contestation_id, position)
 );
+
+----------------------------------------------------------------------------------------------------
+-- Administration: activity and manual achievements
+----------------------------------------------------------------------------------------------------
+
+-- What the staff did to people and community content (spatie/laravel-activitylog). Only the staff reads it.
+-- subject_id has no foreign key: the subject can be a user, a post, a comment or an achievement.
+CREATE TABLE activity_log (
+  id TEXT PRIMARY KEY,
+  actor_id TEXT NOT NULL REFERENCES users (id),
+  action TEXT NOT NULL,
+  subject_type TEXT NOT NULL CHECK (subject_type IN ('user', 'feed_post', 'feed_comment', 'achievement')),
+  subject_id TEXT NOT NULL,
+  reason TEXT,
+  at TEXT NOT NULL
+);
+CREATE INDEX activity_log_at_index ON activity_log (at);
+
+-- Manual achievements the staff created; the key members see is 'staff-' + id. The catalog's own manual ones have no row.
+CREATE TABLE staff_achievements (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL,
+  glyph TEXT NOT NULL,
+  created_by TEXT NOT NULL REFERENCES users (id),
+  created_at TEXT NOT NULL
+);
+
+-- A manual achievement the staff gave to a member, with the reason. Revoking keeps the row.
+CREATE TABLE achievement_grants (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users (id),
+  key TEXT NOT NULL,
+  granted_by TEXT NOT NULL REFERENCES users (id),
+  reason TEXT NOT NULL,
+  granted_at TEXT NOT NULL,
+  revoked_at TEXT,
+  revoked_by TEXT REFERENCES users (id),
+  revoke_reason TEXT,
+  CHECK ((revoked_at IS NULL) = (revoked_by IS NULL) AND (revoked_at IS NULL) = (revoke_reason IS NULL))
+);
+CREATE INDEX achievement_grants_user_id_index ON achievement_grants (user_id);

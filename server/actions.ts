@@ -162,6 +162,12 @@ function endOtherSessions(context: Context, call: { module: string; export: stri
   sql.query("DELETE FROM sessions WHERE user_id = $user AND guard = 'web' AND id != $id").run({ user: context.web.user_id, id: context.web.id })
 }
 
+/** A deleted account has no session left, on any device; the one that sent the request is dropped by `syncSession`. */
+function endAccountSessions(context: Context, call: { module: string; export: string }) {
+  if (!context.web?.user_id || !call.module.endsWith('/account/settings/actions') || call.export !== 'deleteAccount') return
+  sql.query("DELETE FROM sessions WHERE user_id = $user AND guard = 'web'").run({ user: context.web.user_id })
+}
+
 /** Writes the state after the action, and signs users in or out as the action chose. */
 function persist(context: Context, after: MockDb, matched: Map<string, string>, effects?: () => void) {
   const passwords = { ...after.passwords }
@@ -427,7 +433,8 @@ export async function execute(context: Context, call: { module: string; export: 
   if (!trusted) authorize(call.module, fn as Fn, call.args, before, context)
   const receiptGuard = call.module.startsWith('modules/panel-admin/') ? 'admin' : 'web'
   const receiptSession = context[receiptGuard]
-  const key = !trusted && !call.module.endsWith('/auth/actions') && call.module !== 'mocks/github'
+  // The data download is a read: its receipt would keep the whole file in the database for two days.
+  const key = !trusted && !call.module.endsWith('/auth/actions') && call.module !== 'mocks/github' && call.export !== 'exportMyData'
     && receiptSession?.user_id ? context.request.headers.get('idempotency-key') : null
   if (key !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)) throw new HttpError('Idempotency-Key inválida.', 400)
   const scope = createHash('sha256').update(JSON.stringify([receiptGuard, receiptSession?.id, receiptSession?.user_id])).digest('hex')
@@ -455,6 +462,7 @@ export async function execute(context: Context, call: { module: string; export: 
   persist(context, db.get(), matched, failure ? undefined : () => {
     completePendingGithubIdentity(context.web?.id, db.get())
     endOtherSessions(context, call)
+    endAccountSessions(context, call)
     enqueueGithubEffects(call, before, db.get())
     if (key) {
       sql.query('DELETE FROM action_receipts WHERE expires_at<=?').run(Date.now())

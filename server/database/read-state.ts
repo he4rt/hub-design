@@ -101,6 +101,8 @@ export function readUsers(where = '', params: Record<string, unknown> = {}): Use
       profileCompletedAt: u.profile_completed_at,
       profileReminder: { dismissals: u.profile_reminder_dismissals, hiddenUntil: u.profile_reminder_hidden_until },
       createdAt: u.created_at,
+      deletedAt: u.deleted_at,
+      suspension: u.suspended_at ? { reason: u.suspension_reason, at: u.suspended_at, by: u.suspended_by } : null,
     })
   })
 }
@@ -236,6 +238,7 @@ function readShowcaseProjects(): ShowcaseProject[] {
     commercial: bool(p.commercial),
     sharedOnFeed: bool(p.shared_on_feed),
     shownOnProfile: bool(p.shown_on_profile),
+    deletedAt: p.deleted_at,
     github: repository
       ? {
           fullName: repository.full_name,
@@ -497,10 +500,12 @@ export function readState(): MockDb {
       createdAt: c.created_at,
       deletedAt: c.deleted_at,
       removal: removalOf(c),
+      editedAt: c.edited_at,
     })),
     muralPosts: readMuralPosts(),
     muralReads: all<R>('SELECT * FROM mural_reads ORDER BY rowid').map((r) => ({ userId: r.user_id, seenAt: r.seen_at })),
     muralNotificationOptOuts: all<R>('SELECT * FROM mural_notification_opt_outs ORDER BY rowid').map((o) => ({ userId: o.user_id, kind: o.kind })),
+    notificationOptOuts: all<R>('SELECT * FROM notification_opt_outs ORDER BY rowid').map((o) => ({ userId: o.user_id, preference: o.preference })),
     notifications: all<R>('SELECT * FROM notifications ORDER BY created_at, rowid').map((n) => ({
       id: n.id, type: n.type, notifiableId: n.notifiable_id, data: JSON.parse(n.data), readAt: n.read_at, createdAt: n.created_at,
     })),
@@ -705,6 +710,16 @@ export function readState(): MockDb {
     })(),
     validationRequests: readValidationRequests(),
     validations: readValidations(),
+    activityLog: all<R>('SELECT * FROM activity_log ORDER BY at, rowid').map((a) => ({
+      id: a.id, actorId: a.actor_id, action: a.action, subjectType: a.subject_type, subjectId: a.subject_id, reason: a.reason, at: a.at,
+    })),
+    staffAchievements: all<R>('SELECT * FROM staff_achievements ORDER BY created_at, rowid').map((a) => ({
+      id: a.id, name: a.name, description: a.description, glyph: a.glyph, createdBy: a.created_by, createdAt: a.created_at,
+    })),
+    achievementGrants: all<R>('SELECT * FROM achievement_grants ORDER BY granted_at, rowid').map((g) => ({
+      id: g.id, userId: g.user_id, key: g.key, grantedBy: g.granted_by, reason: g.reason, grantedAt: g.granted_at,
+      revokedAt: g.revoked_at, revokedBy: g.revoked_by, revokeReason: g.revoke_reason,
+    })),
     contestations: all<R>('SELECT * FROM contestations ORDER BY rowid').map((c) => ({
       id: c.id,
       validationId: c.validation_id,

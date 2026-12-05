@@ -67,7 +67,7 @@ quatro. O código já tem Matriz, Showcase e Mural, que o `PRODUCT.md` não cita
 | --- | --- | --- | --- |
 | PostHog e Clarity | Decidido em 04/12: integrar. Ainda não implementado | Os eventos só gravam numa tabela local. O aviso de coleta diz que as duas ferramentas estão ativas. O mapa para a engenharia está em `docs/metricas.md` | `docs/metricas.md` |
 | Login com Discord e Google | Fica para depois | Os botões aparecem e falham fora do modo debug | Levantamento de lacunas, 04/12 |
-| Excluir a própria conta | Fica para depois. Daniel decidiu (02/12) o que acontece com as validações: somem para o membro, inclusive no perfil, e ficam no histórico de quem registrou | O Hub não tem a opção. Excluir usuário no admin falha em quem tem registros | `docs/validation.md`, levantamento de lacunas |
+| Excluir a própria conta | Base fixa do MVP, implementada em 04/12 pelo que os termos dizem (as validações ficam sem o nome do titular). **Em aberto:** Daniel decidiu (02/12) que as validações somem para o membro, inclusive no perfil, e ficam no histórico de quem registrou; os dois textos não batem e o time não escolheu | Configurações › Excluir conta anonimiza a conta. Excluir usuário no admin falha em quem tem registros | `docs/identidade-e-perfil.md`, `docs/validation.md`, levantamento de lacunas |
 | Personificação pela staff | Fica para depois | Só existe como atalho do painel de debug | Levantamento de lacunas, 04/12 |
 | Banners da home | Fica para depois | Há modelo e seed (`homeBanners`), sem tela | `src/mocks/db.ts` |
 | Docs complementares inexistentes | Pendente | O `PRODUCT.md` cita squads, validação, métricas, competências, privacidade e integrações. Existem squads, validação e métricas (`docs/metricas.md`). Faltam competências, privacidade e integrações | `PRODUCT.md`, `docs/` |
@@ -190,7 +190,7 @@ Depende de: decidir quais dos 48 eventos fora do `PRODUCT_METRICS.md` entram (`d
 Depende de: item 17 (18+), para o que cruza com Basement e Job Finder.
 
 - Login real com Discord e Google, ou tirar os botões.
-- Excluir a própria conta, com a regra das validações que o Daniel decidiu em 02/12.
+- Decidir qual texto vale para as validações de quem excluiu a conta (termos ou decisão do Daniel de 02/12). A tela de excluir a conta já existe e segue os termos.
 - Docs de competências, privacidade e integrações, antes da integração.
 - Integração com Basement e Job Finder e identidade única, com origem, integridade e histórico preservados.
 

@@ -13,6 +13,8 @@ import { errorMessage } from '@/mocks/mock-action'
 import { ProfileCompleteness } from '@/modules/panel-app/components/profile-completeness'
 import { useAccount } from '@/modules/panel-app/hooks/use-account'
 import { updateProfile } from '../actions'
+import { DataExport } from '../components/data-export'
+import { DeleteAccount } from '../components/delete-account'
 import { LinkedAccounts } from '../components/linked-accounts'
 import { MemberProfileForm } from '../components/member-profile-form'
 import { PasswordForm } from '../components/password-form'
@@ -75,6 +77,8 @@ export default function Profile() {
           <LinkedAccounts account={account} />
           <AccountForm key={`account-${account.id}`} account={account} />
           <PasswordForm key={`password-${account.id}`} account={account} />
+          <DataExport account={account} />
+          <DeleteAccount account={account} />
         </TabsContent>
         <TabsContent value="trajetoria" className="profile-page">
           <TrajectorySettings key={`trajectory-${account.id}`} userId={account.id} />

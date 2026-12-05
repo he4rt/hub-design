@@ -107,7 +107,20 @@ export type User = {
   /** "Next steps" card beside the Feed, the /app home. */
   profileReminder: { dismissals: number; hiddenUntil: string | null }
   createdAt: string
+  /**
+   * Set when the member deleted the account: the row stays, anonymized (name "Um membro", no e-mail, birth date,
+   * profile or logins), so what is public and collective keeps its author (src/mocks/account-deletion.ts).
+   */
+  deletedAt: string | null
+  /**
+   * Set while the staff keeps the member out (suspension, with the reason the member reads when trying to
+   * sign in). The staff reactivates it. Staff accounts are never suspended.
+   */
+  suspension: Suspension | null
 }
+
+/** Why and when the staff suspended a member, and who did it (only the staff reads who). */
+export type Suspension = { reason: string; at: string; by: string }
 
 export type PasswordReset = { email: string; token: string; createdAt: string }
 
@@ -200,9 +213,15 @@ export type ApplicationQuestion = { id: string; text: string; required: boolean 
 /** The roles of the v1. A captain and a subcaptain are responsibilities, not roles. */
 /** Squad roles. No Full-stack: an application has one role; whoever does both applies to one, and can apply again for the other. */
 export type RoleId = 'back-end' | 'front-end' | 'mobile'
-/** `topic` is one of FEEDBACK_TOPICS of the role's area, as in the validation; null on criteria from before it. */
-export type RoleCriterion = { id: string; text: string; topic: string | null }
-/** A role of a project: its seats and up to five criteria; an applicant is apt with half of them, rounded up. */
+/**
+ * `topic` is one of FEEDBACK_TOPICS of the role's area, as in the validation; null on criteria from before it.
+ * `essential` (04/12): the captain marks each criterion as Essencial or Desejável; criteria from before it are Desejável.
+ */
+export type RoleCriterion = { id: string; text: string; topic: string | null; essential: boolean }
+/**
+ * A role of a project: its seats and up to five criteria, one or two of them essential. An applicant is apt
+ * with every essential one and half of the desirable ones, rounded up.
+ */
 export type ProjectRole = { id: RoleId; seats: number; criteria: RoleCriterion[] }
 /** When the captain takes applications. It closes by itself when full: three per free seat, up to 15. */
 export type ApplicationWindow = { opensAt: string; closesAt: string }
@@ -231,6 +250,12 @@ export type Project = {
   reservedByRole?: Partial<Record<RoleId, number>>
   /** Derived by the API: applications sent while the window is open, which can close it. */
   windowApplications?: number
+  /** For whom the project is and who benefits from it; the staff checks it when it approves a captain's draft. */
+  audience: string
+  /** What is in and what is out of the project; checked like `audience`. */
+  scope: string
+  /** The project's general definition of done (PR reviewed, tests, README): it holds for every task. Empty on old projects. */
+  definitionOfDone: AcceptanceCriterion[]
   /**
    * The captain's open questions. Projects from before roles decide by them; on projects with roles the
    * criteria decide, and the questions are optional extras, such as availability.
@@ -241,11 +266,59 @@ export type Project = {
   applicationWindow: ApplicationWindow | null
   repository: { fullName: string; url: string } | null
   board: { number: number; url: string } | null
-  status: 'provisioning' | 'active' | 'ended'
+  /**
+   * `draft`: created by the captain, waiting for the staff to approve it before the applications open (04/12);
+   * the staff's own projects skip it and start `provisioning`.
+   */
+  status: 'draft' | 'provisioning' | 'active' | 'ended'
   startedAt: string | null
   endedAt: string | null
   /** Planned duration in weeks (4, 6, 8 or 12), counted from the start. Null on old projects. */
   durationWeeks?: number | null
+}
+
+/** The captain's choice for one person of the previous project; `feedback` is required when they do not continue. */
+export type ProjectCarryChoice = { membershipId: string; continues: boolean; feedback: string }
+
+/** What the staff checks in a captain's draft before it approves it (docs/squads.md, Criar projeto). */
+export type ProjectReviewChecklist = { what: boolean; audience: boolean; scope: boolean; stack: boolean; roles: boolean }
+
+/**
+ * The staff's review of a project the captain created as a draft. Nothing is approved by itself: past the
+ * staff's deadline the request stands out in Pedidos with an alert. `carry` keeps the captain's choice about the
+ * previous project's people, applied when the draft is approved.
+ */
+export type ProjectReview = {
+  projectId: string
+  requestedBy: string
+  /** The captain's optional note to the staff ("Observação"); empty when none. */
+  note: string
+  carry: ProjectCarryChoice[]
+  status: 'pending' | 'approved'
+  createdAt: string
+  decidedBy: string | null
+  decidedAt: string | null
+  checklist: ProjectReviewChecklist | null
+}
+
+/** An area of the staff's catalog of project functions. It follows an area open in the validation. */
+export type ProjectArea = { area: ValidationArea; active: boolean; position: number; updatedBy: string | null; updatedAt: string | null }
+
+/** An issue labeled "teste-de-entrada" in a He4rt repository: the page of the entry test lists them. */
+export type EntryTestIssue = { id: string; repository: string; number: number; title: string; url: string; labeledBy: string; labeledAt: string }
+
+/** A member's suggestion of an issue for the entry test; the staff approves it (it joins the list) or refuses with a reason. */
+export type EntryTestIssueSuggestion = {
+  id: string
+  userId: string
+  url: string
+  title: string
+  note: string
+  status: 'pending' | 'approved' | 'refused'
+  decidedBy: string | null
+  decidedAt: string | null
+  refusalReason: string | null
+  createdAt: string
 }
 
 export type SquadMembership = {
@@ -262,8 +335,8 @@ export type SquadMembership = {
   /** The day the member said they leave (3 days after the notice); they can cancel until then. Null when they stay. */
   leavesAt: string | null
   /**
-   * The member chose to show this participation on their public profile. Off when it starts:
-   * the squad log keeps it either way, but nothing private is published by itself.
+   * Obsolete (04/12): a squad participation always shows on the published profile, so nothing reads this
+   * anymore. The column stays in the database for old rows; new rows write true.
    */
   shownOnProfile: boolean
   /** Set when the captain carried this person over from the previous project: that project's membership. */
@@ -293,15 +366,16 @@ export type SquadMembership = {
 
 export type InactivityAnswer = 'continue' | 'leave'
 
-/**
- * The captain asks the staff to end the project; the staff approves (the project ends) or refuses with a
- * reason, and after a refusal the captain asks again only PROJECT_END_RETRY_DAYS later.
- */
 /** The value a squad rule has now (Regras dos squads); a rule without a row uses its default. */
 export type SquadRule = { key: string; value: number; updatedBy: string; reason: string; updatedAt: string }
 /** Every change of a squad rule. A process uses the value in force when it started. */
 export type SquadRuleChange = { id: string; key: string; from: number; to: number; actorId: string; reason: string; at: string }
 
+/**
+ * The captain asks the staff to end the project, once its acceptance criteria are met; the staff checks them and
+ * approves (the project ends) or returns the request saying what is missing (`refused`, shown as "Devolvido").
+ * The captain asks again whenever they want (04/12).
+ */
 export type ProjectEndRequest = {
   id: string
   projectId: string
@@ -337,8 +411,8 @@ export type SquadApplication = {
   /**
    * `waitlisted`: apt, but no seat left; `offered`: a seat reserved for OFFER_DAYS for the member to confirm.
    * Confirming makes it `accepted`, which waits for the GitHub invite. `invite-expired`: the invite went
-   * unaccepted and the seat was freed, by the captain or after the resend also expired. `ended`: the project
-   * ended before a decision; nobody refused the person, who can apply to the next project.
+   * unaccepted and the seat was freed, by the captain or after the resend also expired. `ended`: shown as
+   * "Projeto encerrado" (04/12), the project ended before a decision; nobody refused the person, who can apply to the next project.
    */
   status: 'pending' | 'waitlisted' | 'offered' | 'accepted' | 'declined' | 'withdrawn' | 'invite-expired' | 'ended'
   /** When it joined the waiting list; the list is in this order. A missed offer goes back with a new date. */
@@ -366,6 +440,8 @@ export type BoardItem = {
   id: string
   projectId: string
   issue: { number: number; title: string; url: string }
+  /** The task's own "Pronto quando", from the issue's section of that name; the project's definition of done holds besides it. */
+  doneWhen?: string | null
   status: BoardStatus
   kind: WorkKind
   criterionId: string | null
@@ -811,6 +887,11 @@ export type ShowcaseProject = {
   sharedOnFeed: boolean
   /** Published projects show on the author's profile; the author can choose "Não mostrar no perfil". */
   shownOnProfile: boolean
+  /**
+   * The author deleted it: gone from the Showcase, the profile and the Feed; its feedback stays archived
+   * with the project (docs/showcase.md, Editar e excluir).
+   */
+  deletedAt: string | null
 }
 
 /** The repository behind a Desenvolvimento project, as read when the member picked it. */
@@ -887,6 +968,8 @@ export type FeedComment = {
   deletedAt: string | null
   /** Set when the staff removed it; then `deletedAt` is set too. */
   removal: Removal | null
+  /** Last time the author edited the text; members see the mark "editado". */
+  editedAt: string | null
 }
 
 /**
@@ -1106,6 +1189,8 @@ export type NotificationType =
   | 'member-reassigned'
   /** Validation: offers, deadlines, decisions and contestations; see `notifyOnce`. */
   | 'validation'
+  /** The staff gave a removed Feed publication or comment back to its author. */
+  | 'moderation-restored'
 
 /**
  * What the bell shows: a short pt-BR sentence and the screen it opens. A validation notification also
@@ -1147,6 +1232,8 @@ export type MockDb = {
   muralReads: { userId: string; seenAt: string }[]
   /** Notifications of the mural each member turned off. */
   muralNotificationOptOuts: { userId: string; kind: MuralNotifiedKind }[]
+  /** Bell notifications each member turned off, by preference (src/mocks/notifications.ts); mandatory ones never go here. */
+  notificationOptOuts: { userId: string; preference: string }[]
   /** Oldest first; each user receives only their own. */
   notifications: UserNotification[]
   memberProjects: MemberProject[]
@@ -1171,6 +1258,11 @@ export type MockDb = {
   deliveries: SquadDelivery[]
   squadLog: SquadLogEntry[]
   projectEndRequests: ProjectEndRequest[]
+  projectReviews: ProjectReview[]
+  /** The staff's catalog of project functions; empty uses the defaults (src/mocks/squads.ts, `projectAreaCatalog`). */
+  projectAreas: ProjectArea[]
+  entryTestIssues: EntryTestIssue[]
+  entryTestIssueSuggestions: EntryTestIssueSuggestion[]
   squadRules: SquadRule[]
   squadRuleChanges: SquadRuleChange[]
   captainInvitations: CaptainInvitation[]
@@ -1184,6 +1276,60 @@ export type MockDb = {
   validationQueueSize?: number
   validations: Validation[]
   contestations: Contestation[]
+  /** What the staff did to people and to community content, oldest first; only the staff reads it. */
+  activityLog: ActivityEntry[]
+  /** Manual achievements the staff created (the catalog's own manual ones need no row). */
+  staffAchievements: StaffAchievement[]
+  /** Manual achievements the staff granted to members, with the reason. */
+  achievementGrants: AchievementGrant[]
+}
+
+/** One thing the staff did, for the administration's log (Laravel's `activity_log`). */
+export type ActivityAction =
+  | 'user.suspended'
+  | 'user.reinstated'
+  | 'user.deleted'
+  | 'user.role-changed'
+  | 'user.validator-approver-changed'
+  | 'feed.post-restored'
+  | 'feed.comment-restored'
+  | 'achievement.created'
+  | 'achievement.granted'
+  | 'achievement.revoked'
+
+export type ActivityEntry = {
+  id: string
+  actorId: string
+  action: ActivityAction
+  /** What it was done to: `user`, `feed_post`, `feed_comment` or `achievement`. */
+  subjectType: 'user' | 'feed_post' | 'feed_comment' | 'achievement'
+  subjectId: string
+  reason: string | null
+  at: string
+}
+
+/** A manual achievement the staff made up; its `key` is `staff-<id>` and it appears with the catalog's. */
+export type StaffAchievement = {
+  id: string
+  name: string
+  description: string
+  glyph: string
+  createdBy: string
+  createdAt: string
+}
+
+/** A manual achievement given to a member by the staff; revoking keeps the row and who did it. */
+export type AchievementGrant = {
+  id: string
+  userId: string
+  /** A manual key of the catalog, or `staff-<id>`. */
+  key: string
+  grantedBy: string
+  reason: string
+  grantedAt: string
+  revokedAt: string | null
+  revokedBy: string | null
+  revokeReason: string | null
 }
 
 export const DEMO_PASSWORD = 'password'
@@ -1199,6 +1345,8 @@ export function makeUser(
     origin: 'hub',
     linkedAccounts: [],
     hasPassword: false,
+    deletedAt: null,
+    suspension: null,
     usageNoticeAcceptedAt: null,
     termsAcceptedAt: null,
     showcaseGuidelinesAcceptedAt: null,
@@ -1577,6 +1725,7 @@ const seed: MockDb = {
       createdAt: '2026-11-17T12:05:00Z',
       deletedAt: null,
       removal: null,
+      editedAt: null,
     },
     {
       id: 'fc2',
@@ -1586,6 +1735,7 @@ const seed: MockDb = {
       createdAt: '2026-11-18T09:30:00Z',
       deletedAt: null,
       removal: null,
+      editedAt: null,
     },
   ],
   memberProjects: [
@@ -1723,6 +1873,10 @@ const seed: MockDb = {
   ],
   muralReads: [],
   muralNotificationOptOuts: [],
+  notificationOptOuts: [],
+  activityLog: [],
+  staffAchievements: [],
+  achievementGrants: [],
   // A few notices from what the seed already tells, so the bell is not empty after db:fresh.
   notifications: [
     {
