@@ -159,6 +159,9 @@ Contrato dos eventos centrais. Uma linha nesta tabela não prova implementação
 | showcase_feedback_published    | Retorno publicado num projeto do Showcase, com o número de perguntas que ele cita |
 | showcase_feedback_replied      | Resposta a um retorno do Showcase                                  |
 | showcase_feedback_deleted      | Autor apaga um retorno ou uma resposta do Showcase, com o número de respostas que saíram junto |
+| showcase_guidelines_accepted   | Membro aceita as diretrizes do Showcase, uma vez, antes da primeira publicação |
+| showcase_project_updated       | Autor salva a edição de um projeto publicado do Showcase, com a área |
+| showcase_project_deleted       | Autor exclui um projeto publicado do Showcase, com a área e quantos retornos ficam arquivados |
 | skill_matrix_updated           | Membro salva uma etapa da Matriz (áreas, hoje ou meta) |
 | skill_matrix_completed         | Membro conclui a Matriz com o nível de hoje e a meta de 6 meses |
 | skill_matrix_plan_updated      | Membro escolhe o prazo da próxima reavaliação ou do próximo nível na Matriz |
