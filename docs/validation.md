@@ -1,5 +1,13 @@
 # Validação
 
+| | |
+|---|---|
+| Status | Parcial na main |
+| Último registro | 2026_12_06_204730_validacao_contestacao_respondida |
+| Conferido com a main | 2026-12-06, commit a89bf4f |
+| Orb responsável | 7K - Validadores |
+
+
 Spec da etapa 2 do `PRODUCT.md` (Squads e validação), parte de validação. Squads, entregas e a
 integração com o GitHub estão em [`squads.md`](./squads.md). Este é o "documento complementar de
 validação" que o `PRODUCT.md` cita.
@@ -37,7 +45,7 @@ insuficiente não leva ao estágio "Validado". A opção "Aberta a oportunidades
 - Contestação em duas rodadas: na primeira, o membro escolhe se o mesmo validador olha de novo ou se
   outro avalia; na segunda, a staff decide.
 
-## Aviso de escopo
+### Aviso de escopo
 
 Texto fixo, igual no pedido do membro e em toda validação, inclusive no perfil público. Não aparece na
 adesão do validador, porque fala com quem recebe a validação (Daniel, rodada 8):
@@ -86,18 +94,27 @@ Ter uma validação registrada continua sendo um dos pisos de acesso às vagas e
   ela vai direto para a decisão da staff.
 - O roteiro de aprovação não fixa um mínimo de anos na v1; ele é calibrado na prática.
 
-## Regras do `PRODUCT.md` que esta spec mantém
+### Perfil, conquistas, enquete e notificações (decisões de 04/12)
 
-- Validação não é certificado, nota, aprovação nem selo. A interface nunca usa essas palavras.
-- A validação tem escopo de projeto (aviso acima).
-- O capitão não valida o próprio squad; o contexto dele vem das entregas aceitas.
-- A validação é da pessoa, não do squad.
-- Privada por padrão; só aparece no perfil público quando o membro publica.
-- Quem valida não ganha com a contratação de quem validou.
-- Validador habilitado pela administração, por área; a recusa não é permanente.
-- Janela de 3 pedidos abertos por validador e fila única com distribuição automática.
-- Imutável; correção ou contestação por novo registro que não oculta o anterior.
-- O que a plataforma apura, o membro não edita.
+O que o time decidiu em 04/12 e toca a validação. Squads e o Feed estão em outros documentos.
+
+- **Projeto do squad no perfil.** Decidido (7K, Amanda e Dandan). A participação em squad faz parte da
+  trajetória e não sai do perfil. Sai a opção de esconder em Configurações › Trajetória. Quem não quer
+  aparecer deixa o perfil não publicado, e aparece como "Um membro". **Mudou em 04/12:** antes, cada
+  participação tinha um interruptor, desligado por padrão (`shownOnProfile`). Decidido em 04/12, ainda
+  não implementado: o código ainda tem o interruptor (`trajectory-settings.tsx`). O "Um membro" para
+  perfil não publicado já existe na página pública do projeto.
+- **Conquistas de recusa.** Decidido, por maioria (a divergência não está registrada no arquivo de
+  decisões). "Segunda tentativa" e "Voltei mais forte" não existem. O Hub não cria conquista ligada a uma
+  recusa, nem visível só para a pessoa. Já saíram do código. As conquistas 49 e 71 estão em aberto.
+- **Enquete mensal do objetivo.** Decidido (consenso). A enquete mensal ("Como você está em relação ao seu
+  objetivo?") substitui a pergunta obrigatória "quanto isso aproximou você do objetivo" no Feed. A resposta
+  é só da pessoa. A staff vê só números agregados, sem nomes. A escala está em aberto. **Mudou em 04/12:**
+  antes, a pergunta era obrigatória em cada publicação. Há implementação parcial da enquete no checkout
+  de 05/12, ainda pendente do MVP. O `PRODUCT.md` já registra a substituição. Antes de entregar, corrigir
+  o envio de objetivo e progresso nas propriedades de analytics (ver `pendencias-mvp.md`).
+- **Notificações.** Sino com as não lidas, as mais recentes num painel lateral e uma página com todas. Já está no
+  código (`NotificationBell`, `/app/notifications`). Os avisos da validação usam o mesmo sino.
 
 ## Fluxos
 
@@ -320,133 +337,7 @@ privada continua contando na trajetória e no piso das vagas.
 5. Enquanto aberta, uma validação publicada mostra "revisão em andamento", e o membro pode
    despublicar.
 
-## Modelo de dados
-
-### Bancos de antes de Validadores
-
-A API atualiza um banco existente ao abrir (`server/database/connection.ts`) sem inventar decisões:
-
-- Pedido de habilitação antigo: o texto (`summary`) vira `mentoring`. Especialização e consentimento ficam
-  `null`, porque o membro nunca os deu; o antigo "mostrar empregador" não cobre certificações nem os termos
-  atuais. A staff não consegue aprovar esse pedido e vê o motivo; o membro precisa fazer um novo pedido.
-- Validador habilitado antes da especialização: fica sem área aprovada e não recebe ofertas até a staff
-  aprovar uma área. Ele pede a área em Configurações ("Solicitar área"), pelo mesmo pedido de especialização.
-- Uma coluna removida do schema só sai do banco se estiver declarada em `DROPPED`, com o destino dos dados;
-  senão a migração para e não altera nada.
-
-```ts
-// v1: development only; other areas arrive with their squads.
-type ValidationArea = 'front-end' | 'back-end' | 'mobile'
-
-// On SquadProject.evaluationCriteria: the captain picks the area of each criterion.
-type EvaluationCriterion = { id: string; competency: string; description: string; area: ValidationArea }
-
-// On User (profile, the source of truth): certifications.
-type Certification = { id: string; name: string; issuer: string; year: number; url: string | null }
-
-// On a staff User, granted by a super admin.
-type StaffQualification = { approvesValidators: boolean }
-
-type ValidatorApplication = {
-  id: string
-  userId: string
-  primaryArea: ValidationArea | null // null: request from before the specialty
-  secondaryArea: ValidationArea | null
-  mentoring: string
-  links: string[]
-  // snapshot of the profile at submission
-  snapshot: { linkedin: string; github: string; jobTitle: string; company: string | null; certifications: Certification[] }
-  employerConsentAt: string | null // null: never given; the staff cannot approve it
-  status: 'pending' | 'approved' | 'declined'
-  decision: {
-    approvedAreas: ValidationArea[]
-    checklist: Record<ValidationArea, { role: boolean; evidence: boolean; mentoring: boolean; writing: boolean }>
-    reason: string
-    decidedBy: string
-    decidedAt: string
-  } | null
-  createdAt: string
-}
-
-type Validator = {
-  userId: string
-  /** Areas the staff approved; primary and secondary are picked among them. */
-  approvedAreas: ValidationArea[] // empty: no area decided by the staff; gets no offers
-  primaryArea: ValidationArea | null
-  secondaryArea: ValidationArea | null
-  approvedAt: string
-  pause: { reason: string; requestedAt: string; decidedBy: string | null; decidedAt: string | null } | null
-  exit: { reason: string; requestedAt: string; decidedBy: string | null; decidedAt: string | null } | null
-  suspension: { reason: string; by: string; at: string } | null
-  lastAssignedAt: string | null
-}
-
-type ValidationRequest = {
-  id: string
-  memberId: string
-  projectId: string
-  deliveryIds: string[]
-  criterionId: string | null // legacy requests keep their project evaluation criterion
-  brief?: {
-    contributionKinds: string[]
-    contribution: string
-    area: ValidationArea
-    topics: string[]
-    question: string
-    reference: string
-  } | null
-  status: 'queued' | 'offered' | 'assigned' | 'recorded' | 'cancelled'
-  validatorId: string | null
-  offeredAt: string | null // 3 days to accept
-  assignedAt: string | null // 7 days to record
-  declines: { validatorId: string; reason: DeclineReason; note: string; at: string }[]
-  expirations: { validatorId: string; stage: 'offer' | 'record'; at: string }[]
-  conflicts: { validatorId: string; description: string; at: string }[]
-  excludedValidatorIds: string[] // from a contestation that asked for someone else
-  contestationId: string | null // set when the request reopens a contested validation
-  supersedesId: string | null
-  createdAt: string
-}
-
-type DeclineReason = 'out-of-area' | 'no-time' | 'knows-member' | 'insufficient-evidence' | 'other'
-
-type Validation = {
-  id: string
-  requestId: string
-  memberId: string
-  validatorId: string
-  validator: { name: string; jobTitle: string; company: string | null; certifications: Certification[] } // snapshot at record time
-  competency: string
-  context: string
-  contribution: string
-  strengths: { text: string; evidenceRef: string }[]
-  improvements: { text: string; evidenceRef: string; suggestion: string }[]
-  conflictOfInterest: { declared: boolean; description: string }
-  insufficientEvidence: boolean
-  status: 'draft' | 'recorded'
-  recordedAt: string | null
-  readAt: string | null // first time the member opened it
-  published: boolean
-  publishedAt: string | null
-  supersedesId: string | null
-}
-
-type Contestation = {
-  id: string
-  validationId: string
-  openedBy: string
-  round: 1 | 2 // 2 goes to the staff
-  reason: string
-  disputedPoints: string[] // quoted points of the contested validation
-  reviewer: 'same-validator' | 'another-validator' | 'staff'
-  status: 'open' | 'upheld' | 'corrected'
-  decision: { by: string; note: string; at: string } | null
-  correctionId: string | null
-  createdAt: string
-}
-```
-
-## Telas
+## Telas e rotas
 
 ### Membro e validador (panel-app)
 
@@ -455,8 +346,9 @@ type Contestation = {
 | Pedir validação | `/app/validation/requests/create?squad=:squad` | `panel-app/features/validation/requests/pages/create.tsx` | Entrega aceita, participação, área, focos, dúvida e trecho; créditos e evidências ao lado; bloqueado com pedido ou contestação aberta no projeto ou sem entrega aceita |
 | Minhas validações | `/app/validation` | `.../validation/validations/pages/index.tsx` | Abas Minhas validações e Quero validar; Recebidas (Nova, Privada, Publicada no perfil) e Pedidos, recolhíveis |
 | Validação | `/app/validation/:validation` | `.../validation/validations/pages/show.tsx` | A validação inteira com o aviso, Publicar no perfil ou Tirar do perfil, registros anteriores, Contestar (rodada e escolha de quem avalia) |
-| Quero validar | `/app/validation/validator-application` | `.../validation/validator-application/pages/show.tsx` | Especialização principal e secundária; experiência em orientar (texto livre com medidor); perfil profissional (redes, cargo, empresa e certificações do perfil, só leitura ou a preencher); outras referências; roteiro de aprovação ao lado; modal de pedido enviado; status do pedido em etapas com o que foi enviado; pedidos anteriores com o retorno da recusa; pedir de novo |
-| Fila do validador | `/app/validation/queue` | `.../validation/queue/pages/index.tsx` | Janela (X de 3 abertas) e "Como funciona" ao lado de duas listas: "Pedidos na fila" (ofertas a decidir) e "Aceitos para validar" (com "Registre até"). Uma oferta abre o painel lateral do pedido (`?pedido=<id>`: membro, o que validar, projeto, nível, prazo de resposta, repositório e PRs); só ali se aceita ou recusa, para ler antes de decidir. Recusar troca o painel pelo seletor de motivos. Aceitos levam ao registro (prazo de 7 dias) |
+| Quero validar | `/app/validation/validator-application` | `.../validation/validator-application/pages/show.tsx` | Primeiro a apresentação do programa (`components/program-intro.tsx`: por que participar, as três etapas e "Quero me candidatar", que abre o formulário em `?etapa=pedido`). No formulário: especialização principal e secundária; experiência em orientar (texto livre com medidor); contribuições com a comunidade ("Como você já contribuiu com a comunidade?", 80–800 caracteres, com o mesmo medidor); perfil profissional (redes, cargo, empresa e certificações do perfil, só leitura ou a preencher); outras referências; roteiro de aprovação ao lado; modal de pedido enviado; status do pedido em etapas com o que foi enviado; pedidos anteriores com o retorno da recusa; pedir de novo |
+| Fila do validador | `/app/validation/queue` | `.../validation/queue/pages/index.tsx` | Janela (X de 3 abertas) e "Como funciona" ao lado de duas listas: "Pedidos na fila" (ofertas a decidir) e "Aceitos para validar" (com "Registre até"). Uma oferta abre o painel lateral do pedido (`?pedido=<id>`: membro, o que validar, projeto, nível, prazo de resposta, repositório e PRs); só ali se aceita ou recusa, para ler antes de decidir. Recusar troca o painel pelo seletor de motivos. Aceitos levam ao registro (prazo de 7 dias). A página tem duas abas: "Fila do validador" e "Validações enviadas" (`?aba=historico`, o histórico do que ele registrou). O botão "Configurações" no topo leva às configurações do validador. Validador suspenso: no lugar da fila, "Validador suspenso", com o motivo da suspensão e "Como se preparar para voltar" (`components/validator-suspension.tsx`). Saída aprovada: "Sua participação como validador foi encerrada", com pedidos devolvidos à fila, atuação encerrada e contribuições preservadas (`components/validator-exit-summary.tsx`) |
+| Configurações do validador | `/app/validation/queue/settings` | `.../validation/queue/settings/pages/index.tsx` | "Áreas de especialidade": área principal e secundária entre as aprovadas, "Adicionar especialização" com o card de status do pedido (em análise, aprovado, recusado) e o modal "Solicitação recusada". "Recebimento de novos pedidos": pedir pausa com motivo, status da pausa e retomada (bloqueada sem os requisitos do perfil). "Saída do time de validadores": pedir saída com motivo e confirmação, e "Saída em análise". Com a saída aprovada, a página vira "Saída do time de validadores", ligada ao Programa de validadores |
 | Registrar validação | `/app/validation/queue/:request` | `.../validation/queue/pages/show.tsx` | Evidências e critérios ao lado do formulário; em contestação, o motivo e a validação anterior; estado rascunho |
 
 ### Administração (panel-admin)
@@ -474,8 +366,6 @@ type Contestation = {
 O perfil público ganha o bloco "Validações", só com as publicadas, sem espaço vazio quando não há
 nenhuma. Cada uma aparece inteira, com o aviso de escopo.
 
-## Endpoints e ações
-
 ### Páginas (GET)
 
 | Rota | Nome |
@@ -492,72 +382,22 @@ nenhuma. Cada uma aparece inteira, com o aviso de escopo.
 | `GET /admin/validation/records` | `panel-admin.validations.index` |
 | `GET /admin/validation/contestations` | `panel-admin.contestations.index` |
 
-### Escritas
+## Regras
 
-| Rota | Ação mockada | Função | Quem | Checagens (na ação) |
-| --- | --- | --- | --- | --- |
-| `POST /app/validation/requests` | `panel-app.validation-requests.store` | `requestValidation` | Membro | Uma entrega aceita com crédito do membro; pedido válido (área, focos, contribuição, dúvida); sem pedido nem contestação aberta no projeto. Decidido em 04/12, ainda não implementado: uma validação por entrega e área (a checagem "competência ainda não registrada no projeto", que esta tabela já listava, não existe no código) |
-| `DELETE /app/validation/requests/{request}` | `panel-app.validation-requests.destroy` | `cancelValidationRequest` | Autor | Pedido `queued` |
-| `POST /app/validation/queue/{request}/acceptance` | `panel-app.validation-requests.acceptance.store` | `acceptValidationRequest` | Validador com a oferta | Pedido `offered` a ele, dentro de 3 dias |
-| `DELETE /app/validation/queue/{request}/offer` | `panel-app.validation-requests.offer.destroy` | `declineValidationRequest` | Validador com a oferta | Pedido `offered` a ele; motivo do seletor; texto em "Outro" |
-| `POST /app/validation/queue/{request}/conflicts` | `panel-app.validation-requests.conflicts.store` | `declareConflict` | Validador da oferta ou atribuído | Pedido `offered` ou `assigned` a ele; descrição preenchida |
-| `PUT /app/validation/queue/{request}/validation` | `panel-app.validation-requests.validation.update` | `saveValidationDraft` | Validador atribuído | Pedido `assigned` a ele |
-| `POST /app/validation/queue/{request}/validation` | `panel-app.validation-requests.validation.store` | `recordValidation` | Validador atribuído | Dentro de 7 dias; contexto, contribuição, ao menos um ponto forte e um de melhoria com evidência, conflito declarado; moderação aprova |
-| `POST /app/validation/{validation}/reading` | `panel-app.validations.reading.store` | `markValidationRead` | Membro dono | Validação `recorded`; só grava a primeira leitura |
-| `POST /app/validation/{validation}/publication` | `panel-app.validations.publication.store` | `publishValidation` | Membro dono | Validação `recorded` e lida; perfil público ligado |
-| `DELETE /app/validation/{validation}/publication` | `panel-app.validations.publication.destroy` | `unpublishValidation` | Membro dono | Publicada |
-| `POST /app/validation/{validation}/contestations` | `panel-app.validations.contestations.store` | `contestValidation` | Membro dono | `recorded`; sem contestação aberta; motivo e pontos citados; escolha de quem avalia na rodada 1; rodada 2 vai para a staff; não há rodada 3 |
-| `POST /app/validation/validator-application` | `panel-app.validator-applications.store` | `applyAsValidator` | Membro | Sem pedido `pending`; área principal e secundária diferente dela; experiência em orientar com ao menos 200 caracteres; LinkedIn e GitHub vinculados; cargo e empresa (ou sem vínculo); perfil público ligado; grava no perfil o que foi preenchido |
-| `PATCH /app/validation/queue/settings/specialty` | `panel-app.validators.specialty.update` | `updateSpecialty` | Validador | Áreas entre as aprovadas; secundária diferente da principal |
-| `POST /app/validation/queue/settings/pause` | `panel-app.validators.pause.store` | `requestPause` | Validador | Sem pausa nem saída pedida; motivo com ao menos 20 caracteres |
-| `DELETE /app/validation/queue/settings/pause` | `panel-app.validators.pause.destroy` | `resumeOffers` | Validador com pausa | Retira o pedido ou volta da pausa |
-| `POST /app/validation/queue/settings/exit` | `panel-app.validators.exit.store` | `requestExit` | Validador | Sem saída pedida; motivo com ao menos 20 caracteres |
-| `POST /app/validation/queue/settings/area-change` | `panel-app.validators.area-change.store` | `requestAreaChange` | Validador | Sem pedido em análise; uma área ainda não aprovada; justificativa com ao menos 20 caracteres |
-| `DELETE /app/validation/queue/settings/area-change` | `panel-app.validators.area-change.destroy` | `cancelAreaChange` | Validador com pedido em análise | Retira o pedido |
-| `PATCH /admin/validation/validators/{validator}/area-change` | `panel-admin.validators.area-change.update` | `decideAreaChange` | Staff | Pedido em análise; aprovação acrescenta áreas; recusa exige motivo, justificativa e orientação com ao menos 10 caracteres cada |
-| `DELETE /app/validation/queue/settings/exit` | `panel-app.validators.exit.destroy` | `cancelExit` | Validador com saída em análise | Retira o pedido |
-| `PATCH /admin/validation/validator-applications/{application}` | `panel-admin.validator-applications.update` | `approveValidator`, `declineValidator` | Staff qualificada | `pending`; roteiro preenchido por área; recusa exige retorno |
-| `PATCH /admin/validation/queue/{request}` | `panel-admin.validation-requests.update` | `reassignValidationRequest` | Staff | Pedido `assigned`; quem recebe é elegível (janela, conflito); o rascunho de quem tinha é descartado |
-| `PATCH /admin/validation/validators/{validator}/pause` | `panel-admin.validators.pause.update` | `approveValidatorStepBack` | Staff | Pausa pendente; devolve as ofertas à fila |
-| `PATCH /admin/validation/validators/{validator}/exit` | `panel-admin.validators.exit.update` | `approveValidatorStepBack` | Staff | Saída pendente; devolve tudo o que não foi registrado |
-| `PATCH /admin/validation/validators/{validator}` | `panel-admin.validators.update` | `suspendValidator`, `reinstateValidator` | Super admin | Motivo ao suspender |
-| `PATCH /admin/users/{user}/qualifications` | `panel-admin.users.qualifications.update` | `setValidatorApprover` | Super admin | Usuário é staff |
-| `POST /admin/validation/contestations` | `panel-admin.contestations.store` | `openContestation` | Staff | Validação `recorded`; sem contestação aberta; vai direto à decisão da staff |
-| `PATCH /admin/validation/contestations/{contestation}` | `panel-admin.contestations.update` | `upholdValidation`, `reassignContestation` | Super admin | Rodada 2 ou aberta pela staff; quem decide é um super admin de fora do caso (o código não deixa a staff comum decidir) |
+### Regras do `PRODUCT.md` que esta spec mantém
 
-## Eventos de medição
+- Validação não é certificado, nota, aprovação nem selo. A interface nunca usa essas palavras.
+- A validação tem escopo de projeto (aviso acima).
+- O capitão não valida o próprio squad; o contexto dele vem das entregas aceitas.
+- A validação é da pessoa, não do squad.
+- Privada por padrão; só aparece no perfil público quando o membro publica.
+- Quem valida não ganha com a contratação de quem validou.
+- Validador habilitado pela administração, por área; a recusa não é permanente.
+- Janela de 3 pedidos abertos por validador e fila única com distribuição automática.
+- Imutável; correção ou contestação por novo registro que não oculta o anterior.
+- O que a plataforma apura, o membro não edita.
 
-Já previstos no `PRODUCT_METRICS.md`: `validation_requested`, `validation_assigned`,
-`validation_recorded`, `validation_published`, `validator_application_submitted`,
-`validator_application_decided`, `validation_conflict_declared`, `validation_unpublished`,
-`validation_contested`.
-
-Novos, já no `PRODUCT_METRICS.md`:
-
-| Evento | Quando dispara |
-| --- | --- |
-| `validation_offer_accepted` | Validador aceita uma oferta |
-| `validation_offer_declined` | Validador recusa, com o motivo |
-| `validation_request_expired` | Oferta ou prazo de registro expira (com a etapa) |
-| `validator_pause_requested` | Validador pede pausa |
-| `validator_exit_requested` | Validador pede para sair do time |
-| `validator_area_change_requested` | Validador solicita uma especialização adicional |
-
-`validation_review_decided` deixa de existir com a revisão das primeiras validações.
-
-## Ações de debug
-
-| Página | Ações |
-| --- | --- |
-| Pedir validação | Preencher pedido válido; Dúvida curta (não envia); Entrar como Ana; Entrar como Gustavo (sem entregas) |
-| Minhas validações | Receber validação; Receber validação com evidência insuficiente; Gerar 20 validações; Entrar como Ana; Pedido numa área sem validador |
-| Validação | Desligar perfil público |
-| Quero validar | Perfil completo; Perfil sem LinkedIn; Perfil vazio; Preencher prova técnica; Staff aprova; Staff recusa com retorno |
-| Fila do validador | Membros pedem 4 validações; Abrir a primeira oferta; Gerar avisos da validação; Histórico vazio; Gerar 20 validações no histórico; Entrar como Diego; Entrar como Ana; Simular suspensão de Diego; Reativar Diego (staff) |
-| Registrar validação | Preencher válida; Ponto de melhoria sem evidência (erro esperado); Texto ofensivo (moderação) |
-| Admin Fila | Gerar 50 pedidos; Oferta vencida (4 dias); Registro vencido (8 dias); Rodar a varredura de prazos; Pedido parado há 30 dias |
-
-## Cenários (BDD)
+### Cenários (BDD)
 
 ```gherkin
 # language: pt
@@ -693,29 +533,200 @@ Funcionalidade: Contestação
     E não há opção de escolher validador
 ```
 
-## Perfil, conquistas, enquete e notificações (decisões de 04/12)
+## Modelo de dados
 
-O que o time decidiu em 04/12 e toca a validação. Squads e o Feed estão em outros documentos.
+### Bancos de antes de Validadores
 
-- **Projeto do squad no perfil.** Decidido (7K, Amanda e Dandan). A participação em squad faz parte da
-  trajetória e não sai do perfil. Sai a opção de esconder em Configurações › Trajetória. Quem não quer
-  aparecer deixa o perfil não publicado, e aparece como "Um membro". **Mudou em 04/12:** antes, cada
-  participação tinha um interruptor, desligado por padrão (`shownOnProfile`). Decidido em 04/12, ainda
-  não implementado: o código ainda tem o interruptor (`trajectory-settings.tsx`). O "Um membro" para
-  perfil não publicado já existe na página pública do projeto.
-- **Conquistas de recusa.** Decidido, por maioria (a divergência não está registrada no arquivo de
-  decisões). "Segunda tentativa" e "Voltei mais forte" não existem. O Hub não cria conquista ligada a uma
-  recusa, nem visível só para a pessoa. Já saíram do código. As conquistas 49 e 71 estão em aberto.
-- **Enquete mensal do objetivo.** Decidido (consenso). A enquete mensal ("Como você está em relação ao seu
-  objetivo?") substitui a pergunta obrigatória "quanto isso aproximou você do objetivo" no Feed. A resposta
-  é só da pessoa. A staff vê só números agregados, sem nomes. A escala está em aberto. **Mudou em 04/12:**
-  antes, a pergunta era obrigatória em cada publicação. Há implementação parcial da enquete no checkout
-  de 05/12, ainda pendente do MVP. O `PRODUCT.md` já registra a substituição. Antes de entregar, corrigir
-  o envio de objetivo e progresso nas propriedades de analytics (ver `pendencias-mvp.md`).
-- **Notificações.** Sino com as não lidas, as mais recentes num painel lateral e uma página com todas. Já está no
-  código (`NotificationBell`, `/app/notifications`). Os avisos da validação usam o mesmo sino.
+A API atualiza um banco existente ao abrir (`server/database/connection.ts`) sem inventar decisões:
 
-## Estado do protótipo
+- Pedido de habilitação antigo: o texto (`summary`) vira `mentoring`. Especialização e consentimento ficam
+  `null`, porque o membro nunca os deu; o antigo "mostrar empregador" não cobre certificações nem os termos
+  atuais. A staff não consegue aprovar esse pedido e vê o motivo; o membro precisa fazer um novo pedido.
+- Validador habilitado antes da especialização: fica sem área aprovada e não recebe ofertas até a staff
+  aprovar uma área. Ele pede a área em Configurações ("Solicitar área"), pelo mesmo pedido de especialização.
+- Uma coluna removida do schema só sai do banco se estiver declarada em `DROPPED`, com o destino dos dados;
+  senão a migração para e não altera nada.
+
+```ts
+// v1: development only; other areas arrive with their squads.
+type ValidationArea = 'front-end' | 'back-end' | 'mobile'
+
+// On SquadProject.evaluationCriteria: the captain picks the area of each criterion.
+type EvaluationCriterion = { id: string; competency: string; description: string; area: ValidationArea }
+
+// On User (profile, the source of truth): certifications.
+type Certification = { id: string; name: string; issuer: string; year: number; url: string | null }
+
+// On a staff User, granted by a super admin.
+type StaffQualification = { approvesValidators: boolean }
+
+type ValidatorApplication = {
+  id: string
+  userId: string
+  primaryArea: ValidationArea | null // null: request from before the specialty
+  secondaryArea: ValidationArea | null
+  mentoring: string
+  links: string[]
+  // snapshot of the profile at submission
+  snapshot: { linkedin: string; github: string; jobTitle: string; company: string | null; certifications: Certification[] }
+  employerConsentAt: string | null // null: never given; the staff cannot approve it
+  status: 'pending' | 'approved' | 'declined'
+  decision: {
+    approvedAreas: ValidationArea[]
+    checklist: Record<ValidationArea, { role: boolean; evidence: boolean; mentoring: boolean; writing: boolean }>
+    reason: string
+    decidedBy: string
+    decidedAt: string
+  } | null
+  createdAt: string
+}
+
+type Validator = {
+  userId: string
+  /** Areas the staff approved; primary and secondary are picked among them. */
+  approvedAreas: ValidationArea[] // empty: no area decided by the staff; gets no offers
+  primaryArea: ValidationArea | null
+  secondaryArea: ValidationArea | null
+  approvedAt: string
+  pause: { reason: string; requestedAt: string; decidedBy: string | null; decidedAt: string | null } | null
+  exit: { reason: string; requestedAt: string; decidedBy: string | null; decidedAt: string | null } | null
+  suspension: { reason: string; by: string; at: string } | null
+  lastAssignedAt: string | null
+}
+
+type ValidationRequest = {
+  id: string
+  memberId: string
+  projectId: string
+  deliveryIds: string[]
+  criterionId: string | null // legacy requests keep their project evaluation criterion
+  brief?: {
+    contributionKinds: string[]
+    contribution: string
+    area: ValidationArea
+    topics: string[]
+    question: string
+    reference: string
+  } | null
+  status: 'queued' | 'offered' | 'assigned' | 'recorded' | 'cancelled'
+  validatorId: string | null
+  offeredAt: string | null // 3 days to accept
+  assignedAt: string | null // 7 days to record
+  declines: { validatorId: string; reason: DeclineReason; note: string; at: string }[]
+  expirations: { validatorId: string; stage: 'offer' | 'record'; at: string }[]
+  conflicts: { validatorId: string; description: string; at: string }[]
+  excludedValidatorIds: string[] // from a contestation that asked for someone else
+  contestationId: string | null // set when the request reopens a contested validation
+  supersedesId: string | null
+  createdAt: string
+}
+
+type DeclineReason = 'out-of-area' | 'no-time' | 'knows-member' | 'insufficient-evidence' | 'other'
+
+type Validation = {
+  id: string
+  requestId: string
+  memberId: string
+  validatorId: string
+  validator: { name: string; jobTitle: string; company: string | null; certifications: Certification[] } // snapshot at record time
+  competency: string
+  context: string
+  contribution: string
+  strengths: { text: string; evidenceRef: string }[]
+  improvements: { text: string; evidenceRef: string; suggestion: string }[]
+  conflictOfInterest: { declared: boolean; description: string }
+  insufficientEvidence: boolean
+  status: 'draft' | 'recorded'
+  recordedAt: string | null
+  readAt: string | null // first time the member opened it
+  published: boolean
+  publishedAt: string | null
+  supersedesId: string | null
+}
+
+type Contestation = {
+  id: string
+  validationId: string
+  openedBy: string
+  round: 1 | 2 // 2 goes to the staff
+  reason: string
+  disputedPoints: string[] // quoted points of the contested validation
+  reviewer: 'same-validator' | 'another-validator' | 'staff'
+  status: 'open' | 'answered' | 'upheld' | 'corrected' // answered: a validator recorded the new validation (round 1)
+  decision: { by: string; note: string; at: string } | null
+  correctionId: string | null
+  createdAt: string
+}
+```
+
+## Ações e erros
+
+### Escritas
+
+| Rota | Ação mockada | Função | Quem | Checagens (na ação) |
+| --- | --- | --- | --- | --- |
+| `POST /app/validation/requests` | `panel-app.validation-requests.store` | `requestValidation` | Membro | Uma entrega aceita com crédito do membro; pedido válido (área, focos, contribuição, dúvida); sem pedido nem contestação aberta no projeto. Decidido em 04/12, ainda não implementado: uma validação por entrega e área (a checagem "competência ainda não registrada no projeto", que esta tabela já listava, não existe no código) |
+| `DELETE /app/validation/requests/{request}` | `panel-app.validation-requests.destroy` | `cancelValidationRequest` | Autor | Pedido `queued` |
+| `POST /app/validation/queue/{request}/acceptance` | `panel-app.validation-requests.acceptance.store` | `acceptValidationRequest` | Validador com a oferta | Pedido `offered` a ele, dentro de 3 dias |
+| `DELETE /app/validation/queue/{request}/offer` | `panel-app.validation-requests.offer.destroy` | `declineValidationRequest` | Validador com a oferta | Pedido `offered` a ele; motivo do seletor; texto em "Outro" |
+| `POST /app/validation/queue/{request}/conflicts` | `panel-app.validation-requests.conflicts.store` | `declareConflict` | Validador da oferta ou atribuído | Pedido `offered` ou `assigned` a ele; descrição preenchida |
+| `PUT /app/validation/queue/{request}/validation` | `panel-app.validation-requests.validation.update` | `saveValidationDraft` | Validador atribuído | Pedido `assigned` a ele |
+| `POST /app/validation/queue/{request}/validation` | `panel-app.validation-requests.validation.store` | `recordValidation` | Validador atribuído | Dentro de 7 dias; contexto, contribuição, ao menos um ponto forte e um de melhoria com evidência, conflito declarado; moderação aprova |
+| `POST /app/validation/{validation}/reading` | `panel-app.validations.reading.store` | `markValidationRead` | Membro dono | Validação `recorded`; só grava a primeira leitura |
+| `POST /app/validation/{validation}/publication` | `panel-app.validations.publication.store` | `publishValidation` | Membro dono | Validação `recorded` e lida; perfil público ligado |
+| `DELETE /app/validation/{validation}/publication` | `panel-app.validations.publication.destroy` | `unpublishValidation` | Membro dono | Publicada |
+| `POST /app/validation/{validation}/contestations` | `panel-app.validations.contestations.store` | `contestValidation` | Membro dono | `recorded`; sem contestação aberta; motivo e pontos citados; escolha de quem avalia na rodada 1; rodada 2 vai para a staff; não há rodada 3 |
+| `POST /app/validation/validator-application` | `panel-app.validator-applications.store` | `applyAsValidator` | Membro | Sem pedido `pending`; área principal e secundária diferente dela; experiência em orientar com ao menos 200 caracteres; LinkedIn e GitHub vinculados; cargo e empresa (ou sem vínculo); perfil público ligado; grava no perfil o que foi preenchido |
+| `PATCH /app/validation/queue/settings/specialty` | `panel-app.validators.specialty.update` | `updateSpecialty` | Validador | Áreas entre as aprovadas; secundária diferente da principal |
+| `POST /app/validation/queue/settings/pause` | `panel-app.validators.pause.store` | `requestPause` | Validador | Sem pausa nem saída pedida; motivo com ao menos 20 caracteres |
+| `DELETE /app/validation/queue/settings/pause` | `panel-app.validators.pause.destroy` | `resumeOffers` | Validador com pausa | Retira o pedido ou volta da pausa |
+| `POST /app/validation/queue/settings/exit` | `panel-app.validators.exit.store` | `requestExit` | Validador | Sem saída pedida; motivo com ao menos 20 caracteres |
+| `POST /app/validation/queue/settings/area-change` | `panel-app.validators.area-change.store` | `requestAreaChange` | Validador | Sem pedido em análise; uma área ainda não aprovada; justificativa com ao menos 20 caracteres |
+| `DELETE /app/validation/queue/settings/area-change` | `panel-app.validators.area-change.destroy` | `cancelAreaChange` | Validador com pedido em análise | Retira o pedido |
+| `PATCH /admin/validation/validators/{validator}/area-change` | `panel-admin.validators.area-change.update` | `decideAreaChange` | Staff | Pedido em análise; aprovação acrescenta áreas; recusa exige motivo, justificativa e orientação com ao menos 10 caracteres cada |
+| `DELETE /app/validation/queue/settings/exit` | `panel-app.validators.exit.destroy` | `cancelExit` | Validador com saída em análise | Retira o pedido |
+| `PATCH /admin/validation/validator-applications/{application}` | `panel-admin.validator-applications.update` | `approveValidator`, `declineValidator` | Staff qualificada | `pending`; roteiro preenchido por área; recusa exige retorno |
+| `PATCH /admin/validation/queue/{request}` | `panel-admin.validation-requests.update` | `reassignValidationRequest` | Staff | Pedido `assigned`; quem recebe é elegível (janela, conflito); o rascunho de quem tinha é descartado |
+| `PATCH /admin/validation/validators/{validator}/pause` | `panel-admin.validators.pause.update` | `approveValidatorStepBack` | Staff | Pausa pendente; devolve as ofertas à fila |
+| `PATCH /admin/validation/validators/{validator}/exit` | `panel-admin.validators.exit.update` | `approveValidatorStepBack` | Staff | Saída pendente; devolve tudo o que não foi registrado |
+| `PATCH /admin/validation/validators/{validator}` | `panel-admin.validators.update` | `suspendValidator`, `reinstateValidator` | Super admin | Motivo ao suspender |
+| `PATCH /admin/users/{user}/qualifications` | `panel-admin.users.qualifications.update` | `setValidatorApprover` | Super admin | Usuário é staff |
+| `POST /admin/validation/contestations` | `panel-admin.contestations.store` | `openContestation` | Staff | Validação `recorded`; sem contestação aberta; vai direto à decisão da staff |
+| `PATCH /admin/validation/contestations/{contestation}` | `panel-admin.contestations.update` | `upholdValidation`, `reassignContestation` | Super admin | Rodada 2 ou aberta pela staff; quem decide é um super admin de fora do caso (o código não deixa a staff comum decidir) |
+
+## Eventos
+
+Já previstos no `PRODUCT_METRICS.md`: `validation_requested`, `validation_assigned`,
+`validation_recorded`, `validation_published`, `validator_application_submitted`,
+`validator_application_decided`, `validation_conflict_declared`, `validation_unpublished`,
+`validation_contested`.
+
+Novos, já no `PRODUCT_METRICS.md`:
+
+| Evento | Quando dispara |
+| --- | --- |
+| `validation_offer_accepted` | Validador aceita uma oferta |
+| `validation_offer_declined` | Validador recusa, com o motivo |
+| `validation_request_expired` | Oferta ou prazo de registro expira (com a etapa) |
+| `validator_pause_requested` | Validador pede pausa |
+| `validator_exit_requested` | Validador pede para sair do time |
+| `validator_area_change_requested` | Validador solicita uma especialização adicional |
+
+`validation_review_decided` deixa de existir com a revisão das primeiras validações.
+
+## Ações de debug
+
+| Página | Ações |
+| --- | --- |
+| Pedir validação | Preencher pedido válido; Dúvida curta (não envia); Entrar como Ana; Entrar como Gustavo (sem entregas) |
+| Minhas validações | Receber validação; Receber validação com evidência insuficiente; Gerar 20 validações; Entrar como Ana; Pedido numa área sem validador |
+| Validação | Desligar perfil público |
+| Quero validar | Perfil completo; Perfil sem LinkedIn; Perfil vazio; Preencher prova técnica; Staff aprova; Staff recusa com retorno |
+| Fila do validador | Membros pedem 4 validações; Abrir a primeira oferta; Gerar avisos da validação; Histórico vazio; Gerar 20 validações no histórico; Entrar como Diego; Entrar como Ana; Simular suspensão de Diego; Reativar Diego (staff) |
+| Registrar validação | Preencher válida; Ponto de melhoria sem evidência (erro esperado); Texto ofensivo (moderação) |
+| Admin Fila | Gerar 50 pedidos; Oferta vencida (4 dias); Registro vencido (8 dias); Rodar a varredura de prazos; Pedido parado há 30 dias |
+
+## Estado na main
 
 Conferido em 04/12/2026 contra `src/mocks/validation.ts` e as features de validação. O código segue esta
 spec, com as diferenças das seções de decisões de 04/12 (marcadas "ainda não implementado").
@@ -732,8 +743,8 @@ spec, com as diferenças das seções de decisões de 04/12 (marcadas "ainda nã
 - Aviso ao membro quando nenhum validador disponível cobre a área: o pedido fica na fila, na mesma posição.
 - Requisitos do perfil (público, GitHub, LinkedIn) travados enquanto a pessoa valida, até a pausa ou a
   saída ser aprovada.
-- Avisos da validação no sino de notificações, também listados num painel lateral aberto pela fila do
-  validador.
+- Avisos da validação só no sino de notificações. O painel lateral próprio da fila do validador saiu em
+  `5122d2b`; a página `/app/notifications` lista todos pelo filtro "Validação" (`?filtro=validacao`).
 - Um pedido aceito há mais de 21 dias aparece como parado para a staff. Nenhum prazo é prometido ao membro.
 - Não há revisão das primeiras validações: a staff lê tudo em Validações registradas. Restos: o tipo de
   eventos de `src/mocks/analytics.ts` ainda lista `validation_review_decided`, e a conquista 74 segue no
@@ -747,8 +758,9 @@ spec, com as diferenças das seções de decisões de 04/12 (marcadas "ainda nã
 
 - Uma validação por entrega e área, novo pedido com melhoria, indicação com aceite e sem duplicação:
   código parcial; conferir tipos, schema e recorte da API.
-- "Aguardando outro validador", motivo só para a staff e avisos apenas no sino: código parcial;
-  conferir a página completa com filtro "Validação", sem painel duplicado.
+- "Aguardando outro validador" e motivo só para a staff: código parcial. Os avisos apenas no sino já estão
+  no código (filtro "Validação" em `/app/notifications`, painel da fila removido em `5122d2b`); falta a
+  verificação integrada do fluxo pelo sino.
 - Catálogo e regras da validação: catálogo parcial em `/admin/squads/areas`; tela própria de regras ausente.
 - Participação no perfil e enquete mensal: código parcial nos domínios de perfil e Feed.
 - Evidência insuficiente fora do estágio "Validado": confirmar regra em todas as leituras da jornada.

@@ -1,12 +1,21 @@
 # Notificações e ajuda
 
+| | |
+|---|---|
+| Status | Parcial na main |
+| Último registro | 2026_12_06_204740_notificacoes_painel_da_fila_removido |
+| Conferido com a main | 2026-12-06, commit a89bf4f |
+| Orb responsável | 7K - Validadores |
+
+
 Regras do sino de notificações (`/app/notifications`) e da ajuda dentro das telas. O código está em
 `src/modules/panel-app/components/notification-bell.tsx`, `notification-item.tsx`,
 em `src/modules/panel-app/features/account/notifications`, em `src/mocks/notifications.ts` e em
 `src/components/ui/help-popover.tsx`.
 
-**Estado em 05/12:** sino e preferências têm código registrado. A central em `/app/help`, o filtro
-"Validação" e a retirada do painel duplicado têm implementação parcial, ainda **pendente do MVP**.
+**Estado em 05/12:** sino e preferências têm código registrado. A central em `/app/help` tem
+implementação parcial, ainda **pendente do MVP**. O filtro "Validação" e a retirada do painel duplicado
+já estão na main (painel removido em `5122d2b`); falta a verificação integrada.
 Falta integrar e verificar; ver [`pendencias-mvp.md`](./pendencias-mvp.md). As notificações do Mural
 continuam simuladas e têm regras próprias em [`mural.md`](./mural.md).
 
@@ -36,6 +45,13 @@ continuam simuladas e têm regras próprias em [`mural.md`](./mural.md).
 | Notificações do Mural | Simuladas. Nenhuma mensagem é enviada | PRODUCT.md; código |
 | Ajuda no ponto da regra | Ícone de interrogação, só onde explica uma regra que a pessoa precisa entender para agir. Não serve para regra que se vê antes de agir (`Callout`) nem para erro (`FormMessage`) | Código; `docs/design-system/components/help-popover.md` |
 | Central de ajuda | Página por tópicos, com imagens, cópia Markdown e envio de dúvida à staff; código parcial, pendente do MVP | Solicitação da Dandan |
+
+## Telas e rotas
+
+| Rota | Tela | Arquivo |
+| --- | --- | --- |
+| Barra lateral | Sino e painel lateral | `panel-app/components/notification-bell.tsx` |
+| `/app/notifications` | Todas as notificações | `panel-app/features/account/notifications/pages/index.tsx` |
 
 ## Regras
 
@@ -106,7 +122,8 @@ URL que abre.
 ### Avisos da validação, sem painel duplicado
 
 - Decisão confirmada: os avisos ficam só no sino, com acesso a todos pelo filtro "Validação".
-- O painel próprio da fila foi removido no checkout. A integração do filtro continua pendente de verificação.
+- O painel próprio da fila saiu em `5122d2b`; a fila do validador não tem mais botão "Avisos". O filtro
+  "Validação" está em `/app/notifications`; falta a verificação integrada do fluxo.
 - Ler um aviso não aceita uma oferta nem registra validação. O link leva à tela em que a pessoa age.
 - Central de ajuda: `/app/help`, com tópicos Squads, Candidatura, Inatividade, Validação e Perfil,
   imagens e "Copiar como Markdown". O fim da página envia a dúvida ao canal restrito da staff.
@@ -122,13 +139,16 @@ URL que abre.
   para agir. Isso vem do documento do componente, não de uma decisão do time.
 - Não há FAQ separado por tópico, nem imagens, nem "Copiar como Markdown", nem busca.
 
-## Rotas e ações
+### Quem vê o quê
 
-| Rota | Tela | Arquivo |
-| --- | --- | --- |
-| Barra lateral | Sino e painel lateral | `panel-app/components/notification-bell.tsx` |
-| `/app/notifications` | Todas as notificações | `panel-app/features/account/notifications/pages/index.tsx` |
-| `/app/validation/queue` | Painel "Avisos da validação" | `panel-app/components/notices-panel.tsx` |
+| | Visitante | Membro | Staff |
+| --- | --- | --- | --- |
+| Sino e página de notificações | Não (vai ao login) | As dele | As dele, no `/app` |
+| Notificação de outra pessoa | Não | Não | Não |
+| Avisos da validação | Não | No sino, filtro "Validação" | Idem, no `/app` |
+| Botão de ajuda nas telas | Não | Sim | Sim |
+
+## Ações e erros
 
 | Ação mockada | Função | Quem | Checagens (na ação) |
 | --- | --- | --- | --- |
@@ -140,16 +160,7 @@ Enviar uma notificação (`notify`, `notifyOnce`) não é ação: roda dentro da
 gravação. A API confere que o primeiro parâmetro (`userId`) é o usuário logado e entrega a cada um só as
 próprias notificações.
 
-## Quem vê o quê
-
-| | Visitante | Membro | Staff |
-| --- | --- | --- | --- |
-| Sino e página de notificações | Não (vai ao login) | As dele | As dele, no `/app` |
-| Notificação de outra pessoa | Não | Não | Não |
-| Painel de avisos da validação | Não | Só quem é validador, na fila | Idem |
-| Botão de ajuda nas telas | Não | Sim | Sim |
-
-## Estados e erros esperados
+### Estados e erros esperados
 
 | Situação | O que acontece |
 | --- | --- |
@@ -162,10 +173,10 @@ próprias notificações.
 
 Um botão que dispara ação fica desabilitado enquanto ela roda.
 
-## Eventos de métrica
+## Eventos
 
 Um só: `notification_preferences_updated` (com os tipos desligados), quando a pessoa salva as preferências em
-`src/mocks/analytics.ts`. Ele não está no `PRODUCT_METRICS.md`. Nem o sino, nem a página, nem o painel, nem a ajuda
+`src/mocks/analytics.ts`. Ele não está no `PRODUCT_METRICS.md`. Nem o sino, nem a página, nem a ajuda
 gravam evento. Os eventos do Mural (`mural_viewed` e os outros) estão em
 [`mural.md`](./mural.md).
 
@@ -176,12 +187,14 @@ gravam evento. Os eventos do Mural (`mural_viewed` e os outros) estão em
 | Preferências de notificação (Configurações) | Desligar todos os avisos opcionais; ligar todos; desligar um aviso obrigatório (erro esperado) |
 | Notificações | Criar 1 notificação não lida; criar 30 notificações (lista longa); esvaziar minhas notificações; marcar todas como lidas; marcar a de outra pessoa (erro esperado) |
 
-## Ainda não implementado
+## Estado na main
+
+### Ainda não implementado
 
 - **Central de ajuda.** Código parcial em `/app/help`, com tópicos, imagens, cópia Markdown e envio de
   dúvida. Conferir conteúdo, interface e entrega à fila restrita da staff; pendente do MVP.
-- **Unificação dos avisos.** Filtro "Validação" e retirada do painel duplicado têm código parcial;
-  falta verificar o fluxo completo pelo sino.
+- **Unificação dos avisos.** Filtro "Validação" e retirada do painel duplicado já estão no código; falta
+  verificar o fluxo completo pelo sino.
 - **Envio das notificações do Mural.** São simuladas. Ver [`mural.md`](./mural.md).
 
 ## Em aberto
