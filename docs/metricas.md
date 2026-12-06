@@ -86,6 +86,8 @@ Conta, onboarding, perfil, trajetória e Matriz.
 | `skill_matrix_updated` | Membro salva uma etapa da Matriz | `area`, `seniority`, `rated` | `matriz/matriz/actions.ts` | Sim |
 | `skill_matrix_completed` | Membro conclui a Matriz pela primeira vez | `area` | `matriz/matriz/actions.ts` | Sim |
 | `skill_matrix_plan_updated` | Membro escolhe o prazo da reavaliação ou do próximo nível | `reassessIn`, `promotionIn` | `matriz/matriz/actions.ts` | Sim |
+| `skill_matrix_achievement_unlocked` | Ainda não emitido. Conquista Bloco técnico, Autoconhecimento ou Rumo definido liberada, hoje só na tela | Nenhuma ainda | `matriz/matriz/pages/index.tsx` (cálculo na tela) | Sim |
+| `skill_matrix_xp_earned` | Ainda não emitido. XP de reconhecimento da Matriz, hoje só na tela | Nenhuma ainda | `matriz/matriz/pages/index.tsx` (cálculo na tela) | Sim |
 
 ## Comunidade
 

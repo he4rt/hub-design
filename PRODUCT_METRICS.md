@@ -165,6 +165,8 @@ Contrato dos eventos centrais. Uma linha nesta tabela não prova implementação
 | skill_matrix_updated           | Membro salva uma etapa da Matriz (áreas, hoje ou meta) |
 | skill_matrix_completed         | Membro conclui a Matriz com o nível de hoje e a meta de 6 meses |
 | skill_matrix_plan_updated      | Membro escolhe o prazo da próxima reavaliação ou do próximo nível na Matriz |
+| skill_matrix_achievement_unlocked | Membro libera uma conquista da Matriz (Bloco técnico, Autoconhecimento ou Rumo definido); ainda não emitido, a conquista é calculada só na tela |
+| skill_matrix_xp_earned         | Membro ganha XP de reconhecimento na Matriz, por responder ou concluir, nunca pelo valor da resposta; ainda não emitido, o XP é calculado só na tela |
 | report_created                 | Denúncia enviada, sem texto nem provas nas propriedades |
 | staff_request_created          | Mensagem ou dúvida enviada à staff |
 | report_acknowledged            | Grupo designado confirma recebimento |
