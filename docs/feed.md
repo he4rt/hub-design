@@ -1,13 +1,17 @@
 # Feed
 
+| | |
+|---|---|
+| Status | Em uso na main |
+| Último registro | 2026_12_06_204950_design_avatar_stack |
+| Conferido com a main | 2026-12-06, commit a89bf4f |
+| Orb responsável | Feed da comunidade |
+
 Regras do Feed (`/app`): o diário de aprendizado, os projetos pessoais, os Salvos, as reações e os
 comentários, e a moderação. O código está em
 `src/modules/panel-app/features/community/feed` e a moderação em
 `src/modules/panel-admin/features/community/moderation`.
 
-**Estado em 05/12:** enquete mensal e denúncias têm implementação parcial, ainda **pendente do MVP**.
-A regra atual substitui a pergunta obrigatória sobre o objetivo pela enquete; a existência de arquivos
-não comprova a entrega verificada. Ver [`pendencias-mvp.md`](./pendencias-mvp.md).
 Divulgar um projeto no Feed está em [`showcase.md`](./showcase.md). O Showcase substitui o Fórum;
 links de discussão que restem no código são pendência de alinhamento, não regra vigente.
 A denúncia e o canal da staff estão em [`denuncias-e-pedidos.md`](./denuncias-e-pedidos.md).
@@ -23,6 +27,8 @@ A denúncia e o canal da staff estão em [`denuncias-e-pedidos.md`](./denuncias-
   (privada). Por padrão vai só para o Feed.
 - Quem lê reage (quatro reações), comenta (até 300 caracteres) e salva em **Salvos**, uma lista só da
   pessoa.
+- A conversa no Feed é finita: o card mostra só os 2 comentários mais recentes, e a conversa inteira
+  fica na página da publicação (`/app/feed/:postId`). Nada de rolagem infinita de comentários no Feed.
 - A resposta sobre o objetivo sai da publicação e passa para a enquete mensal. Continua privada;
   a staff só vê agregados, sem nomes. Dados antigos não se tornam públicos com a mudança.
 - A moderação tem duas camadas: um filtro automático de termos ofensivos e a remoção manual pela staff,
@@ -45,6 +51,31 @@ A denúncia e o canal da staff estão em [`denuncias-e-pedidos.md`](./denuncias-
 | Remoção pela staff | Sempre com motivo. O autor vê a remoção e o motivo no lugar do texto. Os outros só deixam de ver. Quem removeu fica só para a administração | PRODUCT.md; código |
 | Moderação | Conteúdo ofensivo é barrado. Moderação automática apoia a manual. Não há rota alternativa de publicação | PRODUCT.md; código |
 | Showcase no Feed | Caixa opcional ao publicar. O Feed mostra um card com link, sem reações nem comentários | Dandan, 02/12 (`showcase.md`) |
+| Comentários no Feed | Conversa fechada por padrão; aberta, mostra a pilha "N comentários anteriores", os 2 mais recentes em ordem cronológica e o campo. A conversa completa fica na página da publicação | Daniel, 30/11 ([thread do Feed](https://ampcode.com/threads/T-01a22dad-73fd-708b-9040-82ffc11f2408)) |
+| Ordem dos comentários | Sempre cronológica. Nunca por curtida ou popularidade | Daniel, 30/11 ([thread do Feed](https://ampcode.com/threads/T-01a22dad-73fd-708b-9040-82ffc11f2408)) |
+| "Ver todos" na pilha | Sem a seta `→` da referência, porque o design system proíbe seta em botão ou link | Daniel, 30/11 ([thread do Feed](https://ampcode.com/threads/T-01a22dad-73fd-708b-9040-82ffc11f2408)) |
+| Etiqueta do autor no comentário | "Quem publicou", neutra, a mesma do Showcase, em vez de "Autor"/"Autora" (o `User` não tem gênero nem pronome) | Daniel, 30/11 ([thread do Feed](https://ampcode.com/threads/T-01a22dad-73fd-708b-9040-82ffc11f2408)) |
+| Responder | Sem respostas encadeadas: Responder só põe `@usuario` no início do campo | Daniel, 30/11 ([thread do Feed](https://ampcode.com/threads/T-01a22dad-73fd-708b-9040-82ffc11f2408)) |
+| Cor do Comentar aberto | Fundo `--surface-2` e contador em `--reaction-accent`, não `--brand`, que é reservado à ação principal | Proposta aprovada por Daniel, 30/11 ([thread do Feed](https://ampcode.com/threads/T-01a22dad-73fd-708b-9040-82ffc11f2408)) |
+
+## Telas e rotas
+
+| Rota | Tela | Arquivo |
+| --- | --- | --- |
+| `/app` | Feed. Aceita `?compose=1`, `progress` ou `project`, `?q=`, `?kind=` e `?limit=` | `feed/pages/index.tsx` |
+| `/app/feed` e `/app/feed/new` | Redirecionam para `/app` e `/app?compose=1` | `panel-app/routes.tsx` |
+| `/app/feed/:postId` | Página da publicação, com a conversa inteira | `feed/pages/show.tsx` |
+| `/app/feed/:postId/edit` | Editar publicação ou projeto | `feed/pages/edit.tsx` |
+| `/app/saved` | Salvos | `feed/pages/saved.tsx` |
+| `/app/projects/:projectId` | Leva à conversa do Fórum do projeto (links antigos) | `feed/pages/project.tsx` |
+| `/members/:username` | Perfil público, com as publicações mostradas | `landing/features/community/profiles` |
+| `/admin/community/moderation` | Moderação do Feed | `panel-admin/.../moderation/pages/index.tsx` |
+
+**Página da publicação** (`/app/feed/:postId`): o mesmo card do Feed, com a conversa já aberta e
+inteira, em ordem cronológica, e o campo de comentário. A lista termina em "Fim da conversa." (ou
+"Ninguém comentou ainda.") e não carrega mais nada sozinha. A pilha do Feed abre a página em
+`#comentarios`. Uma publicação excluída ou fora do Feed parece inexistente ("Página não encontrada"),
+menos para o autor. O cabeçalho tem "Voltar ao Feed".
 
 ## Regras
 
@@ -105,7 +136,7 @@ A denúncia e o canal da staff estão em [`denuncias-e-pedidos.md`](./denuncias-
 ### Edição e exclusão
 
 - Só o autor edita ou exclui. Para os outros, uma publicação alheia ou apagada parece inexistente.
-- Mudar o texto (ou a resposta do objetivo) marca "editado" com a data e guarda a versão anterior. Só a
+- Mudar o texto marca "editado" com a data e guarda a versão anterior. Só a
   moderação vê as versões antigas, porque a API as tira do estado dos outros.
 - Excluir some do Feed, do perfil e da trajetória para todos. O registro fica para moderação e
   auditoria (`deletedAt`). O diálogo diz "Não dá para desfazer."
@@ -118,6 +149,8 @@ A denúncia e o canal da staff estão em [`denuncias-e-pedidos.md`](./denuncias-
 - O autor não reage à própria publicação. Ele vê as mesmas pílulas, só para leitura, com o total de
   cada reação e quem disse "Aprendi".
 - Reação não gera XP e não ordena nada.
+- A reação aparece no clique, antes da resposta da API, e só volta se a ação falhar. Um segundo clique
+  na mesma reação enquanto ela é enviada é ignorado, para um duplo clique não enviar duas vezes.
 
 ### Comentários
 
@@ -131,6 +164,35 @@ A denúncia e o canal da staff estão em [`denuncias-e-pedidos.md`](./denuncias-
 - Excluído, o comentário some para todos e fica para moderação.
 - Removido pela staff, o comentário some para todos. Quem o escreveu o vê no lugar: "Removido pela
   moderação. Motivo: …".
+- Em comentário de outra pessoa aparece o botão de denúncia (código parcial; ver
+  [`denuncias-e-pedidos.md`](./denuncias-e-pedidos.md)).
+
+#### Conversa finita no Feed
+
+- **Fechada (padrão).** O card termina na barra de ações; nenhum comentário nem campo aparece. O botão
+  Comentar mostra o total de comentários num contador (ex.: "6"); sem comentários, o contador não
+  aparece. O botão tem `aria-expanded="false"` e `aria-controls` apontando para a conversa.
+- **Aberta (clicar em Comentar).** O botão fica ativo (fundo `--surface-2`, contador em
+  `--reaction-accent`) com `aria-expanded="true"`. A conversa mostra, nesta ordem: a pilha "N
+  comentários anteriores" (só com mais de 2 comentários), os 2 mais recentes em ordem cronológica (o
+  mais antigo dos dois em cima) e o campo. Clicar de novo fecha. O foco não pula para o campo.
+- **Pilha de comentários anteriores.** Um link de largura total com até 3 avatares de quem comentou
+  antes (`AvatarStack`, o mais recente primeiro, cada pessoa uma vez), o texto "N comentários
+  anteriores" ("1 comentário anterior") e "Ver todos". Atrás dele, duas folhas mais estreitas,
+  decorativas (`aria-hidden`). O rótulo acessível é "Ver os N comentários anteriores" ("Ver o
+  comentário anterior"). Leva à página da publicação (`/app/feed/:postId#comentarios`); a conversa
+  nunca se expande dentro do Feed. No celular, o texto quebra a linha em vez de cortar.
+- **Item de comentário.** Avatar numa coluna com a linha vertical que liga os comentários (o tronco do
+  Showcase), nome (abre o perfil), etiqueta "Quem publicou" no comentário do autor da publicação, tempo
+  relativo (data completa no `title`), marca "editado", texto e "Responder" (com `aria-label`
+  "Responder a [nome]"). Responder só aparece no comentário de outra pessoa, não removido, e põe
+  `@usuario ` no início do campo, com o foco nele; não cria resposta encadeada.
+- **Campo.** Avatar de quem está logado, placeholder "Escreva um comentário", contador "n/300" quando há
+  texto e botão de enviar com `aria-label` "Enviar comentário", ativo só com texto. Esc com o campo
+  vazio fecha a conversa.
+- **Depois de enviar.** O comentário novo entra como o último da prévia, o mais antigo dos dois visíveis
+  passa para a pilha e o contador do botão aumenta.
+- A mesma conversa aparece nos cards de Salvos, que usam o card do Feed.
 
 ### Salvos (`/app/saved`)
 
@@ -187,17 +249,21 @@ moderação automática: linguagem ofensiva ("termo")."
   uma conta excluída nem o comentário de uma publicação que saiu do Feed; a tela mostra o motivo no lugar do botão.
 - Moderar é só do Feed. Mural, Showcase e Fórum não têm remoção manual nesta tela.
 
-## Rotas e ações
+### Quem vê o quê
 
-| Rota | Tela | Arquivo |
-| --- | --- | --- |
-| `/app` | Feed. Aceita `?compose=1`, `progress` ou `project`, `?q=`, `?kind=` e `?limit=` | `feed/pages/index.tsx` |
-| `/app/feed` e `/app/feed/new` | Redirecionam para `/app` e `/app?compose=1` | `panel-app/routes.tsx` |
-| `/app/feed/:postId/edit` | Editar publicação ou projeto | `feed/pages/edit.tsx` |
-| `/app/saved` | Salvos | `feed/pages/saved.tsx` |
-| `/app/projects/:projectId` | Leva à conversa do Fórum do projeto (links antigos) | `feed/pages/project.tsx` |
-| `/members/:username` | Perfil público, com as publicações mostradas | `landing/features/community/profiles` |
-| `/admin/community/moderation` | Moderação do Feed | `panel-admin/.../moderation/pages/index.tsx` |
+| | Visitante | Membro logado | Autor | Staff |
+| --- | --- | --- | --- | --- |
+| Feed (`/app`) | Vai para o login | Publicações compartilhadas | Também as dele, privadas e removidas | Moderação lista as compartilhadas |
+| Publicação mostrada no perfil | Só se o perfil estiver publicado | Idem | Todas as dele | Tudo |
+| Resposta sobre o objetivo | Não | Não | Sim | Não. A API a zera no estado dos outros e nas versões antigas entregues à staff |
+| Contagem de reações | Não | Só se o autor mostra | Sempre | Tudo |
+| Quem reagiu "Aprendi" | Não | Não | Sim | Tudo |
+| Comentários | Não | Sim | Sim | Tudo |
+| Versões antigas do texto | Não | Não | Não | Sim |
+| Quem removeu | Não | Não | Não | Sim |
+| Salvos | Não | Só os dele | Só os dele | Só os dele |
+
+## Ações e erros
 
 | Ação mockada | Função | Quem | Checagens (na ação) |
 | --- | --- | --- | --- |
@@ -223,21 +289,7 @@ moderação automática: linguagem ofensiva ("termo")."
 A API confere que o primeiro parâmetro (`userId` ou `actorId`) é o usuário logado. As ações do
 `panel-admin` exigem a sessão de admin da staff.
 
-## Quem vê o quê
-
-| | Visitante | Membro logado | Autor | Staff |
-| --- | --- | --- | --- | --- |
-| Feed (`/app`) | Vai para o login | Publicações compartilhadas | Também as dele, privadas e removidas | Moderação lista as compartilhadas |
-| Publicação mostrada no perfil | Só se o perfil estiver publicado | Idem | Todas as dele | Tudo |
-| Resposta sobre o objetivo | Não | Não | Sim | A tela não a mostra |
-| Contagem de reações | Não | Só se o autor mostra | Sempre | Tudo |
-| Quem reagiu "Aprendi" | Não | Não | Sim | Tudo |
-| Comentários | Não | Sim | Sim | Tudo |
-| Versões antigas do texto | Não | Não | Não | Sim |
-| Quem removeu | Não | Não | Não | Sim |
-| Salvos | Não | Só os dele | Só os dele | Só os dele |
-
-## Estados e erros esperados
+### Erros esperados
 
 | Situação | O que acontece |
 | --- | --- |
@@ -247,18 +299,19 @@ A API confere que o primeiro parâmetro (`userId` ou `actorId`) é o usuário lo
 | "Carregar mais" falha | A mensagem do erro, com "Tente de novo." |
 | Salvos vazio | "Nada salvo ainda" |
 | Texto vazio ou longo | "Conte o que você aprendeu.", "Conte como você aplicou." ou "Use até 500 caracteres." |
-| Objetivo sem resposta | "Escolha quanto isso aproximou você do objetivo." |
+| Objetivo sem resposta | Não ocorre mais: a pergunta saiu do formulário e da validação (`3f904e3`). A mensagem era "Escolha quanto isso aproximou você do objetivo." |
 | Termo ofensivo | "Barrado pela moderação automática: linguagem ofensiva ("termo")." |
 | Publicação de outro ou apagada | "Esta publicação não existe mais." Na edição, vira a página "não encontrada" |
 | Reagir à própria | "Você não reage às suas próprias publicações." |
 | Trilha repetida | "Você já tem uma trilha com esse nome." |
 | Comentário longo | "Use até 300 caracteres." |
+| Comentário vazio | O botão de enviar fica desabilitado; a ação responde "Escreva o comentário." |
 | Remover com motivo curto | "Explique o motivo em pelo menos 20 caracteres. O autor vai ler." |
 | Outra pessoa tenta agir como o autor | "Só quem publicou pode mudar esta publicação." |
 
-Um botão que dispara ação fica desabilitado enquanto ela roda.
+Um botão que dispara ação fica desabilitado enquanto ela roda. A exceção são as reações: aparecem no clique, e um segundo clique na mesma reação durante o envio é ignorado (ver Regras > Reações).
 
-## Eventos de métrica
+## Eventos
 
 Todos gravam em `analytics_events` (`src/mocks/analytics.ts`). A coluna da direita diz se o evento já
 está no `PRODUCT_METRICS.md`.
@@ -295,12 +348,19 @@ O projeto pessoal não entra nela.
 | Página | Ações |
 | --- | --- |
 | Início (Feed) | Gerar 25 publicações da comunidade; publicação de outro membro chega agora; outros membros reagem à minha última; outros membros comentam; gerar 25 comentários; comentar com texto ofensivo (erro esperado); criar 12 trilhas; salvar 15 publicações; esvaziar o Feed; abrir o Mural; ver salvos; nova publicação; buscar "fila"; buscar sem resultado; expirar sessão |
+| Publicação (`/app/feed/:postId`) | Gerar 25 comentários; esvaziar a conversa; a publicação é excluída (quem não é o autor passa a ver "Página não encontrada") |
 | Nova ou editar publicação | Preencher com dados válidos; preencher com conteúdo ofensivo (barrado); preencher acima de 500 caracteres; só para mim; limpar formulário |
 | Projeto | Preencher projeto com documentos; preencher repositório sem documentos |
 | Salvos | Buscar "fila"; buscar sem resultado; esvaziar meus salvos; outro membro apaga uma publicação que salvei |
 | Moderação | Abrir remoção da publicação mais recente; preencher motivo válido; remover com motivo curto (erro esperado); desfazer a última remoção; Feed sem publicações |
 
-## Ainda não implementado
+## Estado na main
+
+**Estado em 05/12:** enquete mensal e denúncias têm implementação parcial, ainda **pendente do MVP**.
+A regra atual substitui a pergunta obrigatória sobre o objetivo pela enquete; a existência de arquivos
+não comprova a entrega verificada. Ver [`pendencias-mvp.md`](./pendencias-mvp.md).
+
+### Ainda não implementado
 
 - **Enquete mensal do objetivo** ("Como você está em relação ao seu objetivo?"). Consenso do time;
   card, histórico, ações e modelo parciais. Falta integrar e verificar privacidade. O handler ainda
@@ -317,8 +377,6 @@ O projeto pessoal não entra nela.
 - **Enquete mensal.** O time não definiu a escala (a sugestão é "Começando", "Avançando", "Perto",
   "Cheguei", sem "nada") nem a data em que a enquete aparece. A pergunta obrigatória sai; o tratamento
   das respostas antigas em `objectiveProgress` ainda precisa ser conferido, sempre sem torná-las públicas.
-- **A API entrega `objectiveProgress`.** A tela só mostra a resposta ao autor, mas o estado que a API
-  manda para os outros membros ainda traz o campo. O `PRODUCT.md` diz que ninguém mais a vê.
 - **Publicação só no perfil público.** A lista de moderação só traz publicações compartilhadas no Feed.
   Uma publicação mostrada só no perfil não aparece nela.
 - **Projeto pessoal sem GitHub no onboarding.** Com o GitHub opcional, falta dizer quando a pessoa o
