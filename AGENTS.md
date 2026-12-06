@@ -3,6 +3,9 @@
 **Antes de qualquer tarefa, leia `PRODUCT.md` e `PRODUCT_METRICS.md` na raiz.** Eles dizem o que o produto
 é e como o sucesso é medido; use-os para decidir o que construir e como cada tela deve se comportar.
 
+**Toda mudança na documentação segue `docs/registros/README.md`:** um registro novo em `docs/registros/`
+com timestamp no nome (nunca editado depois) e a spec atualizada com o estado atual.
+
 SPA em Vite + React 19 (React Compiler) + TypeScript + React Router, servida em três ambientes:
 
 | Rota       | Módulo                     | Equivalente no Laravel                |
