@@ -1,27 +1,15 @@
 # Identidade e perfil
 
-**Revisão de 05/12:** este documento reúne regras e a conferência anterior do protótipo. O estado de
-entrega atualizado está em [`pendencias-mvp.md`](./pendencias-mvp.md): perfil e enquete têm alterações
-parciais, enquanto conta, senha e OAuth já têm código registrado. Não confundir isso com release verificado.
-
-Spec do domínio "Identidade e trajetória" do `PRODUCT.md`: cadastro, login, onboarding, perfil, trajetória
-e perfil público. É o "documento complementar de identidade" que o `PRODUCT.md` cita. A Matriz e as
-competências estão em [`competencias.md`](./competencias.md), o que cada dado mostra a quem está em
-[`privacidade.md`](./privacidade.md), as integrações em [`integracoes.md`](./integracoes.md) e o painel da
-staff em [`staff.md`](./staff.md).
-
-Conferido no código em 04/12/2026. Toda URL, ação e evento abaixo é do protótipo mockado e vale para o
-port no Laravel.
-
-**Decisões de 04/12/2026.** O time de produto fechou regras em 04/12 (Daniel e Renan não responderam).
-Este documento as incorpora assim:
-
-- **Decidido** vira regra.
-- Onde o código ainda não faz o que o time decidiu, a regra leva a marca **Decidido em 04/12, ainda não
-  implementado**, com o que o código faz hoje. Sem a marca, o código já faz.
-- Proposta e o que não foi decidido ficam em [Em aberto](#em-aberto) e não valem como regra.
+| | |
+| --- | --- |
+| Status | Parcial na main |
+| Último registro | [2026_12_06_205300_identidade_converter_spec_e_conferir_trajetoria](./registros/2026_12_06_205300_identidade_converter_spec_e_conferir_trajetoria.md) |
+| Conferido com a main | 2026-12-06, commit a89bf4f |
+| Orb responsável | Squads |
 
 ## Resumo
+
+Spec de cadastro, login, onboarding, perfil e trajetória do `PRODUCT.md`. Competências estão em [`competencias.md`](./competencias.md), recortes em [`privacidade.md`](./privacidade.md), integrações em [`integracoes.md`](./integracoes.md). O histórico integral está nos [`registros/`](./registros/). Código presente não significa entrega verificada.
 
 - A conta vem de login social (Discord, GitHub, Google) ou de cadastro com e-mail e senha. A identidade é
   única e compartilhada com a Basement e o Job Finder. No protótipo, a conta mora na tabela `users` do
@@ -45,14 +33,16 @@ Este documento as incorpora assim:
 | GitHub | Só é exigido para entrar em squad, se candidatar e pedir validação. Para entrar no Hub e usar Feed e Mural, não. Implementado: o onboarding não pede o GitHub, e as ações de squad, candidatura e validação recusam sem ele | Time de produto, 04/12 (consenso) |
 | Perfil | Nasce privado. O membro publica | Código; `PRODUCT.md` ("O membro controla a vitrine") |
 | Visibilidade dos registros | Três níveis por registro: privado, comunidade (membros logados) e público. O formulário começa em privado | Código |
-| Projeto de squad no perfil | A participação em squad faz parte da trajetória e não sai do perfil. Sai a opção de esconder. Quem não quer aparecer deixa o perfil não publicado (aparece como "Um membro"). Decidido em 04/12, ainda não implementado: o código tem o interruptor em Configurações › Trajetória | Time de produto, 04/12 (7K, Amanda, Dandan) |
+| Projeto de squad no perfil | A participação em squad faz parte da trajetória e não sai do perfil publicado. Não há interruptor por participação. Quem não quer aparecer pode despublicar o perfil; conferir abaixo o recorte de "Um membro" | Time de produto, 04/12 (7K, Amanda, Dandan) |
 | "Aberta a oportunidades" | O selo público fica fora do MVP e será decidido depois. Hoje só a staff vê a opção, e ela não aparece no perfil | Time de produto, 04/12 (7K) |
-| Conquistas de recusa | "Segunda tentativa" e "Voltei mais forte" não existem. O Hub não cria conquista ligada a uma recusa. Já saíram do código | Time de produto, 04/12 (maioria) |
-| Enquete mensal do objetivo | Substitui a pergunta obrigatória "quanto isso aproximou você do objetivo" no Feed. A resposta é só da pessoa e a staff vê só números agregados. Decidido em 04/12, ainda não implementado: não existe no código; depende do Feed e da Matriz | Time de produto, 04/12 (consenso) |
+| Conquistas de recusa | O Hub não cria conquista ligada a uma recusa, nem privada. O catálogo documental ainda tem divergências; ver Em aberto | Time de produto, 04/12 (maioria) |
+| Enquete mensal do objetivo | Substitui a pergunta obrigatória do Feed. A resposta é só da pessoa e a staff vê só números agregados. Já há card, histórico, ações e modelo. Há uma divergência de privacidade nos eventos; ver Em aberto | Time de produto, 04/12 (consenso) |
 | O que a plataforma apura | Métricas, progresso, validações e conquistas não se editam à mão | `PRODUCT.md` |
 | Conquista e acesso | Conquista e XP são reconhecimento. Nada libera acesso | `PRODUCT.md`; `docs/achievements/spec.md` |
 
-## Cadastro
+## Fluxos
+
+### Cadastro
 
 Rota `/app/register`. Quem já tem sessão vai para o app, ou para o onboarding se ele não terminou.
 
@@ -80,7 +70,7 @@ aviso de coleta de dados").
 - Depois de criada, a sessão abre e a pessoa segue para o onboarding. O evento é `account_created`.
 - A data de nascimento nunca é pública (ver [`privacidade.md`](./privacidade.md)).
 
-## Login
+### Login
 
 Rota `/app/login`. Parâmetro `redirect` volta a pessoa à tela de onde ela veio. Quem já tem sessão vai
 para o app, ou para o onboarding se ele não terminou.
@@ -121,7 +111,7 @@ para o app, ou para o onboarding se ele não terminou.
   e-mail em Configurações limpa a confirmação.
 - **Sair** encerra a sessão `web`.
 
-## Onboarding
+### Onboarding
 
 Rota `/app/onboarding`, uma pergunta por tela, com "Pergunta N de 4". Abre na primeira pergunta ainda sem
 resposta. Quem criou a conta na Basement ou no Job Finder vê "Sua conta He4rt foi criada na Basement. Faltam
@@ -153,34 +143,31 @@ só algumas perguntas para o Hub." e começa onde parou.
 - Ao vincular o GitHub, o Hub deixa uma sugestão de áreas e linguagens para a pessoa adicionar ao perfil ou
   descartar (em Contas vinculadas). A sugestão é fixa no protótipo (ver [`integracoes.md`](./integracoes.md)).
 
-## Idade mínima
+### Enquete mensal do objetivo
 
-- O cadastro confere a idade: 18 anos ou mais. É a única conferência.
-- O login de uma conta já existente (e-mail e senha, ou provedor social com e-mail de uma conta) não
-  confere a idade, inclusive nas contas vindas da Basement e do Job Finder. **Regra confirmada:** 18+
-  também vale para essas contas. A integração precisa impedir entrada abaixo da idade; não há base antiga
-  de produção a migrar. O estado atual do código não é uma exceção à regra.
-- Os termos e o aviso de coleta dizem a mesma coisa: abaixo de 18 a conta não é criada e nenhum dado é
-  guardado.
+A enquete substitui a pergunta obrigatória em cada diário. O card no Início pergunta "Como você está
+em relação ao seu objetivo?"; o histórico fica junto da Matriz. A resposta é privada, e a staff recebe
+só totais sem nomes. Existem `objective_check_ins` e `objective_check_in_dismissals`.
 
-## Termos e aviso de coleta
+O código permite uma resposta por mês UTC, oferece Começando/Avançando/Perto/Cheguei, nota opcional
+de até 280 caracteres e "Agora não" até o próximo mês. A frequência mensal é decisão; escala,
+limite da nota e recorte UTC são escolhas de implementação ainda não confirmadas pelo time.
 
-- `/app/terms`: termos de uso. O texto é o modelo aprovado pela staff, com os pontos de 02/12/2026
-  decididos, e ainda precisa de revisão jurídica antes de ir ao ar.
-- `/app/usage-data`: aviso de coleta de dados de uso (PostHog e Clarity, dados mascarados).
-- O aceite é um só, no cadastro, e grava `termsAcceptedAt` e `usageNoticeAcceptedAt`.
-- O aceite do Showcase (diretrizes) e o do código de conduta (primeira candidatura a um squad) são pedidos
-  uma vez, no momento da ação. Estão em [`showcase.md`](./showcase.md) e [`squads.md`](./squads.md).
-- Pedidos de acesso, correção ou exclusão de dados vão pelo e-mail da He4rt, com resposta em até 15 dias
-  (texto dos termos). O membro também baixa os próprios dados e exclui a conta em Configurações (ver
-  [Perfil](#perfil)).
+`answerObjectiveCheckIn` exige objetivo no perfil, opção válida, nota moderada e mês ainda não respondido.
+`dismissObjectiveCheckIn` dispensa o card sem responder. Ações:
+`panel-app.skill-matrix.objective-check-ins.store` e
+`panel-app.skill-matrix.objective-check-ins.dismissals.store`.
 
-## Perfil
+O recorte de `/api/state` envia respostas só ao dono e totais à staff. Há, porém, um bug no evento:
+o handler envia objetivo/progresso a `state.events`, que a staff lê. Ver Em aberto; essa divergência
+não é uma permissão de leitura nem foi corrigida nesta rodada.
+
+### Perfil
 
 Rota `/app/settings/profile`, em quatro abas: **Perfil**, **Trajetória**, **Publicação** e **Notificações**
 (as do Mural, ver [`mural.md`](./mural.md)). A aba abre pelo parâmetro `?aba=`.
 
-### Aba Perfil
+#### Aba Perfil
 
 - **Sobre você:** foto, Sobre (texto de até 5.000 caracteres), cidade (lista de municípios), situação
   (Trabalhando, Procurando trabalho, Estudando), "Aberto a oportunidades", idiomas falados com nível
@@ -236,7 +223,7 @@ Rota `/app/settings/profile`, em quatro abas: **Perfil**, **Trajetória**, **Pub
   dispara `profile_completed`. O cartão "Complete seu perfil" lista o que falta e some quando nada falta.
   A completude nunca decide quem vê o perfil.
 
-### Aba Publicação
+#### Aba Publicação
 
 - O interruptor "Publicar meu perfil" liga e desliga o perfil público. Mostra o link `/members/<usuário>`
   e "Copiar link".
@@ -246,7 +233,7 @@ Rota `/app/settings/profile`, em quatro abas: **Perfil**, **Trajetória**, **Pub
 - Validador ativo não despublica o perfil: o nome dele nas validações leva ao perfil. Para despublicar, ele
   pausa ou sai do time de validadores. A mensagem é a de `VALIDATOR_LOCK`.
 
-## Trajetória
+### Trajetória
 
 A trajetória é o registro de evolução do membro. São cinco tipos, do mais fraco ao mais forte como
 prova (o perfil desenha um marcador diferente para cada um):
@@ -273,12 +260,12 @@ Regras das coleções (Configurações › Trajetória):
   de fora vai para o Showcase."
 - Editar ou excluir guarda o conteúdo anterior em "Histórico da trajetória". O histórico é privado: só o
   dono e a staff o leem. Uma correção nunca apaga o anterior.
-- Participação em squad e validação não são coleções do membro. A participação entra no perfil por padrão
-  e hoje o membro pode esconder cada uma (card "Squads"); o histórico do squad não muda. A validação só
-  entra quando o membro a publica.
+- Participação em squad e validação não são coleções do membro. A participação aparece sempre no perfil
+  publicado; não há controle individual para escondê-la. `shownOnProfile` permanece como campo legado,
+  sem controlar a exibição. A validação só entra quando o membro a publica.
 - Eventos: `trajectory_record_added`, `trajectory_record_updated`, `trajectory_record_deleted`.
 
-## Perfil público
+### Perfil público
 
 Rota `/members/:username` (módulo `landing`). O link antigo `/app/members/:username` redireciona.
 
@@ -293,7 +280,7 @@ Rota `/members/:username` (módulo `landing`). O link antigo `/app/members/:user
   dono a `/app/saved`.
 - A **Trajetória** é a linha do tempo (`git log --graph`): o membro é a linha principal, cada passagem por
   squad é um ramo, e as validações publicadas dividem um ramo. Entram só os registros que a visibilidade
-  deixa o leitor ver, as participações em squad não escondidas e as validações publicadas.
+  deixa o leitor ver, as participações em squad e as validações publicadas.
 - **Validações**: só as publicadas, inteiras, com a versão mais recente de cada uma.
 - **Publicações** e **Showcase**: só o que o autor escolheu mostrar no perfil.
 - **Ver como:** o dono escolhe ler o próprio perfil como "Você", "Comunidade" (`?ver=membro`) ou "Público"
@@ -306,26 +293,25 @@ Rota `/members/:username` (módulo `landing`). O link antigo `/app/members/:user
 | Membro logado | Comunidade e público |
 | Visitante (sem login) | Só público |
 
-## Conquistas e jornada
+### Conquistas e jornada
 
 Resumo. O catálogo, as regras de apuração e a visibilidade estão em [`achievements/`](./achievements/spec.md).
 
 - **Jornada:** cinco estágios por evidência, que nunca caem: Membro (concluiu o onboarding), Preparado
   (teste de entrada aprovado), Praticante (entrou num squad), Com entrega (primeira entrega aceita) e
-  Validado (primeira validação registrada). Não é senioridade. **Contribuidor** é um selo paralelo de quem
+  Validado (primeira validação com evidência suficiente). Não é senioridade. **Contribuidor** é um selo paralelo de quem
   foi capitão, validador ou revisor do teste.
-- O dono lê o estágio que alcançou. Os outros leem o mais alto que está **publicado**: contam só squads
-  não escondidos e validações publicadas.
+- O dono lê o estágio que alcançou. Os outros leem o mais alto que está **publicado**: participações em
+  squad e validações publicadas com evidência suficiente. Evidência insuficiente preserva o retorno,
+  mas não leva ao estágio Validado.
 - **Conquistas:** marcos apurados pela plataforma, sem pedido do membro. Seguem a origem: aparecem sozinhas
   quando o registro de origem é visível e somem quando ele é escondido. As que dependem de um registro
   privado aparecem só para o dono, marcadas.
 - Nada de contagem pública, ranking, raridade nem XP de outra pessoa.
 - O catálogo tem 84 conquistas (as de número 36 e 40 saíram em 03/12). O código só apura as que têm regra.
-  Ver [Ainda não implementado](#ainda-não-implementado).
+  Ver [Estado na main](#estado-na-main).
 
-## Rotas e ações
-
-### Telas
+## Telas e rotas
 
 | Rota | O que é | Quem acessa |
 | --- | --- | --- |
@@ -337,7 +323,58 @@ Resumo. O catálogo, as regras de apuração e a visibilidade estão em [`achiev
 | `/app/settings/profile` | Perfil, trajetória, publicação; Senha, Seus dados e Excluir conta na aba Perfil | Membro |
 | `/members/:username` | Perfil público | Todos, conforme a publicação |
 
-### Ações
+## Regras
+
+### Idade mínima
+
+- O cadastro confere a idade: 18 anos ou mais. É a única conferência.
+- O login de uma conta já existente (e-mail e senha, ou provedor social com e-mail de uma conta) não
+  confere a idade, inclusive nas contas vindas da Basement e do Job Finder. **Regra confirmada:** 18+
+  também vale para essas contas. A integração precisa impedir entrada abaixo da idade; não há base antiga
+  de produção a migrar. O estado atual do código não é uma exceção à regra.
+- Os termos e o aviso de coleta dizem a mesma coisa: abaixo de 18 a conta não é criada e nenhum dado é
+  guardado.
+
+### Termos e aviso de coleta
+
+- `/app/terms`: termos de uso. O texto é o modelo aprovado pela staff, com os pontos de 02/12/2026
+  decididos, e ainda precisa de revisão jurídica antes de ir ao ar.
+- `/app/usage-data`: aviso de coleta de dados de uso (PostHog e Clarity, dados mascarados).
+- O aceite é um só, no cadastro, e grava `termsAcceptedAt` e `usageNoticeAcceptedAt`.
+- O aceite do Showcase (diretrizes) e o do código de conduta (primeira candidatura a um squad) são pedidos
+  uma vez, no momento da ação. Estão em [`showcase.md`](./showcase.md) e [`squads.md`](./squads.md).
+- Pedidos de acesso, correção ou exclusão de dados vão pelo e-mail da He4rt, com resposta em até 15 dias
+  (texto dos termos). O membro também baixa os próprios dados e exclui a conta em Configurações (ver
+  [Perfil](#perfil)).
+
+### Quem vê o quê
+
+O quadro completo está em [`privacidade.md`](./privacidade.md). No perfil:
+
+| Dado | Dono | Membro logado | Visitante | Staff (painel) |
+| --- | --- | --- | --- | --- |
+| Nome, foto, usuário | Sim | Sim | Só se o perfil está publicado (squads mostram "Um membro") | Sim |
+| Sobre, áreas, linguagens, idiomas, cidade, portfólio, GitHub e LinkedIn | Sim | Se publicado | Se publicado | Sim |
+| Registro da trajetória | Todos | Comunidade e público | Público | Sim |
+| Ponto de partida, objetivo, situação | Sim | Não | Não | Sim |
+| "Aberto a oportunidades" | Sim | Não | Não | Sim |
+| E-mail e data de nascimento | Sim | Não | Não | Sim (a data não aparece em tela nenhuma) |
+| Histórico da trajetória | Sim | Não | Não | Sim |
+
+## Modelo de dados
+
+O contrato de dados está em `src/mocks/db.ts`; o relacional está em `server/database/schema.sql`, com leitura/escrita em `read-state.ts` e `write-state.ts`.
+
+| Conjunto | Tabelas |
+| --- | --- |
+| Conta e vínculos | `users`, `user_areas`, `user_languages`, `user_spoken_languages`, `linked_accounts`, `github_suggestion_items` |
+| Autenticação | `sessions`, `password_reset_tokens`, `login_attempts`, `pending_social_identities` |
+| Trajetória | `member_profiles`, `declared_knowledge`, `learning_records`, `experience_records`, `articles`, `technical_evidences` |
+| Enquete | `objective_check_ins`, `objective_check_in_dismissals` |
+
+Completude, conquistas e jornada são calculadas, não gravadas como pontuação editável. Hash de senha não sai da API. O campo legado `shownOnProfile` da participação não controla sua exibição.
+
+## Ações e erros
 
 | Ação (nome) | Função | Quem | Erro esperado |
 | --- | --- | --- | --- |
@@ -362,35 +399,12 @@ Resumo. O catálogo, as regras de apuração e a visibilidade estão em [`achiev
 | `panel-app.settings.github-suggestion.update` e `.destroy` | `resolveGithubSuggestion` | Dono | "Não há sugestão do GitHub." |
 | `panel-app.settings.trajectory.store`, `.update`, `.destroy` | `saveTrajectoryRecord`, `deleteTrajectoryRecord` | Dono | Revise o campo; evidência recusada; registro de origem não editável |
 | `panel-app.settings.trajectory.visibility.update` | `setTrajectoryVisibility` | Dono | "Escolha quem pode ver o registro." |
-| `panel-app.settings.trajectory.squad-participations.update` | `setSquadParticipationShown` | Dono | "Esta participação não existe mais." |
 | `panel-app.members.cover.update`, `panel-app.members.photo.update` | `updateProfileCover`, `updateProfilePhoto` | Dono | "Não foi possível usar esta imagem. Tente outra." |
 
 A API confere quem age: o primeiro parâmetro `userId` tem de ser o usuário logado ("Esta ação é de
 outra conta."). Nenhuma ação do perfil aceita outro usuário.
 
-### Eventos de medição
-
-`account_created`, `onboarding_started`, `onboarding_step_completed`, `onboarding_skipped`,
-`onboarding_completed`, `github_required_refused`, `account_linked`, `profile_completed`, `profile_published`,
-`profile_unpublished`, `signup_blocked_underage`, `trajectory_record_added`, `trajectory_record_updated`,
-`trajectory_record_deleted`, `profile_cover_updated`, `password_changed`, `password_created`, `login_locked`, `data_exported`, `account_deleted`. O catálogo completo e o que dispara de fato está em
-[`metricas.md`](./metricas.md). Os eventos só gravam numa tabela local.
-
-## Quem vê o quê
-
-O quadro completo está em [`privacidade.md`](./privacidade.md). No perfil:
-
-| Dado | Dono | Membro logado | Visitante | Staff (painel) |
-| --- | --- | --- | --- | --- |
-| Nome, foto, usuário | Sim | Sim | Só se o perfil está publicado (squads mostram "Um membro") | Sim |
-| Sobre, áreas, linguagens, idiomas, cidade, portfólio, GitHub e LinkedIn | Sim | Se publicado | Se publicado | Sim |
-| Registro da trajetória | Todos | Comunidade e público | Público | Sim |
-| Ponto de partida, objetivo, situação | Sim | Não | Não | Sim |
-| "Aberto a oportunidades" | Sim | Não | Não | Sim |
-| E-mail e data de nascimento | Sim | Não | Não | Sim (a data não aparece em tela nenhuma) |
-| Histórico da trajetória | Sim | Não | Não | Sim |
-
-## Estados e erros esperados
+### Estados e erros esperados
 
 - **Cadastro:** menor de 18 (erro no campo da data, tela limpa); e-mail com conta; usuário em uso; sem
   aceite; senha curta.
@@ -407,6 +421,17 @@ O quadro completo está em [`privacidade.md`](./privacidade.md). No perfil:
 - **Recuperação de senha:** link expirado ou já usado.
 - **Carregando e vazio:** cada tela reserva o espaço da mensagem (`<FormMessage>`).
 
+## Eventos
+
+`account_created`, `onboarding_started`, `onboarding_step_completed`, `onboarding_skipped`,
+`onboarding_completed`, `github_required_refused`, `account_linked`, `profile_completed`, `profile_published`,
+`profile_unpublished`, `signup_blocked_underage`, `trajectory_record_added`, `trajectory_record_updated`,
+`trajectory_record_deleted`, `profile_cover_updated`, `password_changed`, `password_created`, `login_locked`, `data_exported`, `account_deleted`. O catálogo completo e o que dispara de fato está em
+[`metricas.md`](./metricas.md). Os eventos só gravam numa tabela local.
+
+Enquete: `objective_check_in_answered` e `objective_check_in_dismissed`.
+O contrato não permite resposta nas propriedades do evento; o código ainda diverge.
+
 ## Ações de debug
 
 Cada tela registra as suas (Alt+D): preencher conta da Basement e do Job Finder no login; menor de 18,
@@ -415,9 +440,29 @@ perguntas no onboarding; abrir cada aba, perfil completo, sem trajetória, priva
 inexistente, e vários cenários de trajetória no perfil público. As ações que mudam o estado direto só
 funcionam com `HUB_DEBUG=1`.
 
+## Estado na main
+
+- **Participação em squad sempre no perfil.** O interruptor e a ação de ocultar saíram; o campo legado
+  não restringe a exibição. Falta validação integrada dos recortes do perfil e da jornada.
+- **Enquete mensal do objetivo.** Consenso do time. Há card, histórico, ações e modelo parciais; falta
+  concluir a entrega e confirmar privacidade na API. Não é mais correto dizer que não há arquivos.
+- **Idade na entrada de conta externa.** Regra 18+ já decidida; falta completar a aplicação no fluxo.
+- **Confirmação de e-mail na interface.** Só a ação e a rota.
+- **Nova versão dos termos com novo aceite.**
+- **Conquistas automáticas sem regra e XP.** Depois do MVP. A concessão manual já tem tela em
+  `/admin/community/achievements`; ver `staff.md`.
+- **Login com Discord e Google em produção.** OAuth e botões existem; faltam credenciais e teste com
+  os provedores. Não esconder os botões. Ver `integracoes.md`.
+- **Troca de usuário e de data de nascimento.**
+
 ## Em aberto
 
 Não são regra. Cada item diz o que o código faz hoje.
+
+- **Privacidade da enquete.** `answerObjectiveCheckIn` envia `objective` e `progress` a
+  `objective_check_in_answered`. Esses eventos ficam acessíveis à staff. O contrato exige resposta só da
+  pessoa, sem esses campos no evento. Bug em aberto, sem alteração de código nesta rodada; bloquear
+  coleta externa até corrigir. Escala, nota de 280 caracteres e mês UTC não são decisões confirmadas.
 
 - **Limite por IP e troca de senha.** O limite aprovado é 5 senhas erradas e 15 minutos, implementado
   por e-mail e entrada. Proteções adicionais não foram definidas. Configuração pelo super admin é evolução
@@ -461,22 +506,8 @@ Não são regra. Cada item diz o que o código faz hoje.
   única da identidade quando a Basement e o Job Finder existirem. Ver [`integracoes.md`](./integracoes.md).
 - **XP.** Depois do MVP. A tabela de `PRODUCT_METRICS.md` é hipótese para a etapa de gamificação, não
   requisito da entrega atual. Conquistas manuais da staff são um fluxo separado, com tela própria.
-- **Participação em squad no perfil.** A decisão de 04/12 tira o interruptor. Falta dizer o que acontece
-  com quem já escondeu uma participação (hoje isso muda o estágio público da jornada).
+- **Catálogo de conquistas.** A spec de conquistas ainda lista regras privadas e ligadas à recusa
+  (incluindo 9, 49 e 71) e a regra obsoleta 74. Isso não reabre a decisão: é divergência documental a
+  alinhar com a orb responsável. Nenhuma conquista de recusa deve voltar por causa desse catálogo.
 - **Modelo das conquistas no perfil.** A spec de conquistas guarda três modelos em teste; o perfil mostra a
   caixa na coluna lateral. Sem escolha final.
-
-## Ainda não implementado
-
-- **Participação em squad sempre no perfil.** Remoção do interruptor e mudanças no grafo estão parciais;
-  pendentes de integração e validação para o MVP.
-- **Enquete mensal do objetivo.** Consenso do time. Há card, histórico, ações e modelo parciais; falta
-  concluir a entrega e confirmar privacidade na API. Não é mais correto dizer que não há arquivos.
-- **Idade na entrada de conta externa.** Regra 18+ já decidida; falta completar a aplicação no fluxo.
-- **Confirmação de e-mail na interface.** Só a ação e a rota.
-- **Nova versão dos termos com novo aceite.**
-- **Conquistas automáticas sem regra e XP.** Depois do MVP. A concessão manual já tem tela em
-  `/admin/community/achievements`; ver `staff.md`.
-- **Login com Discord e Google em produção.** OAuth e botões existem; faltam credenciais e teste com
-  os provedores. Não esconder os botões. Ver `integracoes.md`.
-- **Troca de usuário e de data de nascimento.**

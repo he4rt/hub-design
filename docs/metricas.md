@@ -68,20 +68,20 @@ Conta, onboarding, perfil, trajetória e Matriz.
 | --- | --- | --- | --- | --- |
 | `account_created` | Cadastro concluído, por e-mail ou provedor social | `userId`, `method` | `auth/actions.ts` | Sim |
 | `onboarding_started` | Primeira vez que um membro sem perfil cai nas perguntas | `userId`, `origin` | `auth/actions.ts` | Não |
-| `onboarding_step_completed` | Resposta salva numa pergunta, ou GitHub vinculado na etapa dele | `userId`, `step` | `auth/actions.ts` | Não |
+| `onboarding_step_completed` | Resposta salva numa pergunta; GitHub não é etapa do onboarding | `userId`, `step` | `auth/actions.ts` | Não |
 | `onboarding_skipped` | Pergunta de linguagens pulada | `userId`, `step` | `auth/actions.ts` | Não |
 | `onboarding_completed` | Última pergunta respondida ou pulada | `userId` | `auth/actions.ts` | Não |
 | `signup_blocked_underage` | Cadastro recusado por idade | `method` | `auth/actions.ts` | Não |
 | `github_required_refused` | Uma ação que exige o GitHub (candidatura, lugar oferecido, pedido de validação, pedido de validador) recusou porque a conta não o tem | `userId`, `action` (`squad_application`, `squad_seat_confirmation`, `validation_request`, `validator_application`) | `src/mocks/squads.ts` | Não |
 | `password_changed` | Membro com senha troca a senha em Configurações | `userId` | `account/settings/actions.ts` | Não |
 | `password_created` | Membro de login social cria a primeira senha | `userId` | `account/settings/actions.ts` | Não |
-| `data_exported` | Membro baixa os próprios dados em Configurações | `userId` | `account/settings/actions.ts` | Não |
-| `account_deleted` | Membro exclui a própria conta (anonimização), ou a staff a exclui em Usuários (`by: staff`) | `userId`, `by` (só quando é a staff) | `account/settings/actions.ts`, `src/modules/panel-admin/features/setup/users/actions.ts` | Não |
+| `data_exported` | Membro solicita exportação em Configurações; o evento não comprova download | `userId` | `account/settings/actions.ts` | Sim |
+| `account_deleted` | Membro exclui a própria conta (anonimização), ou a staff a exclui em Usuários (`by: staff`) | `userId`, `by` (só quando é a staff) | `account/settings/actions.ts`, `src/modules/panel-admin/features/setup/users/actions.ts` | Sim |
 | `member_suspended` | Staff suspende um membro, com motivo | `userId` | `src/modules/panel-admin/features/setup/users/actions.ts` | Não |
 | `member_reinstated` | Staff reativa um membro suspenso | `userId` | `src/modules/panel-admin/features/setup/users/actions.ts` | Não |
 | `user_role_changed` | Super admin promove à staff ou tira o papel | `userId`, `from`, `to` | `src/modules/panel-admin/features/setup/users/actions.ts` | Não |
-| `notification_preferences_updated` | Membro salva os avisos do sino que desligou | `turnedOff` (lista de tipos) | `account/notifications/actions.ts` | Não |
-| `login_locked` | A quinta senha errada seguida de um e-mail fecha o login dele por 15 minutos | `guard` (`web` ou `admin`) | `auth/actions.ts`, `src/modules/panel-admin/features/auth/actions.ts` | Não |
+| `notification_preferences_updated` | Membro salva os avisos do sino que desligou | `turnedOff` (lista de tipos) | `account/notifications/actions.ts` | Sim |
+| `login_locked` | A quinta senha errada seguida de um e-mail fecha o login dele por 15 minutos | `guard` (`web` ou `admin`) | `auth/actions.ts`, `src/modules/panel-admin/features/auth/actions.ts` | Sim |
 | `account_linked` | Conta vinculada (GitHub, LinkedIn, Discord ou Google), inclusive no cadastro social | `userId`, `provider` | `src/modules/panel-app/lib/linked-accounts.ts` | Não |
 | `profile_completed` | Perfil chega a completo pela primeira vez (salvar o perfil, vincular conta ou resolver a sugestão do GitHub) | `userId` | `account/settings/actions.ts`, `src/modules/panel-app/lib/linked-accounts.ts` | Sim |
 | `profile_published` | Membro publica o perfil | `userId` | `account/settings/actions.ts` | Não |
@@ -140,9 +140,9 @@ Feed, Mural, Fórum e Showcase. O Fórum ainda tem rotas (`/app/discussions`) e 
 | `showcase_feedback_deleted` | Autor apaga um retorno ou uma resposta | `reply`, `replies` | `community/showcase/actions.ts` | Sim |
 | `showcase_project_updated` | Autor salva a edição de um projeto publicado | `area` | `community/showcase/actions.ts` | Não |
 | `showcase_project_deleted` | Autor exclui um projeto publicado (os retornos ficam arquivados) | `area`, `feedbacks` | `community/showcase/actions.ts` | Não |
-| `staff_achievement_created` | Staff cria uma conquista manual | `key` | `src/modules/panel-admin/features/community/achievements/actions.ts` | Não |
-| `achievement_granted` | Staff concede uma conquista manual a um membro | `key`, `source` (`administration`) | `src/modules/panel-admin/features/community/achievements/actions.ts` | Não |
-| `achievement_revoked` | Staff revoga uma concessão | `key` | `src/modules/panel-admin/features/community/achievements/actions.ts` | Não |
+| `staff_achievement_created` | Staff cria uma conquista manual | `key` | `src/modules/panel-admin/features/community/achievements/actions.ts` | Sim |
+| `achievement_granted` | Staff concede uma conquista manual a um membro | `key`, `source` (`administration`) | `src/modules/panel-admin/features/community/achievements/actions.ts` | Sim |
+| `achievement_revoked` | Staff revoga uma concessão | `key` | `src/modules/panel-admin/features/community/achievements/actions.ts` | Sim |
 
 ## Squads
 
@@ -152,38 +152,61 @@ Squads, projetos, candidatura, teste de entrada, entregas e saída.
 | --- | --- | --- | --- | --- |
 | `squad_test_submitted` | PR do teste de entrada aberto (webhook simulado) | `userId` | `src/mocks/github.ts` | Sim |
 | `squad_test_approved` | PR do teste mesclado pela staff (webhook simulado) | `userId` | `src/mocks/github.ts` | Sim |
-| `squad_created` | Staff cria um squad | `squadId`, `withCaptain` | `src/modules/panel-admin/features/squads/squads/actions.ts` | Não |
-| `squad_rule_updated` | Staff muda um número da tela de Regras dos squads | `key`, `from`, `to` | `src/modules/panel-admin/features/squads/rules/actions.ts` | Não |
-| `squad_project_created` | Projeto criado, pela staff ou pelo capitão do próprio squad (os dois contam) | `squadId`, `projectId`, `repositoryMode` | `src/modules/panel-admin/features/squads/squads/actions.ts`, `squads/squads/projects/actions.ts` | Sim |
-| `squad_project_members_carried` | Projeto novo criado com pessoas do anterior | `squadId`, `projectId`, `carried`, `notCarried` | `squads/squads/projects/actions.ts` | Não |
-| `squad_continuation_declined` | Pessoa levada diz "Não vou continuar" | `squadId`, `projectId`, `userId` | `squads/squads/projects/actions.ts` | Não |
-| `squad_project_extended` | Capitão estende o prazo; vira pedido depois das extensões livres | `projectId`, `weeks`, `staff` | `squads/squads/projects/actions.ts` | Não |
-| `squad_project_extension_decided` | Staff decide um pedido de prorrogação | `projectId`, `decision` | `src/modules/panel-admin/features/squads/squads/actions.ts` | Não |
-| `squad_project_end_requested` | Capitão pede o encerramento do projeto | `squadId`, `projectId`, `requestId` | `squads/squads/projects/actions.ts` | Não |
-| `squad_project_end_approved` | Staff aprova o pedido de encerramento | `squadId`, `projectId`, `requestId` | `src/modules/panel-admin/features/squads/squads/actions.ts` | Não |
-| `squad_project_end_refused` | Staff recusa o pedido, com motivo | `squadId`, `projectId`, `requestId` | `src/modules/panel-admin/features/squads/squads/actions.ts` | Não |
-| `squad_project_closed` | Projeto encerrado, pela staff direto ou por pedido aprovado | `squadId`, `projectId`, `by` (`staff` ou `request`) | `src/modules/panel-admin/features/squads/squads/actions.ts`, `squads/squads/projects/actions.ts` | Não |
-| `squad_project_review_requested` | Capitão cria o projeto como rascunho e ele entra em Pedidos | `squadId`, `projectId` | `src/modules/panel-app/features/squads/squads/projects/actions.ts` | Não |
-| `squad_project_review_approved` | Staff aprova o rascunho com o checklist completo | `squadId`, `projectId`, `requestId`, `daysWaiting` | `src/modules/panel-admin/features/squads/squads/actions.ts` | Não |
-| `squad_project_area_updated` | Staff ativa ou desativa uma função no catálogo de áreas | `area`, `active` | `src/modules/panel-admin/features/squads/areas/actions.ts` | Não |
+| `squad_created` | Staff cria um squad | `squadId`, `withCaptain` | `src/modules/panel-admin/features/squads/squads/actions.ts` | Sim |
+| `squad_rule_updated` | Staff muda um número da tela de Regras dos squads | `key`, `from`, `to` | `src/modules/panel-admin/features/squads/rules/actions.ts` | Sim |
+| `squad_project_created` | Projeto criado, pela staff ou pelo capitão do próprio squad (os dois contam) | `squadId`, `projectId`, `repositoryMode`, `draft` (no fluxo app) | `src/modules/panel-admin/features/squads/squads/actions.ts`, `squads/squads/projects/actions.ts` | Sim |
+| `squad_project_members_carried` | Pessoas do projeto anterior levadas ao novo; no rascunho, só na aprovação | `squadId`, `projectId`, `carried`, `notCarried` | `squads/squads/projects/actions.ts`, `src/modules/panel-admin/features/squads/squads/actions.ts` | Sim |
+| `squad_continuation_declined` | Pessoa levada diz "Não vou continuar" | `squadId`, `projectId`, `userId` | `squads/squads/projects/actions.ts` | Sim |
+| `squad_project_extended` | Capitão estende o prazo; vira pedido depois das extensões livres | `projectId`, `weeks`, `staff` | `squads/squads/projects/actions.ts` | Sim |
+| `squad_project_extension_decided` | Staff decide um pedido de prorrogação | `projectId`, `decision` | `src/modules/panel-admin/features/squads/squads/actions.ts` | Sim |
+| `squad_project_end_requested` | Capitão pede o encerramento do projeto | `squadId`, `projectId`, `requestId` | `squads/squads/projects/actions.ts` | Sim |
+| `squad_project_end_approved` | Staff aprova o pedido de encerramento | `squadId`, `projectId`, `requestId` | `src/modules/panel-admin/features/squads/squads/actions.ts` | Sim |
+| `squad_project_end_refused` | Staff recusa o pedido, com motivo | `squadId`, `projectId`, `requestId` | `src/modules/panel-admin/features/squads/squads/actions.ts` | Sim |
+| `squad_project_closed` | Projeto encerrado, pela staff direto ou por pedido aprovado | `squadId`, `projectId`, `by` (`staff` ou `request`) | `src/modules/panel-admin/features/squads/squads/actions.ts`, `squads/squads/projects/actions.ts` | Sim |
+| `squad_project_review_requested` | Capitão cria o projeto como rascunho e ele entra em Pedidos | `squadId`, `projectId` | `src/modules/panel-app/features/squads/squads/projects/actions.ts` | Sim |
+| `squad_project_review_approved` | Staff aprova o rascunho com o checklist completo | `squadId`, `projectId`, `requestId`, `daysWaiting` | `src/modules/panel-admin/features/squads/squads/actions.ts` | Sim |
+| `squad_project_area_updated` | Staff ativa ou desativa uma função no catálogo de áreas | `area`, `active` | `src/modules/panel-admin/features/squads/areas/actions.ts` | Sim |
 | `entry_test_issue_labeled` | Staff ou capitão marca uma issue com o rótulo "teste-de-entrada" (webhook simulado) | `repository`, `number` | `src/mocks/github.ts` | Não |
 | `entry_test_issue_unlabeled` | O rótulo sai da issue, que deixa a lista do teste | `repository`, `number` | `src/mocks/github.ts` | Não |
-| `entry_test_issue_suggested` | Membro sugere uma issue ou repositório da He4rt para o teste | `suggestionId`, `repository` | `src/modules/panel-app/features/squads/entry-test/actions.ts` | Não |
-| `entry_test_issue_suggestion_decided` | Staff aprova (a issue entra na lista) ou recusa a sugestão, com motivo | `suggestionId`, `decision` | `src/modules/panel-admin/features/squads/entry-tests/actions.ts` | Não |
+| `entry_test_issue_suggested` | Membro sugere uma issue ou repositório da He4rt para o teste | `suggestionId`, `repository` | `src/modules/panel-app/features/squads/entry-test/actions.ts` | Sim |
+| `entry_test_issue_suggestion_decided` | Staff aprova (a issue entra na lista) ou recusa a sugestão, com motivo | `suggestionId`, `decision` | `src/modules/panel-admin/features/squads/entry-tests/actions.ts` | Sim |
 | `squad_application_submitted` | Candidatura enviada a um projeto | `userId`, `projectId` | `squads/squads/applications/actions.ts` | Sim |
 | `squad_application_decided` | Capitão põe na lista de espera, oferece o lugar, aceita ou recusa | `applicationId`, `decision` (`waitlisted`, `offered`, `accepted`, `declined`) | `squads/squads/applications/actions.ts` | Sim |
-| `squad_application_withdrawn` | Membro desiste da candidatura, ou diz "Não vou entrar" | `applicationId`, `projectId`, `from` | `squads/applications/actions.ts` | Não |
+| `squad_application_withdrawn` | Membro desiste da candidatura, ou diz "Não vou entrar" | `applicationId`, `projectId`, `from` | `squads/applications/actions.ts` | Sim |
 | `squad_joined` | Membro aceita o convite do GitHub e entra no squad (webhook simulado) | `userId`, `squadId` | `src/mocks/github.ts` | Sim |
-| `squad_leave_announced` | Membro ou capitão avisa a saída, ou responde "Quero sair" à mensagem de inatividade | `squadId`, `userId`, `role`, `projectId` (não vai no capitão) | `squads/squads/members/actions.ts` | Não |
-| `squad_left` | Chega o dia da saída avisada, ou o capitão libera o lugar por inatividade | `squadId`, `projectId`, `userId`, `role`, `reason` (só inatividade; no dia da saída do capitão não há `projectId`) | `src/mocks/squads.ts`, `squads/squads/members/actions.ts` | Não |
-| `squad_member_removed` | Staff tira um membro do squad, com motivo | `squadId`, `projectId`, `userId` | `src/modules/panel-admin/features/squads/squads/actions.ts` | Não |
-| `squad_member_reassigned` | Staff transfere um membro para outro squad | `fromSquadId`, `toSquadId`, `userId`, `fromRole`, `toRole` | `src/modules/panel-admin/features/squads/squads/actions.ts` | Não |
-| `squad_captain_invited` | Staff convida alguém para capitão | `squadId`, `kind` (`successor`, `replacement`, `vacancy`) | `src/modules/panel-admin/features/squads/squads/actions.ts` | Não |
-| `squad_captain_invitation_answered` | Convidado aceita ou recusa o convite de capitão | `squadId`, `decision` | `squads/squads/actions.ts` | Não |
-| `squad_captain_changed` | Novo capitão assume (gravado direto, sem `track()`) | `squadId`, `kind` (`replaced`, `allocated`) | `src/mocks/squads.ts` | Não |
-| `squad_subcaptain_vote_opened` | Capitão abre a votação de subcapitão; a abertura automática não grava evento | `squadId`, `by` | `squads/squads/members/actions.ts` | Não |
+| `squad_leave_announced` | Membro ou capitão avisa a saída, ou responde "Quero sair" à mensagem de inatividade | `squadId`, `userId`, `role`, `projectId` (não vai no capitão) | `squads/squads/members/actions.ts` | Sim |
+| `squad_left` | Fim das 24h de saída do membro, ou lugar liberado por inatividade; capitania tem evento próprio imediato | `squadId`, `projectId`, `userId`, `role`, `reason` (só inatividade) | `src/mocks/squads.ts`, `squads/squads/members/actions.ts` | Sim |
+| `squad_member_removed` | Staff tira um membro do squad, com motivo | `squadId`, `projectId`, `userId` | `src/modules/panel-admin/features/squads/squads/actions.ts` | Sim |
+| `squad_member_reassigned` | Staff transfere um membro para outro squad | `fromSquadId`, `toSquadId`, `userId`, `fromRole`, `toRole` | `src/modules/panel-admin/features/squads/squads/actions.ts` | Sim |
+| `squad_captain_invited` | Staff convida capitão, interino ou interino para assumir definitivamente | `squadId`, `kind` | `src/modules/panel-admin/features/squads/squads/actions.ts` | Sim |
+| `squad_captain_invitation_answered` | Convidado aceita ou recusa o convite de capitão | `squadId`, `decision`, `kind` (no aceite) | `squads/squads/actions.ts` | Sim |
+| `squad_captain_changed` | Novo capitão assume (gravado direto, sem `track()`) | `squadId`, `kind` (`replaced`, `allocated`) | `src/mocks/squads.ts` | Sim |
+| `squad_subcaptain_vote_opened` | Capitão abre a votação ou a rotina abre automaticamente, inclusive na reposição | `squadId`, `by` (`captain` ou `auto`) | `squads/squads/members/actions.ts`, `src/mocks/squads.ts` | Sim |
+| `squad_captain_exited` | Saída imediata; registra tipo de sucessor, nunca motivo privado | `squadId`, `successor` | `src/mocks/squads.ts` | Sim |
+| `squad_captain_exit_replied` | Staff responde ao capitão que saiu | `squadId`, `exitId` | `src/modules/panel-admin/features/squads/squads/actions.ts` | Sim |
+| `squad_captain_leave_started` | Capitão inicia afastamento temporário | `squadId`, `userId` | `squads/squads/members/actions.ts` | Sim |
+| `squad_captain_leave_ended` | Retorno ou substituição encerra afastamento | `squadId`, `outcome` | `squads/squads/members/actions.ts`, `squads/squads/actions.ts` | Sim |
+| `squad_captain_leave_extended` | Staff prorroga afastamento | `squadId` | `src/modules/panel-admin/features/squads/squads/actions.ts` | Não |
+| `squad_project_paused` | Projeto pausado; helper e ação podem registrar duas ocorrências na mesma pausa manual | `squadId`, `projectId`, `afterLeave` (no helper) | `src/mocks/squads.ts`, `src/modules/panel-admin/features/squads/squads/actions.ts` | Sim |
+| `squad_project_resumed` | Projeto retomado; helper e ação registram ocorrências da mesma retomada | `squadId`, `projectId` | `src/mocks/squads.ts`, `src/modules/panel-admin/features/squads/squads/actions.ts` | Sim |
+| `squad_inactivity_message_sent` | Capitão/super admin envia mensagem de inatividade | `squadId`, `projectId`, `repeat`, `by` | `squads/squads/members/actions.ts` | Não |
+| `squad_inactivity_answered` | Membro escolhe continuar ou sair | `squadId`, `projectId`, `answer` | `squads/squads/members/actions.ts` | Não |
 | `delivery_accepted` | Capitão aceita uma entrega | `deliveryId`, `credited` | `src/mocks/squads.ts` | Sim |
 | `delivery_returned` | Capitão devolve uma entrega | `deliveryId` | `squads/squads/deliveries/actions.ts` | Sim |
+
+## Denúncias e mensagens à staff
+
+Texto, provas, fatos e notas privadas ficam fora dos eventos. `reason` abaixo é a categoria predefinida,
+não o relato da denúncia. O código registra localmente; não comprova entrega externa.
+
+| Evento | Quando dispara | Propriedades | Origem | No PRODUCT_METRICS |
+| --- | --- | --- | --- | --- |
+| `report_created` | Membro envia denúncia | `reportId`, `targetType`, `reason` | `community/reports/actions.ts` | Sim |
+| `staff_request_created` | Membro envia mensagem ou dúvida | `reportId`, `kind` | `community/reports/actions.ts` | Sim |
+| `report_acknowledged` | Grupo confirma recebimento | `reportId`, `kind` | `src/modules/panel-admin/features/community/reports/actions.ts` | Sim |
+| `report_decided` | Grupo decide denúncia ou responde mensagem | `reportId`, `outcome`, `targetType` (denúncia), `kind` (mensagem) | `src/modules/panel-admin/features/community/reports/actions.ts` | Sim |
+| `report_appealed` | Pessoa denunciada envia recurso | `reportId` | `community/reports/actions.ts` | Sim |
+| `report_handlers_updated` | Super admin designa grupo | `count` | `src/modules/panel-admin/features/community/reports/actions.ts` | Não |
 
 ## Validação
 
@@ -221,24 +244,19 @@ Nenhum evento dispara. O Hub não tem a área de vagas: não há rota, tela nem 
 
 ## Eventos que disparam e não estão no PRODUCT_METRICS
 
-66 eventos, agrupados por domínio. Estão nas tabelas acima com "Não".
+Eventos agrupados por domínio. As tabelas acima indicam "Não"; os totais antigos não são uma contagem atual.
 
-- **Identidade (22):** `member_suspended`, `member_reinstated`, `user_role_changed`, `notification_preferences_updated`, `github_required_refused`, `password_changed`, `password_created`, `login_locked`, `data_exported`, `account_deleted`, `onboarding_started`, `onboarding_step_completed`, `onboarding_skipped`,
+- **Identidade:** `member_suspended`, `member_reinstated`, `user_role_changed`, `github_required_refused`, `password_changed`, `password_created`, `onboarding_started`, `onboarding_step_completed`, `onboarding_skipped`,
   `onboarding_completed`, `signup_blocked_underage`, `account_linked`, `profile_published`,
   `profile_unpublished`, `profile_cover_updated`, `trajectory_record_updated`, `trajectory_record_deleted`.
-- **Comunidade (23):** `feed_post_restored`, `feed_comment_restored`, `feed_comment_edited`, `showcase_project_updated`, `showcase_project_deleted`, `staff_achievement_created`, `achievement_granted`, `achievement_revoked`, `feed_post_blocked`, `feed_post_edited`, `feed_post_visibility_changed`,
+- **Comunidade:** `feed_post_restored`, `feed_comment_restored`, `feed_comment_edited`, `showcase_project_updated`, `showcase_project_deleted`, `feed_post_blocked`, `feed_post_edited`, `feed_post_visibility_changed`,
   `feed_post_deleted`, `feed_post_removed`, `feed_comment_removed`, `feed_post_reacted`,
   `feed_collection_created`, `feed_post_collected`, `feed_post_saved`, `feed_comment_created`,
   `feed_comment_blocked`, `feed_comment_deleted`, `discussion_solution_changed`,
   `showcase_guidelines_accepted`.
-- **Squads (26):** `squad_created`, `squad_rule_updated`, `squad_project_members_carried`,
-  `squad_continuation_declined`, `squad_project_extended`, `squad_project_extension_decided`,
-  `squad_project_end_requested`, `squad_project_end_approved`, `squad_project_end_refused`,
-  `squad_project_closed`, `squad_application_withdrawn`, `squad_leave_announced`, `squad_left`,
-  `squad_member_removed`, `squad_member_reassigned`, `squad_captain_invited`,
-  `squad_captain_invitation_answered`, `squad_captain_changed`, `squad_subcaptain_vote_opened`, `squad_project_review_requested`, `squad_project_review_approved`,
-  `squad_project_area_updated`, `entry_test_issue_labeled`, `entry_test_issue_unlabeled`,
-  `entry_test_issue_suggested`, `entry_test_issue_suggestion_decided`.
+- **Squads:** `entry_test_issue_labeled`, `entry_test_issue_unlabeled`, `squad_captain_leave_extended`,
+  `squad_inactivity_message_sent`, `squad_inactivity_answered`.
+- **Canal da staff:** `report_handlers_updated`.
 - **Validação (3):** `validator_approver_updated`, `validation_request_released`,
   `validation_contestation_decided`.
 
