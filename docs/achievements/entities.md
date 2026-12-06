@@ -1,5 +1,12 @@
 # Conquistas: entidades do mock
 
+| | |
+|---|---|
+| Status | Parcial na main |
+| Último registro | 2026_12_06_205220_conquistas_spec_no_modelo |
+| Conferido com a main | 2026-12-06, commit a89bf4f |
+| Orb responsável | Documentação MVP (integração) |
+
 Tipos que o banco fake (`src/mocks/db.ts`) usa, espelhando as Data classes do Laravel. Datas em ISO 8601.
 Catálogo em [`spec.md`](./spec.md); regras em [`validation.md`](./validation.md).
 

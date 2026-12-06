@@ -1,5 +1,12 @@
 # He4rt Hub
 
+| | |
+|---|---|
+| Status | Em uso na main |
+| Último registro | 2026_12_06_205250_design_spec_no_modelo |
+| Conferido com a main | 2026-12-06, commit a89bf4f |
+| Orb responsável | Documentação MVP (integração) |
+
 Sistema visual do He4rt Hub, a plataforma que registra a trajetória dos membros da He4rt Developers: o que cada pessoa aprendeu, praticou, entregou e teve validado por gente de verdade. "Da comunidade para a comunidade" é a âncora. O sistema serve o app do membro, o painel de capitão e validador e o painel administrativo.
 
 ## Princípios visuais

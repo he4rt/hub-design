@@ -1,5 +1,12 @@
 # Product Metrics
 
+| | |
+|---|---|
+| Status | Parcial na main |
+| Último registro | 2026_12_06_205210_metricas_spec_no_modelo |
+| Conferido com a main | 2026-12-06, commit a89bf4f |
+| Orb responsável | Documentação MVP (integração) |
+
 ## Purpose
 
 Como o He4rt Hub mede se está cumprindo o propósito do PRODUCT.md: membros evoluindo de forma demonstrável, com trajetória documentada e trabalho validado. Este arquivo define o que medir, como medir e as metas de partida. Toda meta aqui é hipótese v0 e é revisada com dado real 60 dias após o lançamento de cada etapa. A medição vale para o MVP, as etapas 1 e 2 do Release Strategy do PRODUCT.md; as seções Opportunities e XP and Achievements valem quando as etapas 3 e 4 chegarem (`docs/proximos-passos.md`). O catálogo do que o código dispara de fato está em `docs/metricas.md`.

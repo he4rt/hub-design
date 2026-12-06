@@ -1,5 +1,12 @@
 # Pendências do MVP
 
+| | |
+|---|---|
+| Status | Parcial na main |
+| Último registro | 2026_12_06_205240_docs_specs_gerais_no_modelo |
+| Conferido com a main | 2026-12-06, commit a89bf4f |
+| Orb responsável | Documentação MVP (integração) |
+
 Revisão de 05/12/2026. O escopo decidido está no `PRODUCT.md` e nos documentos de cada domínio.
 Esta lista separa **trabalho que falta para o MVP** de **próximas etapas**, em
 [`proximos-passos.md`](./proximos-passos.md). Não terminar uma tela não a retira do MVP.

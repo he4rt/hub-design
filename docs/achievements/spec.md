@@ -1,5 +1,12 @@
 # Conquistas: spec
 
+| | |
+|---|---|
+| Status | Parcial na main |
+| Último registro | 2026_12_06_205220_conquistas_spec_no_modelo |
+| Conferido com a main | 2026-12-06, commit a89bf4f |
+| Orb responsável | Documentação MVP (integração) |
+
 Reconhecimento no perfil do membro. Este documento lista todas as conquistas, os estágios da jornada e as
 regras de exibição. Como cada conquista é apurada está em [`validation.md`](./validation.md), e os tipos do
 mock estão em [`entities.md`](./entities.md).

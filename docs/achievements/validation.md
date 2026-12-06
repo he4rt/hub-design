@@ -1,5 +1,12 @@
 # Conquistas: como são apuradas
 
+| | |
+|---|---|
+| Status | Parcial na main |
+| Último registro | 2026_12_06_205220_conquistas_spec_no_modelo |
+| Conferido com a main | 2026-12-06, commit a89bf4f |
+| Orb responsável | Documentação MVP (integração) |
+
 Como a plataforma verifica, concede, esconde e revoga cada conquista. "Validação" aqui é a checagem das
 regras, não a validação de competência feita pelo validador (essa está em `docs/validation.md`).
 

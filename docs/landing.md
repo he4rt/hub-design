@@ -1,10 +1,11 @@
 # Landing
 
-**Revisão de 05/12:** comunicado fixado continua no Feed, mas não deve ganhar destaque de fixado na
-landing. Conferir a prévia pública é pendência do MVP; a prévia de Instagram é proposta para retomar
-depois. A revisão de como cadastrar, publicar e gerenciar os eventos da comunidade na landing também
-fica nos próximos passos, por solicitação da Dandan. Estado em [`pendencias-mvp.md`](./pendencias-mvp.md).
-GitHub já é opcional no onboarding.
+| | |
+|---|---|
+| Status | Em uso na main |
+| Último registro | 2026_12_06_205235_landing_github_opcional_implementado |
+| Conferido com a main | 2026-12-06, commit a89bf4f |
+| Orb responsável | Documentação MVP (integração) |
 
 Regras da landing page do Hub (`/`): os blocos, a chamada para o cadastro (CTA) e a prévia do Mural. O
 código está em `src/modules/landing/features/home/pages/welcome.tsx` e em
@@ -12,8 +13,8 @@ código está em `src/modules/landing/features/home/pages/welcome.tsx` e em
 
 O módulo `landing` também serve as páginas públicas de squad e projeto (`/squads…`, em
 [`squads.md`](./squads.md)) e o perfil público (`/members/:username`). Este documento trata só da
-página inicial e do que a cerca (barra e rodapé). O que o time só decidiu, sem código, está marcado
-como **Decidido em 04/12, ainda não implementado**.
+página inicial e do que a cerca (barra e rodapé). O que o time só decidiu, sem código, fica em Estado na main
+e Em aberto.
 
 ## Resumo
 
@@ -96,7 +97,7 @@ As seções aparecem ao entrar na tela. `prefers-reduced-motion` desliga a anima
   landing.
 - O contato de apoio é um `mailto:`. A página nunca imprime o endereço.
 
-## Rotas e ações
+## Telas e rotas
 
 | Rota | Tela | Arquivo |
 | --- | --- | --- |
@@ -108,7 +109,7 @@ As seções aparecem ao entrar na tela. `prefers-reduced-motion` desliga a anima
 A landing não tem ação mockada. Ela só lê o estado. Quem muda o que ela mostra são as ações de squads
 e do Mural.
 
-## Quem vê o quê
+### Quem vê o quê
 
 | | Visitante | Membro logado |
 | --- | --- | --- |
@@ -118,7 +119,7 @@ e do Mural.
 | Nome do capitão | Só com perfil publicado | Só com perfil publicado |
 | Posts publicados do Mural | Sim | Sim |
 
-## Estados e erros esperados
+## Ações e erros
 
 | Situação | O que acontece |
 | --- | --- |
@@ -129,7 +130,7 @@ e do Mural.
 
 A landing não tem formulário nem ação, então não tem erro esperado.
 
-## Eventos de métrica
+## Eventos
 
 - A landing não dispara nenhum evento do `src/mocks/analytics.ts`.
 - O funil começa em `account_created`, que dispara quando a conta é criada no cadastro
@@ -141,14 +142,19 @@ A landing não tem formulário nem ação, então não tem erro esperado.
 | --- | --- |
 | Página inicial | Abrir um perfil publicado; abrir um perfil privado; sair da conta de membro; fechar as candidaturas do Checkout; adicionar 6 squads ativos; deixar todos os squads inativos |
 
-## Ainda não implementado
+## Estado na main
 
-- **GitHub opcional.** Decidido em 04/12, consenso. A landing leva ao cadastro, e o onboarding ainda
-  exige o vínculo do GitHub.
+- **GitHub opcional.** Decidido em 04/12, consenso, e em uso desde 4d435f6: a landing leva ao cadastro,
+  e o onboarding não pede o vínculo do GitHub.
+- **Comunicado fixado.** Continua no Feed, mas não ganha destaque de fixado na landing.
+- **Prévia pública.** Conferir a prévia pública é pendência do MVP, em
+  [`pendencias-mvp.md`](./pendencias-mvp.md).
 
 ## Em aberto
 
-- **Prévia do Instagram.** Anotação da Dandan de 04/12, não é regra: começar com a seleção manual de 3
+- **Eventos da comunidade na landing.** A revisão de como cadastrar, publicar e gerenciar os eventos da
+  comunidade na landing fica nos próximos passos, por solicitação da Dandan.
+- **Prévia do Instagram.** Proposta para retomar depois. Anotação da Dandan de 04/12, não é regra: começar com a seleção manual de 3
   a 6 posts pela staff. Não existe tela nem dado.
 - **Canal oficial.** O `PRODUCT.md` diz que o WhatsApp é a comunidade oficial. A landing mostra só o
   Discord, e o convite do WhatsApp só aparece no Mural, para quem está logado.

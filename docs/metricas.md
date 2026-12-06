@@ -1,9 +1,16 @@
 # Eventos de medição
 
+| | |
+|---|---|
+| Status | Parcial na main |
+| Último registro | 2026_12_06_205210_metricas_spec_no_modelo |
+| Conferido com a main | 2026-12-06, commit a89bf4f |
+| Orb responsável | Documentação MVP (integração) |
+
 Catálogo de referência dos eventos do protótipo, com conferência original de 04/12/2026 e atualização
 documental em 05/12. Lê com o `PRODUCT_METRICS.md`, que define o contrato de medição e as metas.
 
-## Revisão de 05/12: pendências do MVP
+## Pendências do MVP
 
 - PostHog e Clarity estão aprovados e ainda não integrados. Não é mais uma escolha entre integrar ou
   retirar as ferramentas: a integração, o mascaramento e a conferência do aviso continuam pendentes do MVP.

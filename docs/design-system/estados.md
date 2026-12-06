@@ -1,5 +1,12 @@
 # Estados e chips
 
+| | |
+|---|---|
+| Status | Em uso na main |
+| Último registro | 2026_12_06_205250_design_spec_no_modelo |
+| Conferido com a main | 2026-12-06, commit a89bf4f |
+| Orb responsável | Documentação MVP (integração) |
+
 Mapa dos estados do domínio para a família semântica de cor. Um estado nunca muda de família entre telas.
 
 | Estado | Entidade | Família | Texto do chip |

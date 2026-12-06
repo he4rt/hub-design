@@ -1,5 +1,12 @@
 # Product
 
+| | |
+|---|---|
+| Status | Parcial na main |
+| Último registro | 2026_12_06_205200_produto_spec_no_modelo |
+| Conferido com a main | 2026-12-06, commit a89bf4f |
+| Orb responsável | Documentação MVP (integração) |
+
 ## Platform
 
 web

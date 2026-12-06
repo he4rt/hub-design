@@ -1,5 +1,12 @@
 # Próximos passos
 
+| | |
+|---|---|
+| Status | Decidido sem código |
+| Último registro | 2026_12_06_205240_docs_specs_gerais_no_modelo |
+| Conferido com a main | 2026-12-06, commit a89bf4f |
+| Orb responsável | Documentação MVP (integração) |
+
 O `PRODUCT.md` define o MVP. As entregas desse escopo que ainda faltam estão em
 [`pendencias-mvp.md`](./pendencias-mvp.md), inclusive telas parciais deixadas pelos subagentes.
 Este documento guarda apenas evoluções posteriores e questões ainda sem definição.

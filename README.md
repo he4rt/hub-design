@@ -6,8 +6,10 @@ componentes baseados em Radix. Os dados ficam numa API exploratória em Bun + SQ
 - `/`: landing page
 - `/app`: área do membro. Login com `ana@he4rt.dev` / `password`; `carla@basement.dev` e
   `pedro@jobfinder.dev` são contas criadas na Basement e no Job Finder (identidade compartilhada) que
-  ainda não responderam as perguntas do Hub. GitHub usa OAuth quando configurado; Discord e Google
-  são simulados somente em debug. Não há sincronização real com Basement/Job Finder nesta exploração.
+  ainda não responderam as perguntas do Hub. GitHub, Discord e Google usam o OAuth do provedor quando
+  configurados (`server/github.ts` e `server/social-oauth.ts`, com `DISCORD_OAUTH_*` e `GOOGLE_OAUTH_*`);
+  sem as credenciais, Discord e Google ficam no diálogo simulado do modo debug. A configuração e o aceite
+  real nos provedores continuam pendentes. Não há sincronização real com Basement/Job Finder nesta exploração.
 - `/admin`: painel administrativo, com login próprio (`daniel@he4rt.dev` / `password`)
 
 ```sh
