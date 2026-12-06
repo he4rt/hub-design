@@ -1,6 +1,15 @@
 # Integrações
 
-**Revisão de 05/12:** login com Discord/Google deve permanecer disponível como opção. Há OAuth real
+| | |
+| --- | --- |
+| Status | Parcial na main |
+| Último registro | 2026_12_06_204854_integracoes_webhooks_e_oauth |
+| Conferido com a main | 2026-12-06, commit a89bf4f |
+| Orb responsável | Backend relacional com autenticação |
+
+## Resumo
+
+Login com Discord/Google deve permanecer disponível como opção. Há OAuth real
 escrito, mas configuração e teste com os provedores continuam pendentes do MVP, assim como PostHog e
 Clarity. Integração escrita não equivale a serviço configurado. Ver [`pendencias-mvp.md`](./pendencias-mvp.md).
 
@@ -10,14 +19,9 @@ origem, integridade e histórico dos dados"). É o "documento complementar de in
 perfil estão em [`identidade-e-perfil.md`](./identidade-e-perfil.md), o painel do GitHub em
 [`staff.md`](./staff.md) e o fluxo de squads sobre o GitHub em [`squads.md`](./squads.md).
 
-Conferido no código em 04/12/2026. Toda URL, ação e evento abaixo é do protótipo mockado e vale para o
-port no Laravel.
-
-**Decisões de 04/12/2026.** Onde o código ainda não faz o que o time decidiu, a regra leva a marca
-**Decidido em 04/12, ainda não implementado**. Proposta e o que não foi decidido ficam em
-[Em aberto](#em-aberto) e não valem como regra.
-
-## Resumo
+As URLs, ações e eventos descrevem a API exploratória e servem de contrato para o port no Laravel.
+Decisões sem entrega completa são distinguidas do código presente em [Estado na main](#estado-na-main).
+Propostas e pontos sem decisão ficam em [Em aberto](#em-aberto), sem valer como regra.
 
 | Integração | Hoje no código |
 | --- | --- |
@@ -39,7 +43,7 @@ port no Laravel.
 | Identidade única | Hub, Basement e Job Finder usam o mesmo cadastro; a conta criada em qualquer um entra nos outros; os dados ficam sincronizados nos três | `PRODUCT.md` |
 | Indisponibilidade de parceiro | Não compromete registros já consolidados | `PRODUCT.md` |
 | Produtos separados | Basement dá os cursos e o Job Finder prepara candidaturas; o Hub não é dono de nenhum dos dois | `PRODUCT.md` |
-| GitHub | Obrigatório no `PRODUCT.md` para todos. Decidido em 04/12 (consenso): só para entrar em squad, se candidatar e pedir validação. Implementado: o onboarding não exige o vínculo | Time de produto, 04/12 |
+| GitHub | Só para entrar em squad, se candidatar e pedir validação. O onboarding não exige o vínculo; a exigência geral anterior foi substituída | Time de produto, 04/12; `PRODUCT.md` |
 | Ambiente de trabalho dos squads | O GitHub App da He4rt cria o repositório e o board na organização; os webhooks trazem as tarefas de volta | `docs/squads.md` |
 | Falha no GitHub | Nunca desfaz uma ação do Hub: vira divergência na página de integração da staff | Código |
 | Identidade do GitHub | A conta é reconhecida pelo id numérico. Um nome de usuário antigo nunca transfere evidência ao novo dono | Código |
@@ -47,9 +51,11 @@ port no Laravel.
 | E-mail | Link com validade de 60 minutos e uso único; o provedor aceitar a mensagem não prova a entrega | Código |
 | Medição | PostHog e Clarity desde o primeiro dia, com dados pessoais mascarados | `PRODUCT.md`; `PRODUCT_METRICS.md` |
 
-## GitHub
+## Fluxos
 
-### O que é real
+### GitHub
+
+#### O que é real
 
 - **GitHub App da He4rt.** Criado pelo fluxo de manifest (`/api/github/manifest`, só no modo debug e com
   sessão da staff). O GitHub devolve as credenciais, a API as guarda em
@@ -66,12 +72,18 @@ port no Laravel.
   vinculado que não existe não é recriado.
 - **Ao aceitar uma candidatura** o Hub convida a pessoa para a organização e para o time do squad. Quando
   a pessoa aceita, o webhook ativa a participação.
-- **Ao aceitar uma entrega** o Hub atualiza o README do projeto com o crédito de quem fez.
+- **Ao aceitar uma entrega** o Hub abre um PR para atualizar a seção de créditos do README do projeto; não grava diretamente na branch principal.
 - **Webhooks** (`POST /api/github/webhook`): aceitos só com assinatura HMAC SHA-256 válida
   (`X-Hub-Signature-256`). A API grava a entrega na fila antes de responder 202, então um reinício não perde
-  entrega aceita. Eventos tratados: `pull_request` (teste de entrada e entregas), `pull_request_review`,
-  `organization` e `membership` (convites e saídas), `projects_v2_item` (cartões do board) e `repository`.
+  entrega aceita. Eventos tratados em `server/github-sync.ts::handleWebhook`: `pull_request` (teste de entrada e entregas),
+  `pull_request_review` (reviews e releitura de PR com merge), `organization.member_added` e `membership.added`/`removed`
+  (convites e saídas), `projects_v2_item` (cartões do board), `push` (atividade de commits),
+  `issue_comment.created` e `pull_request_review_comment.created` (atividade de comentários), e `repository`,
+  `installation` e `installation_repositories` (releitura dos repositórios).
   Uma participação removida à mão no GitHub vira divergência.
+- **Subscrição não é handler.** O manifest também pede `projects_v2`, mas não há ramo próprio para esse evento no dispatcher.
+  `issues` não está na lista atual do manifest nem tem ramo no dispatcher; a função simulada `entryTestIssueLabeled`
+  não comprova processamento real de `issues.labeled`. A integração das sugestões de issues continua parcial em `squads.md`.
 - **Fila e varredura.** Os trabalhos (`provision`, `access`, `readme`, `webhook`, `sweep`) ficam na tabela
   `github_jobs`, com tentativas e retentativa. Uma varredura periódica reconcilia o que o webhook perdeu:
   repositórios, cartões, acessos e PRs de teste. A staff pode pedir uma varredura em "Sincronizar agora".
@@ -82,11 +94,12 @@ port no Laravel.
   de `/app`.
 - **E-mail do GitHub.** Conta com o mesmo e-mail e confirmado pelo GitHub entra e vincula. Sem e-mail
   verificado, o login recusa: "Seu GitHub não mostra um e-mail. Crie a conta com e-mail e senha e vincule o
-  GitHub nas perguntas do perfil." Conta antiga com o mesmo nome de usuário do GitHub só entra se o GitHub
+  GitHub nas perguntas do perfil." Esse texto de erro ainda menciona a etapa antiga; hoje o vínculo fica em Configurações.
+  Conta antiga com o mesmo nome de usuário do GitHub só entra se o GitHub
   confirmou o e-mail dela; senão: "Entre com sua senha e vincule novamente o GitHub."
 - **Um GitHub, uma conta.** "Este GitHub já está vinculado a outra conta."
 
-### O que é simulado
+#### O que é simulado
 
 - **Sem credenciais do App** o worker não roda e nada é criado no GitHub. As ações de debug da tela
   simulam os webhooks (`src/mocks/github.ts`); fora do modo debug a API os recusa: "Os webhooks do GitHub só
@@ -98,7 +111,7 @@ port no Laravel.
 - **Sincronizar agora** no navegador, sem API, é uma varredura simulada. Com a API, enfileira a varredura
   real e não reabre trabalho devolvido.
 
-### Onde o GitHub aparece para a pessoa
+#### Onde o GitHub aparece para a pessoa
 
 - Onboarding: não pergunta. A última pergunta só avisa que o GitHub é opcional.
 - Configurações › Contas vinculadas: "Conectar" e "Desconectar". Validador ativo não desconecta.
@@ -106,7 +119,7 @@ port no Laravel.
   [`squads.md`](./squads.md) e [`validation.md`](./validation.md)).
 - Evidência técnica: só entrega aceita num squad. Commit fora da He4rt não conta.
 
-## Discord e Google
+### Discord e Google
 
 - **Login e cadastro (decidido em 04/12: o login com Discord e Google existe).** Cada botão leva ao provedor
   (`GET /api/oauth/{discord|google}/start?mode=login|link&redirect=/app/...`, em `server/social-oauth.ts`) e o
@@ -126,7 +139,7 @@ port no Laravel.
   (`discord.gg/he4rt`) e o Mural e a landing mostram os canais da He4rt (Instagram, Twitch, Discord, X, DEV
   e LinkedIn). O Discord mantém as calls diárias; nada no código lê mensagem, voz ou presença dele.
 
-## LinkedIn
+### LinkedIn
 
 - Aparece em Configurações › Contas vinculadas e vale 8 pontos da completude do perfil.
 - O vínculo é **declarado**: no debug, "Conectar" grava o nome de usuário do Hub como `linkedin`; na
@@ -138,7 +151,7 @@ port no Laravel.
   requisito, e o vínculo é simulado. Ver [Em aberto](#em-aberto).
 - O LinkedIn da He4rt (`linkedin.com/company/he4rt`) é só um link nos canais da comunidade.
 
-## Basement
+### Basement
 
 - Produto de cursos da comunidade. Compartilha o cadastro com o Hub.
 - **No código:** a conta tem `origin: 'basement'` (no seed, `carla@basement.dev`). Ela entra no Hub com a
@@ -154,7 +167,7 @@ port no Laravel.
   Hub quando a pessoa se cadastra na Basement, nem eventos de curso. A conquista "Aluno da Basement" lê
   só esses registros do seed.
 
-## Job Finder (Vagalupa)
+### Job Finder (Vagalupa)
 
 - Produto de preparação para candidaturas externas. Compartilha o cadastro com o Hub.
 - **No código:** a conta tem `origin: 'job-finder'` (no seed, `pedro@jobfinder.dev`, que já respondeu o
@@ -167,11 +180,12 @@ port no Laravel.
 - O texto "Para se candidatar, o Job Finder ajuda a preparar currículo e entrevistas" tem a mesma âncora
   vazia da Basement.
 
-## E-mail
+### E-mail
 
 - **Mensagens de conta:** recuperar senha e confirmar e-mail. Cada pedido gera um link novo e invalida o
-  anterior do mesmo tipo. O link guarda só o resumo do token (`sha256`), vale 60 minutos e é de uso único.
-  Recuperar a senha encerra as sessões `web` da pessoa.
+  anterior do mesmo tipo. A tabela de tokens guarda só o resumo (`sha256`); o link vale 60 minutos e é de uso único.
+  A mensagem na outbox contém o link completo para envio e inspeção restrita no debug; não é um armazenamento
+  composto apenas de hashes. Recuperar a senha encerra as sessões `web` da pessoa.
 - **Caixa local.** As mensagens ficam numa caixa SQLite separada (`<banco>.mail.sqlite`), com permissão só
   do dono, que `/api/state` e o explorador não mostram. No modo debug, a staff lê as mensagens em
   `/api/debug/mail`.
@@ -189,14 +203,14 @@ port no Laravel.
   preferência e não enviam nada (ver [`mural.md`](./mural.md) e
   [`notificacoes-e-ajuda.md`](./notificacoes-e-ajuda.md)).
 
-## Medição de uso
+### Medição de uso
 
 - `track()` grava cada evento na tabela `analytics_events` e no log de debug. Nenhum evento sai do Hub.
 - **PostHog e Clarity não estão integrados**: sem biblioteca, sem chave, sem mascaramento de gravação de
   sessão. O aviso de coleta (`/app/usage-data`) e os termos dizem que a coleta é ativa e mascarada. Ver
   [`metricas.md`](./metricas.md) e [Em aberto](#em-aberto).
 
-## Outras integrações
+### Outras integrações
 
 - **WhatsApp.** O convite do grupo oficial é cadastrado pela staff em `/admin/system/settings`. Precisa
   começar com `https://chat.whatsapp.com/`. Aparece nos links do Mural e no fim do cadastro. Sem convite, some.
@@ -204,16 +218,31 @@ port no Laravel.
 - **Redes da He4rt.** Instagram, Twitch, Discord, X, DEV e LinkedIn são links fixos em
   `src/components/community-channels.tsx`.
 
-## Rotas e ações
+## Telas e rotas
 
 | Rota (API) | O que faz | Quem |
 | --- | --- | --- |
 | `GET /api/github/oauth/start` e `/api/github/oauth/callback` | Login e vínculo com GitHub | Visitante ou membro |
+| `GET /api/oauth/:provider/start` e `/api/oauth/:provider/callback` | Login e vínculo com Discord ou Google | Visitante ou membro |
 | `POST /api/github/webhook` (e `POST /webhooks/github`) | Recebe os webhooks assinados | O GitHub |
 | `GET /api/github/manifest`, `/api/github/manifest/callback` | Cria o GitHub App | Staff, só no debug |
 | `GET /api/github/jobs` | Lista os trabalhos da fila | Staff |
 | `GET /api/auth/email/verify`, `POST /api/auth/email/verify` | Confirma o e-mail pelo link | Quem tem o link |
 | `GET /api/debug/mail` | Lê a caixa local | Staff, só no debug |
+
+## Regras
+
+### Quem vê o quê
+
+| Dado | Dono | Outros membros | Visitante | Staff |
+| --- | --- | --- | --- | --- |
+| Contas vinculadas (provedor e usuário) | Todas | Só de perfil publicado | Só de perfil publicado | Todas |
+| Link do GitHub e do LinkedIn | Sim | Perfil publicado | Perfil publicado | Sim |
+| Estado do GitHub App, divergências, repositórios | Não | Não | Não | Sim |
+| Caixa de e-mail | Só o próprio link | Não | Não | Só no debug |
+| Segredos do App e do OAuth | Nunca | Nunca | Nunca | Nunca. Ficam no servidor |
+
+## Ações e erros
 
 | Ação (nome) | Função | Quem |
 | --- | --- | --- |
@@ -224,20 +253,7 @@ port no Laravel.
 | `panel-admin.community-settings.update` | `updateWhatsappInvite` | Staff |
 | `github.webhook.*` | `src/mocks/github.ts` | O worker; no debug, a tela |
 
-Eventos: `account_linked` (com o provedor). Os de squad que dependem do GitHub (`squad_test_submitted`,
-`squad_test_approved`, `squad_joined`, `delivery_accepted`) estão em [`squads.md`](./squads.md).
-
-## Quem vê o quê
-
-| Dado | Dono | Outros membros | Visitante | Staff |
-| --- | --- | --- | --- | --- |
-| Contas vinculadas (provedor e usuário) | Todas | Só de perfil publicado | Só de perfil publicado | Todas |
-| Link do GitHub e do LinkedIn | Sim | Perfil publicado | Perfil publicado | Sim |
-| Estado do GitHub App, divergências, repositórios | Não | Não | Não | Sim |
-| Caixa de e-mail | Só o próprio link | Não | Não | Só no debug |
-| Segredos do App e do OAuth | Nunca | Nunca | Nunca | Nunca. Ficam no servidor |
-
-## Estados e erros esperados
+### Estados e erros esperados
 
 - **GitHub não configurado:** "GitHub não configurado. O GitHub App do Hub ainda não foi criado." na rota
   de login; o painel da staff mostra "Não configurado".
@@ -251,12 +267,32 @@ Eventos: `account_linked` (com o provedor). Os de squad que dependem do GitHub (
   Hub decidiu.
 - **Provedor falhou:** a ação do Hub permanece, e o trabalho tenta de novo.
 
+## Eventos
+
+`account_linked` (com o provedor). Os de squad que dependem do GitHub (`squad_test_submitted`,
+`squad_test_approved`, `squad_joined`, `delivery_accepted`) estão em [`squads.md`](./squads.md).
+
 ## Ações de debug
 
 Login: "Preencher conta da Basement" e "Preencher conta do Job Finder". Onboarding: sem ações
 sobre o GitHub. Integração GitHub (staff): "Gerar divergência de acesso" e "Webhook atrasado 2 dias".
 Testes de entrada (staff) e telas de squad: ações que simulam `pull_request`, `organization.member_added` e
 `projects_v2_item`. As que mudam o estado direto só funcionam com `HUB_DEBUG=1`.
+
+## Estado na main
+
+O quadro de Resumo distingue implementação, simulação e ausência. A fila durável, os recibos e as migrações estão em [`api.md`](./api.md).
+Ainda não estão entregues:
+
+- **Fonte única de identidade e sincronização entre Hub, Basement e Job Finder.**
+- **Cursos da Basement e preparação do Job Finder** vindos de fora. Hoje só do seed.
+- **Vagas exclusivas e envio de dados a empresas,** com consentimento.
+- **Credenciais e teste de Discord e Google** contra um provedor real (o OAuth está escrito).
+- **LinkedIn por OAuth.**
+- **PostHog e Clarity.**
+- **Tela do app para solicitar confirmação de e-mail.** A página GET de confirmação da API e o POST já existem.
+- **Leitura real de repositórios** no Feed e no Showcase.
+- **Notificação por e-mail** de qualquer tipo além de recuperar a senha e confirmar o e-mail.
 
 ## Em aberto
 
@@ -290,15 +326,3 @@ Não são regra. Cada item diz o que o código faz hoje.
 - **Notificações do Mural.** Gravam a preferência e não enviam nada. Falta decidir o canal (sino, e-mail).
 - **Sugestão do GitHub.** É fixa. Falta decidir como ler repositórios de verdade, com o consentimento da
   pessoa.
-
-## Ainda não implementado
-
-- **Fonte única de identidade e sincronização entre Hub, Basement e Job Finder.**
-- **Cursos da Basement e preparação do Job Finder** vindos de fora. Hoje só do seed.
-- **Vagas exclusivas e envio de dados a empresas,** com consentimento.
-- **Credenciais e teste de Discord e Google** contra um provedor real (o OAuth está escrito).
-- **LinkedIn por OAuth.**
-- **PostHog e Clarity.**
-- **Tela de confirmação de e-mail.**
-- **Leitura real de repositórios** no Feed e no Showcase.
-- **Notificação por e-mail** de qualquer tipo além de recuperar a senha e confirmar o e-mail.

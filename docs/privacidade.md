@@ -1,6 +1,15 @@
 # Privacidade
 
-**Revisão de 05/12:** as regras de privacidade continuam obrigatórias mesmo nos lotes parciais.
+| | |
+| --- | --- |
+| Status | Parcial na main |
+| Último registro | 2026_12_06_204854_privacidade_recorte_e_estado_atual |
+| Conferido com a main | 2026-12-06, commit a89bf4f |
+| Orb responsável | Backend relacional com autenticação |
+
+## Resumo
+
+As regras de privacidade continuam obrigatórias mesmo nos lotes parciais.
 Denúncias, enquete e mudanças da trajetória ainda precisam de conferência do recorte da API; não
 estão aprovadas só porque a tela esconde dados. Estado em [`pendencias-mvp.md`](./pendencias-mvp.md).
 O Hub exige 18 anos ou mais, inclusive para contas de outros produtos. "Aberta a oportunidades"
@@ -13,14 +22,11 @@ aqui está o quadro único de quem lê o quê. Perfil e trajetória estão em
 [`identidade-e-perfil.md`](./identidade-e-perfil.md), integrações em [`integracoes.md`](./integracoes.md) e
 o painel da staff em [`staff.md`](./staff.md).
 
-Conferido no código em 04/12/2026. O recorte vem de `viewState` e `publicUser` em `server/actions.ts`, de
+O recorte vem de `viewState` e `publicUser` em `server/actions.ts`, de
 `canSee` em `src/lib/trajectory/visibility.ts` e das ações. Nada aqui é revisão jurídica.
 
-**Decisões de 04/12/2026.** Onde o código ainda não faz o que o time decidiu, a regra leva a marca
-**Decidido em 04/12, ainda não implementado**. Proposta e o que não foi decidido ficam em
-[Em aberto](#em-aberto) e não valem como regra.
-
-## Resumo
+As decisões e o estado de implementação são separados abaixo. Propostas e o que não foi decidido ficam
+em [Em aberto](#em-aberto), sem valer como regra. O histórico está nos registros da área `privacidade`.
 
 - Todo dado tem um de três alcances: **privado** (só o dono, e a staff quando a regra diz), **da comunidade**
   (membros logados) ou **público** (qualquer pessoa, sem login).
@@ -43,16 +49,39 @@ Conferido no código em 04/12/2026. O recorte vem de `viewState` e `publicUser` 
 | Validação | Privada por padrão. Publicada uma a uma, sempre inteira | `PRODUCT.md`; `docs/validation.md` |
 | Cargo, empresa e certificações do validador | Sempre aparecem, com consentimento dado ao pedir a habilitação | `PRODUCT.md`; código |
 | Conquistas | Seguem a origem. Aparecem quando o registro de origem é visível | Time de produto, 03/12; `docs/achievements/spec.md` |
-| Projeto de squad no perfil | Faz parte da trajetória. Sai a opção de esconder. Quem não quer aparecer deixa o perfil não publicado ("Um membro"). Decidido em 04/12, ainda não implementado: o código tem o interruptor | Time de produto, 04/12 (7K, Amanda, Dandan) |
+| Projeto de squad no perfil | Faz parte da trajetória, sem opção individual de esconder. Quem não quer aparecer deixa o perfil não publicado ("Um membro"). O interruptor anterior já saiu da ação de trajetória; a entrega integrada segue parcial | Time de produto, 04/12 (7K, Amanda, Dandan); `pendencias-mvp.md` |
 | "Aberta a oportunidades" | O selo público fica fora do MVP. Hoje só a staff vê a opção | Time de produto, 04/12 (7K) |
-| Resposta do diário sobre o objetivo | Só do autor. A enquete mensal a substitui, com a resposta só da pessoa e números agregados para a staff. Decidido em 04/12, ainda não implementado | `PRODUCT.md`; time de produto, 04/12 (consenso) |
+| Resposta do diário sobre o objetivo | Só do autor. A enquete mensal a substitui, com a resposta só da pessoa e números agregados para a staff. Há recorte dos dados e implementação parcial; as propriedades do evento ainda violam a regra | `PRODUCT.md`; time de produto, 04/12 (consenso) |
 | Idade | 18 anos ou mais no cadastro | Código; `PRODUCT.md` (LGPD, menores) |
 | Moderação | Automática apoia a manual. Remoção manual pela staff com motivo | `PRODUCT.md`; código |
-| Canal de denúncias | Grupo pequeno da staff vê. O capitão nunca vê. Primeira resposta em até 3 dias. A pessoa denunciada não vê quem denunciou; a staff sabe. Decidido em 04/12, sem tela (ver [`denuncias-e-pedidos.md`](./denuncias-e-pedidos.md)) | Time de produto, 04/12 |
+| Canal de denúncias | Grupo pequeno designado da staff vê. Ser capitão não concede acesso. Primeira resposta em até 3 dias. A pessoa denunciada não vê quem denunciou; o grupo designado sabe. Há código parcial (ver [`denuncias-e-pedidos.md`](./denuncias-e-pedidos.md)) | Time de produto, 04/12 |
 | Envio a empresas | Só com consentimento ativo, revogável para o que ainda não foi enviado | `PRODUCT.md` |
 | Medição de uso | Dados pessoais mascarados, campos de texto ocultos na gravação e aviso de coleta | `PRODUCT.md`; `PRODUCT_METRICS.md` |
 
-## Alcances
+## Fluxos
+
+### Consentimento
+
+- **Cadastro:** um aceite único dos termos de uso e do aviso de coleta de dados (`termsAcceptedAt`,
+  `usageNoticeAcceptedAt`).
+- **Showcase:** aceite das diretrizes uma vez, antes da primeira publicação, e a confirmação de autoria a
+  cada publicação (ver [`showcase.md`](./showcase.md)).
+- **Squad:** aceite do código de conduta na primeira candidatura (ver [`squads.md`](./squads.md)).
+- **Validador:** o pedido de habilitação traz o consentimento para mostrar cargo, empresa e certificações
+  (`employerConsentAt`). Um pedido sem o consentimento não é aprovado.
+- **Envio de dados a empresas:** `PRODUCT.md` exige consentimento ativo. Não existe código para isso (ver
+  [Estado na main](#estado-na-main)).
+- **Consentimento de coleta:** o aviso de coleta descreve PostHog e Clarity. Hoje nenhum dos dois está
+  integrado (ver [Em aberto](#em-aberto)).
+
+## Telas e rotas
+
+Não há tela própria de privacidade. As escolhas ficam em Configurações › Perfil (aba Publicação e aba
+Trajetória) e `/members/:username?ver=`.
+
+## Regras
+
+### Alcances
 
 | Alcance | Quem lê | Como o membro escolhe |
 | --- | --- | --- |
@@ -72,7 +101,7 @@ Um registro público só aparece para outras pessoas se o perfil estiver **publi
 mostra "Este perfil é privado" a quem não é o dono. O dono confere o recorte em "Ver como" (ver
 [`identidade-e-perfil.md`](./identidade-e-perfil.md)).
 
-## Quem vê o quê
+### Quem vê o quê
 
 | Dado | Dono | Membro logado | Visitante | Staff |
 | --- | --- | --- | --- | --- |
@@ -109,38 +138,27 @@ mostra "Este perfil é privado" a quem não é o dono. O dono confere o recorte 
 
 Notas:
 
-- "Staff" é o que a API manda à sessão `admin`: o estado inteiro. Isso é diferente do que cada tela do
-  painel mostra, que está em [`staff.md`](./staff.md).
+- "Staff" é o recorte da sessão `admin`, diferente do que cada tela mostra (`staff.md`). A sessão recebe
+  os dados administrativos, mas não as respostas individuais do objetivo de terceiros nem o sino de outra pessoa.
+  Denúncias têm ainda o recorte do grupo designado em `reportsFor`; não é acesso irrestrito ao estado.
 - O visitante recebe nome, usuário e foto de qualquer conta, mesmo sem perfil publicado, porque squads e
   páginas públicas precisam atribuir autoria. A tela esconde. Ver [Em aberto](#em-aberto).
 - O perfil de um validador ativo fica publicado enquanto ele valida: o nome dele nas validações leva ao
   perfil (ver [`validation.md`](./validation.md)).
 
-## Consentimento
+### Dados sensíveis
 
-- **Cadastro:** um aceite único dos termos de uso e do aviso de coleta de dados (`termsAcceptedAt`,
-  `usageNoticeAcceptedAt`).
-- **Showcase:** aceite das diretrizes uma vez, antes da primeira publicação, e a confirmação de autoria a
-  cada publicação (ver [`showcase.md`](./showcase.md)).
-- **Squad:** aceite do código de conduta na primeira candidatura (ver [`squads.md`](./squads.md)).
-- **Validador:** o pedido de habilitação traz o consentimento para mostrar cargo, empresa e certificações
-  (`employerConsentAt`). Um pedido sem o consentimento não é aprovado.
-- **Envio de dados a empresas:** `PRODUCT.md` exige consentimento ativo. Não existe código para isso (ver
-  [Ainda não implementado](#ainda-não-implementado)).
-- **Consentimento de coleta:** o aviso de coleta descreve PostHog e Clarity. Hoje nenhum dos dois está
-  integrado (ver [Em aberto](#em-aberto)).
-
-## Dados sensíveis
-
-- **Data de nascimento:** obrigatória no cadastro, só para conferir os 18 anos. `publicUser` a zera para
-  qualquer outra conta. Nenhuma tela a mostra, nem a do dono nem a da staff.
+- **Data de nascimento:** obrigatória no cadastro, só para conferir os 18 anos. Fora da sessão `admin`,
+  `publicUser` a zera para qualquer outra conta. Nenhuma tela a mostra, nem a do dono nem a da staff.
 - **Menores de 18:** o cadastro não cria a conta e não guarda nada do que foi digitado. O evento
   `signup_blocked_underage` sai sem nome, e-mail ou data. O login de conta antiga não confere a idade (ver
   [Em aberto](#em-aberto)).
 - **E-mail e senha:** o e-mail só chega ao dono e à staff. A senha é guardada com bcrypt e o hash nunca sai
   da API. O explorador de tabelas mascara `password`, o id de sessão e os tokens.
-- **Links de recuperação e de confirmação:** valem 60 minutos, uso único, guardados só como resumo
-  (`sha256`) numa caixa de e-mail separada que `/api/state` e o explorador não mostram.
+- **Links de recuperação e de confirmação:** valem 60 minutos e uso único. A tabela de tokens guarda só o resumo
+  (`sha256`); a outbox da caixa separada guarda a mensagem com o link completo para envio. `/api/state` e o explorador
+  não mostram essa caixa; somente a staff no debug a inspeciona. A restrição de acesso protege uma caixa que contém
+  links utilizáveis, não um armazenamento composto exclusivamente de hashes.
 - **Ponto de partida, objetivo e situação:** privados. O ponto de partida é para o capitão analisar uma
   candidatura, mas a API não o manda a outras contas (ver [Em aberto](#em-aberto)).
 - **Ação com identidade:** a API confere que o primeiro parâmetro `userId`, `actorId`, `memberId` ou
@@ -149,8 +167,14 @@ Notas:
   cadastro registra só o aceite.
 - **Foto e capa:** imagens pequenas em formato de dados, com tamanho máximo, só do dono. Seguem a publicação
   do perfil.
+- **Resposta antiga do diário:** `viewState` põe `objectiveProgress: null` nos posts de terceiros e nas
+  revisões que envia à sessão `admin`; os demais leitores nem recebem as revisões. A nota anterior de
+  vazamento desse campo não descreve mais a main. Isso não resolve a falha distinta dos eventos da enquete mensal.
+- **Enquete mensal:** `objectiveCheckIns` e dispensas são filtrados pelo usuário da sessão `web`;
+  `objectiveCheckInTotals` só chega à sessão `admin`, sem linhas individuais. Porém `answerObjectiveCheckIn`
+  ainda grava `objective` e `progress` no evento, que a staff recebe. Ver [Em aberto](#em-aberto).
 
-## Moderação
+### Moderação
 
 - **Automática.** Uma lista fixa de cinco termos ofensivos (`src/lib/moderation.ts`) barra o texto antes de
   salvar: nome e Sobre do perfil, textos da trajetória, publicações e comentários do Feed, discussões e
@@ -160,15 +184,18 @@ Notas:
   sempre com motivo de ao menos 20 caracteres. O autor vê a remoção e o motivo no lugar do texto; os outros
   membros só deixam de ver; quem removeu fica só para a staff. Não existe moderação manual do Showcase, dos
   retornos nem de publicação mostrada só no perfil.
-- **Denúncia.** O canal está decidido e sem tela. O texto do Showcase menciona denúncia, mas não há botão.
+- **Denúncia.** Há modelo, ações e telas parciais em `/app/staff` e `/admin/community/reports`.
+  O recorte passa por `reportsFor`: o grupo designado vê o caso, o autor vê o andamento, e a pessoa denunciada
+  só lê a decisão quando houve medida, sem denunciante nem provas. A menção a denúncia no Showcase não comprova
+  que todos os botões e fluxos estejam integrados. Falta conferência de ponta a ponta.
 - **Conduta.** Os termos aplicam o código de conduta da He4rt: advertência, suspensão na reincidência e
-  exclusão em casos graves ou repetidos. O código não tem ações de advertência nem de suspensão de membro;
-  só de validador (`suspendValidator`).
+  exclusão em casos graves ou repetidos. Há suspensão/reativação de membro em Usuários e suspensão de validador
+  (`suspendValidator`); advertência de membro ainda não tem ação. Não há prazo automático para a suspensão de membro.
 - **Rota alternativa.** Nenhuma ação publica sem passar pela checagem da própria ação.
 
-## O que nunca aparece
+### O que nunca aparece
 
-- Data de nascimento, e-mail e hash de senha de outra pessoa.
+- Data de nascimento e e-mail de outra pessoa fora da sessão administrativa; hash de senha nunca.
 - Ponto de partida, objetivo e situação em perfil público.
 - A resposta do diário sobre o objetivo, para quem não é o autor.
 - A Matriz, no perfil público.
@@ -178,31 +205,27 @@ Notas:
 - XP, ranking, contagem de conquistas e raridade de alguém (`docs/achievements/spec.md`).
 - Quem removeu uma publicação, o motivo de saída de capitão (só a staff), o voto de subcapitão e quem
   reagiu a um post do Mural.
-- Quem denunciou, para a pessoa denunciada (decidido, sem tela).
+- Quem denunciou, para a pessoa denunciada (regra aplicada no recorte do código parcial).
 - Vaga restrita, para quem não é membro (ainda sem código).
 - Perfil, histórico e validações em empresas, sem consentimento.
 - Qualquer item privado de uma conta excluída: o conteúdo privado sai com a conta. Ficam só o público e
   coletivo, como "Um membro", e as validações e as contribuições nos squads, sem o nome do titular (termos).
 
-## Rotas e ações
-
-Não há tela própria de privacidade. As escolhas ficam em Configurações › Perfil (aba Publicação e aba
-Trajetória) e `/members/:username?ver=`.
+## Ações e erros
 
 | Ação (nome) | Função | Efeito na privacidade |
 | --- | --- | --- |
 | `panel-app.settings.profile-publication.store` e `.destroy` | `setProfilePublished` | Publica ou despublica o perfil |
 | `panel-app.settings.trajectory.visibility.update` | `setTrajectoryVisibility` | Muda quem vê um registro |
-| `panel-app.settings.trajectory.squad-participations.update` | `setSquadParticipationShown` | Mostra ou esconde uma participação em squad |
 | `panel-app.settings.member-profile.update` | `updateMemberProfile` | Muda "Aberto a oportunidades" e os demais campos |
 | `panel-admin.posts.destroy`, `panel-admin.posts.comments.destroy` | `removePost`, `removeComment` | Remoção manual, com motivo |
 
-As ações de publicar uma validação, uma conquista ou um item do Feed estão em [`validation.md`](./validation.md),
-[`achievements/validation.md`](./achievements/validation.md) e [`feed.md`](./feed.md). Eventos:
-`profile_published`, `profile_unpublished`, `trajectory_record_updated` (com a visibilidade),
-`validation_published`, `validation_unpublished`.
+As ações de publicar uma validação, as regras de visibilidade de conquista e as ações de um item do Feed estão em
+[`validation.md`](./validation.md), [`achievements/validation.md`](./achievements/validation.md) e [`feed.md`](./feed.md).
+O controle anterior `setSquadParticipationShown` (`panel-app.settings.trajectory.squad-participations.update`)
+foi retirado das ações: participação de squad já não é uma coleção ocultável pelo membro. O registro histórico preserva esse contrato anterior.
 
-## Estados e erros esperados
+### Estados e erros esperados
 
 - **Perfil não publicado:** o dono vê o perfil com um aviso; os outros veem "Este perfil é privado".
 - **Despublicar sendo validador ativo:** recusado com "Você é validador: seu nome nas validações leva ao seu
@@ -213,6 +236,23 @@ As ações de publicar uma validação, uma conquista ou um item do Feed estão 
 - **Remoção sem motivo:** "Explique o motivo em pelo menos 20 caracteres. O autor vai ler."
 - **Ação de outra conta:** "Esta ação é de outra conta."
 
+## Eventos
+
+`profile_published`, `profile_unpublished`, `trajectory_record_updated` (com a visibilidade),
+`validation_published`, `validation_unpublished`. A lista completa está em [`metricas.md`](./metricas.md).
+O evento `objective_check_in_answered` ainda carrega dados indevidos; não constitui autorização para coleta externa.
+
+## Estado na main
+
+- **Recorte da API:** implementado em `viewState`, `publicUser`, `canSee` e `reportsFor`, com as exceções descritas acima.
+- **Participação em squad sempre no perfil:** o interruptor anterior saiu das ações; grafo, dados antigos e integração continuam na lista de conferência do MVP.
+- **Enquete mensal do objetivo:** há card, histórico, ações, modelo e recorte parcial. A resposta é só da pessoa e a staff deve ver agregados; falta corrigir o evento e validar o conjunto.
+- **Canal de denúncias:** há tela, tabela, ações e grupo designado parciais; não é ausência de arquivos. Autorização e anonimato ainda precisam de validação integrada.
+- **Suspensão e exclusão de membro:** implementadas; advertência não.
+- **Consentimento para enviar perfil, histórico e validações a empresas:** sem código; vagas exclusivas também não existem. `job_applied` e a métrica de consentimento não disparam.
+- **PostHog e Clarity:** ainda sem integração e mascaramento de dados pessoais/campos de texto na gravação.
+- **Nova versão dos termos com novo aceite:** ainda não implementada.
+
 ## Em aberto
 
 Não são regra. Cada item diz o que o código faz hoje.
@@ -222,18 +262,18 @@ Não são regra. Cada item diz o que o código faz hoje.
   de squad e projeto; o membro logado vê o nome. A decisão de 04/12 diz que quem não quer aparecer deixa o
   perfil não publicado e "aparece como Um membro". Falta dizer se isso vale também para membros logados e
   se a API deve parar de mandar o nome.
-- **Resposta do objetivo no diário.** O `PRODUCT.md` diz que ninguém mais a vê. A tela a mostra só ao autor,
-  mas a API manda `objectiveProgress` das publicações de outros autores (levantamento de lacunas, orb do
-  Feed). A enquete mensal substituirá a pergunta.
+- **Resposta da enquete nos eventos.** O recorte dos posts antigos já limpa `objectiveProgress` de terceiros.
+  A falha atual é outra: `answerObjectiveCheckIn` grava `objective` e `progress` em `objective_check_in_answered`.
+  Corrigir para respeitar a resposta só da pessoa antes da coleta externa; `metricas.md` documenta o bloqueio.
 - **Ponto de partida do capitão.** O texto da tela promete que o capitão o vê. A API o zera para outras
   contas. Ver [`identidade-e-perfil.md`](./identidade-e-perfil.md).
 - **Matriz para a staff.** A API manda todas as matrizes à sessão da staff; o texto diz que só o membro as
   lê. Ver [`competencias.md`](./competencias.md).
 - **Idade no login.** O cadastro confere os 18 anos; o login de conta antiga, inclusive da Basement e do Job
-  Finder, não. O levantamento de lacunas pergunta se o 18+ vale para essas contas.
+  Finder, não. A regra 18+ para essas contas já foi confirmada; falta completar a aplicação, não uma nova decisão.
 - **PostHog e Clarity.** O aviso de coleta e os termos dizem que a coleta é ativa, com dados mascarados. O
   código só grava os eventos numa tabela local e não integra nenhuma das duas ferramentas (ver
-  [`metricas.md`](./metricas.md)). Falta decidir se o texto muda ou se a integração vem antes de ir ao ar.
+  [`metricas.md`](./metricas.md)). A integração foi aprovada para o MVP; falta implementá-la e ajustar o aviso à operação real.
 - **Excluir conta.** O membro exclui a própria conta em Configurações (anonimiza; o pedido por e-mail em até
   15 dias dos termos continua valendo). Foi implementado o que os termos dizem: as contribuições nos squads
   ficam no log e as validações ficam sem o nome do titular. O levantamento de lacunas registra uma decisão do
@@ -243,22 +283,10 @@ Não são regra. Cada item diz o que o código faz hoje.
   [`staff.md`](./staff.md).
 - **Moderação além do Feed.** A remoção manual só cobre o Feed. Ficam de fora o Showcase, os retornos e a
   publicação mostrada só no perfil.
-- **Advertência e suspensão de membro.** Os termos as descrevem. O código não tem ação para elas.
+- **Advertência e prazo de suspensão de membro.** Os termos descrevem as medidas. Suspender e reativar já têm ação;
+  advertir e definir expiração automática da suspensão não têm contrato implementado.
 - **Participação em squad que o membro já escondeu.** A decisão de 04/12 tira o interruptor. Falta dizer o
   que acontece com o que já foi escondido.
 - **Notificações do Mural.** O membro grava a preferência e o sistema não envia nada (levantamento de
   lacunas). O `PRODUCT.md` diz que notificações são simuladas nesta POC.
 - **Revisão jurídica.** O texto dos termos diz que ainda precisa dela antes de ir ao ar.
-
-## Ainda não implementado
-
-- **Consentimento para enviar perfil, histórico e validações a empresas.** Sem código; as vagas exclusivas
-  também não existem. As métricas `job_applied` e a de consentimento do `PRODUCT_METRICS.md` não disparam.
-- **Esconder a participação em squad deixa de existir.** Decidido em 04/12; o código ainda tem o
-  interruptor.
-- **Enquete mensal do objetivo.** Decidido em 04/12; a resposta é só da pessoa e a staff vê números
-  agregados.
-- **Canal de denúncias.** Decidido em 04/12, sem tela, tabela ou ação.
-- **Advertência e suspensão de membro** pela staff.
-- **PostHog e Clarity,** com mascaramento de dados pessoais e de campos de texto na gravação.
-- **Nova versão dos termos com novo aceite.**
