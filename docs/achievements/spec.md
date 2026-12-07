@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | Parcial na main |
-| Último registro | 2026_12_06_205220_conquistas_spec_no_modelo |
+| Último registro | 2026_12_06_210041_conquistas_objetivo_definido_privada |
 | Conferido com a main | 2026-12-06, commit a89bf4f |
 | Orb responsável | Documentação MVP (integração) |
 
@@ -274,3 +274,6 @@ Eventos novos: `achievement_unlocked`, `achievement_granted`, `achievement_publi
    só para a pessoa. Se dependem de recusa, ficam excluídas pela mesma regra; o catálogo deve refletir isso.
 9. A conquista 74 (`no-training-wheels`) depende da revisão das primeiras validações, que deixou de
    existir (`validation.md`). Sem decisão se sai ou muda.
+10. A conquista 9 (`objective-set`, "Objetivo definido") fica só com a pessoa, porque o objetivo é privado
+   (`src/mocks/achievements.ts`, `private: true`). A decisão de 04/12 diz que nenhuma conquista é visível só
+   para a pessoa. Sem decisão se ela sai do catálogo ou passa a não aparecer no perfil.
